@@ -14,13 +14,13 @@ const ACCENT := Color("2f6fe4")
 const ACCENT_HOVER := Color("4180f0")
 const ACCENT_PRESSED := Color("2459c2")
 
-## Display type (titles, headings, big numbers). Body copy and buttons use the ui_* composites.
-const FONT_TITLE := "res://assets/template/fonts/display/generic_title.tres"
-const FONT_HEADING := "res://assets/template/fonts/display/generic_heading.tres"
-const FONT_EYEBROW := "res://assets/template/fonts/display/generic_eyebrow.tres"
-const FONT_MEDIUM := "res://assets/template/fonts/ui_medium.tres"
-const FONT_BOLD := "res://assets/template/fonts/ui_bold.tres"
-const FONT_MENU := "res://assets/template/fonts/display/generic_menu.tres"
+## Display type (titles, headings, big numbers). Body copy and buttons use the TC composites.
+const FONT_TITLE := "res://assets/fonts/noto_sans_tc_bold.tres"
+const FONT_HEADING := "res://assets/fonts/noto_sans_tc_bold.tres"
+const FONT_EYEBROW := "res://assets/fonts/noto_sans_tc_medium.tres"
+const FONT_MEDIUM := "res://assets/fonts/noto_sans_tc_medium.tres"
+const FONT_BOLD := "res://assets/fonts/noto_sans_tc_bold.tres"
+const FONT_MENU := "res://assets/fonts/noto_sans_tc_bold.tres"
 const HOLO_SHADER := preload("res://shaders/holo_panel.gdshader")
 const BACKDROP_SHADER := preload("res://shaders/modal_backdrop.gdshader")
 const GLASS := Color(0.055, 0.07, 0.095, 0.82)

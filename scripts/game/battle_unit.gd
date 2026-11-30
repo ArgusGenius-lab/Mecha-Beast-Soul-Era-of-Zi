@@ -1,0 +1,139 @@
+class_name BattleUnit
+extends RefCounted
+## One piece on the battlefield: either a single mecha or a fusion of several.
+
+var uid := 0
+var side := "player"
+var base_id := ""
+var display_name := ""
+var element := "fire"
+var tex := ""
+var pos := Vector2i.ZERO
+var hp := 1
+var max_hp := 1
+var atk := 1
+var def := 0
+var mov := 3
+var rng := 1
+var en := 0
+var max_en := 0
+var flying := false
+var boss := false
+var aoe := 0
+var scale := 1.0
+var tint := Color.WHITE
+var skills: Array = []
+var equip: Dictionary = {}
+var soul := ""
+var set_id := ""
+var skill_pow := 0
+var regen := 0
+var fuse_bonus := 0
+var acted := false
+var moved := false
+var status: Dictionary = {}
+var parts: Array = []      # leaf BattleUnits while fused (empty for single units)
+var fuse_turns := 0
+var fusing_with := 0       # enemy telegraph: uid of the partner
+var fusing_turns := 0
+var fusion_name := ""
+var alive := true
+
+func is_fused() -> bool:
+	return parts.size() >= 2
+
+func part_count() -> int:
+	return maxi(1, parts.size())
+
+func leaf_ids() -> Array:
+	if not is_fused():
+		return [base_id]
+	var out: Array = []
+	for p: BattleUnit in parts:
+		out.append(p.base_id)
+	return out
+
+func leaf_elements() -> Array:
+	if not is_fused():
+		return [element]
+	var out: Array = []
+	for p: BattleUnit in parts:
+		out.append(p.element)
+	return out
+
+func has_status(name: String) -> bool:
+	return int(status.get(name, 0)) > 0
+
+func hp_ratio() -> float:
+	return float(hp) / float(maxi(1, max_hp))
+
+## Build a unit from a definition id, optional equipment and soul stone.
+static func build(id: String, side_name: String, equip_map: Dictionary = {}, soul_id: String = "") -> BattleUnit:
+	var def_data: Dictionary = GameData.unit_def(id)
+	var u := BattleUnit.new()
+	u.side = side_name
+	u.base_id = id
+	u.display_name = str(def_data.get("name", id))
+	u.element = str(def_data.get("element", "fire"))
+	u.tex = str(def_data.get("tex", ""))
+	u.flying = bool(def_data.get("flying", false))
+	u.boss = bool(def_data.get("boss", false))
+	u.aoe = int(def_data.get("aoe", 0))
+	u.scale = float(def_data.get("scale", 1.0))
+	u.tint = def_data.get("tint", Color.WHITE)
+	u.skills = (def_data.get("skills", []) as Array).duplicate()
+	var hp_v: float = float(def_data.get("hp", 50))
+	var atk_v: float = float(def_data.get("atk", 10))
+	var def_v: float = float(def_data.get("def", 5))
+	var mov_v: float = float(def_data.get("mov", 3))
+	var rng_v: float = float(def_data.get("rng", 1))
+	var en_v: float = float(def_data.get("en", 0))
+	u.equip = equip_map.duplicate()
+	u.soul = soul_id
+	var bonus: Dictionary = {}
+	var set_counts: Dictionary = {}
+	for slot: String in GameData.SLOTS:
+		var item_id: String = str(equip_map.get(slot, ""))
+		if item_id == "" or not GameData.EQUIP.has(item_id):
+			continue
+		var item: Dictionary = GameData.EQUIP[item_id]
+		for k: String in (item.get("stats", {}) as Dictionary):
+			bonus[k] = float(bonus.get(k, 0.0)) + float((item.stats as Dictionary)[k])
+		var set_name: String = str(item.get("set", ""))
+		if set_name != "":
+			set_counts[set_name] = int(set_counts.get(set_name, 0)) + 1
+	if soul_id != "" and GameData.SOULS.has(soul_id):
+		var soul_def: Dictionary = GameData.SOULS[soul_id]
+		for k: String in (soul_def.stats as Dictionary):
+			bonus[k] = float(bonus.get(k, 0.0)) + float((soul_def.stats as Dictionary)[k])
+	hp_v += float(bonus.get("hp", 0.0))
+	atk_v += float(bonus.get("atk", 0.0))
+	def_v += float(bonus.get("def", 0.0))
+	mov_v += float(bonus.get("mov", 0.0))
+	rng_v += float(bonus.get("rng", 0.0))
+	en_v += float(bonus.get("en", 0.0))
+	u.regen = int(bonus.get("regen", 0.0))
+	u.skill_pow = int(bonus.get("skill_pow", 0.0))
+	u.fuse_bonus = int(bonus.get("fuse_bonus", 0.0))
+	for set_name: String in set_counts:
+		if int(set_counts[set_name]) >= 3:
+			u.set_id = set_name
+	match u.set_id:
+		"flare":
+			atk_v *= 1.15
+		"storm":
+			mov_v += 1.0
+		"dragon":
+			hp_v *= 1.12
+			atk_v *= 1.12
+			def_v *= 1.12
+			u.fuse_bonus += 1
+	u.max_hp = int(round(hp_v))
+	u.hp = u.max_hp
+	u.atk = int(round(atk_v))
+	u.def = int(round(def_v))
+	u.mov = int(round(mov_v))
+	u.rng = int(round(rng_v))
+	u.max_en = int(round(en_v))
+	u.en = mini(u.max_en, 3) if side_name == "player" else 0
+	return u

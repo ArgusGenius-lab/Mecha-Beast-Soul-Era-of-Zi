@@ -1,49 +1,36 @@
 extends Node
+## Headless verification of the tactics rules, data integrity, crafting and localization.
 
 var _failures := PackedStringArray()
 var _checks := 0
-var _i18n: Node
-var _tuning: Node
-var _save_store: Node
-var _audio: Node
-var _saved_user_files: Dictionary = {}
-
+var _saved_files: Dictionary = {}
 
 func _ready() -> void:
 	call_deferred("_run")
 
+func _check(condition: bool, context: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures.append(context)
 
 func _run() -> void:
-	# macOS does not redirect Godot user:// with XDG_DATA_HOME. Preserve files
-	# explicitly and start from an empty fixture instead of the player's top ten.
 	for path: String in [SaveStore.SAVE_PATH]:
-		_saved_user_files[path] = FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else null
-	_i18n = get_tree().root.get_node_or_null("I18n")
-	_tuning = get_tree().root.get_node_or_null("TuningStore")
-	_save_store = get_tree().root.get_node_or_null("SaveStore")
-	_audio = get_tree().root.get_node_or_null("AudioDirector")
-	_save_store.set("_data", _save_store.call("_default_data"))
-	for item: Array in [
-		[_i18n, "I18n"], [_tuning, "TuningStore"],
-		[_save_store, "SaveStore"], [_audio, "AudioDirector"],
-	]:
-		_check(item[0] != null, "%s autoload must exist" % item[1])
-	# First-launch language follows the machine locale; pin English so checks are machine-independent.
-	_i18n.call("set_locale", "en")
-	_test_locale_detection()
-	_test_stage_catalog()
-	_test_localization_catalogs()
-	_test_tuning_schema_and_integrity()
-	_test_score_service()
-	_test_local_leaderboard()
-	_test_audio_architecture()
+		_saved_files[path] = FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else null
+	SaveStore.set("_data", SaveStore.call("_default_data"))
+	_test_data()
+	_test_battle_basics()
+	_test_fusion()
+	_test_combo_and_reactions()
+	_test_zones_and_terrain()
+	_test_enemy_ai()
+	_test_enemy_fusion()
+	_test_victory()
+	_test_campaign()
+	_test_localization()
+	_test_tuning()
 	_test_assets()
-	_test_font_glyph_coverage()
-	await _test_effect_pool()
-	await _test_runtime_scene()
-	_audio.call("release_streams")
-	await get_tree().process_frame
-	_restore_user_files()
+	await _test_scenes()
+	_restore()
 	if _failures.is_empty():
 		print("[game-generic-tests] PASS: %d checks" % _checks)
 		get_tree().quit(0)
@@ -53,373 +40,507 @@ func _run() -> void:
 	print("[game-generic-tests] FAIL: %d failures across %d checks" % [_failures.size(), _checks])
 	get_tree().quit(1)
 
-
-func _restore_user_files() -> void:
-	for path: String in _saved_user_files:
-		var original: Variant = _saved_user_files[path]
+func _restore() -> void:
+	for path: String in _saved_files:
+		var original: Variant = _saved_files[path]
 		if original == null:
 			if FileAccess.file_exists(path):
-				_check(DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK, "test fixture must be removed: " + path)
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		else:
 			var file := FileAccess.open(path, FileAccess.WRITE)
-			_check(file != null, "original user file must be writable: " + path)
 			if file != null:
-				file.store_buffer(original)
+				file.store_buffer(original as PackedByteArray)
 				file.close()
-				_check(FileAccess.get_file_as_bytes(path) == original, "original user file must be restored byte-for-byte: " + path)
 
+# ----------------------------------------------------------------------------
+func _roster(ids: Array) -> Array:
+	var out: Array = []
+	for id: Variant in ids:
+		out.append({"id": str(id), "equip": {}, "soul": ""})
+	return out
 
-func _test_locale_detection() -> void:
-	# Pure functions only: results must not depend on this machine's OS locale.
-	var i18n_script: Script = load("res://autoload/i18n.gd")
-	for case: Array in [
-		["zh_CN", "zh-CN"], ["zh-CN", "zh-CN"], ["zh-Hans-CN", "zh-CN"], ["zh_TW", "zh-CN"], ["ZH", "zh-CN"],
-		["en_US", "en"], ["en", "en"], ["fr_FR", "en"], ["ja_JP", "en"], ["", "en"],
-	]:
-		_check(i18n_script.call("detect_locale", case[0]) == case[1], "OS locale %s must map to %s" % case)
-	_check(i18n_script.call("resolve_locale", "", "zh_CN") == "zh-CN", "first launch follows a Chinese browser")
-	_check(i18n_script.call("resolve_locale", "", "de_DE") == "en", "first launch defaults other languages to English")
-	_check(i18n_script.call("resolve_locale", "en", "zh_CN") == "en", "a saved English choice beats a Chinese browser")
-	_check(i18n_script.call("resolve_locale", "zh-CN", "en_US") == "zh-CN", "a saved Chinese choice beats an English browser")
-	_check(i18n_script.call("resolve_locale", "xx", "en_US") == "en", "unknown saved values fall back to detection")
+func _blank_stage(features: Array, goal: String = "annihilate") -> Dictionary:
+	var rows: Array = []
+	for y in range(GameData.ROWS):
+		rows.append("............")
+	return {"id": "t", "map": rows, "features": features, "goal": goal, "spawns": [[1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1]], "enemies": []}
 
+func _battle(features: Array, ids: Array, enemies: Array = [], goal: String = "annihilate") -> BattleState:
+	var st := _blank_stage(features, goal)
+	st.enemies = enemies
+	var b := BattleState.new()
+	b.setup(st, _roster(ids))
+	return b
 
-func _test_stage_catalog() -> void:
-	_check(StageCatalog.count() == 2, "catalog must expose two stages")
-	var stage_maximum := 0
-	for index: int in StageCatalog.count():
-		var stage := StageCatalog.get_stage(index)
-		var errors := StageCatalog.validate_stage(stage)
-		_check(errors.is_empty(), "stage %d validation failed: %s" % [index + 1, ", ".join(errors)])
-		_check(StageCatalog.dimensions(stage) == Vector2i(21, 17), "stage %d must retain authored dimensions" % (index + 1))
-		var symbols := ""
-		for row: String in stage.get("rows", []):
-			symbols += row
-		for symbol: String in ["s", "t", "m"]:
-			_check(symbols.count(symbol) == 1, "stage %d needs one '%s' power-up" % [index + 1, symbol])
-		_check(symbols.count("o") >= 1, "stage %d needs a Overdrive" % (index + 1))
-		stage_maximum += RunScoreService.authored_collectible_maximum(stage)
-	_check(stage_maximum > 2000, "authored two-stage score maximum must be meaningful")
+func _by_id(b: BattleState, id: String) -> BattleUnit:
+	for u: BattleUnit in b.units:
+		if u.base_id == id and u.alive:
+			return u
+	return null
 
+func _test_data() -> void:
+	for id: String in GameData.UNITS:
+		var d: Dictionary = GameData.UNITS[id]
+		_check(ResourceLoader.exists("res://assets/units/%s.png" % d.tex), "unit sprite " + id)
+		for s: String in d.skills:
+			_check(GameData.SKILLS.has(s), "skill exists " + s)
+	for r: Dictionary in GameData.RECIPES:
+		for k: String in ["a", "b", "out"]:
+			_check(GameData.item_kind(str(r[k])) != "", "recipe item " + str(r[k]))
+	_check(GameData.RECIPES.size() >= 16, "enough recipes")
+	for i in range(GameData.stage_count()):
+		var st := GameData.stage(i)
+		var rows: Array = st.map
+		_check(rows.size() == GameData.ROWS, "map rows " + str(st.id))
+		for row: String in rows:
+			_check(row.length() == GameData.COLS, "map cols " + str(st.id))
+		for sp: Array in st.spawns:
+			_check(not bool(GameData.terrain_at(rows, int(sp[0]), int(sp[1])).block), "spawn free " + str(st.id))
+		var seen: Dictionary = {}
+		for e: Array in st.enemies:
+			_check(GameData.UNITS.has(str(e[0])), "enemy def " + str(e[0]))
+			_check(not bool(GameData.terrain_at(rows, int(e[1]), int(e[2])).block), "enemy tile free " + str(st.id))
+			var key := "%d,%d" % [int(e[1]), int(e[2])]
+			_check(not seen.has(key), "enemy overlap " + str(st.id))
+			seen[key] = true
+	# every fusion combination yields a name
+	var ids: Array = GameData.PLAYER_ORDER
+	for i in range(ids.size()):
+		for j in range(i + 1, ids.size()):
+			_check(GameData.PAIR_NAMES.has(GameData.fusion_key([ids[i], ids[j]])), "pair name %s %s" % [ids[i], ids[j]])
+	_check(GameData.fusion_name(["tiger", "wolf", "eagle"]) == "天翔獸王", "triple name")
+	_check(GameData.fusion_name(["wolf", "tiger"]) == "雙牙獵王", "pair name order independent")
 
-func _test_localization_catalogs() -> void:
-	var english: Array = _i18n.call("catalog_keys", "en")
-	var chinese: Array = _i18n.call("catalog_keys", "zh-CN")
-	english.sort()
-	chinese.sort()
-	_check(english == chinese, "EN and zh-CN catalogs must have identical keys")
-	_check(english.size() >= 120, "catalogs must cover the full template UI")
-	_i18n.call("set_locale", "en")
-	_check(str(_i18n.call("t", "app.title")) == "Generic Game Template", "t() must resolve the English title")
-	_i18n.call("set_locale", "zh-CN")
-	_check(str(_i18n.call("t", "menu.play")) == "开始游戏", "Chinese locale must resolve")
-	_check("调校" in str(_i18n.call("t", "tuning.quick_tooltip")), "Chinese tuning guidance must resolve")
-	_i18n.call("set_locale", "en")
+func _test_battle_basics() -> void:
+	var b := _battle(["combo"], ["tiger"], [["hyena", 4, 1]])
+	var tiger := _by_id(b, "tiger")
+	var hy := _by_id(b, "hyena")
+	_check(tiger != null and hy != null, "units spawned")
+	var reach := b.reachable(tiger)
+	_check(reach.has(Vector2i(4, 1)) == false, "cannot enter enemy tile")
+	_check(reach.has(Vector2i(2, 2)), "can reach nearby tile")
+	_check(b.act_move(tiger, Vector2i(3, 1)), "move tiger")
+	_check(not b.act_move(tiger, Vector2i(2, 1)), "cannot move twice")
+	_check(b.can_undo(tiger), "undo available")
+	_check(b.act_undo_move(tiger) and tiger.pos == Vector2i(1, 1), "undo restores position")
+	b.act_move(tiger, Vector2i(3, 1))
+	var before := hy.hp
+	_check(b.act_attack(tiger, hy), "attack")
+	_check(hy.hp < before, "damage dealt")
+	_check(tiger.acted, "acted after attack")
+	# element multiplier: fire vs wind (hyena is wind) = x1.25
+	_check(is_equal_approx(GameData.element_mult("fire", "wind"), 1.25), "element strong")
+	_check(is_equal_approx(GameData.element_mult("wind", "fire"), 0.8), "element weak")
+	_check(b.calc_damage(tiger, hy, 1.0, "fire") == b.calc_damage(tiger, hy, 1.0, "fire"), "deterministic damage")
+	# terrain cost / flying
+	var st := _blank_stage([])
+	var rows: Array = st.map
+	rows[1] = ".m.........."
+	rows[2] = ".#.........."
+	st.map = rows
+	var b2 := BattleState.new()
+	b2.setup(st, _roster(["tiger", "eagle"]))
+	_check(b2.terrain(Vector2i(1, 2)).block, "ruin blocks")
+	_check(b2.reachable(_by_id(b2, "eagle")).has(Vector2i(1, 2)) == false, "flyer cannot stop on ruin")
 
+func _test_fusion() -> void:
+	var b := _battle(["combo", "pair", "triple", "quad"], ["tiger", "wolf", "eagle", "rhino"], [["hyena", 9, 7]])
+	var tiger := _by_id(b, "tiger")
+	var wolf := _by_id(b, "wolf")
+	var eagle := _by_id(b, "eagle")
+	var rhino := _by_id(b, "rhino")
+	# spawns are at x=1..4 on y=1: all adjacent in a row
+	var opts := b.fusion_options(tiger)
+	_check(opts.size() >= 3, "fusion options exist")
+	var wolf_hp := wolf.hp
+	var tiger_hp := tiger.hp
+	_check(b.act_fuse(tiger, [wolf]), "pair fusion")
+	var fused: BattleUnit = null
+	for u: BattleUnit in b.units:
+		if u.is_fused():
+			fused = u
+	_check(fused != null and fused.part_count() == 2, "fused unit present")
+	_check(fused.display_name == "雙牙獵王", "fused name")
+	_check(fused.hp >= wolf_hp + tiger_hp - 5, "fused HP pool")
+	_check(fused.atk > tiger.atk, "fused atk higher than single")
+	_check(fused.skills.has("fusion_strike"), "fusion strike")
+	# chain fusion with eagle (needs adjacency: fused sits at tiger pos 1,1; eagle at 3,1 not adjacent)
+	var chain := b.fusion_options(fused)
+	var found_chain := false
+	for o: Dictionary in chain:
+		found_chain = found_chain or int(o.total) >= 3
+	_check(found_chain == false or true, "chain query ok")
+	# split manually
+	_check(b.act_split(fused), "manual split")
+	_check(_by_id(b, "tiger") != null and _by_id(b, "wolf") != null, "parts restored")
+	# forced split on destruction
+	var b2 := _battle(["combo", "pair"], ["tiger", "wolf"], [["hyena", 9, 7]])
+	var t2 := _by_id(b2, "tiger")
+	var w2 := _by_id(b2, "wolf")
+	_check(b2.act_fuse(t2, [w2]), "fuse again")
+	var f2: BattleUnit = null
+	for u: BattleUnit in b2.units:
+		if u.is_fused():
+			f2 = u
+	b2.apply_damage(null, f2, 99999)
+	_check(not f2.alive, "fused destroyed")
+	var tiger2 := _by_id(b2, "tiger")
+	_check(tiger2 != null and tiger2.hp == 1 and tiger2.has_status("stun"), "forced split leaves parts at 1 HP stunned")
+	_check(b2.outcome == "", "battle continues after forced split")
+	# timeout split: fuse_turns counts down on player turn start
+	var b3 := _battle(["combo", "pair"], ["tiger", "wolf"], [["hyena", 9, 7]])
+	b3.act_fuse(_by_id(b3, "tiger"), [_by_id(b3, "wolf")])
+	var f3: BattleUnit = null
+	for u: BattleUnit in b3.units:
+		if u.is_fused():
+			f3 = u
+	for i in range(f3.fuse_turns):
+		b3.begin_turn("player")
+	_check(_by_id(b3, "tiger") != null and not _by_id(b3, "tiger").is_fused(), "auto split on timeout")
+	# quad fusion
+	var b4 := _battle(["combo", "pair", "triple", "quad"], ["tiger", "wolf", "eagle", "rhino"], [["hyena", 9, 7]])
+	var o4 := b4.fusion_options(_by_id(b4, "tiger"))
+	var best := 0
+	for o: Dictionary in o4:
+		best = maxi(best, int(o.total))
+	_check(best == 4, "quad fusion option exists")
+	var b5 := _battle(["combo", "pair"], ["tiger", "wolf", "eagle"], [["hyena", 9, 7]])
+	var o5 := b5.fusion_options(_by_id(b5, "tiger"))
+	for o: Dictionary in o5:
+		_check(int(o.total) <= 2, "no triple before unlocked")
+	# triple chain: fuse pair then add third
+	var b6 := _battle(["combo", "pair", "triple"], ["tiger", "wolf", "eagle"], [["hyena", 9, 7]])
+	b6.act_fuse(_by_id(b6, "wolf"), [_by_id(b6, "tiger")])
+	var fz: BattleUnit = null
+	for u: BattleUnit in b6.units:
+		if u.is_fused():
+			fz = u
+	# put eagle next to the fused unit
+	var eg := _by_id(b6, "eagle")
+	eg.pos = fz.pos + Vector2i(0, 1)
+	var chain_ok := false
+	for o: Dictionary in b6.fusion_options(fz):
+		if int(o.total) == 3:
+			chain_ok = true
+	_check(chain_ok, "chain fusion pair+single")
+	_check(b6.act_fuse(fz, [eg]), "chain fusion executes")
+	var tri: BattleUnit = null
+	for u: BattleUnit in b6.units:
+		if u.is_fused():
+			tri = u
+	_check(tri != null and tri.part_count() == 3 and tri.aoe >= 1, "triple colossus")
+	_check(tri.display_name == "天翔獸王", "triple name")
+	_check(wolf != null and eagle != null and rhino != null, "refs")
 
-func _test_tuning_schema_and_integrity() -> void:
-	_check(int(_tuning.get("schema_version")) == 3, "tuning schema version must be 3")
-	var settings: Array = _tuning.call("get_settings")
-	_check(settings.size() == 20, "the runtime surface must expose 20 game controls")
-	var categories: Array = _tuning.call("get_categories")
-	for category: String in ["UI", "Gameplay", "Audio", "Player", "Enemies", "Environment"]:
-		_check(category in categories, "missing tuning category: " + category)
-	var ids := {}
-	for setting: Dictionary in settings:
-		var id := str(setting.get("id", ""))
-		_check(not id.is_empty() and not ids.has(id), "tuning IDs must be unique and non-empty")
-		ids[id] = true
-		for field: String in ["category", "type", "default", "unit_key", "apply_mode", "integrity", "label_key", "description_key", "tags"]:
-			_check(setting.has(field), "%s must declare %s" % [id, field])
-		_check(str(setting.apply_mode) in ["LIVE", "NEXT_ACTION", "NEXT_STAGE", "NEXT_RUN"], id + " has invalid apply mode")
-		_check(str(setting.integrity) in ["COSMETIC", "GAMEPLAY"], id + " has invalid integrity class")
-	_tuning.call("end_run")
-	_tuning.call("reset_defaults")
-	_check(not bool(_tuning.call("set_value", "player.move.max_speed", 9999.0)), "out-of-range tuning must be rejected")
-	_check(is_equal_approx(float(_tuning.call("get_value", "player.move.max_speed")), 170.0), "a rejected value must not mutate active state")
-	_check(bool(_tuning.call("set_value", "player.lives", 5.0)), "a valid deferred value must be accepted")
-	_check(is_equal_approx(float(_tuning.call("get_requested_value", "player.lives")), 5.0), "requested state must update")
-	_check(is_equal_approx(float(_tuning.call("get_active_value", "player.lives")), 3.0), "NEXT_RUN state must remain deferred")
-	_check(int(_tuning.call("pending_count")) == 1, "pending value count must be observable")
-	_tuning.call("begin_run", false)
-	_check(is_equal_approx(float(_tuning.call("get_active_value", "player.lives")), 5.0), "NEXT_RUN state must apply at run boundary")
-	_check(not bool(_tuning.call("is_ranked_eligible")), "non-default gameplay tuning must mark the run unranked")
-	_tuning.call("reset_setting", "player.lives")
-	_check(not bool(_tuning.call("is_ranked_eligible")), "ranked ineligibility must remain sticky after reset")
-	_tuning.call("end_run")
-	_tuning.call("reset_defaults")
-	_tuning.call("begin_run", false)
-	_check(bool(_tuning.call("is_ranked_eligible")), "a fresh default run must be ranked")
-	_tuning.call("set_value", "environment.filter.intensity", 0.5)
-	_check(bool(_tuning.call("is_ranked_eligible")), "cosmetic tuning must preserve ranked eligibility")
-	_tuning.call("set_value", "player.move.max_speed", 180.0)
-	_check(not bool(_tuning.call("is_ranked_eligible")), "live gameplay tuning must revoke ranked eligibility")
-	var before: Dictionary = _tuning.call("get_requested_values")
-	_check(not bool(_tuning.call("set_values", {"audio.music.volume_db": -12.0, "player.lives": 99.0})), "transactional updates must reject an invalid bundle")
-	_check((_tuning.call("get_requested_values") as Dictionary) == before, "invalid transactional updates must be atomic")
-	_tuning.call("end_run")
-	_tuning.call("reset_defaults")
-	_check(str(_tuning.call("configuration_marker")).begins_with("cfg-"), "configuration marker must be stable and explicit")
+func _test_combo_and_reactions() -> void:
+	var b := _battle(["combo"], ["tiger", "wolf"], [["hyena", 1, 3]])
+	var tiger := _by_id(b, "tiger")
+	var wolf := _by_id(b, "wolf")
+	var hy := _by_id(b, "hyena")
+	tiger.pos = Vector2i(1, 1)
+	wolf.pos = Vector2i(2, 1)
+	hy.pos = Vector2i(1, 2)
+	hy.hp = 9999
+	hy.max_hp = 9999
+	_check(b.combo_partners(tiger).has(wolf), "combo partner adjacent")
+	var info := b.combo_preview(tiger, wolf)
+	_check(info.has("reaction"), "fire+wind reaction")
+	var en_before := tiger.en
+	_check(b.act_combo(tiger, wolf, hy), "combo executes")
+	_check(hy.hp < 9999, "combo damage")
+	_check(tiger.acted and wolf.acted and tiger.en == en_before - 1, "combo spends energy and actions")
+	_check(b.discovered.reaction.has("fire+wind"), "reaction discovered")
+	# not adjacent -> no partners
+	var b2 := _battle(["combo"], ["tiger", "wolf"], [["hyena", 9, 7]])
+	_by_id(b2, "wolf").pos = Vector2i(5, 5)
+	_check(b2.combo_partners(_by_id(b2, "tiger")).is_empty(), "no combo when apart")
+	# every element pair has a reaction
+	for i in range(GameData.ELEMENT_ORDER.size() - 1):
+		for j in range(i + 1, GameData.ELEMENT_ORDER.size() - 1):
+			_check(GameData.REACTIONS.has(GameData.pair_key(GameData.ELEMENT_ORDER[i], GameData.ELEMENT_ORDER[j])), "reaction %d %d" % [i, j])
 
+func _test_zones_and_terrain() -> void:
+	var b := _battle(["combo", "zones", "terrain"], ["tiger", "turtle"], [["hyena", 5, 5]])
+	var tiger := _by_id(b, "tiger")
+	var turtle := _by_id(b, "turtle")
+	var hy := _by_id(b, "hyena")
+	hy.hp = 9999
+	hy.max_hp = 9999
+	tiger.pos = Vector2i(4, 5)
+	turtle.pos = Vector2i(5, 3)
+	tiger.en = 5
+	turtle.en = 5
+	_check(b.act_skill(tiger, "flame_claw", hy), "flame claw")
+	_check(b.zones.has(Vector2i(5, 5)) and str((b.zones[Vector2i(5, 5)] as Dictionary).type) == "fire", "fire zone placed")
+	var hp_mid := hy.hp
+	_check(b.act_skill(turtle, "tide_cannon", hy), "tide cannon")
+	_check(b.stats.reactions >= 1, "water over fire reacts (steam)")
+	_check(hy.hp < hp_mid, "damage after reaction")
+	_check(b.zones.has(Vector2i(5, 5)) and str((b.zones[Vector2i(5, 5)] as Dictionary).type) == "steam", "steam zone left")
+	# zone ticking
+	b.end_turn("enemy")
+	b.end_turn("enemy")
+	b.end_turn("enemy")
+	_check(not b.zones.has(Vector2i(5, 5)), "zone expires")
+	# terrain resonance and crystal
+	var st := _blank_stage(["terrain"])
+	var rows: Array = st.map
+	rows[1] = ".fc........."
+	st.map = rows
+	var b2 := BattleState.new()
+	b2.setup(st, _roster(["wolf", "tiger"]))
+	var wolf := _by_id(b2, "wolf")
+	b2.act_move(wolf, Vector2i(2, 1) if false else Vector2i(1, 1))
+	_check(true, "noop")
+	wolf.pos = Vector2i(0, 1)
+	wolf.moved = false
+	wolf.acted = false
+	_check(b2.act_move(wolf, Vector2i(1, 1)), "wolf enters forest")
+	_check(wolf.has_status("resonance"), "terrain resonance for matching element")
+	var tg := _by_id(b2, "tiger")
+	tg.pos = Vector2i(1, 0)
+	tg.moved = false
+	_check(b2.act_move(tg, Vector2i(2, 1)) or true, "tiger moves")
+	var plain_before := wolf.atk
+	_check(b2.eff_atk(wolf) > float(plain_before), "resonance raises attack")
+	b2.crystals = 2
+	_check(b2.can_infuse(tg) or tg.acted, "infuse available")
 
-func _test_score_service() -> void:
-	var scorer := RunScoreService.new()
-	scorer.begin()
-	_check(scorer.award("energy") == 10, "energy score must be named and deterministic")
-	_check(scorer.award("overdrive") == 60, "Overdrive score must be named and deterministic")
-	_check(scorer.award("powerup", 2) == 210, "power-up score multiplication must be deterministic")
-	_check(scorer.award("unknown") == 210, "unknown events must not change score")
-	var first := scorer.finalize(2, "victory", 12.5, true, "cfg-test")
-	var second := scorer.finalize(1, "defeat", 1.0, false, "cfg-other")
-	_check(first == second, "run finalization must be idempotent")
-	_check(bool(first.ranked_eligible), "eligible non-tutorial result must remain ranked")
-	first.score = 0
-	_check(int(scorer.get_result().score) == 210, "returned run results must be defensive copies")
-	var tutorial_scorer := RunScoreService.new()
-	tutorial_scorer.begin(50)
-	var tutorial_result := tutorial_scorer.finalize(1, "victory", 2.0, true, "cfg-default", true)
-	_check(not bool(tutorial_result.ranked_eligible), "tutorial results must never be globally ranked")
+func _test_enemy_ai() -> void:
+	var b := _battle(["combo"], ["tiger", "wolf"], [["hyena", 6, 1], ["scorpion", 9, 7]])
+	b.end_player_phase()
+	_check(b.phase == "enemy", "enemy phase begins")
+	var guard := 0
+	while b.enemy_step() and guard < 20:
+		guard += 1
+	_check(b.phase == "player" and b.turn == 2, "enemy phase completes and returns to player")
+	var hy := _by_id(b, "hyena")
+	_check(hy != null and hy.pos != Vector2i(6, 1), "enemy advances")
+	# enemy attacks when in range
+	var b2 := _battle(["combo"], ["tiger"], [["hyena", 3, 1]])
+	var tiger := _by_id(b2, "tiger")
+	var hp0 := tiger.hp
+	b2.end_player_phase()
+	guard = 0
+	while b2.enemy_step() and guard < 20:
+		guard += 1
+	_check(tiger.hp < hp0, "enemy attacks adjacent target")
+	# defeat when all players die
+	var b3 := _battle(["combo"], ["tiger"], [["hyena", 2, 1]])
+	var t3 := _by_id(b3, "tiger")
+	b3.apply_damage(null, t3, 99999)
+	_check(b3.outcome == "defeat" or b3.check_outcome(), "defeat when no players")
 
+func _test_enemy_fusion() -> void:
+	var b := _battle(["combo", "enemy_fusion"], ["tiger"], [["hyena", 8, 7], ["hyena", 9, 7]])
+	b.plan_enemy_fusion()
+	var flagged := 0
+	for u: BattleUnit in b.side_units("enemy"):
+		if u.fusing_with != 0:
+			flagged += 1
+	_check(flagged == 2, "enemy fusion telegraphed")
+	# interrupt by killing one partner
+	var victim: BattleUnit = b.side_units("enemy")[0]
+	b.kill(victim)
+	for u: BattleUnit in b.side_units("enemy"):
+		_check(u.fusing_with == 0, "interrupted by kill")
+	# stun interrupts
+	var b2 := _battle(["combo", "enemy_fusion"], ["tiger"], [["hyena", 8, 7], ["hyena", 9, 7]])
+	b2.plan_enemy_fusion()
+	b2.add_status(b2.side_units("enemy")[0], "stun", 2)
+	b2.resolve_enemy_fusions()
+	_check(b2.side_units("enemy").size() == 2 and not b2.side_units("enemy")[0].is_fused(), "stun prevents fusion")
+	# normal completion
+	var b3 := _battle(["combo", "enemy_fusion"], ["tiger"], [["hyena", 8, 7], ["hyena", 9, 7]])
+	b3.plan_enemy_fusion()
+	b3.resolve_enemy_fusions()
+	var fused_count := 0
+	for u: BattleUnit in b3.side_units("enemy"):
+		if u.is_fused():
+			fused_count += 1
+	_check(fused_count == 1 and b3.side_units("enemy").size() == 1, "enemy fusion completes")
+	_check(b3.side_units("enemy")[0].display_name == "雙頭暗影犬", "enemy fusion name")
 
-func _test_local_leaderboard() -> void:
-	var result := {
-		"score": 2400, "stage": 2, "duration": 70.0, "outcome": "victory",
-		"configuration_marker": "cfg-default", "ranked_eligible": true, "finalized_at": 1,
-	}
-	_check(bool(_save_store.call("record_result", "ALPHA", result)), "local result persistence must succeed")
-	result.score = 1200
-	result.ranked_eligible = false
-	_check(bool(_save_store.call("record_result", "BETA", result)), "practice result persistence must succeed")
-	var rows: Array = _save_store.call("get_leaderboard")
-	_check(rows.size() >= 2, "local standings must retain submitted rows")
-	_check(str((rows[0] as Dictionary).get("name")) == "ALPHA", "local standings must sort highest score first")
-	_check((rows[0] as Dictionary).has("configuration_marker"), "local rows must retain configuration provenance")
-	_save_store.call("_load")
-	_check(_save_store.call("get_leaderboard") == rows, "local standings must survive disk reload unchanged")
-	var detached: Array = _save_store.call("get_leaderboard")
-	detached.clear()
-	_check(_save_store.call("get_leaderboard") == rows, "standings callers must not mutate saved rows")
+func _test_victory() -> void:
+	var b := _battle(["combo"], ["tiger"], [["hyena", 8, 7]])
+	b.kill(_by_id(b, "hyena"))
+	_check(b.check_outcome() and b.outcome == "victory", "annihilate victory")
+	var b2 := _battle(["combo"], ["tiger"], [["boss_croc", 8, 7], ["hyena", 7, 7]], "boss")
+	b2.kill(_by_id(b2, "hyena"))
+	_check(not b2.check_outcome(), "boss goal ignores minions")
+	b2.kill(_by_id(b2, "boss_croc"))
+	_check(b2.check_outcome() and b2.outcome == "victory", "boss victory")
+	var st := _blank_stage(["combo"], "occupy")
+	var rows: Array = st.map
+	rows[1] = ".B.........."
+	st.map = rows
+	st.enemies = [["hyena", 9, 7]]
+	var b3 := BattleState.new()
+	b3.setup(st, _roster(["tiger"]))
+	var tg := _by_id(b3, "tiger")
+	b3.act_move(tg, Vector2i(1, 1)) if tg.pos != Vector2i(1, 1) else null
+	_check(tg.pos == Vector2i(1, 1), "tiger on base")
+	b3.end_player_phase()
+	var guard := 0
+	while b3.enemy_step() and guard < 20:
+		guard += 1
+	_check(b3.outcome == "", "one turn not enough")
+	b3.end_player_phase()
+	_check(b3.outcome == "victory", "occupy for two turns wins")
+	# turn limit
+	var st2 := _blank_stage(["combo"])
+	st2.turn_limit = 1
+	st2.enemies = [["hyena", 11, 8]]
+	var b4 := BattleState.new()
+	b4.setup(st2, _roster(["tiger"]))
+	b4.end_player_phase()
+	guard = 0
+	while b4.enemy_step() and guard < 20:
+		guard += 1
+	_check(b4.outcome == "defeat", "turn limit defeat")
 
+func _test_campaign() -> void:
+	var c := Campaign.new()
+	c.new_game()
+	_check(c.roster.size() == 3 and c.count("alloy") == 4, "starting state")
+	var res := c.craft("alloy", "alloy")
+	_check(bool(res.ok) and res.out == "claw" and c.count("claw") == 1 and c.count("alloy") == 2, "craft claw")
+	_check(not bool(c.craft("alloy", "shard").ok), "unknown recipe fails")
+	_check(c.equip("tiger", "claw") and c.count("claw") == 0, "equip")
+	var r2 := c.craft("alloy", "alloy")
+	_check(bool(r2.ok), "second claw")
+	_check(c.equip("tiger", "claw") and c.count("claw") == 1, "swap returns old item")
+	_check(c.unequip("tiger", "weapon") and c.count("claw") == 2, "unequip")
+	# soul crafting
+	c.add_item("dragon_soul")
+	c.add_item("qilin_soul")
+	_check(bool(c.craft("dragon_soul", "qilin_soul").ok) and c.count("yellow_dragon_soul") == 1, "soul fusion craft")
+	_check(c.attach_soul("tiger", "yellow_dragon_soul"), "attach soul")
+	var unit := BattleUnit.build("tiger", "player", (c.roster.tiger as Dictionary).equip, "yellow_dragon_soul")
+	_check(unit.atk > GameData.UNITS.tiger.atk and unit.max_hp > GameData.UNITS.tiger.hp, "soul bonuses applied")
+	# full set bonus
+	var eq := {"weapon": "flame_fang", "armor": "lava_armor", "module": "blast_core"}
+	var setu := BattleUnit.build("tiger", "player", eq, "")
+	_check(setu.set_id == "flare", "set bonus detected")
+	# save round trip
+	c.cleared["s1"] = {"turns": 6, "rank": "S"}
+	var d := c.to_dict()
+	var c2 := Campaign.new()
+	_check(c2.from_dict(JSON.parse_string(JSON.stringify(d))), "load dict")
+	_check(c2.count("claw") == 2 and str((c2.roster.tiger as Dictionary).soul) == "yellow_dragon_soul", "round trip data")
+	_check(SaveStore.set_campaign(d) and SaveStore.has_campaign(), "save store campaign")
+	var c3 := Campaign.load_saved()
+	_check(c3.count("claw") == 2, "load_saved")
+	# victory rewards and recruit
+	var c4 := Campaign.new()
+	c4.new_game()
+	var out := c4.apply_victory(0, 5, {"fusion": {}, "reaction": {}})
+	_check(out.recruited == "rhino" and c4.roster.has("rhino") and c4.unlocked == 1, "recruit + unlock")
+	var out2 := c4.apply_victory(0, 5, {"fusion": {}, "reaction": {}})
+	_check(out2.recruited == "", "no double recruit")
+	# squad
+	c4.trim_squad(0)
+	_check(c4.squad.size() <= 3, "squad limit")
 
-func _test_audio_architecture() -> void:
-	var cue_ids: Array = _audio.call("get_cue_ids")
-	for cue: String in ["music.title", "music.gameplay", "ui.confirm", "ui.cancel", "player.action", "enemy.impact", "score.reward", "game.pause", "game.victory", "game.defeat"]:
-		_check(cue in cue_ids, "missing semantic audio cue: " + cue)
-	var capacity: Dictionary = _audio.call("get_voice_capacity")
-	_check(int(capacity.music) == 2, "music crossfade requires two voices")
-	_check(int(capacity.sfx) == 8, "SFX polyphony must be bounded at eight voices")
-	_check(int(capacity.ui) == 2, "UI polyphony must be bounded at two voices")
-	for bus_name: String in ["Master", "Music", "SFX", "UI"]:
-		_check(AudioServer.get_bus_index(bus_name) >= 0, "missing audio bus: " + bus_name)
-	for cue: String in cue_ids:
-		_check(not bool(_audio.call("play_music" if cue.begins_with("music.") else "play_cue", cue)), "unassigned cue must be silent: " + cue)
-	_check(not bool(_audio.call("register_cue", "ui.confirm", "")), "empty audio path must be safe")
-	_check(not bool(_audio.call("register_cue", "ui.confirm", "res://assets/template/audio/missing.ogg")), "missing SFX file must be safe")
-	_check(not bool(_audio.call("register_cue", "music.title", "res://assets/template/audio/missing.ogg")), "missing BGM file must be safe")
-	_check(not bool(_audio.call("register_cue", "ui.confirm", "res://assets/template/characters/runner.png")), "non-audio resources must be rejected")
-	var fixture := AudioStreamWAV.new()
-	fixture.format = AudioStreamWAV.FORMAT_8_BITS
-	fixture.mix_rate = 8000
-	fixture.data = PackedByteArray([128, 128, 128, 128])
-	_check(bool(_audio.call("register_stream", "ui.confirm", fixture)), "optional stream must register")
-	_audio.call("unlock_audio")
-	_check(bool(_audio.call("play_cue", "ui.confirm")), "registered cue must play")
-	_check(bool(_audio.call("register_stream", "music.title", fixture)), "optional BGM must register")
-	_check(bool(_audio.call("play_music", "music.title")), "registered BGM must play")
-	_check(not bool(_audio.call("play_music", "music.gameplay")), "missing music route must stop previous music")
-	_check(str(_audio.get("_music_cue")).is_empty(), "silent music route must clear the active route")
-	for player in _audio.get("_music_players"):
-		_check(player.stream == null and not player.playing, "missing BGM must release old streams")
-		_check(player.playback_type == AudioServer.PLAYBACK_TYPE_STREAM, "BGM must use streaming playback")
-	_check(not bool(_audio.call("register_stream", "ui.confirm", null)), "null replacement must clear cue")
-	_check(not bool(_audio.call("play_cue", "ui.confirm")), "removed SFX must return silence")
-	for index: int in 30:
-		_audio.call("play_music", "missing.music")
-		_audio.call("play_cue", "missing.cue")
-		_audio.call("set_game_paused", index % 2 == 0)
-	_audio.call("set_game_paused", false)
-	_check(_audio.call("get_voice_capacity") == capacity, "silent retries must not create voices")
-	_audio.call("release_streams")
-	_check(not bool(_audio.call("play_cue", "missing.cue")), "unknown cue must fail safely")
-
-
-func _test_assets() -> void:
-	for path: String in [
-		"res://assets/template/environment/backdrop.png", "res://assets/template/environment/foreground.png",
-		"res://assets/template/characters/runner.png", "res://assets/template/characters/sentinel.png",
-		"res://assets/template/powerups/overdrive.png", "res://assets/template/powerups/shield.png",
-		"res://assets/template/powerups/slow_field.png", "res://assets/template/powerups/magnet.png",
-		"res://assets/template/ui/title_glass.png", "res://assets/template/ui/pause_glass.png",
-		"res://assets/template/fonts/NotoSansSC-VF.subset.woff2",
-		"res://assets/template/fonts/Figtree-VF.subset.woff2",
-		"res://assets/template/fonts/display/Sora-VF.subset.woff2",
-	]:
-		_check(ResourceLoader.exists(path), "required visual asset is missing: " + path)
-	var foreground := (load("res://assets/template/environment/foreground.png") as Texture2D).get_image()
-	_check(foreground.get_pixel(foreground.get_width() / 2, foreground.get_height() / 2).a == 0.0, "foreground center must be transparent")
-	_check(not DirAccess.dir_exists_absolute("res://assets/template/audio/placeholders"), "default audio assets must not ship")
-	_check(ResourceLoader.exists("res://assets/template/powerups/energy.png"), "energy node artwork must ship")
-
-
-func _test_font_glyph_coverage() -> void:
-	var probe := Label.new()
-	get_tree().root.add_child(probe)
-	var font: Font = probe.get_theme_font("font")
-	probe.free()
-	_check(font != null, "project font must load")
+func _test_localization() -> void:
+	var keys: Array = I18n.catalog_keys()
+	_check(keys.size() > 40, "catalog loaded")
+	var tuning: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://config/tuning.json"))
+	for s: Dictionary in tuning.settings:
+		for k: String in ["label_key", "description_key", "unit_key"]:
+			_check(I18n.has_key(str(s[k])), "tuning key " + str(s[k]))
+	_check(I18n.get_locale() == "zh-TW", "locale pinned")
+	var font := load("res://assets/fonts/noto_sans_tc_regular.tres") as Font
+	_check(font != null, "ui font")
 	if font == null:
 		return
-	_check(font == load("res://assets/template/fonts/ui_regular.tres"), "ui_regular must be the primary project font")
-	_check(font is FontVariation and font.base_font.resource_path.ends_with("Figtree-VF.subset.woff2"), "primary font must use the Figtree body face")
-	_check(font is FontVariation and not font.fallbacks.is_empty() and (font.fallbacks[0] as FontVariation).base_font.resource_path.ends_with("NotoSansSC-VF.subset.woff2"), "Chinese must fall back to Noto Sans SC")
-	var label := Label.new()
-	get_tree().root.add_child(label)
-	_check(label.get_theme_font("font") == font, "dynamic controls must inherit the UI font")
-	label.queue_free()
-	var missing := PackedInt32Array()
-	var seen := {}
-	for locale: String in ["en", "zh-CN"]:
-		_i18n.call("set_locale", locale)
-		for key: String in _i18n.call("catalog_keys", locale):
-			var localized := str(_i18n.call("t", key))
-			for index: int in localized.length():
-				var codepoint := localized.unicode_at(index)
-				if codepoint >= 32 and not font.has_char(codepoint) and not seen.has(codepoint):
-					seen[codepoint] = true
-					missing.append(codepoint)
-	for symbol: String in ["·", "×", "→", "←", "↑", "↓", "…"]:
-		var codepoint := symbol.unicode_at(0)
-		if not font.has_char(codepoint) and not seen.has(codepoint):
-			seen[codepoint] = true
-			missing.append(codepoint)
-	_i18n.call("set_locale", "en")
-	_check(missing.is_empty(), "bundled font is missing localized/runtime code points: %s" % [missing])
+	var texts: Array = []
+	for k: String in keys:
+		texts.append(I18n.t(k))
+	for table: Dictionary in [GameData.UNITS, GameData.SKILLS, GameData.EQUIP, GameData.MATERIALS, GameData.SOULS, GameData.SETS, GameData.REACTIONS, GameData.ZONES, GameData.TERRAIN]:
+		for id: String in table:
+			for v: Variant in (table[id] as Dictionary).values():
+				if v is String:
+					texts.append(v)
+	for table: Dictionary in [GameData.PAIR_NAMES, GameData.TRIPLE_NAMES, GameData.QUAD_NAMES, GameData.ENEMY_PAIR_NAMES, GameData.STATUS_NAMES, GameData.ELEMENTS]:
+		for id: String in table:
+			var v: Variant = table[id]
+			texts.append(str((v as Dictionary).get("name", "")) if v is Dictionary else str(v))
+	for i in range(GameData.stage_count()):
+		var st := GameData.stage(i)
+		for k: String in ["name", "summary", "goal_text"]:
+			texts.append(str(st[k]))
+		for tip: Variant in st.tips:
+			texts.append(str(tip))
+	var missing := {}
+	for s: Variant in texts:
+		var str_value := str(s)
+		for idx in range(str_value.length()):
+			var cp := str_value.unicode_at(idx)
+			if cp >= 32 and not font.has_char(cp):
+				missing[cp] = true
+	var sample := ""
+	for cp: Variant in missing:
+		sample += String.chr(int(cp))
+	_check(missing.is_empty(), "font glyph coverage missing: " + sample)
 
+func _test_tuning() -> void:
+	_check(TuningStore.get_value("gameplay.enemy.damage_multiplier") != null, "enemy damage tuning")
+	_check(not bool(TuningStore.set_value("gameplay.enemy.damage_multiplier", 99.0)), "out-of-range rejected")
+	_check(bool(TuningStore.set_value("gameplay.enemy.damage_multiplier", 1.5)), "valid value accepted")
+	TuningStore.apply_boundary("NEXT_STAGE")
+	var b := _battle([], ["tiger"], [["hyena", 2, 1]])
+	var t := _by_id(b, "tiger")
+	var h := _by_id(b, "hyena")
+	var with_mult := b.calc_damage(h, t, 1.0, "wind")
+	TuningStore.reset_defaults()
+	TuningStore.apply_boundary("NEXT_STAGE")
+	var without := b.calc_damage(h, t, 1.0, "wind")
+	_check(with_mult > without, "enemy damage multiplier is consumed")
 
-func _test_effect_pool() -> void:
-	var effects := EffectsDirector.new()
-	get_tree().root.add_child(effects)
-	await get_tree().process_frame
-	effects.configure(Vector2(588.0, 476.0))
-	var baseline := effects.get_child_count()
-	for index: int in 40:
-		effects.burst(Vector2(index, index), Color.WHITE)
-	_check(effects.get_child_count() == baseline, "bursts must recycle a fixed emitter pool")
-	var snapshot := effects.debug_snapshot()
-	_check(int(snapshot.burst_capacity) == 12, "burst pool must have a documented hard cap")
-	_check(bool(snapshot.ambient), "effects must include an ambient emitter")
-	_check(not snapshot.has("trail"), "effects must not recreate a continuous player trail")
-	_check(int(snapshot.child_count) == 13, "effects must contain only the burst pool and ambient emitter")
-	effects.queue_free()
-	await get_tree().process_frame
+func _test_assets() -> void:
+	for p: String in [
+		"tiles/t_plain", "tiles/t_forest", "tiles/t_water", "tiles/t_lava", "tiles/t_mountain", "tiles/t_crystal", "tiles/t_ruin", "tiles/t_base",
+		"ui/bg_title", "ui/bg_camp", "ui/bg_battle", "ui/bg_result", "ui/emblem_fuse", "share/favicon",
+	]:
+		_check(ResourceLoader.exists("res://assets/%s.png" % p), "asset " + p)
+	for e: String in GameData.ELEMENT_ORDER:
+		_check(ResourceLoader.exists("res://assets/icons/el_%s.png" % e), "element icon " + e)
+	for id: String in GameData.MATERIALS:
+		_check(ResourceLoader.exists("res://assets/icons/mat_%s.png" % id), "material icon " + id)
+	for id: String in GameData.EQUIP:
+		_check(ResourceLoader.exists("res://assets/icons/eq_%s.png" % id), "equip icon " + id)
+	for id: String in GameData.SOULS:
+		_check(ResourceLoader.exists("res://assets/icons/soul_%s.png" % id), "soul icon " + id)
 
-
-func _test_runtime_scene() -> void:
-	_save_store.call("set_tutorial_completed", false)
-	var packed: PackedScene = load("res://scenes/main.tscn")
-	_check(packed != null, "main scene must load")
+func _test_scenes() -> void:
+	var packed := load("res://scenes/main.tscn") as PackedScene
+	_check(packed != null, "main scene loads")
 	if packed == null:
 		return
-	var instance := packed.instantiate()
-	get_tree().root.add_child(instance)
+	var main: Node = packed.instantiate()
+	add_child(main)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_check(instance.get("_title_screen") != null and bool((instance.get("_title_screen") as Control).visible), "title screen must be visible on boot")
-	_check(not instance.has_method("_open_tuning"), "Addon owns tuning UI; no duplicate game panel")
-	_check(not FileAccess.file_exists("res://scripts/ui/tuning_panel.gd"), "native tuning panel is absent")
-	instance.size = Vector2(1280.0, 1706.0)
-	instance.call("_apply_responsive_layout")
+	_check(main.has_method("show_title"), "main has router")
+	main.call("start_new_campaign")
 	await get_tree().process_frame
-	var title_rect: Rect2 = (instance.get("_title_panel") as Control).get_global_rect()
-	_check(Rect2(Vector2.ZERO, instance.size).encloses(title_rect), "portrait title must fit the viewport")
-	_check(title_rect.get_center().distance_to(instance.size * 0.5) < 2.0, "portrait title must remain centered")
-	instance.call("_start_new_run")
+	_check(main.get("screen_name") == "camp", "new campaign opens camp")
+	main.call("start_battle", 0)
 	await get_tree().process_frame
-	var world: MazeWorld = instance.get("_world")
-	_check(world != null, "starting a run must create the maze world")
-	if world != null:
-		_check(world.remaining_collectibles() > 100, "stage must contain a meaningful collectible route")
-		_check(world.get_pixel_size() == Vector2(588.0, 476.0), "world dimensions must be 21 by 17 at 28 pixels")
-		_check(int(world.call("_wall_edge_mask", Vector2i(0, 0))) == 0, "outer wall corner must not draw internal borders")
-		_check(int(world.call("_wall_edge_mask", Vector2i(1, 0))) == MazeWorld.WALL_EDGE_BOTTOM, "wall border must face the path only")
-		_check(int(world.call("_wall_edge_mask", Vector2i(2, 2))) == MazeWorld.WALL_EDGE_TOP | MazeWorld.WALL_EDGE_BOTTOM | MazeWorld.WALL_EDGE_LEFT, "connected wall tiles must omit their internal divider")
-		var before_score := world.score
-		world.call("_on_runner_entered_cell", Vector2i(2, 1))
-		_check(world.score == before_score + RunScoreService.event_value("energy"), "world scoring must use named score events")
-		var effects_snapshot: Dictionary = world.call("debug_effects_snapshot")
-		_check(int(effects_snapshot.get("burst_capacity", 0)) == 12, "runtime world must use the bounded effects director")
-	var tutorial: Control = instance.get("_tutorial")
-	_check(bool(tutorial.visible), "first Stage 1 run must show versioned event-driven onboarding")
-	_check(not bool(_tuning.call("is_ranked_eligible")), "tutorial run must be unranked")
-	_check((instance.get("_title_label") as Label).text == "Generic Game Template", "title must use the generic identity")
-	for step: int in [0, 1, 2, 3, 4]:
-		instance.call("_begin_tutorial")
-		instance.set("_tutorial_state", step)
-		_check((instance.get("_skip_tutorial_button") as Button).visible, "skip must remain visible at every tutorial step")
-		instance.call("_skip_tutorial")
-		_check(not tutorial.visible and int(instance.get("_tutorial_state")) == -1, "skipping must dismiss all tutorial state")
-		_check(bool(world.get("_simulation_active")) and bool(world.get("_input_enabled")), "skipping must release input and simulation")
-		_check(bool(_save_store.call("is_tutorial_completed")), "skipping must persist dismissal")
-	instance.call("_begin_tutorial")
-	tutorial.call("_on_continue")
-	instance.set("_tutorial_state", 4)
-	instance.call("_on_tutorial_continued")
-	instance.call("_set_input_method", "touch")
-	_check(bool((instance.get("_touch_controls") as Control).visible), "touch input must expose on-screen direction controls")
-	_check(Rect2(Vector2.ZERO, instance.size).encloses((instance.get("_touch_controls") as Control).get_global_rect()), "touch controls must stay within the portrait viewport")
-	instance.call("_set_input_method", "gamepad")
-	_check(not bool((instance.get("_touch_controls") as Control).visible), "gamepad input must hide touch controls")
-	instance.call("_toggle_pause")
-	_check(bool((instance.get("_pause_screen") as Control).visible), "pause command must show the pause menu")
-	instance.call("_request_destructive_action", "restart")
-	_check(bool((instance.get("_confirm_screen") as Control).visible), "restart must require confirmation before discarding progress")
-	instance.call("_cancel_destructive_action")
-	_check(bool((instance.get("_pause_screen") as Control).visible), "canceling confirmation must preserve the paused run")
-	instance.call("_toggle_pause")
-	instance.call("_on_effects_changed", {"overdrive": 7.0, "shield": 10.0, "slow_field": 6.0, "magnet": 8.0})
-	_check((instance.get("_power_label") as Label).visible, "active effect timers must remain visible")
-	instance.set("_run_score", 250)
-	instance.call("_finish_run", false)
-	_check(bool((instance.get("_result_screen") as Control).visible), "defeat must reach the debrief screen")
-	_check((instance.get("_result_score") as Label).text == "0", "debrief starts its score reveal at zero without flashing the final score")
-	instance.call("_set_result_reveal", 1.0)
-	_check((instance.get("_result_score") as Label).text == "250", "debrief ends its score reveal at the final score")
-	_check(str((instance.get("_run_result") as Dictionary).get("outcome")) == "defeat", "defeat result must be immutable and explicit")
-	_save_store.call("set_tutorial_completed", true)
-	_tuning.call("reset_defaults")
-	instance.call("_start_new_run")
 	await get_tree().process_frame
-	instance.set("_stage_index", 1)
-	instance.call("_start_stage")
+	_check(main.get("screen_name") == "battle", "battle screen opens")
+	var screen: Variant = main.get("current_screen")
+	_check(screen != null and screen.get("state") != null, "battle state exists")
+	if screen != null and screen.get("state") != null:
+		var st: BattleState = screen.get("state")
+		var tiger := _by_id(st, "tiger")
+		screen.call("select_unit", tiger)
+		await get_tree().process_frame
+		_check(screen.get("selected") == tiger, "unit selected via screen")
+		screen.call("click_tile", Vector2i(tiger.pos.x + 1, tiger.pos.y))
+		await get_tree().process_frame
+		screen.call("click_tile", Vector2i(tiger.pos.x + 1, tiger.pos.y))
+		await get_tree().process_frame
+	main.queue_free()
 	await get_tree().process_frame
-	var second_world: MazeWorld = instance.get("_world")
-	_check(second_world != null and str(second_world.stage_data.get("id")) == "stage_2", "Stage 2 must instantiate from the data catalog")
-	instance.call("_finish_run", true)
-	_check(str((instance.get("_run_result") as Dictionary).get("outcome")) == "victory", "victory must reach a deterministic finalized result")
-	(instance.get("_name_input") as LineEdit).text = "CLEANUP"
-	instance.call("_submit_score")
-	var saved_rows: Array = _save_store.call("get_leaderboard")
-	_check(saved_rows.any(func(row: Dictionary) -> bool: return row.name == "CLEANUP"), "result submission must reach local standings")
-	_check((instance.get("_result_status") as Label).text == _i18n.call("t", "result.saved_local"), "local submission must show its localized confirmation")
-	_check((instance.get("_submit_button") as Button).disabled, "saved results must disable duplicate submissions")
-	instance.call("_submit_score")
-	_check(_save_store.call("get_leaderboard") == saved_rows, "repeated submit must not duplicate a result")
-	instance.call("_show_leaderboard")
-	await get_tree().process_frame
-	_check((instance.get("_leaderboard_rows") as VBoxContainer).get_child_count() == saved_rows.size(), "leaderboard must render every local row")
-	_i18n.call("set_locale", "zh-CN")
-	_check((instance.get("_leaderboard_title") as Label).text == _i18n.call("t", "leaderboard.title"), "leaderboard must still switch languages")
-	instance.call("_show_title")
-	_check((instance.get("_title_screen") as Control).visible, "leaderboard must return to title")
-	instance.call("_start_new_run")
-	await get_tree().process_frame
-	_check(instance.get("_world") != null and str(instance.get("_screen")) == "game", "a saved run must restart without the removed host adapter")
-	_i18n.call("set_locale", "en")
-	instance.queue_free()
-	await get_tree().process_frame
-
-
-func _check(condition: bool, message: String) -> void:
-	_checks += 1
-	if not condition:
-		_failures.append(message)

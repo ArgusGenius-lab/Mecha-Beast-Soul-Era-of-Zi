@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 2,
+  "publicationOrigin": "https://fusetactics-gpqcae9p.manus.game",
+  "title": "融合戰紀",
+  "description": "動物機甲的回合制戰棋：收集裝備、合成素材，讓機體發動雙機、三機與四機合體。",
+  "defaultCaptions": {
+    "x": "來玩《融合戰紀》：動物機甲戰棋、裝備合成與多重合體！",
+    "facebook": "融合戰紀：把動物機甲、裝備與元素反應組合成自己的戰術。",
+    "reddit": "融合戰紀是一款離線單機的動物機甲合體戰棋遊戲。",
+    "discord": "融合戰紀｜動物機甲 × 裝備合成 × 多重合體"
+  },
+  "assets": {
+    "favicon": {
+      "digest": "sha256:8d6d7c9e7df3055a4f744067132d2b170ef399e9fc90a287f1436299a111315b",
+      "path": "share/8d6d7c9e7df3055a4f744067132d2b170ef399e9fc90a287f1436299a111315b.png",
+      "mime": "image/png",
+      "width": 256,
+      "height": 256,
+      "sizeBytes": 76198,
+      "sourcePath": "assets/share/favicon.png"
+    }
+  }
+}

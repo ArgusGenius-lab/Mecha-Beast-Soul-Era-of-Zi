@@ -1,0 +1,189 @@
+class_name UiKit
+extends RefCounted
+## Shared look for the whole game: palette, styled panels/buttons/labels, texture cache.
+
+const BG := Color("0b1220")
+const PANEL := Color("121c30")
+const PANEL_HI := Color("1a2842")
+const BORDER := Color("2c4363")
+const ORANGE := Color("ff7a1a")
+const ORANGE_HI := Color("ffa04d")
+const CYAN := Color("35d0ff")
+const TEXT := Color("e8eef7")
+const MUTED := Color("8fa3bf")
+const DIM := Color("5b6f8c")
+const GOOD := Color("5be38a")
+const BAD := Color("ff5d6c")
+const GOLD := Color("ffd24a")
+
+static var _tex_cache: Dictionary = {}
+
+static func tex(path: String) -> Texture2D:
+	if _tex_cache.has(path):
+		return _tex_cache[path]
+	var t: Texture2D = null
+	if ResourceLoader.exists(path):
+		t = load(path) as Texture2D
+	_tex_cache[path] = t
+	return t
+
+static func unit_tex(id: String) -> Texture2D:
+	var d: Dictionary = GameData.unit_def(id)
+	return tex("res://assets/units/%s.png" % str(d.get("tex", "")))
+
+static func item_tex(id: String) -> Texture2D:
+	match GameData.item_kind(id):
+		"material":
+			return tex("res://assets/icons/mat_%s.png" % id)
+		"equip":
+			return tex("res://assets/icons/eq_%s.png" % id)
+		"soul":
+			return tex("res://assets/icons/soul_%s.png" % id)
+	return null
+
+static func element_tex(id: String) -> Texture2D:
+	return tex("res://assets/icons/el_%s.png" % id)
+
+static func box(bg: Color, border: Color = BORDER, radius: int = 6, bw: int = 1) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(bw)
+	s.set_corner_radius_all(radius)
+	s.anti_aliasing = true
+	s.content_margin_left = 10
+	s.content_margin_right = 10
+	s.content_margin_top = 6
+	s.content_margin_bottom = 6
+	return s
+
+static func panel(bg: Color = PANEL, border: Color = BORDER, radius: int = 8) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", box(bg, border, radius))
+	return p
+
+static func label(text: String, size: int = 16, color: Color = TEXT) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+static func wrap_label(text: String, size: int = 14, color: Color = MUTED) -> Label:
+	var l := label(text, size, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	return l
+
+static func style_button(b: Button, kind: String = "normal", size: int = 16) -> void:
+	var base := PANEL_HI
+	var border := BORDER
+	var hover := Color("24375a")
+	var font_color := TEXT
+	match kind:
+		"primary":
+			base = Color("c85a10")
+			border = ORANGE_HI
+			hover = ORANGE
+		"danger":
+			base = Color("5a1f2a")
+			border = Color("a64453")
+			hover = Color("7a2938")
+		"good":
+			base = Color("1f5a3a")
+			border = Color("3fa86a")
+			hover = Color("2a7a50")
+		"tab":
+			base = PANEL
+			border = BORDER
+		"ghost":
+			base = Color(0, 0, 0, 0.25)
+			border = BORDER
+	b.add_theme_stylebox_override("normal", box(base, border, 6, 1))
+	b.add_theme_stylebox_override("hover", box(hover, CYAN if kind != "primary" else Color.WHITE, 6, 1))
+	b.add_theme_stylebox_override("pressed", box(hover.darkened(0.2), ORANGE, 6, 1))
+	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), CYAN, 6, 2))
+	b.add_theme_stylebox_override("disabled", box(Color("0f1626"), Color("1d2a42"), 6, 1))
+	b.add_theme_color_override("font_color", font_color)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color("4a5b78"))
+	b.add_theme_font_size_override("font_size", size)
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+static func button(text: String, kind: String = "normal", min_size: Vector2 = Vector2(0, 36), size: int = 16) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = min_size
+	style_button(b, kind, size)
+	return b
+
+static func set_selected(b: Button, selected: bool, kind: String = "normal") -> void:
+	if selected:
+		b.add_theme_stylebox_override("normal", box(Color("203455"), ORANGE, 6, 2))
+	else:
+		style_button(b, kind, b.get_theme_font_size("font_size"))
+
+static func bar(value: float, max_value: float, color: Color, size: Vector2 = Vector2(120, 10)) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = size
+	c.set_meta("v", value)
+	c.set_meta("m", max_value)
+	c.set_meta("c", color)
+	c.draw.connect(func() -> void:
+		var r := Rect2(Vector2.ZERO, c.size)
+		c.draw_rect(r, Color("070b14"))
+		var frac := clampf(float(c.get_meta("v")) / maxf(1.0, float(c.get_meta("m"))), 0.0, 1.0)
+		c.draw_rect(Rect2(r.position + Vector2.ONE, Vector2((r.size.x - 2) * frac, r.size.y - 2)), c.get_meta("c"))
+		c.draw_rect(r, BORDER, false, 1.0))
+	return c
+
+static func icon_rect(t: Texture2D, size: Vector2) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = t
+	r.custom_minimum_size = size
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+static func clear(node: Node) -> void:
+	for c in node.get_children():
+		node.remove_child(c)
+		c.queue_free()
+
+static func full(c: Control) -> void:
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.offset_left = 0
+	c.offset_top = 0
+	c.offset_right = 0
+	c.offset_bottom = 0
+
+static func at(c: Control, x: float, y: float, w: float, h: float) -> void:
+	c.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	c.position = Vector2(x, y)
+	c.size = Vector2(w, h)
+	c.custom_minimum_size = Vector2(w, h)
+
+static func rich(text: String, size: int = 14) -> RichTextLabel:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.fit_content = true
+	r.scroll_active = false
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.add_theme_font_size_override("normal_font_size", size)
+	r.add_theme_font_size_override("bold_font_size", size)
+	r.add_theme_color_override("default_color", TEXT)
+	r.text = text
+	return r
+
+static func hex(c: Color) -> String:
+	return c.to_html(false)
+
+## Route every visible string through the catalog (the Chinese text is its own key).
+static func T(key: String, repl: Dictionary = {}) -> String:
+	return I18n.t(key, repl)
+
+static func stat_line(u: BattleUnit) -> String:
+	return T("攻 {a}  防 {d}  移 {m}  射 {r}", {"a": u.atk, "d": u.def, "m": u.mov, "r": u.rng})

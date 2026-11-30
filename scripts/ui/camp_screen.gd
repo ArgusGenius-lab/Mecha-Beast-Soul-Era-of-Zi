@@ -1,0 +1,731 @@
+class_name CampScreen
+extends Control
+## Between battles: manage squad and equipment, craft in the forge, read the codex, pick a stage.
+
+signal sortie(stage_index: int)
+signal to_title
+
+const TABS := ["編成", "合成爐", "圖鑑", "出擊"]
+
+var campaign: Campaign
+var tab := "編成"
+var sel_unit := "tiger"
+var sel_slot := "weapon"
+var sel_stage := 0
+var forge_a := ""
+var forge_b := ""
+var forge_msg := ""
+var forge_msg_color := UiKit.MUTED
+var codex_page := "合體"
+
+var _content: Control
+var _tab_buttons: Dictionary = {}
+var _res_box: HBoxContainer
+
+func setup(c: Campaign) -> void:
+	campaign = c
+	sel_stage = mini(c.unlocked, GameData.stage_count() - 1)
+	if not c.roster.has(sel_unit):
+		sel_unit = str(c.roster.keys()[0])
+
+func _ready() -> void:
+	UiKit.full(self)
+	var bg := TextureRect.new()
+	bg.texture = UiKit.tex("res://assets/ui/bg_camp.png")
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiKit.full(bg)
+	add_child(bg)
+	if bg.texture == null:
+		var solid := ColorRect.new()
+		solid.color = UiKit.BG
+		solid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UiKit.full(solid)
+		add_child(solid)
+	# header
+	var head := UiKit.panel(Color("0e1627"), UiKit.BORDER, 0)
+	UiKit.at(head, 0, 0, 1280, 60)
+	add_child(head)
+	var hr := HBoxContainer.new()
+	hr.add_theme_constant_override("separation", 14)
+	head.add_child(hr)
+	hr.add_child(UiKit.label(UiKit.T("營地・格納庫"), 24, UiKit.ORANGE_HI))
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hr.add_child(sp)
+	_res_box = HBoxContainer.new()
+	_res_box.add_theme_constant_override("separation", 14)
+	hr.add_child(_res_box)
+	var back := UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(110, 36))
+	back.pressed.connect(func() -> void:
+		campaign.save()
+		to_title.emit())
+	hr.add_child(back)
+	# tabs
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	UiKit.at(tabs, 16, 68, 800, 40)
+	add_child(tabs)
+	for t: String in TABS:
+		var b := UiKit.button(UiKit.T(t), "tab", Vector2(130, 38), 18)
+		b.pressed.connect(func() -> void: _switch(t))
+		tabs.add_child(b)
+		_tab_buttons[t] = b
+	_content = Control.new()
+	UiKit.at(_content, 16, 114, 1248, 594)
+	add_child(_content)
+	_switch(tab)
+
+func _switch(t: String) -> void:
+	tab = t
+	for k: String in _tab_buttons:
+		UiKit.set_selected(_tab_buttons[k], k == t, "tab")
+	_refresh()
+
+func _refresh() -> void:
+	_refresh_resources()
+	UiKit.clear(_content)
+	match tab:
+		"編成":
+			_build_squad()
+		"合成爐":
+			_build_forge()
+		"圖鑑":
+			_build_codex()
+		"出擊":
+			_build_sortie()
+
+func _refresh_resources() -> void:
+	UiKit.clear(_res_box)
+	for id: String in GameData.MATERIALS:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		row.tooltip_text = "%s:%s" % [GameData.item_name(id), str((GameData.MATERIALS[id] as Dictionary).desc)]
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(UiKit.icon_rect(UiKit.item_tex(id), Vector2(28, 28)))
+		row.add_child(UiKit.label("%s %d" % [GameData.item_name(id), campaign.count(id)], 14, UiKit.TEXT))
+		_res_box.add_child(row)
+
+func _frame(x: float, y: float, w: float, h: float) -> VBoxContainer:
+	var p := UiKit.panel(Color(0.07, 0.11, 0.19, 0.92), UiKit.BORDER, 8)
+	UiKit.at(p, x, y, w, h)
+	_content.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	p.add_child(v)
+	return v
+
+func _scroll_in(parent: Control) -> VBoxContainer:
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(sc)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 6)
+	sc.add_child(v)
+	return v
+
+# ======================================================================================
+# Squad tab
+# ======================================================================================
+func _build_squad() -> void:
+	var limit := campaign.deploy_limit(sel_stage)
+	campaign.trim_squad(sel_stage)
+	# roster
+	var left := _frame(0, 0, 300, 594)
+	left.add_child(UiKit.label(UiKit.T("機體一覽"), 18, UiKit.CYAN))
+	left.add_child(UiKit.label("%s %d / %d" % [UiKit.T("出擊編成"), campaign.squad.size(), limit], 14, UiKit.ORANGE_HI))
+	var list := _scroll_in(left)
+	for id: String in GameData.PLAYER_ORDER:
+		if not campaign.roster.has(id):
+			continue
+		var d := GameData.unit_def(id)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 66)
+		UiKit.style_button(b, "normal")
+		UiKit.set_selected(b, id == sel_unit)
+		b.pressed.connect(func() -> void:
+			sel_unit = id
+			_refresh())
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		UiKit.full(row)
+		row.offset_left = 6
+		row.offset_top = 4
+		row.offset_bottom = -4
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(row)
+		row.add_child(UiKit.icon_rect(UiKit.unit_tex(id), Vector2(54, 54)))
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 0)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(col)
+		col.add_child(UiKit.label(str(d.name), 18, UiKit.TEXT))
+		col.add_child(UiKit.label("%s・%s" % [GameData.element_name(str(d.element)), str(d.role)], 12, GameData.element_color(str(d.element))))
+		if campaign.squad.has(id):
+			var tag := UiKit.label(UiKit.T("出擊"), 13, UiKit.ORANGE_HI)
+			row.add_child(tag)
+		list.add_child(b)
+	# detail
+	var mid := _frame(310, 0, 420, 594)
+	_unit_detail(mid)
+	# chooser
+	var right := _frame(740, 0, 508, 594)
+	_item_chooser(right)
+
+func _preview_unit(id: String) -> BattleUnit:
+	var entry: Dictionary = campaign.roster[id]
+	return BattleUnit.build(id, "player", entry.equip, str(entry.soul))
+
+func _unit_detail(box: VBoxContainer) -> void:
+	var id := sel_unit
+	var d := GameData.unit_def(id)
+	var u := _preview_unit(id)
+	var base := BattleUnit.build(id, "player")
+	box.add_child(UiKit.label(str(d.name), 26, UiKit.ORANGE_HI))
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	box.add_child(top)
+	var port := Control.new()
+	port.custom_minimum_size = Vector2(190, 190)
+	port.draw.connect(func() -> void:
+		port.draw_rect(Rect2(Vector2.ZERO, port.size), Color("08101e"))
+		port.draw_rect(Rect2(Vector2.ZERO, port.size), UiKit.BORDER, false, 1.0)
+		var t := UiKit.unit_tex(id)
+		if t != null:
+			port.draw_texture_rect(t, Rect2(Vector2(5, 5), Vector2(180, 180)), false))
+	top.add_child(port)
+	var stats := VBoxContainer.new()
+	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats.add_theme_constant_override("separation", 3)
+	top.add_child(stats)
+	var el := HBoxContainer.new()
+	el.add_theme_constant_override("separation", 6)
+	stats.add_child(el)
+	el.add_child(UiKit.icon_rect(UiKit.element_tex(str(d.element)), Vector2(22, 22)))
+	el.add_child(UiKit.label("%s・%s" % [GameData.element_name(str(d.element)), str(d.role)], 14, GameData.element_color(str(d.element))))
+	for row: Array in [["耐久", base.max_hp, u.max_hp], ["攻擊", base.atk, u.atk], ["防禦", base.def, u.def], ["移動", base.mov, u.mov], ["射程", base.rng, u.rng], ["能量", base.max_en, u.max_en]]:
+		var line := HBoxContainer.new()
+		stats.add_child(line)
+		var l1 := UiKit.label(UiKit.T(str(row[0])), 14, UiKit.MUTED)
+		l1.custom_minimum_size = Vector2(52, 0)
+		line.add_child(l1)
+		var diff := int(row[2]) - int(row[1])
+		line.add_child(UiKit.label(str(row[2]), 16, UiKit.GOOD if diff > 0 else UiKit.TEXT))
+		if diff > 0:
+			line.add_child(UiKit.label(" (+%d)" % diff, 12, UiKit.GOOD))
+	box.add_child(UiKit.wrap_label(str(d.desc), 13, UiKit.MUTED))
+	var sk: Array = []
+	for sid: String in d.skills:
+		sk.append(str(GameData.skill_def(sid).name))
+	box.add_child(UiKit.wrap_label(UiKit.T("技能:") + "、".join(PackedStringArray(sk)), 13, UiKit.TEXT))
+	var set_id := campaign.set_bonus_of(id)
+	if set_id != "":
+		box.add_child(UiKit.wrap_label("◆ " + str((GameData.SETS[set_id] as Dictionary).bonus), 13, UiKit.GOLD))
+	else:
+		box.add_child(UiKit.wrap_label(UiKit.T("同系列 3 件裝備(武裝、裝甲、模組)可啟動全裝合體加成。"), 12, UiKit.DIM))
+	box.add_child(HSeparator.new())
+	box.add_child(UiKit.label(UiKit.T("裝備欄"), 15, UiKit.CYAN))
+	var entry: Dictionary = campaign.roster[id]
+	var all_slots: Array = GameData.SLOTS.duplicate()
+	all_slots.append("soul")
+	for slot: String in all_slots:
+		var item_id := ""
+		if slot == "soul":
+			item_id = str(entry.soul)
+		else:
+			item_id = str((entry.equip as Dictionary).get(slot, ""))
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 46)
+		UiKit.style_button(b, "normal")
+		UiKit.set_selected(b, slot == sel_slot)
+		b.pressed.connect(func() -> void:
+			sel_slot = slot
+			_refresh())
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		UiKit.full(row)
+		row.offset_left = 6
+		row.offset_right = -6
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(row)
+		row.add_child(UiKit.icon_rect(UiKit.item_tex(item_id) if item_id != "" else null, Vector2(38, 38)))
+		var slot_name := UiKit.T("魂石") if slot == "soul" else str(GameData.SLOT_NAMES[slot])
+		var lab := UiKit.label("%s:%s" % [slot_name, GameData.item_name(item_id) if item_id != "" else UiKit.T("(空)")], 15, UiKit.TEXT if item_id != "" else UiKit.DIM)
+		row.add_child(lab)
+		box.add_child(b)
+	var in_squad := campaign.squad.has(id)
+	var tg := UiKit.button(UiKit.T("移出出擊編成") if in_squad else UiKit.T("加入出擊編成"), "danger" if in_squad else "good", Vector2(0, 40))
+	tg.pressed.connect(func() -> void:
+		campaign.toggle_squad(id, sel_stage)
+		campaign.save()
+		_refresh())
+	box.add_child(tg)
+
+func _item_chooser(box: VBoxContainer) -> void:
+	var id := sel_unit
+	var entry: Dictionary = campaign.roster[id]
+	var slot_name := UiKit.T("魂石") if sel_slot == "soul" else str(GameData.SLOT_NAMES[sel_slot])
+	box.add_child(UiKit.label("%s:%s" % [UiKit.T("選擇"), slot_name], 18, UiKit.CYAN))
+	var current := str(entry.soul) if sel_slot == "soul" else str((entry.equip as Dictionary).get(sel_slot, ""))
+	if current != "":
+		var rm := UiKit.button("%s:%s" % [UiKit.T("卸下"), GameData.item_name(current)], "danger", Vector2(0, 38))
+		rm.pressed.connect(func() -> void:
+			if sel_slot == "soul":
+				campaign.detach_soul(id)
+			else:
+				campaign.unequip(id, sel_slot)
+			campaign.save()
+			_refresh())
+		box.add_child(rm)
+	var list := _scroll_in(box)
+	var ids: Array = []
+	if sel_slot == "soul":
+		ids = campaign.items_of_kind("soul")
+	else:
+		for item_id: String in campaign.items_of_kind("equip"):
+			if str((GameData.EQUIP[item_id] as Dictionary).slot) == sel_slot:
+				ids.append(item_id)
+	if ids.is_empty():
+		list.add_child(UiKit.wrap_label(UiKit.T("目前沒有可用的道具。通關可獲得素材與魂石,到【合成爐】製作裝備吧!"), 14, UiKit.MUTED))
+	for item_id: String in ids:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 62)
+		UiKit.style_button(b, "normal")
+		b.pressed.connect(func() -> void:
+			if sel_slot == "soul":
+				campaign.attach_soul(id, item_id)
+			else:
+				campaign.equip(id, item_id)
+			campaign.save()
+			_refresh())
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		UiKit.full(row)
+		row.offset_left = 6
+		row.offset_right = -6
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(row)
+		row.add_child(UiKit.icon_rect(UiKit.item_tex(item_id), Vector2(48, 48)))
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation", 0)
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(col)
+		var tier_text := ""
+		var desc := ""
+		var name_color := UiKit.TEXT
+		if GameData.EQUIP.has(item_id):
+			var e: Dictionary = GameData.EQUIP[item_id]
+			tier_text = "★".repeat(int(e.tier))
+			desc = str(e.desc)
+			if str(e.get("set", "")) != "":
+				desc += UiKit.T("　[{n}系列]", {"n": (GameData.SETS[str(e.set)] as Dictionary).name})
+				name_color = (GameData.SETS[str(e.set)] as Dictionary).color
+		else:
+			desc = str((GameData.SOULS[item_id] as Dictionary).desc)
+		col.add_child(UiKit.label("%s %s　x%d" % [GameData.item_name(item_id), tier_text, campaign.count(item_id)], 16, name_color))
+		var dl := UiKit.label(desc, 12, UiKit.MUTED)
+		dl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		dl.custom_minimum_size = Vector2(340, 0)
+		col.add_child(dl)
+		list.add_child(b)
+
+# ======================================================================================
+# Forge tab
+# ======================================================================================
+func _build_forge() -> void:
+	var inv := _frame(0, 0, 440, 594)
+	inv.add_child(UiKit.label(UiKit.T("倉庫"), 18, UiKit.CYAN))
+	inv.add_child(UiKit.wrap_label(UiKit.T("點選兩個道具放進合成爐。素材、裝備、魂石都可以合成。"), 12, UiKit.MUTED))
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	inv.add_child(sc)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	sc.add_child(grid)
+	var all: Array = []
+	for kind: String in ["material", "equip", "soul"]:
+		all.append_array(campaign.items_of_kind(kind))
+	if all.is_empty():
+		grid.add_child(UiKit.label(UiKit.T("倉庫是空的。"), 14, UiKit.MUTED))
+	for item_id: String in all:
+		var avail := campaign.count(item_id) - (1 if forge_a == item_id else 0) - (1 if forge_b == item_id else 0)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(94, 88)
+		UiKit.style_button(b, "normal")
+		b.disabled = avail <= 0
+		b.tooltip_text = _item_tip(item_id)
+		b.pressed.connect(func() -> void: _forge_pick(item_id))
+		var col := VBoxContainer.new()
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		UiKit.full(col)
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_theme_constant_override("separation", 0)
+		b.add_child(col)
+		var ic := UiKit.icon_rect(UiKit.item_tex(item_id), Vector2(48, 48))
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(ic)
+		var nm := UiKit.label(GameData.item_name(item_id), 12, UiKit.TEXT)
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(nm)
+		var ct := UiKit.label("x%d" % maxi(0, avail), 12, UiKit.GOLD)
+		ct.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(ct)
+		grid.add_child(b)
+	# furnace
+	var mid := _frame(450, 0, 380, 594)
+	mid.add_child(UiKit.label(UiKit.T("合成爐"), 22, UiKit.ORANGE_HI))
+	var slots := HBoxContainer.new()
+	slots.alignment = BoxContainer.ALIGNMENT_CENTER
+	slots.add_theme_constant_override("separation", 14)
+	mid.add_child(slots)
+	slots.add_child(_forge_slot(forge_a, "a"))
+	slots.add_child(UiKit.label("+", 30, UiKit.MUTED))
+	slots.add_child(_forge_slot(forge_b, "b"))
+	var arrow := UiKit.label("▼", 28, UiKit.ORANGE)
+	arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mid.add_child(arrow)
+	var res := HBoxContainer.new()
+	res.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid.add_child(res)
+	var recipe := GameData.find_recipe(forge_a, forge_b) if forge_a != "" and forge_b != "" else {}
+	var out_box := Control.new()
+	out_box.custom_minimum_size = Vector2(120, 120)
+	res.add_child(out_box)
+	var out_panel := UiKit.panel(Color("08101e"), UiKit.ORANGE if not recipe.is_empty() else UiKit.BORDER, 10)
+	UiKit.at(out_panel, 0, 0, 120, 120)
+	out_box.add_child(out_panel)
+	if not recipe.is_empty():
+		var known := campaign.recipe_known(recipe) or not bool(recipe.get("hidden", false))
+		var ic2 := UiKit.icon_rect(UiKit.item_tex(str(recipe.out)) if known else null, Vector2(84, 84))
+		ic2.position = Vector2(18, 18)
+		out_box.add_child(ic2)
+		if not known:
+			var q := UiKit.label("?", 56, UiKit.MUTED)
+			q.position = Vector2(46, 28)
+			out_box.add_child(q)
+	var nm_text := UiKit.T("放入兩個道具")
+	if not recipe.is_empty():
+		var kn := campaign.recipe_known(recipe) or not bool(recipe.get("hidden", false))
+		nm_text = GameData.item_name(str(recipe.out)) if kn else UiKit.T("???(未知的配方)")
+	elif forge_a != "" and forge_b != "":
+		nm_text = UiKit.T("這個組合無法合成")
+	var rl := UiKit.label(nm_text, 18, UiKit.TEXT)
+	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mid.add_child(rl)
+	if not recipe.is_empty() and GameData.EQUIP.has(str(recipe.out)) and (campaign.recipe_known(recipe) or not bool(recipe.get("hidden", false))):
+		var dd := UiKit.wrap_label(str((GameData.EQUIP[str(recipe.out)] as Dictionary).desc), 13, UiKit.MUTED)
+		dd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		mid.add_child(dd)
+	var can := not recipe.is_empty() and campaign.can_afford(forge_a, forge_b)
+	var go := UiKit.button(UiKit.T("合成!"), "primary", Vector2(0, 50), 22)
+	go.disabled = not can
+	go.pressed.connect(_forge_craft)
+	mid.add_child(go)
+	var clear_btn := UiKit.button(UiKit.T("清空"), "ghost", Vector2(0, 34))
+	clear_btn.pressed.connect(func() -> void:
+		forge_a = ""
+		forge_b = ""
+		_refresh())
+	mid.add_child(clear_btn)
+	var msg := UiKit.wrap_label(forge_msg, 15, forge_msg_color)
+	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mid.add_child(msg)
+	# recipe book
+	var book := _frame(840, 0, 408, 594)
+	book.add_child(UiKit.label(UiKit.T("配方集"), 18, UiKit.CYAN))
+	book.add_child(UiKit.wrap_label(UiKit.T("隱藏配方需要自行嘗試組合才會解鎖。"), 12, UiKit.MUTED))
+	var lst := _scroll_in(book)
+	for r: Dictionary in GameData.RECIPES:
+		var shown := campaign.recipe_visible(r)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 54)
+		UiKit.style_button(b, "normal")
+		b.disabled = not shown
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		UiKit.full(row)
+		row.offset_left = 6
+		row.offset_right = -6
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(row)
+		if shown:
+			row.add_child(UiKit.icon_rect(UiKit.item_tex(str(r.a)), Vector2(34, 34)))
+			row.add_child(UiKit.label("+", 14, UiKit.MUTED))
+			row.add_child(UiKit.icon_rect(UiKit.item_tex(str(r.b)), Vector2(34, 34)))
+			row.add_child(UiKit.label("→", 16, UiKit.ORANGE))
+			row.add_child(UiKit.icon_rect(UiKit.item_tex(str(r.out)), Vector2(34, 34)))
+			var nl := UiKit.label(GameData.item_name(str(r.out)), 14, UiKit.TEXT if campaign.can_afford(str(r.a), str(r.b)) else UiKit.DIM)
+			nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(nl)
+			b.pressed.connect(func() -> void:
+				forge_a = str(r.a)
+				forge_b = str(r.b)
+				forge_msg = ""
+				_refresh())
+		else:
+			row.add_child(UiKit.label("???  +  ???  →  ???", 16, UiKit.DIM))
+		lst.add_child(b)
+
+func _item_tip(id: String) -> String:
+	if GameData.EQUIP.has(id):
+		return "%s\n%s" % [GameData.item_name(id), str((GameData.EQUIP[id] as Dictionary).desc)]
+	if GameData.SOULS.has(id):
+		return "%s\n%s" % [GameData.item_name(id), str((GameData.SOULS[id] as Dictionary).desc)]
+	return "%s\n%s" % [GameData.item_name(id), str((GameData.MATERIALS.get(id, {}) as Dictionary).get("desc", ""))]
+
+func _forge_slot(item_id: String, which: String) -> Control:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(100, 100)
+	UiKit.style_button(b, "ghost")
+	b.tooltip_text = UiKit.T("點擊取出")
+	b.pressed.connect(func() -> void:
+		if which == "a":
+			forge_a = ""
+		else:
+			forge_b = ""
+		_refresh())
+	if item_id != "":
+		var col := VBoxContainer.new()
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		UiKit.full(col)
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_theme_constant_override("separation", 0)
+		b.add_child(col)
+		var ic := UiKit.icon_rect(UiKit.item_tex(item_id), Vector2(56, 56))
+		col.add_child(ic)
+		var nm := UiKit.label(GameData.item_name(item_id), 13, UiKit.TEXT)
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(nm)
+	return b
+
+func _forge_pick(item_id: String) -> void:
+	forge_msg = ""
+	if forge_a == "":
+		forge_a = item_id
+	elif forge_b == "":
+		forge_b = item_id
+	else:
+		forge_b = item_id
+	_refresh()
+
+func _forge_craft() -> void:
+	var res := campaign.craft(forge_a, forge_b)
+	if bool(res.ok):
+		forge_msg = UiKit.T("獲得【{n}】!", {"n": GameData.item_name(str(res.out))})
+		if bool(res.get("new", false)):
+			forge_msg += UiKit.T("(新配方已記錄)")
+		forge_msg_color = UiKit.GOOD
+		forge_a = ""
+		forge_b = ""
+		campaign.save()
+	else:
+		forge_msg = UiKit.T("合成失敗。")
+		forge_msg_color = UiKit.BAD
+	_refresh()
+
+# ======================================================================================
+# Codex tab
+# ======================================================================================
+func _build_codex() -> void:
+	var nav := _frame(0, 0, 220, 594)
+	nav.add_child(UiKit.label(UiKit.T("圖鑑"), 18, UiKit.CYAN))
+	for page: String in ["合體", "元素反應", "屬性與地形", "裝備系列"]:
+		var b := UiKit.button(UiKit.T(page), "normal", Vector2(0, 42), 16)
+		UiKit.set_selected(b, page == codex_page)
+		b.pressed.connect(func() -> void:
+			codex_page = page
+			_refresh())
+		nav.add_child(b)
+	var found_f := campaign.codex_fusions.size()
+	var found_r := campaign.codex_reactions.size()
+	nav.add_child(UiKit.wrap_label(UiKit.T("合體發現 {a} / {b}\n元素反應 {c} / {d}", {"a": found_f, "b": _fusion_total(), "c": found_r, "d": GameData.REACTIONS.size()}), 13, UiKit.MUTED))
+	var body := _frame(230, 0, 1018, 594)
+	var lst := _scroll_in(body)
+	match codex_page:
+		"合體":
+			_codex_fusions(lst)
+		"元素反應":
+			_codex_reactions(lst)
+		"屬性與地形":
+			_codex_elements(lst)
+		_:
+			_codex_sets(lst)
+
+func _fusion_total() -> int:
+	return GameData.PAIR_NAMES.size() + GameData.TRIPLE_NAMES.size() + GameData.QUAD_NAMES.size()
+
+func _codex_row(lst: VBoxContainer, title: String, sub: String, color: Color, known: bool, ids: Array = []) -> void:
+	var p := UiKit.panel(Color("0c1424"), UiKit.BORDER if not known else color.darkened(0.3), 6)
+	lst.add_child(p)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	p.add_child(row)
+	for id: Variant in ids:
+		row.add_child(UiKit.icon_rect(UiKit.unit_tex(str(id)) if known else null, Vector2(40, 40)))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
+	col.add_child(UiKit.label(title if known else "???", 17, color if known else UiKit.DIM))
+	col.add_child(UiKit.wrap_label(sub if known else UiKit.T("尚未發現。在戰鬥中嘗試看看!"), 12, UiKit.MUTED))
+
+func _codex_fusions(lst: VBoxContainer) -> void:
+	for pair: Array in [[GameData.PAIR_NAMES, UiKit.T("雙機合體")], [GameData.TRIPLE_NAMES, UiKit.T("三機合體")], [GameData.QUAD_NAMES, UiKit.T("四機合體")]]:
+		lst.add_child(UiKit.label(str(pair[1]), 16, UiKit.CYAN))
+		var table: Dictionary = pair[0]
+		for key: String in table:
+			var ids: Array = key.split("+")
+			var names: Array = []
+			for id: Variant in ids:
+				names.append(str(GameData.unit_def(str(id)).name))
+			var known := campaign.codex_fusions.has(key)
+			_codex_row(lst, str(table[key]), "+".join(PackedStringArray(names)), UiKit.ORANGE_HI, known, ids)
+	lst.add_child(UiKit.wrap_label(UiKit.T("提示:任意三機以上的組合也能合體,沒有專屬名稱的會顯示為「獸王巨像」。"), 12, UiKit.DIM))
+
+func _codex_reactions(lst: VBoxContainer) -> void:
+	for key: String in GameData.REACTIONS:
+		var r: Dictionary = GameData.REACTIONS[key]
+		var parts: Array = key.split("+")
+		var sub := "%s + %s:%s" % [GameData.element_name(str(parts[0])), GameData.element_name(str(parts[1])), str(r.desc)]
+		_codex_row(lst, str(r.name), sub, r.color, campaign.codex_reactions.has(key))
+
+func _codex_elements(lst: VBoxContainer) -> void:
+	lst.add_child(UiKit.label(UiKit.T("屬性相剋"), 16, UiKit.CYAN))
+	lst.add_child(UiKit.wrap_label(UiKit.T("火 > 風 > 地 > 雷 > 水 > 火。攻擊剋制屬性的對手傷害 ×1.25,被剋制時 ×0.8。光屬性不受相剋影響,但與任何屬性連攜都有特殊效果。"), 14, UiKit.TEXT))
+	lst.add_child(UiKit.label(UiKit.T("地形"), 16, UiKit.CYAN))
+	for g: String in GameData.TERRAIN:
+		var t: Dictionary = GameData.TERRAIN[g]
+		var info := "移動消耗 %d" % int(t.cost) if not bool(t.block) else "不可通行"
+		if str(t.element) != "":
+			info += "・%s屬性(同屬機體停留可獲得【地形共鳴】攻擊 +25%%)" % GameData.element_name(str(t.element))
+		if t.has("hazard"):
+			info += "・每回合對非火屬性地面機體造成 %d 傷害" % int(t.hazard)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		lst.add_child(row)
+		row.add_child(UiKit.icon_rect(UiKit.tex("res://assets/tiles/t_%s.png" % str(t.id)), Vector2(44, 44)))
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 0)
+		row.add_child(col)
+		col.add_child(UiKit.label(str(t.name), 15, UiKit.TEXT))
+		col.add_child(UiKit.wrap_label(info, 12, UiKit.MUTED))
+	lst.add_child(UiKit.label(UiKit.T("狀態異常"), 16, UiKit.CYAN))
+	lst.add_child(UiKit.wrap_label(UiKit.T("暈眩:無法行動。減速:移動 -2。弱化:攻擊 ×0.7。視障:射程 -1。封技:無法使用技能。灼燒:每回合受 6 點傷害。強化:攻擊 ×1.3。"), 13, UiKit.TEXT))
+
+func _codex_sets(lst: VBoxContainer) -> void:
+	for sid: String in GameData.SETS:
+		var s: Dictionary = GameData.SETS[sid]
+		lst.add_child(UiKit.label(UiKit.T("{n}系列", {"n": s.name}), 18, s.color))
+		lst.add_child(UiKit.wrap_label(str(s.bonus), 13, UiKit.TEXT))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		lst.add_child(row)
+		for id: String in GameData.EQUIP:
+			if str((GameData.EQUIP[id] as Dictionary).get("set", "")) == sid:
+				var col := VBoxContainer.new()
+				col.add_theme_constant_override("separation", 0)
+				row.add_child(col)
+				col.add_child(UiKit.icon_rect(UiKit.item_tex(id), Vector2(56, 56)))
+				var nm := UiKit.label(GameData.item_name(id), 12, UiKit.TEXT)
+				nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				col.add_child(nm)
+		lst.add_child(HSeparator.new())
+
+# ======================================================================================
+# Sortie tab
+# ======================================================================================
+func _build_sortie() -> void:
+	var left := _frame(0, 0, 360, 594)
+	left.add_child(UiKit.label(UiKit.T("作戰地圖"), 18, UiKit.CYAN))
+	for i in range(GameData.stage_count()):
+		var st := GameData.stage(i)
+		var locked := i > campaign.unlocked
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 80)
+		UiKit.style_button(b, "normal")
+		UiKit.set_selected(b, i == sel_stage)
+		b.disabled = locked
+		b.pressed.connect(func() -> void:
+			sel_stage = i
+			campaign.trim_squad(i)
+			_refresh())
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 0)
+		UiKit.full(col)
+		col.offset_left = 10
+		col.offset_top = 6
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(col)
+		col.add_child(UiKit.label(UiKit.T("第{i}關　{n}", {"i": i + 1, "n": str(st.name) if not locked else "???"}), 18, UiKit.TEXT if not locked else UiKit.DIM))
+		var status := UiKit.T("尚未開放")
+		var sc := UiKit.DIM
+		if not locked:
+			if campaign.cleared.has(str(st.id)):
+				status = UiKit.T("已通關・評價 {r}・{n} 回合", {"r": (campaign.cleared[str(st.id)] as Dictionary).rank, "n": (campaign.cleared[str(st.id)] as Dictionary).turns})
+				sc = UiKit.GOOD
+			else:
+				status = UiKit.T("未攻略")
+				sc = UiKit.ORANGE_HI
+		col.add_child(UiKit.label(status, 13, sc))
+		left.add_child(b)
+	var right := _frame(370, 0, 878, 594)
+	var st := GameData.stage(sel_stage)
+	right.add_child(UiKit.label(UiKit.T("第{i}關　{n}", {"i": sel_stage + 1, "n": st.name}), 28, UiKit.ORANGE_HI))
+	right.add_child(UiKit.wrap_label(str(st.summary), 15, UiKit.TEXT))
+	right.add_child(UiKit.label(UiKit.T("目標:") + str(st.goal_text), 16, UiKit.GOLD))
+	var rw: Array = []
+	for id: String in (st.reward as Dictionary):
+		rw.append("%s x%d" % [GameData.item_name(id), int((st.reward as Dictionary)[id])])
+	right.add_child(UiKit.wrap_label(UiKit.T("首次通關獎勵:") + "、".join(PackedStringArray(rw)), 13, UiKit.MUTED))
+	if str(st.get("recruit", "")) != "" and not campaign.roster.has(str(st.recruit)):
+		right.add_child(UiKit.label(UiKit.T("同伴加入:") + str(GameData.unit_def(str(st.recruit)).name), 14, UiKit.CYAN))
+	var feats: Array = []
+	var feat_names := {"combo": "連攜", "pair": "雙機合體", "triple": "三機合體", "quad": "四機合體", "zones": "元素格與反應", "terrain": "地形共鳴・能量晶", "awaken": "魂石解放", "enemy_fusion": "敵方合體"}
+	for f: String in st.features:
+		feats.append(UiKit.T(str(feat_names.get(f, f))))
+	right.add_child(UiKit.wrap_label(UiKit.T("本關系統:") + "、".join(PackedStringArray(feats)), 13, UiKit.MUTED))
+	right.add_child(HSeparator.new())
+	var limit := campaign.deploy_limit(sel_stage)
+	right.add_child(UiKit.label("%s %d / %d" % [UiKit.T("出擊編成"), campaign.squad.size(), limit], 16, UiKit.CYAN))
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 8)
+	chips.add_theme_constant_override("v_separation", 8)
+	right.add_child(chips)
+	for id: String in GameData.PLAYER_ORDER:
+		if not campaign.roster.has(id):
+			continue
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(150, 64)
+		UiKit.style_button(b, "normal")
+		UiKit.set_selected(b, campaign.squad.has(id), "normal")
+		b.pressed.connect(func() -> void:
+			campaign.toggle_squad(id, sel_stage)
+			campaign.save()
+			_refresh())
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		UiKit.full(row)
+		row.offset_left = 6
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(row)
+		row.add_child(UiKit.icon_rect(UiKit.unit_tex(id), Vector2(48, 48)))
+		row.add_child(UiKit.label(str(GameData.unit_def(id).name), 14, UiKit.TEXT))
+		chips.add_child(b)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(spacer)
+	var go := UiKit.button(UiKit.T("出擊!"), "primary", Vector2(0, 58), 26)
+	go.disabled = sel_stage > campaign.unlocked or campaign.squad.is_empty()
+	go.pressed.connect(func() -> void:
+		campaign.trim_squad(sel_stage)
+		campaign.save()
+		sortie.emit(sel_stage))
+	right.add_child(go)

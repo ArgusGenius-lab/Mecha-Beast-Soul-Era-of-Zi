@@ -1,0 +1,101 @@
+class_name TitleScreen
+extends Control
+## Title menu: new campaign / continue / open-source licenses.
+
+signal new_campaign
+signal continue_campaign
+signal open_licenses
+
+var has_save := false
+var _confirm: Control = null
+
+func _ready() -> void:
+	UiKit.full(self)
+	has_save = SaveStore.has_campaign()
+	var bg := TextureRect.new()
+	bg.texture = UiKit.tex("res://assets/ui/bg_title.png")
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiKit.full(bg)
+	add_child(bg)
+	var shade := ColorRect.new()
+	shade.color = Color(0.03, 0.06, 0.12, 0.45)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiKit.full(shade)
+	add_child(shade)
+	var emblem := UiKit.icon_rect(UiKit.tex("res://assets/ui/emblem_fuse.png"), Vector2(112, 112))
+	UiKit.at(emblem, 584, 96, 112, 112)
+	add_child(emblem)
+	var title := UiKit.label(UiKit.T("融合戰紀"), 96, Color.WHITE)
+	title.add_theme_color_override("font_outline_color", Color("c85a10"))
+	title.add_theme_constant_override("outline_size", 14)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.at(title, 240, 200, 800, 130)
+	add_child(title)
+	var sub := UiKit.label(UiKit.T("獸型機甲 ・ 合成 ・ 合體 戰棋"), 24, UiKit.CYAN)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.at(sub, 240, 330, 800, 36)
+	add_child(sub)
+	var menu := VBoxContainer.new()
+	menu.add_theme_constant_override("separation", 12)
+	UiKit.at(menu, 500, 400, 280, 260)
+	add_child(menu)
+	if has_save:
+		var cont := UiKit.button(UiKit.T("繼續戰役"), "primary", Vector2(0, 54), 24)
+		cont.pressed.connect(func() -> void: continue_campaign.emit())
+		menu.add_child(cont)
+		var fresh := UiKit.button(UiKit.T("重新開始"), "normal", Vector2(0, 46), 20)
+		fresh.pressed.connect(_ask_new)
+		menu.add_child(fresh)
+	else:
+		var start := UiKit.button(UiKit.T("開始戰役"), "primary", Vector2(0, 54), 24)
+		start.pressed.connect(func() -> void: new_campaign.emit())
+		menu.add_child(start)
+	var lic := UiKit.button(UiKit.T("開放原始碼授權"), "ghost", Vector2(0, 38), 16)
+	lic.pressed.connect(func() -> void: open_licenses.emit())
+	menu.add_child(lic)
+	var hint := UiKit.label(UiKit.T("單機遊戲 ・ 滑鼠操作 ・ 進度自動儲存於本機"), 14, UiKit.MUTED)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.at(hint, 240, 680, 800, 24)
+	add_child(hint)
+
+func _ask_new() -> void:
+	if _confirm != null:
+		return
+	_confirm = Control.new()
+	UiKit.full(_confirm)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.6)
+	UiKit.full(dim)
+	_confirm.add_child(dim)
+	var p := UiKit.panel(UiKit.PANEL, UiKit.ORANGE, 10)
+	UiKit.at(p, 440, 240, 400, 220)
+	_confirm.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	p.add_child(v)
+	v.add_child(UiKit.label(UiKit.T("重新開始?"), 24, UiKit.ORANGE_HI))
+	v.add_child(UiKit.wrap_label(UiKit.T("目前的戰役進度、機體與裝備都會被清除,無法復原。"), 15, UiKit.TEXT))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	v.add_child(row)
+	var no := UiKit.button(UiKit.T("取消"), "ghost", Vector2(150, 42))
+	no.pressed.connect(_close_confirm)
+	row.add_child(no)
+	var yes := UiKit.button(UiKit.T("確定重來"), "danger", Vector2(150, 42))
+	yes.pressed.connect(func() -> void:
+		_close_confirm()
+		new_campaign.emit())
+	row.add_child(yes)
+	add_child(_confirm)
+
+func _close_confirm() -> void:
+	if _confirm != null:
+		_confirm.queue_free()
+		_confirm = null
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_pressed() and event.is_action("ui_cancel") and _confirm != null:
+		_close_confirm()
+		get_viewport().set_input_as_handled()

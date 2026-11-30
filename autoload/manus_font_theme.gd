@@ -1,13 +1,13 @@
 extends Node
-## Bind the imported UI composites (Latin body face + Noto Sans SC) at runtime, after the editor's first import pass.
+## Bind the imported Traditional Chinese UI composites at runtime, after the editor's first import pass.
 const GameFonts = preload("res://scripts/manus/game_fonts.gd")
 var _regular: Font
 var _theme: Theme
 
 func _enter_tree() -> void:
-	_regular = load("res://assets/template/fonts/ui_regular.tres") as Font
+	_regular = load("res://assets/fonts/noto_sans_tc_regular.tres") as Font
 	assert(_regular != null, "Bundled UI font failed to import")
-	_theme = GameFonts.create_theme(_regular, load("res://assets/template/fonts/ui_medium.tres") as Font, load("res://assets/template/fonts/ui_bold.tres") as Font)
+	_theme = GameFonts.create_theme(_regular, load("res://assets/fonts/noto_sans_tc_medium.tres") as Font, load("res://assets/fonts/noto_sans_tc_bold.tres") as Font)
 	get_tree().node_added.connect(_bind_node)
 	_bind_tree(get_tree().root)
 

@@ -1,0 +1,1086 @@
+class_name BattleState
+extends RefCounted
+## Pure battle logic (no nodes): grid, turns, damage, fusion, element reactions and enemy AI.
+## The view listens to `event` and animates; state is always updated immediately.
+
+signal event(kind: String, data: Dictionary)
+
+const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+const FUSE_ATK := {2: 0.72, 3: 0.62, 4: 0.55}
+const FUSE_DEF := {2: 0.65, 3: 0.6, 4: 0.55}
+const FUSE_TURNS := {2: 3, 3: 3, 4: 2}
+
+var stage: Dictionary = {}
+var rows: Array = []
+var features: Array = []
+var goal := "annihilate"
+var units: Array = []
+var zones: Dictionary = {}
+var picked: Dictionary = {}
+var crystals := 0
+var turn := 1
+var phase := "player"
+var outcome := ""
+var hold_turns := 0
+var next_uid := 1
+var enemy_queue: Array = []
+var rngen := RandomNumberGenerator.new()
+var stats := {"kills": 0, "losses": 0, "fusions": 0, "reactions": 0, "combos": 0, "turns": 1}
+var discovered := {"fusion": {}, "reaction": {}}
+var _undo: Dictionary = {}
+
+# ----------------------------------------------------------------------------
+# Setup
+# ----------------------------------------------------------------------------
+func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7) -> void:
+	stage = stage_data
+	rows = stage_data.get("map", [])
+	features = stage_data.get("features", [])
+	goal = str(stage_data.get("goal", "annihilate"))
+	rngen.seed = seed_value
+	units.clear()
+	zones.clear()
+	picked.clear()
+	crystals = 0
+	turn = 1
+	phase = "player"
+	outcome = ""
+	hold_turns = 0
+	var spawns: Array = stage_data.get("spawns", [])
+	for i in range(mini(roster.size(), spawns.size())):
+		var entry: Dictionary = roster[i]
+		var u := BattleUnit.build(str(entry.get("id", "tiger")), "player", entry.get("equip", {}), str(entry.get("soul", "")))
+		u.uid = next_uid
+		next_uid += 1
+		var sp: Array = spawns[i]
+		u.pos = Vector2i(int(sp[0]), int(sp[1]))
+		units.append(u)
+	for e: Array in stage_data.get("enemies", []):
+		var en := BattleUnit.build(str(e[0]), "enemy")
+		en.uid = next_uid
+		next_uid += 1
+		en.pos = Vector2i(int(e[1]), int(e[2]))
+		units.append(en)
+
+func has_feature(name: String) -> bool:
+	return features.has(name)
+
+func say(text: String) -> void:
+	event.emit("log", {"text": text})
+
+func _tune(id: String, fallback: float) -> float:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return fallback
+	var store: Node = tree.root.get_node_or_null("TuningStore")
+	if store == null:
+		return fallback
+	return float(store.get_value(id, fallback))
+
+# ----------------------------------------------------------------------------
+# Queries
+# ----------------------------------------------------------------------------
+static func dist(a: Vector2i, b: Vector2i) -> int:
+	return absi(a.x - b.x) + absi(a.y - b.y)
+
+func in_bounds(p: Vector2i) -> bool:
+	return p.x >= 0 and p.x < GameData.COLS and p.y >= 0 and p.y < GameData.ROWS
+
+func terrain(p: Vector2i) -> Dictionary:
+	return GameData.terrain_at(rows, p.x, p.y)
+
+func unit_at(p: Vector2i) -> BattleUnit:
+	for u: BattleUnit in units:
+		if u.pos == p and u.alive:
+			return u
+	return null
+
+func get_unit(uid: int) -> BattleUnit:
+	for u: BattleUnit in units:
+		if u.uid == uid:
+			return u
+	return null
+
+func side_units(side: String) -> Array:
+	var out: Array = []
+	for u: BattleUnit in units:
+		if u.side == side and u.alive:
+			out.append(u)
+	return out
+
+func tiles_within(center: Vector2i, radius: int) -> Array:
+	var out: Array = []
+	for dx in range(-radius, radius + 1):
+		for dy in range(-radius, radius + 1):
+			var p := center + Vector2i(dx, dy)
+			if absi(dx) + absi(dy) <= radius and in_bounds(p):
+				out.append(p)
+	return out
+
+func eff_atk(u: BattleUnit) -> float:
+	var v := float(u.atk)
+	if u.has_status("power"):
+		v *= 1.3
+	if u.has_status("weak"):
+		v *= 0.7
+	if u.has_status("resonance"):
+		v *= 1.25
+	v *= _awake_mult(u, "atk")
+	return v
+
+func eff_def(u: BattleUnit) -> float:
+	return float(u.def) * _awake_mult(u, "def")
+
+func _awake_mult(u: BattleUnit, key: String) -> float:
+	if u.has_status("awake") and GameData.SOULS.has(u.soul):
+		return float(((GameData.SOULS[u.soul] as Dictionary).awake as Dictionary).get(key, 1.0))
+	return 1.0
+
+func eff_mov(u: BattleUnit) -> int:
+	if u.has_status("stun"):
+		return 0
+	var v := u.mov
+	if u.has_status("awake") and GameData.SOULS.has(u.soul):
+		v += int(((GameData.SOULS[u.soul] as Dictionary).awake as Dictionary).get("mov", 0))
+	if u.has_status("slow"):
+		v -= 2
+	return maxi(1, v)
+
+func eff_rng(u: BattleUnit) -> int:
+	var v := u.rng
+	if u.has_status("blind"):
+		v -= 1
+	return maxi(1, v)
+
+func move_cost(u: BattleUnit, p: Vector2i) -> int:
+	if u.flying:
+		return 1
+	return int(terrain(p).cost)
+
+func reachable(u: BattleUnit) -> Dictionary:
+	var best: Dictionary = {u.pos: 0}
+	var open: Array = [u.pos]
+	var limit := eff_mov(u)
+	if limit <= 0:
+		return {u.pos: 0}
+	while not open.is_empty():
+		var bi := 0
+		for i in range(open.size()):
+			if int(best[open[i]]) < int(best[open[bi]]):
+				bi = i
+		var cur: Vector2i = open[bi]
+		open.remove_at(bi)
+		for d: Vector2i in DIRS:
+			var n := cur + d
+			if not in_bounds(n):
+				continue
+			var t := terrain(n)
+			if bool(t.block) and not u.flying:
+				continue
+			var occ := unit_at(n)
+			if occ != null and occ.side != u.side:
+				continue
+			var nd := int(best[cur]) + move_cost(u, n)
+			if nd > limit:
+				continue
+			if not best.has(n) or nd < int(best[n]):
+				best[n] = nd
+				if not open.has(n):
+					open.append(n)
+	var result: Dictionary = {}
+	for p: Vector2i in best:
+		var occ2 := unit_at(p)
+		if bool(terrain(p).block):
+			continue
+		if occ2 != null and occ2 != u:
+			continue
+		result[p] = best[p]
+	return result
+
+func targets_in_range(u: BattleUnit, from: Vector2i, rng_value: int, hostile: bool = true) -> Array:
+	var out: Array = []
+	for t: BattleUnit in units:
+		if not t.alive:
+			continue
+		if hostile and t.side == u.side:
+			continue
+		if not hostile and t.side != u.side:
+			continue
+		var d := dist(from, t.pos)
+		if d >= 1 and d <= rng_value:
+			out.append(t)
+	return out
+
+func silenced(u: BattleUnit) -> bool:
+	return u.has_status("silence")
+
+# ----------------------------------------------------------------------------
+# Damage and status
+# ----------------------------------------------------------------------------
+func calc_damage(att: BattleUnit, target: BattleUnit, power: float, element: String, skill: bool = false) -> int:
+	var raw := eff_atk(att) * power * GameData.element_mult(element, target.element)
+	if skill:
+		raw *= 1.0 + float(att.skill_pow) / 100.0
+	var factor := 100.0 / (100.0 + eff_def(target) * 3.0)
+	var dmg := maxi(1, int(round(raw * factor)))
+	if att.side == "enemy":
+		dmg = maxi(1, int(round(float(dmg) * _tune("gameplay.enemy.damage_multiplier", 1.0))))
+	return dmg
+
+func add_status(u: BattleUnit, name: String, turns: int) -> void:
+	if u.boss and (name == "stun" or name == "silence"):
+		event.emit("resist", {"uid": u.uid, "pos": u.pos})
+		return
+	u.status[name] = maxi(int(u.status.get(name, 0)), turns)
+	event.emit("status", {"uid": u.uid, "name": name, "pos": u.pos})
+
+func apply_damage(src: BattleUnit, target: BattleUnit, amount: int) -> void:
+	if not target.alive:
+		return
+	target.hp -= amount
+	event.emit("damage", {"uid": target.uid, "amount": amount, "pos": target.pos, "side": target.side})
+	if target.hp <= 0:
+		_on_zero(target, src)
+
+func heal(target: BattleUnit, amount: int) -> void:
+	var before := target.hp
+	target.hp = mini(target.max_hp, target.hp + amount)
+	if target.hp > before:
+		event.emit("heal", {"uid": target.uid, "amount": target.hp - before, "pos": target.pos})
+
+func _on_zero(target: BattleUnit, src: BattleUnit) -> void:
+	if target.is_fused() and target.side == "player":
+		split(target, true)
+		return
+	kill(target, src)
+
+func kill(u: BattleUnit, _src: BattleUnit = null) -> void:
+	if not u.alive:
+		return
+	u.alive = false
+	units.erase(u)
+	if u.side == "enemy":
+		stats.kills = int(stats.kills) + u.part_count()
+	else:
+		stats.losses = int(stats.losses) + u.part_count()
+	if u.fusing_with != 0:
+		var partner := get_unit(u.fusing_with)
+		if partner != null:
+			partner.fusing_with = 0
+			partner.fusing_turns = 0
+		event.emit("fuse_interrupted", {"pos": partner.pos if partner != null else u.pos})
+		say("敵方的合體被打斷了!")
+	event.emit("defeat", {"uid": u.uid, "pos": u.pos, "name": u.display_name, "side": u.side, "tex": u.tex, "scale": u.scale, "tint": u.tint, "parts": u.leaf_ids()})
+	say("%s 被擊破!" % u.display_name)
+
+# ----------------------------------------------------------------------------
+# Zones and element reactions
+# ----------------------------------------------------------------------------
+func place_zone(center: Vector2i, element: String, radius: int, turns: int, source: BattleUnit) -> void:
+	for p: Vector2i in tiles_within(center, radius):
+		if bool(terrain(p).block):
+			continue
+		var cur: Variant = zones.get(p)
+		if cur != null:
+			var ctype: String = str((cur as Dictionary).type)
+			var base: bool = bool((GameData.ZONES.get(ctype, {}) as Dictionary).get("base", false))
+			if base and ctype != element and GameData.ELEMENT_ORDER.has(ctype):
+				zones.erase(p)
+				var key := GameData.pair_key(ctype, element)
+				if GameData.REACTIONS.has(key):
+					var atk_value := eff_atk(source) if source != null else 20.0
+					trigger_reaction(key, p, source, atk_value, source.side if source != null else "player")
+					return
+		zones[p] = {"type": element, "turns": turns}
+	event.emit("zone", {"center": center, "element": element})
+
+func trigger_reaction(key: String, center: Vector2i, source: BattleUnit, atk_value: float, side: String) -> void:
+	var r: Dictionary = GameData.REACTIONS[key]
+	discovered.reaction[key] = true
+	stats.reactions = int(stats.reactions) + 1
+	event.emit("reaction", {"key": key, "name": r.name, "center": center, "color": r.color, "radius": int(r.aoe)})
+	say("元素反應【%s】!" % str(r.name))
+	for p: Vector2i in tiles_within(center, int(r.aoe)):
+		var t := unit_at(p)
+		if t == null or t.side == side:
+			continue
+		var factor := 100.0 / (100.0 + eff_def(t) * 3.0)
+		var dmg := maxi(1, int(round(atk_value * float(r.dmg) * factor)))
+		apply_damage(source, t, dmg)
+		if t.alive and r.has("status"):
+			add_status(t, str(r.status), int(r.get("status_turns", 1)))
+	if r.has("zone") and has_feature("zones"):
+		for p: Vector2i in tiles_within(center, int(r.get("zone_r", 0))):
+			if not bool(terrain(p).block):
+				zones[p] = {"type": str(r.zone), "turns": int(r.get("zone_turns", 2))}
+		event.emit("zone", {"center": center, "element": str(r.zone)})
+
+# ----------------------------------------------------------------------------
+# Turn flow
+# ----------------------------------------------------------------------------
+func begin_turn(side: String) -> void:
+	if side == "enemy":
+		resolve_enemy_fusions()
+	for u: BattleUnit in side_units(side):
+		if not u.alive:
+			continue
+		u.acted = false
+		u.moved = false
+		_undo.erase(u.uid)
+		if u.max_en > 0:
+			u.en = mini(u.max_en, u.en + 1 + int(_tune("gameplay.energy.regen_bonus", 0.0)))
+		if u.regen > 0:
+			heal(u, int(ceil(float(u.max_hp) * float(u.regen) / 100.0)))
+		var z: Variant = zones.get(u.pos)
+		if z != null:
+			var zd: Dictionary = GameData.ZONES.get(str((z as Dictionary).type), {})
+			if zd.has("dmg"):
+				apply_damage(null, u, int(zd.dmg))
+			if u.alive and zd.has("status"):
+				add_status(u, str(zd.status), 1)
+		if not u.alive:
+			continue
+		var t := terrain(u.pos)
+		if t.has("hazard") and not u.flying and u.element != "fire":
+			apply_damage(null, u, int(t.hazard))
+		if u.alive and u.has_status("burn"):
+			apply_damage(null, u, 6)
+		if not u.alive:
+			continue
+		if u.has_status("stun"):
+			u.acted = true
+			u.moved = true
+		if u.is_fused() and side == "player":
+			u.fuse_turns -= 1
+			if u.fuse_turns <= 0:
+				split(u, false, true)
+				say("合體時間結束,機體自動分離。")
+
+func end_turn(side: String) -> void:
+	for u: BattleUnit in side_units(side):
+		for k: String in u.status.keys():
+			u.status[k] = int(u.status[k]) - 1
+			if int(u.status[k]) <= 0:
+				u.status.erase(k)
+	if side == "enemy":
+		for p: Vector2i in zones.keys():
+			var z: Dictionary = zones[p]
+			z.turns = int(z.turns) - 1
+			if int(z.turns) <= 0:
+				zones.erase(p)
+
+func end_player_phase() -> void:
+	if phase != "player" or outcome != "":
+		return
+	if goal == "occupy":
+		var on_base := false
+		for u: BattleUnit in side_units("player"):
+			if str(terrain(u.pos).id) == "base":
+				on_base = true
+		hold_turns = hold_turns + 1 if on_base else 0
+		if on_base:
+			say("據點佔領中… (%d/2)" % hold_turns)
+		if hold_turns >= 2:
+			_finish("victory")
+			return
+	end_turn("player")
+	phase = "enemy"
+	event.emit("phase", {"phase": "enemy", "turn": turn})
+	begin_turn("enemy")
+	if check_outcome():
+		return
+	enemy_queue.clear()
+	for u: BattleUnit in side_units("enemy"):
+		enemy_queue.append(u.uid)
+
+## Run one enemy action. Returns true while the enemy phase is still running.
+func enemy_step() -> bool:
+	if phase != "enemy" or outcome != "":
+		return false
+	while not enemy_queue.is_empty():
+		var uid: int = enemy_queue.pop_front()
+		var u := get_unit(uid)
+		if u == null or not u.alive or u.acted:
+			continue
+		_ai_act(u)
+		if check_outcome():
+			return false
+		return true
+	_finish_enemy_phase()
+	return false
+
+func _finish_enemy_phase() -> void:
+	plan_enemy_fusion()
+	end_turn("enemy")
+	turn += 1
+	stats.turns = turn
+	var limit := int(stage.get("turn_limit", 0))
+	if limit > 0 and turn > limit:
+		say("時間耗盡,任務失敗…")
+		_finish("defeat")
+		return
+	phase = "player"
+	event.emit("phase", {"phase": "player", "turn": turn})
+	begin_turn("player")
+	check_outcome()
+
+func check_outcome() -> bool:
+	if outcome != "":
+		return true
+	if side_units("player").is_empty():
+		_finish("defeat")
+		return true
+	match goal:
+		"annihilate":
+			if side_units("enemy").is_empty():
+				_finish("victory")
+				return true
+		"boss":
+			var boss_alive := false
+			for u: BattleUnit in side_units("enemy"):
+				if u.boss:
+					boss_alive = true
+			if not boss_alive:
+				_finish("victory")
+				return true
+	return false
+
+func _finish(result: String) -> void:
+	outcome = result
+	phase = "over"
+	event.emit("outcome", {"result": result})
+
+# ----------------------------------------------------------------------------
+# Player actions
+# ----------------------------------------------------------------------------
+func can_act(u: BattleUnit) -> bool:
+	return u != null and u.alive and phase == "player" and u.side == "player" and not u.acted and outcome == ""
+
+func _move_unit(u: BattleUnit, to: Vector2i) -> void:
+	var from := u.pos
+	u.pos = to
+	u.moved = true
+	_undo[u.uid] = {"pos": from, "ok": true}
+	event.emit("move", {"uid": u.uid, "from": from, "to": to})
+	_on_arrive(u)
+
+func _on_arrive(u: BattleUnit) -> void:
+	if not has_feature("terrain"):
+		return
+	var t := terrain(u.pos)
+	if str(t.element) != "" and str(t.element) == u.element and not u.has_status("resonance"):
+		u.status["resonance"] = 3
+		_undo_lock(u)
+		event.emit("resonance", {"uid": u.uid, "pos": u.pos, "element": u.element})
+		say("%s 與地形融合,獲得【地形共鳴】!" % u.display_name)
+	if str(t.id) == "crystal" and u.side == "player" and not picked.has(u.pos):
+		picked[u.pos] = true
+		crystals += 1
+		_undo_lock(u)
+		event.emit("crystal", {"pos": u.pos, "total": crystals})
+		say("取得能量晶 (%d)。" % crystals)
+
+func _undo_lock(u: BattleUnit) -> void:
+	if _undo.has(u.uid):
+		(_undo[u.uid] as Dictionary).ok = false
+
+func act_move(u: BattleUnit, to: Vector2i) -> bool:
+	if not can_act(u) or u.moved:
+		return false
+	if not reachable(u).has(to) or to == u.pos:
+		return false
+	_move_unit(u, to)
+	return true
+
+func can_undo(u: BattleUnit) -> bool:
+	return can_act(u) and u.moved and _undo.has(u.uid) and bool((_undo[u.uid] as Dictionary).ok) and unit_at((_undo[u.uid] as Dictionary).pos) == null
+
+func act_undo_move(u: BattleUnit) -> bool:
+	if not can_undo(u):
+		return false
+	var from: Vector2i = (_undo[u.uid] as Dictionary).pos
+	var cur := u.pos
+	u.pos = from
+	u.moved = false
+	_undo.erase(u.uid)
+	event.emit("move", {"uid": u.uid, "from": cur, "to": from})
+	return true
+
+func act_wait(u: BattleUnit) -> bool:
+	if not can_act(u):
+		return false
+	u.acted = true
+	u.moved = true
+	return true
+
+func _splash(src: BattleUnit, center: Vector2i, radius: int, power: float, element: String, skip: BattleUnit) -> void:
+	for p: Vector2i in tiles_within(center, radius):
+		var t := unit_at(p)
+		if t == null or t == skip or t.side == src.side:
+			continue
+		apply_damage(src, t, calc_damage(src, t, power, element))
+
+func _attack_effects(att: BattleUnit, target: BattleUnit) -> void:
+	if not target.alive:
+		return
+	match att.set_id:
+		"flare":
+			add_status(target, "burn", 2)
+		"storm":
+			add_status(target, "slow", 1)
+	if att.has_status("awake") and has_feature("zones") and GameData.SOULS.has(att.soul):
+		place_zone(target.pos, str((GameData.SOULS[att.soul] as Dictionary).element), 1, 3, att)
+
+func act_attack(u: BattleUnit, target: BattleUnit) -> bool:
+	if not can_act(u) or target == null or not target.alive or target.side == u.side:
+		return false
+	var d := dist(u.pos, target.pos)
+	if d < 1 or d > eff_rng(u):
+		return false
+	event.emit("attack", {"uid": u.uid, "from": u.pos, "to": target.pos})
+	var pos := target.pos
+	apply_damage(u, target, calc_damage(u, target, 1.0, u.element))
+	if u.aoe > 0:
+		_splash(u, pos, u.aoe, 0.65, u.element, target)
+	_attack_effects(u, target)
+	u.acted = true
+	u.moved = true
+	check_outcome()
+	return true
+
+func skill_list(u: BattleUnit) -> Array:
+	return u.skills.duplicate()
+
+func skill_info(u: BattleUnit, id: String) -> Dictionary:
+	if id == "fusion_strike":
+		var n := u.part_count()
+		return {"name": "合體必殺", "element": u.element, "cost": 2, "rng": eff_rng(u), "pow": 1.5 if n == 2 else 1.4, "kind": "fusion",
+			"desc": "合體專用的必殺技,範圍與反應隨合體數增加。"}
+	return GameData.skill_def(id)
+
+func can_use_skill(u: BattleUnit, id: String) -> bool:
+	if not can_act(u) or silenced(u):
+		return false
+	var s := skill_info(u, id)
+	return not s.is_empty() and u.en >= int(s.cost)
+
+func skill_range(u: BattleUnit, id: String) -> int:
+	var s := skill_info(u, id)
+	if id == "fusion_strike":
+		return eff_rng(u)
+	return maxi(1, int(s.get("rng", 1)) - (1 if u.has_status("blind") else 0))
+
+func skill_targets(u: BattleUnit, id: String) -> Array:
+	var s := skill_info(u, id)
+	var kind := str(s.get("kind", "attack"))
+	var r := skill_range(u, id)
+	if kind == "heal" or kind == "buff":
+		var out: Array = []
+		for t: BattleUnit in side_units(u.side):
+			if dist(u.pos, t.pos) <= r:
+				out.append(t)
+		return out
+	return targets_in_range(u, u.pos, r)
+
+func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
+	if not can_use_skill(u, id) or target == null or not target.alive:
+		return false
+	if not skill_targets(u, id).has(target):
+		return false
+	var s := skill_info(u, id)
+	var kind := str(s.get("kind", "attack"))
+	u.en -= int(s.cost)
+	event.emit("skill", {"uid": u.uid, "name": s.name, "from": u.pos, "to": target.pos, "element": s.element, "kind": kind})
+	match kind:
+		"heal":
+			heal(target, int(ceil(float(target.max_hp) * float(s.heal))))
+			for k: String in ["burn", "slow", "weak", "blind", "silence", "stun"]:
+				target.status.erase(k)
+			say("%s 使用【%s】修復了 %s。" % [u.display_name, s.name, target.display_name])
+		"buff":
+			add_status(target, str(s.status), int(s.get("turns", 2)))
+			say("%s 使用【%s】強化了 %s。" % [u.display_name, s.name, target.display_name])
+		"fusion":
+			_do_fusion_strike(u, target)
+		_:
+			var pos := target.pos
+			var hits := int(s.get("hits", 1))
+			for i in range(hits):
+				if target.alive:
+					apply_damage(u, target, calc_damage(u, target, float(s.pow), str(s.element), true))
+			if target.alive and bool(s.get("stun", false)):
+				add_status(target, "stun", 1)
+			if target.alive and s.has("status"):
+				add_status(target, str(s.status), int(s.get("turns", 1)))
+			if has_feature("zones") and bool(s.get("zone", false)):
+				var radius := 1 if u.has_status("resonance") else 0
+				place_zone(pos, str(s.element), radius, 2, u)
+			_attack_effects(u, target)
+			say("%s 使用【%s】!" % [u.display_name, s.name])
+	u.acted = true
+	u.moved = true
+	check_outcome()
+	return true
+
+func _do_fusion_strike(u: BattleUnit, target: BattleUnit) -> void:
+	var n := u.part_count()
+	var pos := target.pos
+	apply_damage(u, target, calc_damage(u, target, 1.5 if n == 2 else 1.3, u.element, true))
+	if n >= 3:
+		_splash(u, pos, 1 if n == 3 else 2, 0.9, u.element, target)
+	var elems: Array = u.leaf_elements()
+	var done := {}
+	for i in range(elems.size()):
+		for j in range(i + 1, elems.size()):
+			var a: String = str(elems[i])
+			var b: String = str(elems[j])
+			var key := GameData.pair_key(a, b)
+			if a != b and GameData.REACTIONS.has(key) and not done.has(key):
+				done[key] = true
+				trigger_reaction(key, pos, u, eff_atk(u), u.side)
+	if has_feature("zones"):
+		place_zone(pos, u.element, 1, 2, u)
+	say("%s 發動【合體必殺】!" % u.display_name)
+
+# ---- combo --------------------------------------------------------------------
+func combo_partners(u: BattleUnit) -> Array:
+	var out: Array = []
+	if not has_feature("combo") or not can_act(u) or u.is_fused() or silenced(u) or u.en < 1:
+		return out
+	for p: BattleUnit in side_units(u.side):
+		if p != u and not p.acted and not p.is_fused() and dist(p.pos, u.pos) == 1 and p.en >= 1 and not silenced(p):
+			out.append(p)
+	return out
+
+func combo_preview(u: BattleUnit, p: BattleUnit) -> Dictionary:
+	var a := u.element
+	var b := p.element
+	if a == b:
+		return {"name": "同屬共鳴", "mult": 1.3, "desc": "同屬性共鳴,傷害 +30% 並留下元素格。"}
+	if a == "light" or b == "light":
+		return {"name": "聖光增幅", "mult": 1.4, "desc": "傷害 +40%,並回復兩機耐久。"}
+	var r: Dictionary = GameData.reaction_for(a, b)
+	return {"name": str(r.get("name", "連攜")), "mult": 1.0, "desc": str(r.get("desc", "")), "reaction": GameData.pair_key(a, b)}
+
+func act_combo(u: BattleUnit, p: BattleUnit, target: BattleUnit) -> bool:
+	if not combo_partners(u).has(p) or target == null or not target.alive or target.side == u.side:
+		return false
+	var d := dist(u.pos, target.pos)
+	if d < 1 or d > eff_rng(u):
+		return false
+	var info := combo_preview(u, p)
+	event.emit("combo", {"uid": u.uid, "partner": p.uid, "from": u.pos, "to": target.pos, "name": info.name})
+	u.en -= 1
+	p.en -= 1
+	var base := (eff_atk(u) + eff_atk(p)) * 0.75
+	var em := maxf(GameData.element_mult(u.element, target.element), GameData.element_mult(p.element, target.element))
+	var factor := 100.0 / (100.0 + eff_def(target) * 3.0)
+	var dmg := maxi(1, int(round(base * em * float(info.mult) * factor)))
+	var pos := target.pos
+	say("%s 與 %s 發動連攜【%s】!" % [u.display_name, p.display_name, info.name])
+	apply_damage(u, target, dmg)
+	if info.has("reaction"):
+		trigger_reaction(str(info.reaction), pos, u, base, u.side)
+	elif u.element == p.element and has_feature("zones"):
+		place_zone(pos, u.element, 1, 2, u)
+	elif u.element == "light" or p.element == "light":
+		heal(u, int(ceil(float(u.max_hp) * 0.1)))
+		heal(p, int(ceil(float(p.max_hp) * 0.1)))
+	_attack_effects(u, target)
+	u.acted = true
+	u.moved = true
+	p.acted = true
+	p.moved = true
+	stats.combos = int(stats.combos) + 1
+	check_outcome()
+	return true
+
+# ---- fusion -------------------------------------------------------------------
+func _leaves(u: BattleUnit) -> Array:
+	return u.parts.duplicate() if u.is_fused() else [u]
+
+func _max_parts() -> int:
+	if has_feature("quad"):
+		return 4
+	if has_feature("triple"):
+		return 3
+	if has_feature("pair"):
+		return 2
+	return 1
+
+func fusion_options(u: BattleUnit) -> Array:
+	var out: Array = []
+	if not can_act(u) or silenced(u) or _max_parts() < 2:
+		return out
+	var cands: Array = []
+	for p: BattleUnit in side_units(u.side):
+		if p != u and not p.acted and not silenced(p):
+			cands.append(p)
+	var n := cands.size()
+	for mask in range(1, 1 << n):
+		var chosen: Array = []
+		for i in range(n):
+			if mask & (1 << i):
+				chosen.append(cands[i])
+		var total := u.part_count()
+		for c: BattleUnit in chosen:
+			total += c.part_count()
+		if total < 2 or total > _max_parts():
+			continue
+		var ids: Array = _leaves(u).map(func(x: BattleUnit) -> String: return x.base_id)
+		var unique := true
+		for c: BattleUnit in chosen:
+			for l: BattleUnit in _leaves(c):
+				if ids.has(l.base_id):
+					unique = false
+				ids.append(l.base_id)
+		if not unique or not _connected(u, chosen):
+			continue
+		out.append({"partners": chosen, "name": GameData.fusion_name(ids), "total": total, "ids": ids})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.total) < int(b.total))
+	return out
+
+func _connected(u: BattleUnit, others: Array) -> bool:
+	var group: Array = [u]
+	group.append_array(others)
+	var seen: Array = [u]
+	var stack: Array = [u]
+	while not stack.is_empty():
+		var cur: BattleUnit = stack.pop_back()
+		for g: BattleUnit in group:
+			if not seen.has(g) and dist(g.pos, cur.pos) == 1:
+				seen.append(g)
+				stack.append(g)
+	return seen.size() == group.size()
+
+func make_fused(leaves: Array, leader: BattleUnit, enemy: bool) -> BattleUnit:
+	var n := leaves.size()
+	var f := BattleUnit.new()
+	f.uid = next_uid
+	next_uid += 1
+	f.side = leader.side
+	f.base_id = leader.base_id
+	f.element = leader.element
+	f.tex = leader.tex
+	f.pos = leader.pos
+	f.parts = leaves.duplicate()
+	var ids: Array = leaves.map(func(x: BattleUnit) -> String: return x.base_id)
+	f.display_name = GameData.fusion_name(ids, enemy)
+	f.fusion_name = f.display_name
+	var sum_hp := 0
+	var sum_max := 0
+	var sum_atk := 0
+	var sum_def := 0
+	var min_mov := 99
+	var max_rng := 0
+	var sum_en := 0
+	var sum_max_en := 0
+	var all_fly := true
+	var fb := 0
+	for l: BattleUnit in leaves:
+		sum_hp += l.hp
+		sum_max += l.max_hp
+		sum_atk += l.atk
+		sum_def += l.def
+		min_mov = mini(min_mov, l.mov)
+		max_rng = maxi(max_rng, l.rng)
+		sum_en += l.en
+		sum_max_en += l.max_en
+		all_fly = all_fly and l.flying
+		fb += l.fuse_bonus
+		f.skill_pow = maxi(f.skill_pow, l.skill_pow)
+		f.regen = maxi(f.regen, l.regen)
+	f.max_hp = int(round(float(sum_max) * 1.15))
+	f.hp = mini(f.max_hp, sum_hp + int(round(float(sum_max) * 0.15)))
+	f.atk = int(round(float(sum_atk) * float(FUSE_ATK[mini(n, 4)])))
+	f.def = int(round(float(sum_def) * float(FUSE_DEF[mini(n, 4)])))
+	f.mov = maxi(3, min_mov)
+	f.rng = max_rng + (1 if n >= 3 else 0)
+	f.en = sum_en
+	f.max_en = sum_max_en
+	f.flying = all_fly
+	f.skills = ["fusion_strike"]
+	f.aoe = 0 if n == 2 else 1
+	f.scale = 1.0 + 0.18 * float(n - 1)
+	if enemy:
+		f.skills = []
+		f.scale = 1.25
+		f.fuse_turns = 0
+		var strongest: BattleUnit = leaves[0]
+		for l: BattleUnit in leaves:
+			if l.max_hp > strongest.max_hp:
+				strongest = l
+		f.tex = strongest.tex
+		f.base_id = strongest.base_id
+		f.element = strongest.element
+		f.atk = int(round(float(sum_atk) * 0.75))
+		f.def = int(round(float(sum_def) * 0.7))
+		f.rng = max_rng
+		f.mov = maxi(3, min_mov)
+	else:
+		f.fuse_turns = int(FUSE_TURNS[mini(n, 4)]) + fb + int(_tune("gameplay.fusion.duration_bonus", 0.0))
+	return f
+
+func act_fuse(u: BattleUnit, partners: Array) -> bool:
+	if not can_act(u):
+		return false
+	var valid := false
+	for opt: Dictionary in fusion_options(u):
+		var ps: Array = opt.partners
+		if ps.size() == partners.size():
+			var same := true
+			for p: Variant in partners:
+				if not ps.has(p):
+					same = false
+			if same:
+				valid = true
+	if not valid:
+		return false
+	var leaves: Array = _leaves(u)
+	for p: BattleUnit in partners:
+		leaves.append_array(_leaves(p))
+	var f := make_fused(leaves, u, false)
+	f.moved = u.moved
+	units.erase(u)
+	for p: BattleUnit in partners:
+		units.erase(p)
+	units.append(f)
+	_undo.erase(u.uid)
+	stats.fusions = int(stats.fusions) + 1
+	var key := GameData.fusion_key(leaves.map(func(x: BattleUnit) -> String: return x.base_id))
+	discovered.fusion[key] = true
+	event.emit("fuse", {"uid": f.uid, "pos": f.pos, "name": f.display_name, "count": leaves.size()})
+	say("合體成功!【%s】登場!" % f.display_name)
+	_on_arrive(f)
+	check_outcome()
+	return true
+
+func _free_tile_near(origin: Vector2i, taken: Array) -> Vector2i:
+	for r in range(0, 6):
+		for p: Vector2i in tiles_within(origin, r):
+			if bool(terrain(p).block) or taken.has(p):
+				continue
+			var occ := unit_at(p)
+			if occ == null:
+				return p
+	return origin
+
+func split(f: BattleUnit, forced: bool, auto: bool = false) -> void:
+	if not f.is_fused():
+		return
+	var ratio := 1.0 if f.max_hp <= 0 else clampf(float(f.hp) / float(f.max_hp), 0.0, 1.0)
+	units.erase(f)
+	var taken: Array = []
+	var en_share := int(floor(float(f.en) / float(f.parts.size())))
+	var idx := 0
+	for l: BattleUnit in f.parts:
+		l.alive = true
+		var spot := f.pos if idx == 0 else _free_tile_near(f.pos, taken)
+		taken.append(spot)
+		l.pos = spot
+		if forced:
+			l.hp = 1
+			l.status["stun"] = 1
+		else:
+			l.hp = maxi(1, int(round(float(l.max_hp) * minf(1.0, ratio))))
+		l.en = mini(l.max_en, en_share + (1 if idx == 0 else 0))
+		l.acted = f.acted or forced or not auto
+		l.moved = l.acted
+		if auto and f.side == "player":
+			l.acted = false
+			l.moved = false
+		units.append(l)
+		idx += 1
+	f.alive = false
+	event.emit("split", {"pos": f.pos, "forced": forced, "name": f.display_name})
+	if forced:
+		say("%s 被擊潰,強制分離!各機以 1 點耐久脫離。" % f.display_name)
+
+func act_split(f: BattleUnit) -> bool:
+	if not can_act(f) or not f.is_fused():
+		return false
+	split(f, false, false)
+	return true
+
+# ---- awaken / crystal -----------------------------------------------------------
+func can_awaken(u: BattleUnit) -> bool:
+	return has_feature("awaken") and can_act(u) and not u.is_fused() and u.soul != "" and not u.has_status("awake") \
+		and u.en >= 2 and not silenced(u)
+
+func act_awaken(u: BattleUnit) -> bool:
+	if not can_awaken(u):
+		return false
+	u.en -= 2
+	u.status["awake"] = 3
+	event.emit("awaken", {"uid": u.uid, "pos": u.pos, "soul": u.soul})
+	say("%s 解放了【%s】!" % [u.display_name, str((GameData.SOULS[u.soul] as Dictionary).name)])
+	return true
+
+func can_infuse(u: BattleUnit) -> bool:
+	return has_feature("terrain") and can_act(u) and crystals >= 2
+
+func act_infuse(u: BattleUnit) -> bool:
+	if not can_infuse(u):
+		return false
+	crystals -= 2
+	u.atk += 4 * u.part_count()
+	heal(u, int(ceil(float(u.max_hp) * 0.3)))
+	u.acted = true
+	u.moved = true
+	event.emit("infuse", {"uid": u.uid, "pos": u.pos})
+	say("能量晶注入 %s:攻擊力上升並回復耐久。" % u.display_name)
+	return true
+
+# ----------------------------------------------------------------------------
+# Enemy fusion
+# ----------------------------------------------------------------------------
+func plan_enemy_fusion() -> void:
+	if not has_feature("enemy_fusion") or outcome != "":
+		return
+	var fused_count := 0
+	for u: BattleUnit in side_units("enemy"):
+		if u.fusing_with != 0:
+			return
+		if u.is_fused():
+			fused_count += 1
+	if fused_count >= 2:
+		return
+	var list: Array = []
+	for u: BattleUnit in side_units("enemy"):
+		if not u.boss and not u.is_fused() and u.hp_ratio() > 0.4:
+			list.append(u)
+	for i in range(list.size()):
+		for j in range(i + 1, list.size()):
+			var a: BattleUnit = list[i]
+			var b: BattleUnit = list[j]
+			if dist(a.pos, b.pos) == 1:
+				a.fusing_with = b.uid
+				b.fusing_with = a.uid
+				a.fusing_turns = 1
+				b.fusing_turns = 1
+				event.emit("fusing", {"a": a.pos, "b": b.pos})
+				say("警告:%s 與 %s 正在合體!請在下一回合前擊破或暈眩其中一機。" % [a.display_name, b.display_name])
+				return
+
+func resolve_enemy_fusions() -> void:
+	var done: Dictionary = {}
+	for u: BattleUnit in side_units("enemy"):
+		if u.fusing_with == 0 or done.has(u.uid):
+			continue
+		var p := get_unit(u.fusing_with)
+		done[u.uid] = true
+		if p == null or not p.alive or u.has_status("stun") or p.has_status("stun") or dist(u.pos, p.pos) != 1:
+			u.fusing_with = 0
+			u.fusing_turns = 0
+			if p != null:
+				p.fusing_with = 0
+				p.fusing_turns = 0
+				done[p.uid] = true
+			event.emit("fuse_interrupted", {"pos": u.pos})
+			say("敵方的合體被打斷了!")
+			continue
+		done[p.uid] = true
+		u.fusing_with = 0
+		p.fusing_with = 0
+		var f := make_fused([u, p], u, true)
+		units.erase(u)
+		units.erase(p)
+		units.append(f)
+		event.emit("fuse", {"uid": f.uid, "pos": f.pos, "name": f.display_name, "count": 2, "enemy": true})
+		say("敵方合體完成:【%s】!" % f.display_name)
+
+# ----------------------------------------------------------------------------
+# Enemy AI
+# ----------------------------------------------------------------------------
+func _cost_field(sources: Array, flying: bool) -> Dictionary:
+	var best: Dictionary = {}
+	var open: Array = []
+	for s: Vector2i in sources:
+		best[s] = 0
+		open.append(s)
+	while not open.is_empty():
+		var bi := 0
+		for i in range(open.size()):
+			if int(best[open[i]]) < int(best[open[bi]]):
+				bi = i
+		var cur: Vector2i = open[bi]
+		open.remove_at(bi)
+		for d: Vector2i in DIRS:
+			var n := cur + d
+			if not in_bounds(n):
+				continue
+			var t := terrain(n)
+			if bool(t.block) and not flying:
+				continue
+			var nd := int(best[cur]) + (1 if flying else int(t.cost))
+			if not best.has(n) or nd < int(best[n]):
+				best[n] = nd
+				if not open.has(n):
+					open.append(n)
+	return best
+
+func _tile_danger(u: BattleUnit, p: Vector2i) -> float:
+	var danger := 0.0
+	var t := terrain(p)
+	if t.has("hazard") and not u.flying and u.element != "fire":
+		danger += 12.0
+	var z: Variant = zones.get(p)
+	if z != null:
+		var zd: Dictionary = GameData.ZONES.get(str((z as Dictionary).type), {})
+		danger += float(zd.get("dmg", 0)) + (4.0 if zd.has("status") else 0.0)
+	return danger
+
+func _ai_act(u: BattleUnit) -> void:
+	var reach := reachable(u)
+	var best_score := -1.0e9
+	var best_tile := u.pos
+	var best_target: BattleUnit = null
+	var players := side_units("player")
+	var rng_value := eff_rng(u)
+	for p: Vector2i in reach:
+		var danger := _tile_danger(u, p)
+		for t: BattleUnit in players:
+			var d := dist(p, t.pos)
+			if d < 1 or d > rng_value:
+				continue
+			var dmg := calc_damage(u, t, 1.0, u.element)
+			var score := float(dmg) + (1.0 - t.hp_ratio()) * 25.0 - danger * 1.5
+			if dmg >= t.hp:
+				score += 60.0
+			if rng_value > 1 and d == rng_value:
+				score += 4.0
+			if t.is_fused():
+				score += 8.0
+			if score > best_score:
+				best_score = score
+				best_tile = p
+				best_target = t
+	if best_target != null:
+		if best_tile != u.pos:
+			_move_unit(u, best_tile)
+		event.emit("attack", {"uid": u.uid, "from": u.pos, "to": best_target.pos})
+		var pos := best_target.pos
+		apply_damage(u, best_target, calc_damage(u, best_target, 1.0, u.element))
+		if u.aoe > 0:
+			_splash(u, pos, u.aoe, 0.65, u.element, best_target)
+		elif u.is_fused():
+			pass
+		u.acted = true
+		u.moved = true
+		return
+	# No target reachable: advance toward the nearest player along terrain cost.
+	var sources: Array = []
+	for t2: BattleUnit in players:
+		sources.append(t2.pos)
+	var field := _cost_field(sources, u.flying)
+	var goal_tile := u.pos
+	var goal_cost := 1.0e9
+	for p2: Vector2i in reach:
+		var c: float = float(field.get(p2, 999)) + _tile_danger(u, p2) * 0.5
+		if c < goal_cost:
+			goal_cost = c
+			goal_tile = p2
+	if goal_tile != u.pos:
+		_move_unit(u, goal_tile)
+	u.acted = true
+	u.moved = true

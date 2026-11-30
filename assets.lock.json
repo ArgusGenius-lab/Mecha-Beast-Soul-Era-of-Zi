@@ -1,20 +1,376 @@
 {
   "version": 2,
   "groups": {
+    "ai": {
+      "name": "Ai",
+      "order": 20
+    },
+    "fonts": {
+      "name": "Fonts",
+      "order": 30
+    },
+    "icons": {
+      "name": "Icons",
+      "order": 40
+    },
+    "share": {
+      "name": "Share",
+      "order": 50
+    },
     "template": {
       "name": "Template",
       "order": 0
+    },
+    "tiles": {
+      "name": "Tiles",
+      "order": 60
+    },
+    "ui": {
+      "name": "Ui",
+      "order": 70
+    },
+    "units": {
+      "name": "Units",
+      "order": 80
     }
   },
   "bundles": {},
   "assets": {
+    "assets/ai/battle_background.png": {
+      "path": "/manus-storage/game/sha256/0028713061339069fe1bc12bfcbaad53cfc536df6c9e1dbe0b7aa5ca1658a4c0.png",
+      "sha256": "sha256:0028713061339069fe1bc12bfcbaad53cfc536df6c9e1dbe0b7aa5ca1658a4c0",
+      "size": 6816371,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": false
+    },
+    "assets/ai/camp_background.png": {
+      "path": "/manus-storage/game/sha256/2ac8a8a1b05e97dc4597c083597c288a34be8e7ddedf22e0b7206b73b3862afa.png",
+      "sha256": "sha256:2ac8a8a1b05e97dc4597c083597c288a34be8e7ddedf22e0b7206b73b3862afa",
+      "size": 6292223,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": false
+    },
+    "assets/ai/fusion_emblem.png": {
+      "path": "/manus-storage/game/sha256/a5c9e60b51006c09ae8cf80679fde84b34d43d98444da3dd84196ce858b21560.png",
+      "sha256": "sha256:a5c9e60b51006c09ae8cf80679fde84b34d43d98444da3dd84196ce858b21560",
+      "size": 3905061,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": false
+    },
+    "assets/ai/result_background.png": {
+      "path": "/manus-storage/game/sha256/008fa79f65811755d301f753b94c076b1576100c69500dd8e934972eb9c93023.png",
+      "sha256": "sha256:008fa79f65811755d301f753b94c076b1576100c69500dd8e934972eb9c93023",
+      "size": 5871051,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": false
+    },
+    "assets/ai/title_background.png": {
+      "path": "/manus-storage/game/sha256/d9c52aa4407e0d9e857a7c6832a4f816292029ba242552d6a43398a923cee1c1.png",
+      "sha256": "sha256:d9c52aa4407e0d9e857a7c6832a4f816292029ba242552d6a43398a923cee1c1",
+      "size": 5950905,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fonts/NotoSansTC-VF.subset.woff2": {
+      "path": "/manus-storage/game/sha256/7a31b50d82d1835318c6a3b6ce265b1828f26aaa8c9567d219aef6206f76f2bf.woff2",
+      "sha256": "sha256:7a31b50d82d1835318c6a3b6ce265b1828f26aaa8c9567d219aef6206f76f2bf",
+      "size": 1635780,
+      "assetType": "font",
+      "groupId": "fonts",
+      "used": true
+    },
+    "assets/icons/el_earth.png": {
+      "path": "/manus-storage/game/sha256/0a3e63c800823a1a1f6538bda06f7efccfda170386bb8f706869d84f34a1e3fa.png",
+      "sha256": "sha256:0a3e63c800823a1a1f6538bda06f7efccfda170386bb8f706869d84f34a1e3fa",
+      "size": 10221,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/el_fire.png": {
+      "path": "/manus-storage/game/sha256/2c3ce2eaf177421eae78176fce8441cbd0fa68df45dc85f895b904d7244d3a50.png",
+      "sha256": "sha256:2c3ce2eaf177421eae78176fce8441cbd0fa68df45dc85f895b904d7244d3a50",
+      "size": 9292,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/el_light.png": {
+      "path": "/manus-storage/game/sha256/df1a5cd2f9782551596dda5430137fded497b6bb52837b84a9ef15392bab80bc.png",
+      "sha256": "sha256:df1a5cd2f9782551596dda5430137fded497b6bb52837b84a9ef15392bab80bc",
+      "size": 10011,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/el_thunder.png": {
+      "path": "/manus-storage/game/sha256/9f600db6e85b19d2714ad6c6bc2ac78d5afde035e3407d102bd3eda25bb00606.png",
+      "sha256": "sha256:9f600db6e85b19d2714ad6c6bc2ac78d5afde035e3407d102bd3eda25bb00606",
+      "size": 9545,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/el_water.png": {
+      "path": "/manus-storage/game/sha256/66885f4c0eb9fdc52f5517e4495f867fbd2728611aeee1f10f0e3333723de3c0.png",
+      "sha256": "sha256:66885f4c0eb9fdc52f5517e4495f867fbd2728611aeee1f10f0e3333723de3c0",
+      "size": 9058,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/el_wind.png": {
+      "path": "/manus-storage/game/sha256/eaaa3db1d7f74509e1853d7bee60a23b6033362dc4f6a77548b81bdb7dd55e7d.png",
+      "sha256": "sha256:eaaa3db1d7f74509e1853d7bee60a23b6033362dc4f6a77548b81bdb7dd55e7d",
+      "size": 9763,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_arc_core.png": {
+      "path": "/manus-storage/game/sha256/9f539f4c5cec9cebac5aa9beb7dc64823871c0880900edeab0f8acc123d2086b.png",
+      "sha256": "sha256:9f539f4c5cec9cebac5aa9beb7dc64823871c0880900edeab0f8acc123d2086b",
+      "size": 8413,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_arrester.png": {
+      "path": "/manus-storage/game/sha256/2f4a8ea1346eafe5613cd4bffffad88e3d1bd5363f19351c483cd3fdb10d41a8.png",
+      "sha256": "sha256:2f4a8ea1346eafe5613cd4bffffad88e3d1bd5363f19351c483cd3fdb10d41a8",
+      "size": 8078,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_blast_core.png": {
+      "path": "/manus-storage/game/sha256/40fa60ee07c9e8c8c1bf60efd9dc3f38661ba4c8aff0dc520576b940d1fe59be.png",
+      "sha256": "sha256:40fa60ee07c9e8c8c1bf60efd9dc3f38661ba4c8aff0dc520576b940d1fe59be",
+      "size": 8216,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_cannon.png": {
+      "path": "/manus-storage/game/sha256/c6060547ab68a0af76760a4f881cbfcbba696ea811c564abe63b59c968fbafa9.png",
+      "sha256": "sha256:c6060547ab68a0af76760a4f881cbfcbba696ea811c564abe63b59c968fbafa9",
+      "size": 6550,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_claw.png": {
+      "path": "/manus-storage/game/sha256/93cd71b6e28a8cc68371ab0ed41fd128cc476da2a05938d8e2d0b162c64cd538.png",
+      "sha256": "sha256:93cd71b6e28a8cc68371ab0ed41fd128cc476da2a05938d8e2d0b162c64cd538",
+      "size": 7422,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_crystal_shield.png": {
+      "path": "/manus-storage/game/sha256/9c57119bf660999f7ff02964599348ef41b55b28d8f7d08b6af65aa170149046.png",
+      "sha256": "sha256:9c57119bf660999f7ff02964599348ef41b55b28d8f7d08b6af65aa170149046",
+      "size": 7772,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_dragon_fang.png": {
+      "path": "/manus-storage/game/sha256/50116cd4f4bc428a57fcab4037620e5c92dbbfcd67daa4269f0124308b224d87.png",
+      "sha256": "sha256:50116cd4f4bc428a57fcab4037620e5c92dbbfcd67daa4269f0124308b224d87",
+      "size": 7318,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_dragon_scale.png": {
+      "path": "/manus-storage/game/sha256/2ff9dfda3c78b788d30f995d0d806269d07222cbc8326fb0b5b90e8e583d1970.png",
+      "sha256": "sha256:2ff9dfda3c78b788d30f995d0d806269d07222cbc8326fb0b5b90e8e583d1970",
+      "size": 7926,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_flame_fang.png": {
+      "path": "/manus-storage/game/sha256/d8b29e630926ef55cb6787f1dfa0542c7ba7073a4a9bbe23a95f86a020fa6c76.png",
+      "sha256": "sha256:d8b29e630926ef55cb6787f1dfa0542c7ba7073a4a9bbe23a95f86a020fa6c76",
+      "size": 7412,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_lava_armor.png": {
+      "path": "/manus-storage/game/sha256/b522f12910946ad5e96de043bfbf8045c95ca2c841ecf10870ccce483196ac3c.png",
+      "sha256": "sha256:b522f12910946ad5e96de043bfbf8045c95ca2c841ecf10870ccce483196ac3c",
+      "size": 6772,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_plate.png": {
+      "path": "/manus-storage/game/sha256/dcbee7807a7fa22194e357992b1ba9c988b5efc525427ac6ca251362a74076f3.png",
+      "sha256": "sha256:dcbee7807a7fa22194e357992b1ba9c988b5efc525427ac6ca251362a74076f3",
+      "size": 6339,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_reactor.png": {
+      "path": "/manus-storage/game/sha256/ed25ea5329034163628ae1ad1652b84e2941630d72682b3f227f0a9dd8da94b5.png",
+      "sha256": "sha256:ed25ea5329034163628ae1ad1652b84e2941630d72682b3f227f0a9dd8da94b5",
+      "size": 10829,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_repair.png": {
+      "path": "/manus-storage/game/sha256/9bb0fc1751a01bb008ed5f4989d97001b5b1179180204ad5e9bddc746351ad94.png",
+      "sha256": "sha256:9bb0fc1751a01bb008ed5f4989d97001b5b1179180204ad5e9bddc746351ad94",
+      "size": 7035,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_sensor.png": {
+      "path": "/manus-storage/game/sha256/da815b2b86af7e79ce8df982b8e90090a17a0ac05b72c5d96e6e5fe755958528.png",
+      "sha256": "sha256:da815b2b86af7e79ce8df982b8e90090a17a0ac05b72c5d96e6e5fe755958528",
+      "size": 7263,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_thruster.png": {
+      "path": "/manus-storage/game/sha256/d6f1a72b3457a62af336e4e404d0799c21960508073edbec6d1503f1c09d2132.png",
+      "sha256": "sha256:d6f1a72b3457a62af336e4e404d0799c21960508073edbec6d1503f1c09d2132",
+      "size": 5819,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/eq_thunder_cannon.png": {
+      "path": "/manus-storage/game/sha256/ba0dc88cabe15dce463f6ba11ea4bc15c870097fa85a061654094c9241df7e2d.png",
+      "sha256": "sha256:ba0dc88cabe15dce463f6ba11ea4bc15c870097fa85a061654094c9241df7e2d",
+      "size": 6959,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/mat_alloy.png": {
+      "path": "/manus-storage/game/sha256/0e7aa6e3b810bbc55bc9e59437d6111dd2238aff56f9c6e929cf19f818fd52e0.png",
+      "sha256": "sha256:0e7aa6e3b810bbc55bc9e59437d6111dd2238aff56f9c6e929cf19f818fd52e0",
+      "size": 3129,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/mat_cell.png": {
+      "path": "/manus-storage/game/sha256/96b9e558a37db2775774c287d2fc34cf27c8a516ec9c025b296435f79994d3d1.png",
+      "sha256": "sha256:96b9e558a37db2775774c287d2fc34cf27c8a516ec9c025b296435f79994d3d1",
+      "size": 7505,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/mat_crystal.png": {
+      "path": "/manus-storage/game/sha256/1ba9e43e553ec372915be470ae86f26021e79354733e76034ccc593949805f2b.png",
+      "sha256": "sha256:1ba9e43e553ec372915be470ae86f26021e79354733e76034ccc593949805f2b",
+      "size": 6406,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/mat_shard.png": {
+      "path": "/manus-storage/game/sha256/dced3e2f7a62ba9be255dd7ff1a5e73ad168d615bd524e33e5fb5fcf1b341c78.png",
+      "sha256": "sha256:dced3e2f7a62ba9be255dd7ff1a5e73ad168d615bd524e33e5fb5fcf1b341c78",
+      "size": 9134,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/soul_dragon_soul.png": {
+      "path": "/manus-storage/game/sha256/c8d75f6d92eaafdbe7a151d6e2e1630a28f191558f25e5968542190bbddf5c76.png",
+      "sha256": "sha256:c8d75f6d92eaafdbe7a151d6e2e1630a28f191558f25e5968542190bbddf5c76",
+      "size": 7868,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/soul_phoenix_soul.png": {
+      "path": "/manus-storage/game/sha256/368dd0e4d8d5fd42ae4ddb5e73781381da0e35a2cffc3308794f7110d206c0e4.png",
+      "sha256": "sha256:368dd0e4d8d5fd42ae4ddb5e73781381da0e35a2cffc3308794f7110d206c0e4",
+      "size": 8505,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/soul_qilin_soul.png": {
+      "path": "/manus-storage/game/sha256/180289e0fef722bdda316faf375446577d7faf152972a734b9b5ca3a7a5d6169.png",
+      "sha256": "sha256:180289e0fef722bdda316faf375446577d7faf152972a734b9b5ca3a7a5d6169",
+      "size": 8351,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/soul_taiji_soul.png": {
+      "path": "/manus-storage/game/sha256/a74c44230d789441148fd3bb76cddf78af08733f01e14bb656714b0a856a9c44.png",
+      "sha256": "sha256:a74c44230d789441148fd3bb76cddf78af08733f01e14bb656714b0a856a9c44",
+      "size": 7326,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/soul_tortoise_soul.png": {
+      "path": "/manus-storage/game/sha256/4d3bac55ebc7066ca0c2273c6ec5879d580dd628938d72fa14bb10c86dd47b0e.png",
+      "sha256": "sha256:4d3bac55ebc7066ca0c2273c6ec5879d580dd628938d72fa14bb10c86dd47b0e",
+      "size": 7940,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/icons/soul_yellow_dragon_soul.png": {
+      "path": "/manus-storage/game/sha256/adbecbb18cfbaa4303b3bde66c33b9904bbd3f489b12c7b87089c91d39c77b8e.png",
+      "sha256": "sha256:adbecbb18cfbaa4303b3bde66c33b9904bbd3f489b12c7b87089c91d39c77b8e",
+      "size": 7444,
+      "assetType": "image",
+      "groupId": "icons",
+      "used": false
+    },
+    "assets/share/favicon.png": {
+      "path": "/manus-storage/game/sha256/8d6d7c9e7df3055a4f744067132d2b170ef399e9fc90a287f1436299a111315b.png",
+      "sha256": "sha256:8d6d7c9e7df3055a4f744067132d2b170ef399e9fc90a287f1436299a111315b",
+      "size": 76198,
+      "assetType": "image",
+      "groupId": "share",
+      "used": true
+    },
+    "assets/share/favicon_small.png": {
+      "path": "/manus-storage/game/sha256/f2dadaa8bd306ce4d87d03425b07e89011d58cbbc4f966aed4d6f61d958d936a.png",
+      "sha256": "sha256:f2dadaa8bd306ce4d87d03425b07e89011d58cbbc4f966aed4d6f61d958d936a",
+      "size": 7101,
+      "assetType": "image",
+      "groupId": "share",
+      "used": false
+    },
+    "assets/share/loading_logo.png": {
+      "path": "/manus-storage/game/sha256/398460649feba135325e27f85b69582779995e9a56ef5cc6d64bb7d31b35a2a3.png",
+      "sha256": "sha256:398460649feba135325e27f85b69582779995e9a56ef5cc6d64bb7d31b35a2a3",
+      "size": 22154,
+      "assetType": "image",
+      "groupId": "share",
+      "used": false
+    },
     "assets/template/characters/runner.png": {
       "path": "https://d1oupeiobkpcny.cloudfront.net/assets/dashboard/materials/2026/09/06/game-template/game-generic/2026.09.07-minimalist-v1/c88485773d6ff9361e036f37d8ac76fb77b8c3f7c041c3f52c8dd222adc8cc21/assets/characters/runner.png",
       "sha256": "sha256:c88485773d6ff9361e036f37d8ac76fb77b8c3f7c041c3f52c8dd222adc8cc21",
       "size": 68885,
       "assetType": "image",
       "groupId": "template",
-      "used": true
+      "used": false
     },
     "assets/template/characters/sentinel.png": {
       "path": "https://d1oupeiobkpcny.cloudfront.net/assets/dashboard/materials/2026/09/06/game-template/game-generic/2026.09.07-minimalist-v1/0d9fb751bca5507ba14f7090573e6605a94753390a9e7c53bf2f590f0a24918d/assets/characters/sentinel.png",
@@ -22,7 +378,7 @@
       "size": 64998,
       "assetType": "image",
       "groupId": "template",
-      "used": true
+      "used": false
     },
     "assets/template/environment/backdrop.png": {
       "path": "https://d1oupeiobkpcny.cloudfront.net/assets/dashboard/materials/2026/09/06/game-template/game-generic/2026.09.07-minimalist-v1/ec4ab7867e60fb483dd438459f587b478aac4c1e71ec4fe509ce74a18de34216/assets/environment/backdrop.png",
@@ -30,7 +386,7 @@
       "size": 971282,
       "assetType": "image",
       "groupId": "template",
-      "used": true
+      "used": false
     },
     "assets/template/environment/foreground.png": {
       "path": "https://d1oupeiobkpcny.cloudfront.net/assets/dashboard/materials/2026/09/06/game-template/game-generic/2026.09.07-minimalist-v1/4b6916024c69961fbfa7cdc929c68f547fea4561e61ebdb3405b3aba0efbd94d/assets/environment/foreground.png",
@@ -38,7 +394,7 @@
       "size": 58603,
       "assetType": "image",
       "groupId": "template",
-      "used": true
+      "used": false
     },
     "assets/template/fonts/Figtree-VF.subset.woff2": {
       "path": "https://d1oupeiobkpcny.cloudfront.net/assets/dashboard/materials/2026/09/25/game-template/game-generic/2026.09.25-typography-v1/b3976c5969c8b1afd81dc3e314b61d8ffe3f3f58cf40906443105d330e6e0bdf/assets/template/fonts/Figtree-VF.subset.woff2",
@@ -70,7 +426,7 @@
       "size": 50950,
       "assetType": "image",
       "groupId": "template",
-      "used": true
+      "used": false
     },
     "assets/template/powerups/magnet.png": {
       "path": "https://d1oupeiobkpcny.cloudfront.net/assets/dashboard/materials/2026/09/06/game-template/game-generic/2026.09.07-minimalist-v1/6e7354aa6510a462717218b09b9d784bb161b87878bff62ef4f2a9d03c053de7/assets/powerups/magnet.png",
@@ -78,7 +434,7 @@
       "size": 53724,
       "assetType": "image",
       "groupId": "template",
-      "used": true
+      "used": false
     },
     "assets/template/powerups/overdrive.png": {
       "path": "https://d1oupeiobkpcny.cloudfront.net/assets/dashboard/materials/2026/09/06/game-template/game-generic/2026.09.07-minimalist-v1/6a48a85886c0551c1af0df576b0225f0ec3ae86b326fd84fc614083fbfe2908b/assets/powerups/overdrive.png",
@@ -86,7 +442,7 @@
       "size": 37238,
       "assetType": "image",
       "groupId": "template",
-      "used": true
+      "used": false
     },
     "assets/template/powerups/shield.png": {
       "path": "https://d1oupeiobkpcny.cloudfront.net/assets/dashboard/materials/2026/09/06/game-template/game-generic/2026.09.07-minimalist-v1/8cebf0cf730ca35c8c8697192ef78121c926442328a0725e0bd3e31701d64f13/assets/powerups/shield.png",
@@ -94,7 +450,7 @@
       "size": 39659,
       "assetType": "image",
       "groupId": "template",
-      "used": true
+      "used": false
     },
     "assets/template/powerups/slow_field.png": {
       "path": "https://d1oupeiobkpcny.cloudfront.net/assets/dashboard/materials/2026/09/06/game-template/game-generic/2026.09.07-minimalist-v1/96874c000866b2e7503b40da73888afb918ae36e462f51488415157da52a8637/assets/powerups/slow_field.png",
@@ -102,7 +458,7 @@
       "size": 49145,
       "assetType": "image",
       "groupId": "template",
-      "used": true
+      "used": false
     },
     "assets/template/ui/loading-background.png": {
       "path": "https://d1oupeiobkpcny.cloudfront.net/assets/dashboard/materials/2026/09/25/game-template/game-generic/2026.09.25-typography-v1/16dde3061f4e60802f8f0d1a6b875e72b6add05192237b03fef1fd313968a13a/assets/template/ui/loading-background.png",
@@ -118,7 +474,7 @@
       "size": 115691,
       "assetType": "image",
       "groupId": "template",
-      "used": true
+      "used": false
     },
     "assets/template/ui/title_glass.png": {
       "path": "https://d1oupeiobkpcny.cloudfront.net/assets/dashboard/materials/2026/09/06/game-template/game-generic/2026.09.07-minimalist-v1/8860db07768f093d4effea10b51431f76a1552d4bc7fd4e57757f189c51f0429/assets/ui/title_glass.png",
@@ -126,7 +482,191 @@
       "size": 155592,
       "assetType": "image",
       "groupId": "template",
+      "used": false
+    },
+    "assets/tiles/t_base.png": {
+      "path": "/manus-storage/game/sha256/829cfb1b11e3c304e26bd5f304f14316ea5fb72496d6b7337d435cfee353abf0.png",
+      "sha256": "sha256:829cfb1b11e3c304e26bd5f304f14316ea5fb72496d6b7337d435cfee353abf0",
+      "size": 9518,
+      "assetType": "image",
+      "groupId": "tiles",
+      "used": false
+    },
+    "assets/tiles/t_crystal.png": {
+      "path": "/manus-storage/game/sha256/8ed30b05386fa94a10fe12a2bd982532969b580181f32d5f7d74d36a91e40823.png",
+      "sha256": "sha256:8ed30b05386fa94a10fe12a2bd982532969b580181f32d5f7d74d36a91e40823",
+      "size": 7551,
+      "assetType": "image",
+      "groupId": "tiles",
+      "used": false
+    },
+    "assets/tiles/t_forest.png": {
+      "path": "/manus-storage/game/sha256/623a2927c857977290a5b70a9c7238eeeee5c85e3afd35ef3596745048f980ab.png",
+      "sha256": "sha256:623a2927c857977290a5b70a9c7238eeeee5c85e3afd35ef3596745048f980ab",
+      "size": 8624,
+      "assetType": "image",
+      "groupId": "tiles",
+      "used": false
+    },
+    "assets/tiles/t_lava.png": {
+      "path": "/manus-storage/game/sha256/344b8f7f8d1c655369507232e5a34ec06b527583b7f41e7a542fb49251a7b82e.png",
+      "sha256": "sha256:344b8f7f8d1c655369507232e5a34ec06b527583b7f41e7a542fb49251a7b82e",
+      "size": 10893,
+      "assetType": "image",
+      "groupId": "tiles",
+      "used": false
+    },
+    "assets/tiles/t_mountain.png": {
+      "path": "/manus-storage/game/sha256/dc1dc727cefa42e78cfa8492a75f82ad950863dfb9c16177c5ceeacd90723d50.png",
+      "sha256": "sha256:dc1dc727cefa42e78cfa8492a75f82ad950863dfb9c16177c5ceeacd90723d50",
+      "size": 7045,
+      "assetType": "image",
+      "groupId": "tiles",
+      "used": false
+    },
+    "assets/tiles/t_plain.png": {
+      "path": "/manus-storage/game/sha256/b720cdd7dd77fc1c7a9fa3eac0bc0aa5b2eea283f1e6480d718a07d2e83ccb63.png",
+      "sha256": "sha256:b720cdd7dd77fc1c7a9fa3eac0bc0aa5b2eea283f1e6480d718a07d2e83ccb63",
+      "size": 7335,
+      "assetType": "image",
+      "groupId": "tiles",
+      "used": false
+    },
+    "assets/tiles/t_ruin.png": {
+      "path": "/manus-storage/game/sha256/e09aa74296f8677475bad9265f1c68e17ca7355ee36a1bc69ad2de979b115037.png",
+      "sha256": "sha256:e09aa74296f8677475bad9265f1c68e17ca7355ee36a1bc69ad2de979b115037",
+      "size": 7202,
+      "assetType": "image",
+      "groupId": "tiles",
+      "used": false
+    },
+    "assets/tiles/t_water.png": {
+      "path": "/manus-storage/game/sha256/20992ec04711365cee312024d533dbdb60dc7cc8511cb0fd6786bb34a0b20eb4.png",
+      "sha256": "sha256:20992ec04711365cee312024d533dbdb60dc7cc8511cb0fd6786bb34a0b20eb4",
+      "size": 6988,
+      "assetType": "image",
+      "groupId": "tiles",
+      "used": false
+    },
+    "assets/ui/bg_battle.png": {
+      "path": "/manus-storage/game/sha256/43a6e95f35b702340dc046e317d653d077fc60a6db01f22e2eda8e8833650347.png",
+      "sha256": "sha256:43a6e95f35b702340dc046e317d653d077fc60a6db01f22e2eda8e8833650347",
+      "size": 1504754,
+      "assetType": "image",
+      "groupId": "ui",
       "used": true
+    },
+    "assets/ui/bg_camp.png": {
+      "path": "/manus-storage/game/sha256/f896b6db243d494e3dcd82199b0d3c6a1193d8edd436c4f7160d5b4b021e9547.png",
+      "sha256": "sha256:f896b6db243d494e3dcd82199b0d3c6a1193d8edd436c4f7160d5b4b021e9547",
+      "size": 1280265,
+      "assetType": "image",
+      "groupId": "ui",
+      "used": true
+    },
+    "assets/ui/bg_result.png": {
+      "path": "/manus-storage/game/sha256/a9a396cf293be0e7682f80d14b760d5a0d4b8edfef5834f2618d61c81c27843a.png",
+      "sha256": "sha256:a9a396cf293be0e7682f80d14b760d5a0d4b8edfef5834f2618d61c81c27843a",
+      "size": 1186684,
+      "assetType": "image",
+      "groupId": "ui",
+      "used": true
+    },
+    "assets/ui/bg_title.png": {
+      "path": "/manus-storage/game/sha256/749b0e993d9ed4befde57b109850c5d497c41d5b41356796ca96da78869ebc4d.png",
+      "sha256": "sha256:749b0e993d9ed4befde57b109850c5d497c41d5b41356796ca96da78869ebc4d",
+      "size": 1207682,
+      "assetType": "image",
+      "groupId": "ui",
+      "used": true
+    },
+    "assets/ui/emblem_fuse.png": {
+      "path": "/manus-storage/game/sha256/398460649feba135325e27f85b69582779995e9a56ef5cc6d64bb7d31b35a2a3.png",
+      "sha256": "sha256:398460649feba135325e27f85b69582779995e9a56ef5cc6d64bb7d31b35a2a3",
+      "size": 22154,
+      "assetType": "image",
+      "groupId": "ui",
+      "used": true
+    },
+    "assets/units/e_bear.png": {
+      "path": "/manus-storage/game/sha256/0bd3f99e74ccc88c587b7385c35234d40f75dba5e5e73ef26432b35ca81b4ae5.png",
+      "sha256": "sha256:0bd3f99e74ccc88c587b7385c35234d40f75dba5e5e73ef26432b35ca81b4ae5",
+      "size": 98900,
+      "assetType": "image",
+      "groupId": "units",
+      "used": false
+    },
+    "assets/units/e_croc.png": {
+      "path": "/manus-storage/game/sha256/cc2b1cf1004330a1fc7ec0c56031e7bc58bea04af5c788c25d84a490a4dcfed3.png",
+      "sha256": "sha256:cc2b1cf1004330a1fc7ec0c56031e7bc58bea04af5c788c25d84a490a4dcfed3",
+      "size": 77318,
+      "assetType": "image",
+      "groupId": "units",
+      "used": false
+    },
+    "assets/units/e_hyena.png": {
+      "path": "/manus-storage/game/sha256/45fdfe1dc1da286483ad3570fb9b8440a6d4418547d58790d650f627be570c67.png",
+      "sha256": "sha256:45fdfe1dc1da286483ad3570fb9b8440a6d4418547d58790d650f627be570c67",
+      "size": 81250,
+      "assetType": "image",
+      "groupId": "units",
+      "used": false
+    },
+    "assets/units/e_scorpion.png": {
+      "path": "/manus-storage/game/sha256/78611775f9e87fe832a5cace4fbd7149e7cbba917eea2e9757c551fa800fbad5.png",
+      "sha256": "sha256:78611775f9e87fe832a5cace4fbd7149e7cbba917eea2e9757c551fa800fbad5",
+      "size": 71705,
+      "assetType": "image",
+      "groupId": "units",
+      "used": false
+    },
+    "assets/units/u_eagle.png": {
+      "path": "/manus-storage/game/sha256/5c68e145125692cc68cd01b89e507b9dc45c5437f14f8ed8b2049084bbc25935.png",
+      "sha256": "sha256:5c68e145125692cc68cd01b89e507b9dc45c5437f14f8ed8b2049084bbc25935",
+      "size": 75060,
+      "assetType": "image",
+      "groupId": "units",
+      "used": false
+    },
+    "assets/units/u_fox.png": {
+      "path": "/manus-storage/game/sha256/a6c39b01bbe0972b2e6c114b6acc249742600829e606d923942e96287625cf26.png",
+      "sha256": "sha256:a6c39b01bbe0972b2e6c114b6acc249742600829e606d923942e96287625cf26",
+      "size": 84908,
+      "assetType": "image",
+      "groupId": "units",
+      "used": false
+    },
+    "assets/units/u_rhino.png": {
+      "path": "/manus-storage/game/sha256/11a5df56b0b7bd455c5f51e9a0dc78ac553481981319966b9df8003e67b57025.png",
+      "sha256": "sha256:11a5df56b0b7bd455c5f51e9a0dc78ac553481981319966b9df8003e67b57025",
+      "size": 90767,
+      "assetType": "image",
+      "groupId": "units",
+      "used": false
+    },
+    "assets/units/u_tiger.png": {
+      "path": "/manus-storage/game/sha256/9345f2d9660cb3645a7a5f3fb5fdfcb4c97f93c90b2dae4d870968724db510b0.png",
+      "sha256": "sha256:9345f2d9660cb3645a7a5f3fb5fdfcb4c97f93c90b2dae4d870968724db510b0",
+      "size": 82078,
+      "assetType": "image",
+      "groupId": "units",
+      "used": false
+    },
+    "assets/units/u_turtle.png": {
+      "path": "/manus-storage/game/sha256/2fc27503553b13600abebe6f0bf7fe195382ab65a649e770cc28601f02d82219.png",
+      "sha256": "sha256:2fc27503553b13600abebe6f0bf7fe195382ab65a649e770cc28601f02d82219",
+      "size": 101353,
+      "assetType": "image",
+      "groupId": "units",
+      "used": false
+    },
+    "assets/units/u_wolf.png": {
+      "path": "/manus-storage/game/sha256/a120b327185963624aae4d3d53b0db21c8d705ce3b02bc3b89d5c16b463c2428.png",
+      "sha256": "sha256:a120b327185963624aae4d3d53b0db21c8d705ce3b02bc3b89d5c16b463c2428",
+      "size": 81179,
+      "assetType": "image",
+      "groupId": "units",
+      "used": false
     }
   }
 }

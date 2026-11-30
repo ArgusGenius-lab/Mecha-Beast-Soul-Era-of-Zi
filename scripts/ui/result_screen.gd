@@ -1,0 +1,103 @@
+class_name ResultScreen
+extends Control
+## Shown after a battle: rewards, recruits, rank and next steps.
+
+signal retry
+signal to_camp
+signal next_stage
+
+var result := "victory"
+var data: Dictionary = {}
+var stage_index := 0
+var campaign: Campaign
+
+func setup(c: Campaign, index: int, res: String, d: Dictionary) -> void:
+	campaign = c
+	stage_index = index
+	result = res
+	data = d
+
+func _ready() -> void:
+	UiKit.full(self)
+	var bg := TextureRect.new()
+	bg.texture = UiKit.tex("res://assets/ui/bg_result.png")
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiKit.full(bg)
+	add_child(bg)
+	var win := result == "victory"
+	var st := GameData.stage(stage_index)
+	var p := UiKit.panel(Color(0.05, 0.09, 0.16, 0.94), UiKit.GOLD if win else UiKit.BAD, 12)
+	UiKit.at(p, 290, 70, 700, 590)
+	add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	var head := UiKit.label(UiKit.T("作戰成功") if win else UiKit.T("作戰失敗"), 52, UiKit.GOLD if win else UiKit.BAD)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(head)
+	var sub := UiKit.label(UiKit.T("第{i}關　{n}", {"i": stage_index + 1, "n": st.name}), 20, UiKit.TEXT)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sub)
+	var stats: Dictionary = data.get("stats", {})
+	var line := UiKit.T("回合 {t}　擊破 {k}　損失 {l}　合體 {f}　連攜 {c}　元素反應 {r}", {
+		"t": data.get("turns", 0), "k": stats.get("kills", 0), "l": stats.get("losses", 0),
+		"f": stats.get("fusions", 0), "c": stats.get("combos", 0), "r": stats.get("reactions", 0)})
+	var sl := UiKit.wrap_label(line, 15, UiKit.MUTED)
+	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sl)
+	v.add_child(HSeparator.new())
+	if win:
+		var rw: Dictionary = data.get("reward", {})
+		var rank := str(rw.get("rank", "C"))
+		var rl := UiKit.label(UiKit.T("評價 {r}", {"r": rank}), 40, UiKit.ORANGE_HI if rank != "S" else UiKit.GOLD)
+		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(rl)
+		v.add_child(UiKit.label(UiKit.T("獲得道具") if bool(rw.get("first", false)) else UiKit.T("重玩獎勵"), 18, UiKit.CYAN))
+		var grid := HFlowContainer.new()
+		grid.add_theme_constant_override("h_separation", 12)
+		grid.add_theme_constant_override("v_separation", 8)
+		v.add_child(grid)
+		for g: Array in rw.get("gained", []):
+			var chip := HBoxContainer.new()
+			chip.add_theme_constant_override("separation", 4)
+			chip.add_child(UiKit.icon_rect(UiKit.item_tex(str(g[0])), Vector2(44, 44)))
+			chip.add_child(UiKit.label("%s x%d" % [GameData.item_name(str(g[0])), int(g[1])], 16, UiKit.TEXT))
+			grid.add_child(chip)
+		var rec := str(rw.get("recruited", ""))
+		if rec != "":
+			v.add_child(HSeparator.new())
+			var rr := HBoxContainer.new()
+			rr.alignment = BoxContainer.ALIGNMENT_CENTER
+			rr.add_theme_constant_override("separation", 12)
+			v.add_child(rr)
+			rr.add_child(UiKit.icon_rect(UiKit.unit_tex(rec), Vector2(80, 80)))
+			var rcol := VBoxContainer.new()
+			rr.add_child(rcol)
+			rcol.add_child(UiKit.label(UiKit.T("新同伴加入!"), 20, UiKit.GOOD))
+			rcol.add_child(UiKit.label("%s  %s" % [str(GameData.unit_def(rec).name), str(GameData.unit_def(rec).role)], 18, UiKit.TEXT))
+		if campaign.all_cleared():
+			v.add_child(UiKit.wrap_label(UiKit.T("全部關卡已攻略完成!可以重玩任何關卡,嘗試不同的合體與裝備組合。"), 15, UiKit.GOLD))
+	else:
+		var tip := UiKit.wrap_label(UiKit.T("機體損失慘重。回營地調整裝備與編成,或試著用【合體】與【元素反應】逆轉戰局。"), 16, UiKit.TEXT)
+		v.add_child(tip)
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sp)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	v.add_child(row)
+	var camp := UiKit.button(UiKit.T("回到營地"), "normal", Vector2(0, 50), 20)
+	camp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	camp.pressed.connect(func() -> void: to_camp.emit())
+	row.add_child(camp)
+	var again := UiKit.button(UiKit.T("再戰一次"), "normal", Vector2(0, 50), 20)
+	again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	again.pressed.connect(func() -> void: retry.emit())
+	row.add_child(again)
+	if win and stage_index + 1 < GameData.stage_count():
+		var nxt := UiKit.button(UiKit.T("下一關"), "primary", Vector2(0, 50), 20)
+		nxt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nxt.pressed.connect(func() -> void: next_stage.emit())
+		row.add_child(nxt)

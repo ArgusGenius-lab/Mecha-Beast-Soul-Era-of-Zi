@@ -1,0 +1,862 @@
+class_name BattleScreen
+extends Control
+## The battle HUD and input flow: select -> move -> choose an action -> pick a target.
+
+signal finished(result: String, data: Dictionary)
+signal quit_to_camp
+signal quit_to_title
+
+const T := GameData.TILE
+const MAP_POS := Vector2(24, 80)
+
+var campaign: Campaign
+var stage_index := 0
+var state: BattleState
+var view: BattleView
+var selected: BattleUnit = null
+var inspect: BattleUnit = null
+var mode := "idle"   # idle, move, action, attack, skill_target, combo_target
+var menu_page := "main"   # main, skill, combo, fuse
+var pending: Dictionary = {}
+var busy := false
+var over := false
+var log_lines: Array = []
+var hover_tile := Vector2i(-1, -1)
+
+var _top: Control
+var _turn_label: Label
+var _goal_label: Label
+var _res_label: Label
+var _end_button: Button
+var _panel_info: VBoxContainer
+var _panel_actions: VBoxContainer
+var _log_label: RichTextLabel
+var _overlay: Control
+var _banner_layer: Control
+var _hud_group: Control
+
+func setup(c: Campaign, index: int) -> void:
+	campaign = c
+	stage_index = index
+
+func _ready() -> void:
+	UiKit.full(self)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build()
+	_start()
+
+# ---- construction -------------------------------------------------------------
+func _build() -> void:
+	var bg := TextureRect.new()
+	bg.texture = UiKit.tex("res://assets/ui/bg_battle.png")
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiKit.full(bg)
+	add_child(bg)
+	if bg.texture == null:
+		var solid := ColorRect.new()
+		solid.color = UiKit.BG
+		UiKit.full(solid)
+		solid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(solid)
+		move_child(solid, 0)
+	_hud_group = Control.new()
+	UiKit.full(_hud_group)
+	_hud_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hud_group)
+	# top bar
+	var top := UiKit.panel(Color("0e1627"), UiKit.BORDER, 0)
+	UiKit.at(top, 0, 0, 1280, 64)
+	_hud_group.add_child(top)
+	_top = top
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	top.add_child(row)
+	var title_box := VBoxContainer.new()
+	title_box.add_theme_constant_override("separation", 0)
+	row.add_child(title_box)
+	var stage := GameData.stage(stage_index)
+	title_box.add_child(UiKit.label("第%d關　%s" % [stage_index + 1, str(stage.name)], 20, UiKit.ORANGE_HI))
+	_turn_label = UiKit.label("", 14, UiKit.CYAN)
+	title_box.add_child(_turn_label)
+	var goal_box := VBoxContainer.new()
+	goal_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	goal_box.add_theme_constant_override("separation", 0)
+	row.add_child(goal_box)
+	goal_box.add_child(UiKit.label(UiKit.T("作戰目標"), 12, UiKit.DIM))
+	_goal_label = UiKit.label(str(stage.goal_text), 15, UiKit.TEXT)
+	goal_box.add_child(_goal_label)
+	_res_label = UiKit.label("", 15, UiKit.CYAN)
+	row.add_child(_res_label)
+	var help_btn := UiKit.button(UiKit.T("說明"), "normal", Vector2(72, 38))
+	help_btn.pressed.connect(func() -> void: _show_briefing(false))
+	row.add_child(help_btn)
+	var menu_btn := UiKit.button(UiKit.T("暫停"), "normal", Vector2(72, 38))
+	menu_btn.pressed.connect(_open_pause)
+	row.add_child(menu_btn)
+	_end_button = UiKit.button(UiKit.T("結束回合"), "primary", Vector2(130, 40), 17)
+	_end_button.pressed.connect(_on_end_pressed)
+	row.add_child(_end_button)
+	# map
+	view = BattleView.new()
+	view.position = MAP_POS
+	_hud_group.add_child(view)
+	var frame := Control.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.position = MAP_POS - Vector2(3, 3)
+	frame.size = Vector2(GameData.COLS * T + 6, GameData.ROWS * T + 6)
+	frame.draw.connect(func() -> void: frame.draw_rect(Rect2(Vector2.ZERO, frame.size), UiKit.BORDER, false, 3.0))
+	_hud_group.add_child(frame)
+	view.tile_clicked.connect(click_tile)
+	view.tile_hovered.connect(_on_hover)
+	view.cancelled.connect(cancel_action)
+	# right panel
+	var side := UiKit.panel(Color("0f192b"), UiKit.BORDER, 8)
+	UiKit.at(side, 816, 80, 440, 576)
+	_hud_group.add_child(side)
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 8)
+	side.add_child(sv)
+	_panel_info = VBoxContainer.new()
+	_panel_info.add_theme_constant_override("separation", 4)
+	_panel_info.custom_minimum_size = Vector2(0, 214)
+	sv.add_child(_panel_info)
+	sv.add_child(HSeparator.new())
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sv.add_child(scroll)
+	_panel_actions = VBoxContainer.new()
+	_panel_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_panel_actions.add_theme_constant_override("separation", 5)
+	scroll.add_child(_panel_actions)
+	# log
+	var log_panel := UiKit.panel(Color("0e1627"), UiKit.BORDER, 6)
+	UiKit.at(log_panel, 24, 662, 1232, 50)
+	_hud_group.add_child(log_panel)
+	_log_label = RichTextLabel.new()
+	_log_label.bbcode_enabled = true
+	_log_label.scroll_active = false
+	_log_label.add_theme_font_size_override("normal_font_size", 14)
+	_log_label.add_theme_color_override("default_color", UiKit.TEXT)
+	_log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	log_panel.add_child(_log_label)
+	_banner_layer = Control.new()
+	UiKit.full(_banner_layer)
+	_banner_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_banner_layer)
+	_overlay = Control.new()
+	UiKit.full(_overlay)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_overlay)
+	_apply_hud_opacity()
+	TuningStore.value_changed.connect(_on_tuning)
+
+func _on_tuning(id: String, _r: Variant, _a: Variant) -> void:
+	if id == "ui.hud.opacity":
+		_apply_hud_opacity()
+
+func _apply_hud_opacity() -> void:
+	var a := float(TuningStore.get_value("ui.hud.opacity", 0.94))
+	for n: Node in [_top]:
+		(n as Control).modulate.a = a
+
+func _start() -> void:
+	TuningStore.begin_run(false)
+	TuningStore.apply_boundary("NEXT_STAGE")
+	var stage := GameData.stage(stage_index)
+	state = BattleState.new()
+	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000)
+	state.event.connect(_on_event)
+	view.set_state(state)
+	state.begin_turn("player")
+	_refresh_all()
+	_show_briefing(true)
+
+func _exit_tree() -> void:
+	if TuningStore.has_method("end_run"):
+		TuningStore.end_run()
+
+# ---- events -------------------------------------------------------------------
+func _on_event(kind: String, data: Dictionary) -> void:
+	if kind == "log":
+		_push_log(str(data.text))
+		return
+	view.on_event(kind, data)
+	if kind == "crystal" or kind == "infuse":
+		_refresh_top()
+
+func _push_log(text: String) -> void:
+	log_lines.append(text)
+	if log_lines.size() > 40:
+		log_lines.pop_front()
+	var n := log_lines.size()
+	var lines: Array = []
+	if n >= 2:
+		lines.append("[color=#6f86a8]%s[/color]" % str(log_lines[n - 2]))
+	lines.append(str(log_lines[n - 1]))
+	_log_label.text = "\n".join(PackedStringArray(lines))
+
+func _wait_anim() -> void:
+	var guard := 0
+	await get_tree().process_frame
+	while view.is_animating() and guard < 240:
+		await get_tree().process_frame
+		guard += 1
+
+func _sleep(seconds: float) -> void:
+	await get_tree().create_timer(seconds / view.speed()).timeout
+
+# ---- refresh ------------------------------------------------------------------
+func _refresh_all() -> void:
+	_refresh_top()
+	_refresh_marks()
+	_refresh_panel()
+
+func _refresh_top() -> void:
+	var limit := int(GameData.stage(stage_index).get("turn_limit", 0))
+	var turn_text := "第 %d 回合" % state.turn
+	if limit > 0:
+		turn_text += " / %d" % limit
+	turn_text += "　" + (UiKit.T("我方行動") if state.phase == "player" else UiKit.T("敵方行動"))
+	_turn_label.text = turn_text
+	var parts: Array = []
+	if state.has_feature("terrain"):
+		parts.append("能量晶 %d" % state.crystals)
+	if state.goal == "occupy":
+		parts.append("佔領 %d/2" % state.hold_turns)
+	_res_label.text = "　".join(PackedStringArray(parts))
+	_end_button.disabled = busy or state.phase != "player" or over
+
+func _refresh_marks() -> void:
+	view.clear_marks()
+	view.selected_uid = selected.uid if selected != null else 0
+	if state == null:
+		return
+	match mode:
+		"move":
+			if selected != null:
+				var reach := state.reachable(selected)
+				if not selected.moved:
+					for p: Vector2i in reach:
+						view.fills[p] = Color(0.2, 0.75, 1.0, 0.32)
+				# attackable enemies from current position
+				for t: BattleUnit in state.targets_in_range(selected, selected.pos, state.eff_rng(selected)):
+					view.outlines[t.pos] = Color(1, 0.3, 0.35, 0.95)
+		"attack":
+			if selected != null:
+				for p: Vector2i in state.tiles_within(selected.pos, state.eff_rng(selected)):
+					if p != selected.pos:
+						view.fills[p] = Color(1, 0.3, 0.3, 0.2)
+				for t: BattleUnit in state.targets_in_range(selected, selected.pos, state.eff_rng(selected)):
+					view.outlines[t.pos] = Color(1, 0.3, 0.35, 0.95)
+		"skill_target":
+			if selected != null:
+				var sid := str(pending.get("skill", ""))
+				for p: Vector2i in state.tiles_within(selected.pos, state.skill_range(selected, sid)):
+					if p != selected.pos:
+						view.fills[p] = Color(1.0, 0.65, 0.2, 0.2)
+				for t: BattleUnit in state.skill_targets(selected, sid):
+					view.outlines[t.pos] = Color(1.0, 0.8, 0.3, 0.95)
+		"combo_target":
+			if selected != null:
+				for p: Vector2i in state.tiles_within(selected.pos, state.eff_rng(selected)):
+					if p != selected.pos:
+						view.fills[p] = Color(1.0, 0.85, 0.3, 0.18)
+				for t: BattleUnit in state.targets_in_range(selected, selected.pos, state.eff_rng(selected)):
+					view.outlines[t.pos] = Color(1.0, 0.85, 0.3, 0.95)
+				var partner: BattleUnit = pending.get("partner")
+				if partner != null:
+					view.outlines[partner.pos] = Color(0.4, 1.0, 0.6, 0.95)
+		"action", "idle":
+			pass
+	# enemy threat preview on hover
+	var hu := state.unit_at(hover_tile) if state.in_bounds(hover_tile) else null
+	if hu != null and hu.side == "enemy" and mode in ["idle", "move", "action"] and not busy:
+		var threat: Dictionary = {}
+		var reach2 := state.reachable(hu)
+		for p: Vector2i in reach2:
+			for q: Vector2i in state.tiles_within(p, state.eff_rng(hu)):
+				threat[q] = true
+		for q: Vector2i in threat:
+			if not view.fills.has(q):
+				view.fills[q] = Color(1.0, 0.2, 0.3, 0.14)
+	view.queue_redraw()
+
+func _on_hover(tile: Vector2i) -> void:
+	hover_tile = tile
+	_refresh_marks()
+	_refresh_info()
+
+# ---- info panel ---------------------------------------------------------------
+func _refresh_panel() -> void:
+	_refresh_info()
+	_refresh_actions()
+
+func _focus_unit() -> BattleUnit:
+	if state.in_bounds(hover_tile):
+		var h := state.unit_at(hover_tile)
+		if h != null:
+			return h
+	if selected != null:
+		return selected
+	return inspect
+
+func _refresh_info() -> void:
+	UiKit.clear(_panel_info)
+	var u := _focus_unit()
+	if u == null:
+		if state.in_bounds(hover_tile):
+			_info_tile(hover_tile)
+		else:
+			_panel_info.add_child(UiKit.wrap_label(UiKit.T("點選我方機體開始行動。將游標移到機體或地形上可以查看詳細資訊。"), 14, UiKit.MUTED))
+		return
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	_panel_info.add_child(head)
+	var portrait := Control.new()
+	portrait.custom_minimum_size = Vector2(84, 84)
+	head.add_child(portrait)
+	portrait.draw.connect(func() -> void:
+		portrait.draw_rect(Rect2(Vector2.ZERO, portrait.size), Color("08101e"))
+		portrait.draw_rect(Rect2(Vector2.ZERO, portrait.size), UiKit.BORDER, false, 1.0)
+		var n := u.parts.size() if u.is_fused() else 1
+		for i in range(n):
+			var tx := u.tex if not u.is_fused() else (u.parts[i] as BattleUnit).tex
+			var t := UiKit.tex("res://assets/units/%s.png" % tx)
+			if t == null:
+				continue
+			var sz := 80.0 if n == 1 else 52.0
+			var pos := Vector2(2, 2) if n == 1 else Vector2(4 + float(i % 2) * 28.0, 4 + float(i / 2) * 26.0 if n > 2 else 16 + float(i) * 6.0)
+			portrait.draw_texture_rect(t, Rect2(pos, Vector2(sz, sz)), false, u.tint if u.boss else Color.WHITE))
+	var names := VBoxContainer.new()
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.add_theme_constant_override("separation", 1)
+	head.add_child(names)
+	var side_col := UiKit.CYAN if u.side == "player" else UiKit.BAD
+	names.add_child(UiKit.label(u.display_name, 20, side_col))
+	var el_row := HBoxContainer.new()
+	el_row.add_theme_constant_override("separation", 6)
+	names.add_child(el_row)
+	var et := UiKit.element_tex(u.element)
+	if et != null:
+		el_row.add_child(UiKit.icon_rect(et, Vector2(20, 20)))
+	var role := str(GameData.unit_def(u.base_id).get("role", ""))
+	if u.is_fused():
+		role = "合體・%d 機" % u.part_count()
+	el_row.add_child(UiKit.label("%s　%s" % [GameData.element_name(u.element), role], 14, UiKit.MUTED))
+	names.add_child(UiKit.label("耐久 %d / %d" % [u.hp, u.max_hp], 14, UiKit.TEXT))
+	var hp_bar := UiKit.bar(u.hp, u.max_hp, UiKit.GOOD if u.hp_ratio() > 0.5 else UiKit.GOLD if u.hp_ratio() > 0.25 else UiKit.BAD, Vector2(0, 10))
+	names.add_child(hp_bar)
+	if u.max_en > 0:
+		names.add_child(UiKit.label("能量 %s" % "●".repeat(u.en) + "○".repeat(maxi(0, u.max_en - u.en)), 13, UiKit.CYAN))
+	_panel_info.add_child(UiKit.label(UiKit.stat_line(u), 14, UiKit.TEXT))
+	if u.is_fused() and u.side == "player":
+		_panel_info.add_child(UiKit.label("合體剩餘 %d 回合" % u.fuse_turns, 13, UiKit.ORANGE_HI))
+	if not u.status.is_empty():
+		var chips: Array = []
+		for k: String in u.status:
+			chips.append("%s%d" % [str(GameData.STATUS_NAMES.get(k, k)), int(u.status[k])])
+		_panel_info.add_child(UiKit.wrap_label(UiKit.T("狀態:") + "、".join(PackedStringArray(chips)), 13, Color("c9a0ff")))
+	if u.set_id != "":
+		_panel_info.add_child(UiKit.wrap_label(str((GameData.SETS[u.set_id] as Dictionary).bonus), 12, UiKit.GOLD))
+	if u.soul != "" and not u.is_fused():
+		_panel_info.add_child(UiKit.label("魂石:%s" % GameData.item_name(u.soul), 13, UiKit.GOLD))
+	# damage preview
+	if selected != null and u.side == "enemy" and mode in ["attack", "move", "skill_target", "combo_target"]:
+		var dmg := 0
+		var label_text := ""
+		if mode == "skill_target":
+			var s := state.skill_info(selected, str(pending.get("skill", "")))
+			if float(s.get("pow", 0.0)) > 0.0:
+				dmg = state.calc_damage(selected, u, float(s.pow), str(s.element), true) * int(s.get("hits", 1))
+				label_text = "預測傷害 %d" % dmg
+		elif state.targets_in_range(selected, selected.pos, state.eff_rng(selected)).has(u):
+			dmg = state.calc_damage(selected, u, 1.0, selected.element)
+			label_text = "預測傷害 %d" % dmg
+		if label_text != "":
+			var mult := GameData.element_mult(selected.element, u.element)
+			if mult > 1.0:
+				label_text += "(屬性有利)"
+			elif mult < 1.0:
+				label_text += "(屬性不利)"
+			_panel_info.add_child(UiKit.label(label_text, 14, UiKit.ORANGE_HI))
+
+func _info_tile(p: Vector2i) -> void:
+	var terr := state.terrain(p)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_panel_info.add_child(row)
+	var tt := UiKit.tex("res://assets/tiles/t_%s.png" % str(terr.id))
+	if tt != null:
+		row.add_child(UiKit.icon_rect(tt, Vector2(64, 64)))
+	var col := VBoxContainer.new()
+	row.add_child(col)
+	col.add_child(UiKit.label(str(terr.name), 20, UiKit.TEXT))
+	var cost_text := "不可通行" if bool(terr.block) else "移動消耗 %d" % int(terr.cost)
+	col.add_child(UiKit.label(cost_text, 14, UiKit.MUTED))
+	if str(terr.element) != "":
+		col.add_child(UiKit.label("屬性:%s(同屬性機體停留可獲得地形共鳴)" % GameData.element_name(str(terr.element)), 12, GameData.element_color(str(terr.element))))
+	if terr.has("hazard"):
+		col.add_child(UiKit.label("每回合對非火屬性地面機體造成 %d 傷害" % int(terr.hazard), 12, UiKit.BAD))
+	if state.zones.has(p):
+		var z: Dictionary = state.zones[p]
+		var zi: Dictionary = GameData.ZONES.get(str(z.type), {})
+		_panel_info.add_child(UiKit.label("元素格:%s(剩餘 %d 回合)" % [str(zi.get("name", "")), int(z.turns)], 14, zi.get("color", UiKit.TEXT)))
+
+# ---- action panel -------------------------------------------------------------
+func _add_action(text: String, kind: String, cb: Callable, enabled: bool = true, tip: String = "") -> Button:
+	var b := UiKit.button(text, kind, Vector2(0, 36))
+	b.disabled = not enabled
+	b.pressed.connect(cb)
+	if tip != "":
+		b.tooltip_text = tip
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_panel_actions.add_child(b)
+	return b
+
+func _refresh_actions() -> void:
+	UiKit.clear(_panel_actions)
+	if over:
+		return
+	if busy or state.phase != "player":
+		_panel_actions.add_child(UiKit.label(UiKit.T("敵方行動中…") if state.phase == "enemy" else "…", 16, UiKit.MUTED))
+		return
+	if selected == null or not state.can_act(selected):
+		var hint := UiKit.T("選擇一台尚未行動的我方機體。")
+		if selected != null and selected.acted:
+			hint = UiKit.T("這台機體已行動完畢。")
+		_panel_actions.add_child(UiKit.wrap_label(hint, 14, UiKit.MUTED))
+		_panel_actions.add_child(UiKit.wrap_label(UiKit.T("操作:左鍵選取/確認,右鍵或 Esc 取消。藍色格可移動,紅框為可攻擊目標。"), 12, UiKit.DIM))
+		return
+	var u := selected
+	match menu_page:
+		"skill":
+			_actions_skill(u)
+		"combo":
+			_actions_combo(u)
+		"fuse":
+			_actions_fuse(u)
+		_:
+			_actions_main(u)
+
+func _actions_main(u: BattleUnit) -> void:
+	if not u.moved:
+		_panel_actions.add_child(UiKit.wrap_label(UiKit.T("點擊藍色格子移動,或直接選擇指令。"), 12, UiKit.DIM))
+	var targets := state.targets_in_range(u, u.pos, state.eff_rng(u))
+	_add_action(UiKit.T("攻擊"), "primary", func() -> void: _set_mode("attack"), not targets.is_empty())
+	if not u.skills.is_empty():
+		var has_skill := false
+		for sid: String in u.skills:
+			has_skill = has_skill or state.can_use_skill(u, sid)
+		_add_action(UiKit.T("技能"), "normal", func() -> void:
+			menu_page = "skill"
+			_refresh_actions(), has_skill, UiKit.T("消耗能量的特殊攻擊與輔助。") if not state.silenced(u) else UiKit.T("被封技中"))
+	if state.has_feature("combo"):
+		var partners := state.combo_partners(u)
+		_add_action(UiKit.T("連攜"), "normal", func() -> void:
+			menu_page = "combo"
+			_refresh_actions(), not partners.is_empty(), UiKit.T("與相鄰友軍同時出擊並引發元素反應。"))
+	if state.has_feature("pair"):
+		var opts := state.fusion_options(u)
+		_add_action(UiKit.T("合體"), "good", func() -> void:
+			menu_page = "fuse"
+			_refresh_actions(), not opts.is_empty(), UiKit.T("與相鄰的友軍合為一體(可連鎖到最多 4 機)。"))
+	if u.is_fused():
+		_add_action(UiKit.T("分離"), "normal", func() -> void: _do_split())
+	if state.has_feature("awaken") and u.soul != "":
+		_add_action(UiKit.T("魂石解放(能量 2)"), "normal", func() -> void: _do_awaken(), state.can_awaken(u))
+	if state.has_feature("terrain"):
+		_add_action(UiKit.T("能量晶注入(晶 2)"), "normal", func() -> void: _do_infuse(), state.can_infuse(u), UiKit.T("消耗 2 顆能量晶:攻擊力上升並回復耐久。"))
+	_add_action(UiKit.T("待機"), "normal", func() -> void: _do_wait())
+	if state.can_undo(u):
+		_add_action(UiKit.T("取消移動"), "ghost", func() -> void: _do_undo())
+
+func _actions_skill(u: BattleUnit) -> void:
+	_panel_actions.add_child(UiKit.label(UiKit.T("選擇技能"), 15, UiKit.ORANGE_HI))
+	for sid: String in u.skills:
+		var s := state.skill_info(u, sid)
+		var ok := state.can_use_skill(u, sid)
+		var targets := state.skill_targets(u, sid)
+		var b := _add_action("%s　能量 %d　射程 %d" % [str(s.name), int(s.cost), state.skill_range(u, sid)], "normal", func() -> void:
+			pending = {"skill": sid}
+			_set_mode("skill_target"), ok and not targets.is_empty())
+		b.tooltip_text = str(s.desc)
+		_panel_actions.add_child(UiKit.wrap_label(str(s.desc), 12, UiKit.MUTED))
+	_add_action(UiKit.T("返回"), "ghost", func() -> void:
+		menu_page = "main"
+		_refresh_actions())
+
+func _actions_combo(u: BattleUnit) -> void:
+	_panel_actions.add_child(UiKit.label(UiKit.T("選擇連攜夥伴"), 15, UiKit.ORANGE_HI))
+	for p: BattleUnit in state.combo_partners(u):
+		var info := state.combo_preview(u, p)
+		_add_action("與 %s　【%s】" % [p.display_name, str(info.name)], "normal", func() -> void:
+			pending = {"partner": p}
+			_set_mode("combo_target"))
+		_panel_actions.add_child(UiKit.wrap_label(str(info.desc), 12, UiKit.MUTED))
+	_add_action(UiKit.T("返回"), "ghost", func() -> void:
+		menu_page = "main"
+		_refresh_actions())
+
+func _actions_fuse(u: BattleUnit) -> void:
+	_panel_actions.add_child(UiKit.label(UiKit.T("選擇合體組合"), 15, UiKit.ORANGE_HI))
+	for opt: Dictionary in state.fusion_options(u):
+		var names: Array = []
+		for p: BattleUnit in opt.partners:
+			names.append(p.display_name)
+		var b := _add_action("【%s】　%s" % [str(opt.name), "+".join(PackedStringArray(names))], "good", func() -> void: _do_fuse(opt))
+		b.mouse_entered.connect(func() -> void:
+			view.outlines.clear()
+			for p: BattleUnit in opt.partners:
+				view.outlines[p.pos] = Color(0.4, 1.0, 0.6, 0.95)
+			view.queue_redraw())
+		b.mouse_exited.connect(_refresh_marks)
+	_add_action(UiKit.T("返回"), "ghost", func() -> void:
+		menu_page = "main"
+		_refresh_actions())
+
+# ---- input flow ---------------------------------------------------------------
+func _set_mode(m: String) -> void:
+	mode = m
+	if m == "action" or m == "idle" or m == "move":
+		menu_page = "main"
+	_refresh_all()
+
+func select_unit(u: BattleUnit) -> void:
+	if busy or over or u == null:
+		return
+	if u.side == "enemy":
+		inspect = u
+		selected = null
+		mode = "idle"
+		_refresh_all()
+		return
+	selected = u
+	inspect = null
+	pending = {}
+	menu_page = "main"
+	mode = "move" if not u.moved else "action"
+	if u.acted:
+		mode = "idle"
+	_refresh_all()
+
+func deselect() -> void:
+	selected = null
+	inspect = null
+	pending = {}
+	mode = "idle"
+	menu_page = "main"
+	_refresh_all()
+
+func cancel_action() -> void:
+	if busy or over:
+		return
+	if menu_page != "main":
+		menu_page = "main"
+		_refresh_actions()
+		return
+	match mode:
+		"attack", "skill_target", "combo_target":
+			pending = {}
+			_set_mode("action" if selected != null and selected.moved else "move")
+		"action", "move":
+			deselect()
+		_:
+			deselect()
+
+func click_tile(tile: Vector2i) -> void:
+	if busy or over or state.phase != "player" or not state.in_bounds(tile):
+		return
+	var u := state.unit_at(tile)
+	match mode:
+		"idle":
+			if u != null:
+				select_unit(u)
+		"move", "action":
+			if u != null and u == selected:
+				_set_mode("action")
+			elif u != null and u.side == "player":
+				select_unit(u)
+			elif u != null and u.side == "enemy":
+				if selected != null and state.can_act(selected) and state.targets_in_range(selected, selected.pos, state.eff_rng(selected)).has(u):
+					_do_attack(u)
+				else:
+					inspect = u
+					_refresh_all()
+			elif selected != null and mode == "move" and not selected.moved and state.reachable(selected).has(tile):
+				_do_move(tile)
+			else:
+				deselect()
+		"attack":
+			if u != null and u.side == "enemy" and state.targets_in_range(selected, selected.pos, state.eff_rng(selected)).has(u):
+				_do_attack(u)
+			else:
+				cancel_action()
+		"skill_target":
+			if u != null and state.skill_targets(selected, str(pending.skill)).has(u):
+				_do_skill(u)
+			else:
+				cancel_action()
+		"combo_target":
+			if u != null and u.side == "enemy" and state.targets_in_range(selected, selected.pos, state.eff_rng(selected)).has(u):
+				_do_combo(u)
+			else:
+				cancel_action()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+		if (event as InputEventKey).keycode == KEY_ESCAPE:
+			if _overlay.get_child_count() > 0:
+				return
+			if mode != "idle" or menu_page != "main":
+				cancel_action()
+			else:
+				_open_pause()
+			get_viewport().set_input_as_handled()
+
+# ---- actions ------------------------------------------------------------------
+func _after_action(next_mode: String = "idle") -> void:
+	busy = true
+	_refresh_all()
+	await _wait_anim()
+	busy = false
+	if state.outcome != "":
+		_on_outcome()
+		return
+	if selected != null and (not selected.alive or selected.acted or not state.units.has(selected)):
+		selected = null
+		mode = "idle"
+	else:
+		mode = next_mode if selected != null else "idle"
+	pending = {}
+	menu_page = "main"
+	_refresh_all()
+	_check_auto_end()
+
+func _check_auto_end() -> void:
+	if over or busy or state.phase != "player" or state.outcome != "":
+		return
+	for u: BattleUnit in state.side_units("player"):
+		if not u.acted:
+			return
+	await _sleep(0.5)
+	if not busy and not over and state.phase == "player":
+		_on_end_pressed()
+
+func _do_move(tile: Vector2i) -> void:
+	if state.act_move(selected, tile):
+		mode = "action"
+		await _after_action("action")
+
+func _do_attack(target: BattleUnit) -> void:
+	if state.act_attack(selected, target):
+		await _after_action()
+
+func _do_skill(target: BattleUnit) -> void:
+	if state.act_skill(selected, str(pending.skill), target):
+		await _after_action()
+
+func _do_combo(target: BattleUnit) -> void:
+	if state.act_combo(selected, pending.partner, target):
+		await _after_action()
+
+func _do_fuse(opt: Dictionary) -> void:
+	var u := selected
+	var before := state.units.size()
+	if state.act_fuse(u, opt.partners):
+		var fused: BattleUnit = null
+		for x: BattleUnit in state.units:
+			if x.is_fused() and x.pos == u.pos:
+				fused = x
+		selected = fused
+		mode = "action"
+		await _after_action("action") if before >= 0 else null
+
+func _do_split() -> void:
+	if state.act_split(selected):
+		selected = null
+		await _after_action()
+
+func _do_awaken() -> void:
+	if state.act_awaken(selected):
+		await _after_action("action")
+
+func _do_infuse() -> void:
+	if state.act_infuse(selected):
+		await _after_action()
+
+func _do_wait() -> void:
+	if state.act_wait(selected):
+		await _after_action()
+
+func _do_undo() -> void:
+	if state.act_undo_move(selected):
+		mode = "move"
+		await _after_action("move")
+
+# ---- turn flow ----------------------------------------------------------------
+func _on_end_pressed() -> void:
+	if busy or over or state.phase != "player":
+		return
+	selected = null
+	inspect = null
+	mode = "idle"
+	busy = true
+	_refresh_all()
+	state.end_player_phase()
+	if state.outcome != "":
+		await _wait_anim()
+		busy = false
+		_on_outcome()
+		return
+	await _banner(UiKit.T("敵方回合"), UiKit.BAD)
+	_refresh_all()
+	var guard := 0
+	while state.phase == "enemy" and state.outcome == "" and guard < 60:
+		guard += 1
+		var more := state.enemy_step()
+		_refresh_top()
+		await _wait_anim()
+		await _sleep(0.12)
+		if not more:
+			break
+	await _wait_anim()
+	if state.outcome != "":
+		busy = false
+		_on_outcome()
+		return
+	_refresh_all()
+	await _banner(UiKit.T("第 {n} 回合・我方行動", {"n": state.turn}), UiKit.CYAN)
+	busy = false
+	_refresh_all()
+	_check_auto_end()
+
+func _banner(text: String, color: Color) -> void:
+	var strip := ColorRect.new()
+	strip.color = Color(0.02, 0.04, 0.09, 0.82)
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.position = Vector2(0, 300)
+	strip.size = Vector2(1280, 90)
+	var lab := UiKit.label(text, 40, color)
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.position = Vector2.ZERO
+	lab.size = strip.size
+	strip.add_child(lab)
+	var line := ColorRect.new()
+	line.color = color
+	line.size = Vector2(1280, 3)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.add_child(line)
+	_banner_layer.add_child(strip)
+	strip.modulate.a = 0.0
+	var sp := view.speed()
+	var tw := create_tween()
+	tw.tween_property(strip, "modulate:a", 1.0, 0.18 / sp)
+	tw.tween_interval(0.55 / sp)
+	tw.tween_property(strip, "modulate:a", 0.0, 0.22 / sp)
+	await tw.finished
+	strip.queue_free()
+
+# ---- overlays -----------------------------------------------------------------
+func _modal(width: float, height: float) -> VBoxContainer:
+	UiKit.clear(_overlay)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.03, 0.08, 0.72)
+	UiKit.full(dim)
+	_overlay.add_child(dim)
+	var panel := UiKit.panel(Color("0f192b"), UiKit.ORANGE, 10)
+	UiKit.at(panel, (1280.0 - width) / 2.0, (720.0 - height) / 2.0, width, height)
+	_overlay.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	panel.add_child(box)
+	return box
+
+func _close_overlay() -> void:
+	UiKit.clear(_overlay)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _show_briefing(first: bool) -> void:
+	var stage := GameData.stage(stage_index)
+	var box := _modal(760, 560)
+	box.add_child(UiKit.label(UiKit.T("作戰簡報"), 14, UiKit.CYAN))
+	box.add_child(UiKit.label("第%d關　%s" % [stage_index + 1, str(stage.name)], 30, UiKit.ORANGE_HI))
+	box.add_child(UiKit.wrap_label(str(stage.summary), 15, UiKit.TEXT))
+	box.add_child(UiKit.label(UiKit.T("目標:") + str(stage.goal_text), 16, UiKit.GOLD))
+	box.add_child(HSeparator.new())
+	box.add_child(UiKit.label(UiKit.T("提示"), 15, UiKit.CYAN))
+	for tip: Variant in stage.tips:
+		box.add_child(UiKit.wrap_label("・" + str(tip), 14, UiKit.TEXT))
+	box.add_child(HSeparator.new())
+	box.add_child(UiKit.label(UiKit.T("基本操作"), 15, UiKit.CYAN))
+	for line: String in [
+		"1. 左鍵點選我方機體,藍色格為可移動範圍,點擊即可移動。",
+		"2. 移動後在右側選擇指令:攻擊、技能、連攜、合體、待機。",
+		"3. 紅框代表可攻擊的敵人,游標移上去可以看到預測傷害。",
+		"4. 右鍵或 Esc 取消;所有機體行動完畢會自動結束回合。",
+	]:
+		box.add_child(UiKit.wrap_label(UiKit.T(line), 14, UiKit.MUTED))
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(spacer)
+	var b := UiKit.button(UiKit.T("開始作戰") if first else UiKit.T("關閉"), "primary", Vector2(0, 46), 18)
+	b.pressed.connect(func() -> void:
+		_close_overlay()
+		if first:
+			_banner_start())
+	box.add_child(b)
+
+func _banner_start() -> void:
+	await _banner(UiKit.T("第 {n} 回合・我方行動", {"n": 1}), UiKit.CYAN)
+
+func _open_pause() -> void:
+	if busy or over:
+		return
+	var box := _modal(420, 380)
+	box.add_child(UiKit.label(UiKit.T("暫停"), 28, UiKit.ORANGE_HI))
+	var items := [
+		[UiKit.T("繼續作戰"), "primary", func() -> void: _close_overlay()],
+		[UiKit.T("作戰簡報"), "normal", func() -> void: _show_briefing(false)],
+		[UiKit.T("重新開始本關"), "normal", func() -> void:
+			_close_overlay()
+			_restart()],
+		[UiKit.T("放棄作戰,返回營地"), "danger", func() -> void:
+			_close_overlay()
+			quit_to_camp.emit()],
+		[UiKit.T("返回標題畫面"), "danger", func() -> void:
+			_close_overlay()
+			quit_to_title.emit()],
+	]
+	for it: Array in items:
+		var b := UiKit.button(str(it[0]), str(it[1]), Vector2(0, 46), 17)
+		b.pressed.connect(it[2])
+		box.add_child(b)
+
+func _restart() -> void:
+	selected = null
+	inspect = null
+	pending = {}
+	mode = "idle"
+	over = false
+	busy = false
+	log_lines.clear()
+	_log_label.text = ""
+	_start()
+
+func _on_outcome() -> void:
+	if over:
+		return
+	over = true
+	var result := state.outcome
+	campaign.note_discoveries(state.discovered)
+	var data: Dictionary = {"stats": state.stats, "turns": state.turn}
+	if result == "victory":
+		data["reward"] = campaign.apply_victory(stage_index, state.turn, state.discovered)
+	campaign.save()
+	_refresh_all()
+	await _banner(UiKit.T("作戰成功!") if result == "victory" else UiKit.T("作戰失敗…"), UiKit.GOLD if result == "victory" else UiKit.BAD)
+	finished.emit(result, data)
