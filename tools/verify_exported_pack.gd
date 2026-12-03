@@ -6,7 +6,7 @@ func _initialize() -> void:
 	call_deferred("_verify")
 
 func _verify() -> void:
-	_check(ProjectSettings.get_setting("application/config/name") == "融合戰紀", "exported identity")
+	_check(ProjectSettings.get_setting("application/config/name") == "鋼鐵獸魂：Zi紀元", "exported identity")
 	for path: String in [
 		"share/favicon.png", "share/loading_logo.png",
 		"ui/bg_title.png", "ui/bg_camp.png", "ui/bg_battle.png", "ui/bg_result.png", "ui/emblem_fuse.png",

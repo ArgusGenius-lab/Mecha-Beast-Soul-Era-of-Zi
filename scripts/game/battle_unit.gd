@@ -9,6 +9,7 @@ var display_name := ""
 var element := "fire"
 var tex := ""
 var pos := Vector2i.ZERO
+var footprint := Vector2i.ONE
 var hp := 1
 var max_hp := 1
 var atk := 1
@@ -18,6 +19,7 @@ var rng := 1
 var en := 0
 var max_en := 0
 var flying := false
+var terrain_access: Array[String] = ["land"]
 var boss := false
 var aoe := 0
 var scale := 1.0
@@ -77,6 +79,12 @@ static func build(id: String, side_name: String, equip_map: Dictionary = {}, sou
 	u.element = str(def_data.get("element", "fire"))
 	u.tex = str(def_data.get("tex", ""))
 	u.flying = bool(def_data.get("flying", false))
+	var fp: Array = def_data.get("footprint", [1, 1])
+	u.footprint = Vector2i(maxi(1, int(fp[0])), maxi(1, int(fp[1])))
+	var access: Array = def_data.get("terrain_access", ["land"])
+	u.terrain_access.clear()
+	for tag: Variant in access:
+		u.terrain_access.append(str(tag))
 	u.boss = bool(def_data.get("boss", false))
 	u.aoe = int(def_data.get("aoe", 0))
 	u.scale = float(def_data.get("scale", 1.0))

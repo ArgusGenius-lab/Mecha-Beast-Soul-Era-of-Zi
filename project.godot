@@ -18,7 +18,7 @@ boot_splash/bg_color=Color(0.043, 0.071, 0.125, 1)
 
 
 
-config/name="融合戰紀"
+config/name="鋼鐵獸魂：Zi紀元"
 config/description="以動物機甲為核心、結合戰棋、裝備合成與多重合體的單機遊戲。"
 config/version="1.0.0"
 run/main_scene="res://scenes/main.tscn"

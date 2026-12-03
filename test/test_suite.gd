@@ -135,13 +135,38 @@ func _test_battle_basics() -> void:
 	# terrain cost / flying
 	var st := _blank_stage([])
 	var rows: Array = st.map
-	rows[1] = ".m.........."
+	rows[1] = "...m........"
 	rows[2] = ".#.........."
 	st.map = rows
 	var b2 := BattleState.new()
 	b2.setup(st, _roster(["tiger", "eagle"]))
 	_check(b2.terrain(Vector2i(1, 2)).block, "ruin blocks")
-	_check(b2.reachable(_by_id(b2, "eagle")).has(Vector2i(1, 2)) == false, "flyer cannot stop on ruin")
+	_check(b2.reachable(_by_id(b2, "eagle")).has(Vector2i(1, 2)), "flyer can land on any terrain")
+	_check(b2.reachable(_by_id(b2, "eagle")).has(Vector2i(3, 1)), "flyer ignores mountain cost")
+	var rows2: Array = st.map
+	rows2[2] = ".w.........."
+	st.map = rows2
+	var b3 := BattleState.new()
+	b3.setup(st, _roster(["tiger", "turtle", "eagle"]))
+	var tiger3 := _by_id(b3, "tiger")
+	var turtle3 := _by_id(b3, "turtle")
+	var eagle3 := _by_id(b3, "eagle")
+	_check(not b3.can_traverse_terrain(tiger3, Vector2i(1, 2)), "tiger cannot enter water")
+	_check(not b3.reachable(tiger3).has(Vector2i(1, 2)), "tiger water tile not reachable")
+	_check(b3.can_traverse_terrain(turtle3, Vector2i(1, 2)), "turtle can enter water")
+	_check(b3.reachable(turtle3).has(Vector2i(1, 2)), "turtle water tile reachable")
+	_check(b3.can_traverse_terrain(eagle3, Vector2i(1, 2)), "eagle can enter water")
+	_check(not b3.act_move(tiger3, Vector2i(1, 2)), "act_move cannot bypass terrain access")
+	# large footprint: a boss occupies a 2x2 block and attacks by nearest occupied cell.
+	var large_stage := _blank_stage([])
+	large_stage.enemies = [["boss_bear", 8, 5]]
+	var large_battle := BattleState.new()
+	large_battle.setup(large_stage, _roster(["tiger"]))
+	var boss := _by_id(large_battle, "boss_bear")
+	_check(boss.footprint == Vector2i(2, 2), "large creature is 2x2")
+	_check(large_battle.unit_at(Vector2i(9, 6)) == boss, "large creature occupies four cells")
+	_check(not large_battle.footprint_in_bounds(boss, Vector2i(11, 8)), "large creature respects board edge")
+	_check(large_battle.unit_dist(_by_id(large_battle, "tiger"), boss) == 11, "large creature distance uses nearest cell")
 
 func _test_fusion() -> void:
 	var b := _battle(["combo", "pair", "triple", "quad"], ["tiger", "wolf", "eagle", "rhino"], [["hyena", 9, 7]])

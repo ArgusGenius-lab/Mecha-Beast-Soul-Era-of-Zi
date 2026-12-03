@@ -83,15 +83,48 @@ func _tune(id: String, fallback: float) -> float:
 static func dist(a: Vector2i, b: Vector2i) -> int:
 	return absi(a.x - b.x) + absi(a.y - b.y)
 
+func unit_dist(a: BattleUnit, b: BattleUnit) -> int:
+	var best := 1_000_000
+	for ap: Vector2i in occupied_cells(a):
+		for bp: Vector2i in occupied_cells(b):
+			best = mini(best, dist(ap, bp))
+	return best
+
 func in_bounds(p: Vector2i) -> bool:
 	return p.x >= 0 and p.x < GameData.COLS and p.y >= 0 and p.y < GameData.ROWS
+
+func occupied_cells(u: BattleUnit, anchor: Vector2i = Vector2i(-999, -999)) -> Array:
+	var origin := u.pos if anchor.x == -999 else anchor
+	var out: Array = []
+	for dy in range(u.footprint.y):
+		for dx in range(u.footprint.x):
+			out.append(origin + Vector2i(dx, dy))
+	return out
+
+func footprint_in_bounds(u: BattleUnit, anchor: Vector2i) -> bool:
+	for p: Vector2i in occupied_cells(u, anchor):
+		if not in_bounds(p):
+			return false
+	return true
 
 func terrain(p: Vector2i) -> Dictionary:
 	return GameData.terrain_at(rows, p.x, p.y)
 
+func can_traverse_terrain(u: BattleUnit, p: Vector2i) -> bool:
+	if u == null or not in_bounds(p):
+		return false
+	var t := terrain(p)
+	if u.flying or u.terrain_access.has("all"):
+		return true
+	var tags: Array = t.get("tags", ["land"] if not bool(t.get("block", false)) else [])
+	for tag: Variant in tags:
+		if u.terrain_access.has(str(tag)):
+			return true
+	return false
+
 func unit_at(p: Vector2i) -> BattleUnit:
 	for u: BattleUnit in units:
-		if u.pos == p and u.alive:
+		if u.alive and occupied_cells(u).has(p):
 			return u
 	return null
 
@@ -153,7 +186,7 @@ func eff_rng(u: BattleUnit) -> int:
 	return maxi(1, v)
 
 func move_cost(u: BattleUnit, p: Vector2i) -> int:
-	if u.flying:
+	if u.flying or u.terrain_access.has("all"):
 		return 1
 	return int(terrain(p).cost)
 
@@ -172,10 +205,14 @@ func reachable(u: BattleUnit) -> Dictionary:
 		open.remove_at(bi)
 		for d: Vector2i in DIRS:
 			var n := cur + d
-			if not in_bounds(n):
+			if not footprint_in_bounds(u, n):
 				continue
-			var t := terrain(n)
-			if bool(t.block) and not u.flying:
+			var terrain_ok := true
+			for cell: Vector2i in occupied_cells(u, n):
+				if not can_traverse_terrain(u, cell):
+					terrain_ok = false
+					break
+			if not terrain_ok:
 				continue
 			var occ := unit_at(n)
 			if occ != null and occ.side != u.side:
@@ -190,7 +227,12 @@ func reachable(u: BattleUnit) -> Dictionary:
 	var result: Dictionary = {}
 	for p: Vector2i in best:
 		var occ2 := unit_at(p)
-		if bool(terrain(p).block):
+		var terrain_ok2 := true
+		for cell2: Vector2i in occupied_cells(u, p):
+			if not can_traverse_terrain(u, cell2):
+				terrain_ok2 = false
+				break
+		if not terrain_ok2:
 			continue
 		if occ2 != null and occ2 != u:
 			continue
@@ -206,7 +248,7 @@ func targets_in_range(u: BattleUnit, from: Vector2i, rng_value: int, hostile: bo
 			continue
 		if not hostile and t.side != u.side:
 			continue
-		var d := dist(from, t.pos)
+		var d := unit_dist(u, t) if from == u.pos else dist(from, t.pos)
 		if d >= 1 and d <= rng_value:
 			out.append(t)
 	return out
@@ -534,7 +576,7 @@ func _attack_effects(att: BattleUnit, target: BattleUnit) -> void:
 func act_attack(u: BattleUnit, target: BattleUnit) -> bool:
 	if not can_act(u) or target == null or not target.alive or target.side == u.side:
 		return false
-	var d := dist(u.pos, target.pos)
+	var d := unit_dist(u, target)
 	if d < 1 or d > eff_rng(u):
 		return false
 	event.emit("attack", {"uid": u.uid, "from": u.pos, "to": target.pos})
@@ -648,8 +690,8 @@ func combo_partners(u: BattleUnit) -> Array:
 	if not has_feature("combo") or not can_act(u) or u.is_fused() or silenced(u) or u.en < 1:
 		return out
 	for p: BattleUnit in side_units(u.side):
-		if p != u and not p.acted and not p.is_fused() and dist(p.pos, u.pos) == 1 and p.en >= 1 and not silenced(p):
-			out.append(p)
+		if p != u and not p.acted and not p.is_fused() and unit_dist(p, u) == 1 and p.en >= 1 and not silenced(p):
+				out.append(p)
 	return out
 
 func combo_preview(u: BattleUnit, p: BattleUnit) -> Dictionary:
@@ -992,7 +1034,7 @@ func resolve_enemy_fusions() -> void:
 # ----------------------------------------------------------------------------
 # Enemy AI
 # ----------------------------------------------------------------------------
-func _cost_field(sources: Array, flying: bool) -> Dictionary:
+func _cost_field(sources: Array, u: BattleUnit) -> Dictionary:
 	var best: Dictionary = {}
 	var open: Array = []
 	for s: Vector2i in sources:
@@ -1009,10 +1051,9 @@ func _cost_field(sources: Array, flying: bool) -> Dictionary:
 			var n := cur + d
 			if not in_bounds(n):
 				continue
-			var t := terrain(n)
-			if bool(t.block) and not flying:
+			if not can_traverse_terrain(u, n):
 				continue
-			var nd := int(best[cur]) + (1 if flying else int(t.cost))
+			var nd := int(best[cur]) + move_cost(u, n)
 			if not best.has(n) or nd < int(best[n]):
 				best[n] = nd
 				if not open.has(n):
@@ -1072,7 +1113,7 @@ func _ai_act(u: BattleUnit) -> void:
 	var sources: Array = []
 	for t2: BattleUnit in players:
 		sources.append(t2.pos)
-	var field := _cost_field(sources, u.flying)
+	var field := _cost_field(sources, u)
 	var goal_tile := u.pos
 	var goal_cost := 1.0e9
 	for p2: Vector2i in reach:

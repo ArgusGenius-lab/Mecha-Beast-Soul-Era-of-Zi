@@ -102,9 +102,9 @@
         "assets/fonts/noto_sans_tc_regular.tres"
       ],
       "regions": [],
-      "sha256": "sha256:7a31b50d82d1835318c6a3b6ce265b1828f26aaa8c9567d219aef6206f76f2bf",
+      "sha256": "sha256:b10e8332d61ea5ffc087f64a830006f9151398c2d9182eae9b2f4a6c18866438",
       "shipped": true,
-      "size": 1635780,
+      "size": 1636484,
       "source": {},
       "status": "present",
       "transformations": [],
@@ -114,7 +114,21 @@
         "assets/fonts/noto_sans_tc_regular.tres"
       ],
       "used": true,
-      "usedBy": []
+      "usedBy": [],
+      "versions": {
+        "sha256:7a31b50d82d1835318c6a3b6ce265b1828f26aaa8c9567d219aef6206f76f2bf": {
+          "generator": {},
+          "inputs": [],
+          "license": {},
+          "origin": "unknown",
+          "regions": [],
+          "sha256": "sha256:7a31b50d82d1835318c6a3b6ce265b1828f26aaa8c9567d219aef6206f76f2bf",
+          "size": 1635780,
+          "source": {},
+          "transformations": [],
+          "usedBy": []
+        }
+      }
     },
     "assets/icons/el_earth.png": {
       "declaredUseEvidence": [],
@@ -1527,9 +1541,9 @@
         ]
       }
     ],
-    "pckSha256": "sha256:20f11fe1fd3ecfc851e5c77708370ea52350cd0ece057079e1619749dc57751e",
+    "pckSha256": "sha256:4a629305f87c644c167167a2d62c93f9d17b4b06e264c1a53b1b494385efb9fd",
     "profile": "release",
-    "sourceFingerprint": "sha256:4e67ad37793577a5055c7ee8bace8944b72c121ef1c55b89ecaad492c4a8e526"
+    "sourceFingerprint": "sha256:e7d0caa5681c61cbea2b6188038f7a425161f6afbf779aa98e0bd6bb1c9b7a9c"
   },
   "procedures": {},
   "summary": {

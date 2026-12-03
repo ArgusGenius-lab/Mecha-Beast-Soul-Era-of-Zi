@@ -47,31 +47,31 @@ const PLAYER_ORDER: Array[String] = ["tiger", "wolf", "eagle", "rhino", "turtle"
 
 const UNITS := {
 	"tiger": {"name": "烈虎", "element": "fire", "role": "突擊型", "hp": 100, "atk": 30, "def": 12, "mov": 4, "rng": 1, "en": 5,
-		"flying": false, "tex": "u_tiger", "skills": ["flame_claw"], "desc": "以灼熱利爪撕裂敵陣的近戰主力。"},
+		"flying": false, "terrain_access": ["land"], "tex": "u_tiger", "skills": ["flame_claw"], "desc": "以灼熱利爪撕裂敵陣的近戰主力,無法通過水域。"},
 	"wolf": {"name": "疾風狼", "element": "wind", "role": "機動型", "hp": 80, "atk": 26, "def": 9, "mov": 6, "rng": 1, "en": 5,
-		"flying": false, "tex": "u_wolf", "skills": ["gale_slash"], "desc": "移動力最高,擅長連斬與繞後。"},
+		"flying": false, "terrain_access": ["land"], "tex": "u_wolf", "skills": ["gale_slash"], "desc": "移動力最高,擅長連斬與繞後。"},
 	"eagle": {"name": "蒼雷鷹", "element": "thunder", "role": "空戰型", "hp": 70, "atk": 24, "def": 8, "mov": 5, "rng": 2, "en": 5,
-		"flying": true, "tex": "u_eagle", "skills": ["thunder_dive"], "desc": "飛行單位,無視地形並能遠距離雷擊。"},
+		"flying": true, "terrain_access": ["all"], "tex": "u_eagle", "skills": ["thunder_dive"], "desc": "飛行單位,可在任何地形格移動並遠距離雷擊。"},
 	"rhino": {"name": "鐵犀", "element": "earth", "role": "重裝型", "hp": 150, "atk": 26, "def": 22, "mov": 3, "rng": 1, "en": 4,
-		"flying": false, "tex": "u_rhino", "skills": ["quake_ram"], "desc": "裝甲極厚的前線盾牌,衝撞造成震盪。"},
+		"flying": false, "terrain_access": ["land"], "tex": "u_rhino", "skills": ["quake_ram"], "desc": "裝甲極厚的前線盾牌,衝撞造成震盪。"},
 	"turtle": {"name": "玄龜", "element": "water", "role": "支援型", "hp": 120, "atk": 18, "def": 18, "mov": 3, "rng": 2, "en": 6,
-		"flying": false, "tex": "u_turtle", "skills": ["tide_cannon", "heal_wave"], "desc": "背負水炮與修復裝置的後勤要塞。"},
+		"flying": false, "terrain_access": ["land", "water"], "tex": "u_turtle", "skills": ["tide_cannon", "heal_wave"], "desc": "可穿越水域,背負水炮與修復裝置的後勤要塞。"},
 	"fox": {"name": "幻狐", "element": "light", "role": "干擾型", "hp": 75, "atk": 20, "def": 10, "mov": 5, "rng": 2, "en": 6,
-		"flying": false, "tex": "u_fox", "skills": ["dazzle", "blessing"], "desc": "以幻光削弱敵人並強化友軍。"},
+		"flying": false, "terrain_access": ["land"], "tex": "u_fox", "skills": ["dazzle", "blessing"], "desc": "以幻光削弱敵人並強化友軍。"},
 	# --- enemies ---
 	"hyena": {"name": "暗影鬣狗", "element": "wind", "role": "敵・突擊", "hp": 70, "atk": 24, "def": 8, "mov": 5, "rng": 1, "en": 0,
-		"flying": false, "tex": "e_hyena", "skills": [], "desc": ""},
+		"flying": false, "terrain_access": ["land"], "tex": "e_hyena", "skills": [], "desc": ""},
 	"scorpion": {"name": "劇毒蠍", "element": "earth", "role": "敵・砲擊", "hp": 62, "atk": 28, "def": 8, "mov": 3, "rng": 3, "en": 0,
-		"flying": false, "tex": "e_scorpion", "skills": [], "desc": ""},
+		"flying": false, "terrain_access": ["land"], "tex": "e_scorpion", "skills": [], "desc": ""},
 	"bear": {"name": "暴走熊", "element": "fire", "role": "敵・重裝", "hp": 160, "atk": 28, "def": 20, "mov": 3, "rng": 1, "en": 0,
-		"flying": false, "tex": "e_bear", "skills": [], "desc": ""},
+		"flying": false, "terrain_access": ["land"], "tex": "e_bear", "skills": [], "desc": ""},
 	"croc": {"name": "沼澤鱷", "element": "water", "role": "敵・突擊", "hp": 120, "atk": 26, "def": 16, "mov": 4, "rng": 1, "en": 0,
-		"flying": false, "tex": "e_croc", "skills": [], "desc": ""},
+		"flying": false, "terrain_access": ["land", "water"], "tex": "e_croc", "skills": [], "desc": ""},
 	"boss_croc": {"name": "鋼牙鱷王", "element": "water", "role": "首領", "hp": 340, "atk": 34, "def": 22, "mov": 3, "rng": 1, "en": 0,
-		"flying": false, "tex": "e_croc", "skills": [], "boss": true, "aoe": 1, "scale": 1.35, "tint": Color("9fffe0"),
+		"flying": false, "terrain_access": ["land", "water"], "footprint": [2, 2], "tex": "e_croc", "skills": [], "boss": true, "aoe": 1, "scale": 1.35, "tint": Color("9fffe0"),
 		"desc": ""},
 	"boss_bear": {"name": "暴君熊皇", "element": "fire", "role": "首領", "hp": 520, "atk": 38, "def": 26, "mov": 3, "rng": 2, "en": 0,
-		"flying": false, "tex": "e_bear", "skills": [], "boss": true, "aoe": 1, "scale": 1.45, "tint": Color("d9a0ff"),
+		"flying": false, "terrain_access": ["land"], "footprint": [2, 2], "tex": "e_bear", "skills": [], "boss": true, "aoe": 1, "scale": 1.45, "tint": Color("d9a0ff"),
 		"desc": ""},
 }
 
@@ -315,14 +315,14 @@ const STATUS_NAMES := {
 # --------------------------------------------------------------------------
 # glyph -> terrain
 const TERRAIN := {
-	".": {"id": "plain", "name": "平原", "cost": 1, "block": false, "element": "", "color": Color("6b6a45")},
-	"f": {"id": "forest", "name": "森林", "cost": 2, "block": false, "element": "wind", "color": Color("2f6b3a")},
-	"w": {"id": "water", "name": "水域", "cost": 2, "block": false, "element": "water", "color": Color("2a6fb0")},
-	"l": {"id": "lava", "name": "岩漿", "cost": 2, "block": false, "element": "fire", "color": Color("c4421c"), "hazard": 8},
-	"m": {"id": "mountain", "name": "山地", "cost": 3, "block": false, "element": "earth", "color": Color("6a5b4a")},
-	"c": {"id": "crystal", "name": "能量晶", "cost": 1, "block": false, "element": "thunder", "color": Color("3a4f8a")},
-	"#": {"id": "ruin", "name": "廢墟", "cost": 99, "block": true, "element": "", "color": Color("3a3f4a")},
-	"B": {"id": "base", "name": "據點", "cost": 1, "block": false, "element": "light", "color": Color("55607a")},
+	".": {"id": "plain", "name": "平原", "cost": 1, "block": false, "tags": ["land"], "element": "", "color": Color("6b6a45")},
+	"f": {"id": "forest", "name": "森林", "cost": 2, "block": false, "tags": ["land"], "element": "wind", "color": Color("2f6b3a")},
+	"w": {"id": "water", "name": "水域", "cost": 2, "block": false, "tags": ["water"], "element": "water", "color": Color("2a6fb0")},
+	"l": {"id": "lava", "name": "岩漿", "cost": 2, "block": false, "tags": ["land"], "element": "fire", "color": Color("c4421c"), "hazard": 8},
+	"m": {"id": "mountain", "name": "山地", "cost": 3, "block": false, "tags": ["land"], "element": "earth", "color": Color("6a5b4a")},
+	"c": {"id": "crystal", "name": "能量晶", "cost": 1, "block": false, "tags": ["land"], "element": "thunder", "color": Color("3a4f8a")},
+	"#": {"id": "ruin", "name": "廢墟", "cost": 99, "block": true, "tags": ["land"], "element": "", "color": Color("3a3f4a")},
+	"B": {"id": "base", "name": "據點", "cost": 1, "block": false, "tags": ["land"], "element": "light", "color": Color("55607a")},
 }
 
 # --------------------------------------------------------------------------

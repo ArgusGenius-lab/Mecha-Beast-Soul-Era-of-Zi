@@ -27,7 +27,7 @@ func _ready() -> void:
 	var emblem := UiKit.icon_rect(UiKit.tex("res://assets/ui/emblem_fuse.png"), Vector2(112, 112))
 	UiKit.at(emblem, 584, 96, 112, 112)
 	add_child(emblem)
-	var title := UiKit.label(UiKit.T("融合戰紀"), 96, Color.WHITE)
+	var title := UiKit.label(UiKit.T("鋼鐵獸魂：Zi紀元"), 96, Color.WHITE)
 	title.add_theme_color_override("font_outline_color", Color("c85a10"))
 	title.add_theme_constant_override("outline_size", 14)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

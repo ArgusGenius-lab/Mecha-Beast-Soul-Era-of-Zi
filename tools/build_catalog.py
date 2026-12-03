@@ -64,8 +64,8 @@ def main():
                 except UnicodeDecodeError:
                     pass
         chars.update(chr(c) for c in range(0x20, 0x7F))
-        chars.update("・、。,:;!?()「」『』【】〈〉《》…—×÷±→←↑↓★☆◆◇●○▲▼■□♪")
-        chars = {c for c in chars if c.strip() or c == " "}
+        chars.update("　・、。,:;!?()「」『』【】〈〉《》…—×÷±→←↑↓★☆◆◇●○▲▼■□♪")
+        chars = {c for c in chars if c.strip() or c in (" ", "　")}
         text_file = "/tmp/subset_chars.txt"
         open(text_file, "w", encoding="utf8").write("".join(sorted(chars)))
         out = os.path.join(ROOT, "assets", "fonts")

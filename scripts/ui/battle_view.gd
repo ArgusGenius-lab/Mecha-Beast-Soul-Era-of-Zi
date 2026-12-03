@@ -7,6 +7,9 @@ signal tile_hovered(tile: Vector2i)
 signal cancelled
 
 const T := GameData.TILE
+const ISO_HALF_W := T * 0.5
+const ISO_HALF_H := T * 0.25
+const ISO_ORIGIN := Vector2(GameData.ROWS * ISO_HALF_W + 20.0, 28.0)
 const PLAYER_COLOR := Color("35d0ff")
 const ENEMY_COLOR := Color("ff5d6c")
 
@@ -23,6 +26,7 @@ var _shake := 0.0
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(GameData.COLS * T, GameData.ROWS * T)
+	custom_minimum_size = Vector2((GameData.COLS + GameData.ROWS) * ISO_HALF_W + 40.0, (GameData.COLS + GameData.ROWS) * ISO_HALF_H + 80.0)
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
@@ -37,7 +41,13 @@ func density() -> float:
 	return clampf(float(TuningStore.get_value("environment.particles.density", 0.4)), 0.0, 2.0)
 
 static func center_of(tile: Vector2i) -> Vector2:
-	return Vector2(tile.x * T + T / 2.0, tile.y * T + T / 2.0)
+	return ISO_ORIGIN + Vector2((tile.x - tile.y) * ISO_HALF_W, (tile.x + tile.y) * ISO_HALF_H)
+
+static func diamond(tile: Vector2i, inset: float = 0.0) -> PackedVector2Array:
+	var c := center_of(tile)
+	var hw := maxf(2.0, ISO_HALF_W - inset)
+	var hh := maxf(2.0, ISO_HALF_H - inset * 0.5)
+	return PackedVector2Array([c + Vector2(0, -hh), c + Vector2(hw, 0), c + Vector2(0, hh), c + Vector2(-hw, 0)])
 
 func set_state(s: BattleState) -> void:
 	state = s
@@ -201,7 +211,10 @@ func _process(delta: float) -> void:
 
 # ---- input ------------------------------------------------------------------
 func tile_at(pos: Vector2) -> Vector2i:
-	return Vector2i(int(floor(pos.x / T)), int(floor(pos.y / T)))
+	var q := pos - ISO_ORIGIN
+	var fx := q.x / ISO_HALF_W
+	var fy := q.y / ISO_HALF_H
+	return Vector2i(roundi((fx + fy) * 0.5), roundi((fy - fx) * 0.5))
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
@@ -244,37 +257,37 @@ func _draw_terrain() -> void:
 		for x in range(GameData.COLS):
 			var tile := Vector2i(x, y)
 			var terr := state.terrain(tile)
-			var r := Rect2(x * T, y * T, T, T)
+			var r := Rect2(center_of(tile) - Vector2(T, T) * 0.5, Vector2(T, T))
 			var t := UiKit.tex("res://assets/tiles/t_%s.png" % str(terr.id))
 			if t != null:
 				draw_texture_rect(t, r, false)
 			else:
-				draw_rect(r, terr.color)
+				draw_colored_polygon(diamond(tile), terr.color)
 			if str(terr.id) == "crystal" and state.picked.has(tile):
-				draw_rect(r, Color(0.02, 0.04, 0.08, 0.6))
-			draw_rect(r, Color(0, 0, 0, 0.22), false, 1.0)
+				draw_colored_polygon(diamond(tile, 2.0), Color(0.02, 0.04, 0.08, 0.6))
+			draw_polyline(diamond(tile, 1.0), Color(0, 0, 0, 0.35), 1.0, true)
 
 func _draw_zones(font: Font) -> void:
 	for p: Vector2i in state.zones:
 		var z: Dictionary = state.zones[p]
 		var info: Dictionary = GameData.ZONES.get(str(z.type), {})
 		var c: Color = info.get("color", Color.WHITE)
-		var r := Rect2(p.x * T, p.y * T, T, T)
+		var r := Rect2(center_of(p) - Vector2(T, T) * 0.5, Vector2(T, T))
 		var pulse := 0.28 + 0.1 * sin(_time * 3.0 + float(p.x + p.y))
-		draw_rect(r.grow(-2), Color(c, pulse))
-		draw_rect(r.grow(-2), Color(c, 0.9), false, 2.0)
+		draw_colored_polygon(diamond(p, 2.0), Color(c, pulse))
+		draw_polyline(diamond(p, 2.0), Color(c, 0.9), 2.0, true)
 		draw_string(font, r.position + Vector2(4, 14), str(info.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.95))
 		draw_string(font, r.position + Vector2(T - 16, T - 4), str(int(z.turns)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.8))
 
 func _draw_marks() -> void:
 	for p: Vector2i in fills:
 		var c: Color = fills[p]
-		draw_rect(Rect2(p.x * T, p.y * T, T, T).grow(-1), c)
+		draw_colored_polygon(diamond(p, 1.0), c)
 	for p: Vector2i in outlines:
 		var c2: Color = outlines[p]
-		draw_rect(Rect2(p.x * T, p.y * T, T, T).grow(-2), c2, false, 3.0)
+		draw_polyline(diamond(p, 2.0), c2, 3.0, true)
 	if state.in_bounds(hover):
-		draw_rect(Rect2(hover.x * T, hover.y * T, T, T).grow(-1), Color(1, 1, 1, 0.8), false, 2.0)
+		draw_polyline(diamond(hover, 1.0), Color(1, 1, 1, 0.8), 2.0, true)
 
 func _unit_order(a: BattleUnit, b: BattleUnit) -> bool:
 	return a.pos.y < b.pos.y
@@ -310,8 +323,9 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 		mod = mod.lerp(Color(2, 2, 2, 1), 0.7)
 	var pop := 1.0 + 0.25 * float(v.pop) / 0.4
 	var fused := u.is_fused()
+	var footprint_scale := float(maxi(u.footprint.x, u.footprint.y))
 	# platform
-	var base_r := 27.0 + (6.0 * (u.scale - 1.0))
+	var base_r := 27.0 * footprint_scale + (6.0 * (u.scale - 1.0))
 	draw_circle(Vector2(c.x, c.y + 18), base_r * 0.95, Color(0, 0, 0, 0.35))
 	draw_arc(Vector2(c.x, c.y + 14), base_r, 0, TAU, 40, Color(side_col, 0.9), 3.0)
 	if fused:
@@ -322,7 +336,8 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 		draw_circle(c, 44.0, Color(UiKit.GOLD, 0.2 + 0.1 * sin(_time * 5.0)))
 	if u.uid == selected_uid:
 		var s := 0.5 + 0.5 * sin(_time * 6.0)
-		draw_rect(Rect2(u.pos.x * T, u.pos.y * T, T, T).grow(-1), Color(UiKit.ORANGE_HI, 0.55 + 0.4 * s), false, 3.0)
+		for cell: Vector2i in state.occupied_cells(u):
+			draw_polyline(diamond(cell, 1.0), Color(UiKit.ORANGE_HI, 0.55 + 0.4 * s), 3.0, true)
 	# sprites
 	if fused:
 		var n := u.parts.size()
@@ -340,7 +355,7 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 			var part: BattleUnit = u.parts[i]
 			_draw_sprite(part.tex, c + (offsets[i] as Vector2), size, mod)
 	else:
-		var sz := 58.0 * u.scale * pop
+		var sz := 58.0 * u.scale * footprint_scale * pop
 		_draw_sprite(u.tex, c + Vector2(0, -2), sz, mod)
 	# hp bar
 	var bw := 52.0

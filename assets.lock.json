@@ -77,9 +77,9 @@
       "used": true
     },
     "assets/fonts/NotoSansTC-VF.subset.woff2": {
-      "path": "/manus-storage/game/sha256/7a31b50d82d1835318c6a3b6ce265b1828f26aaa8c9567d219aef6206f76f2bf.woff2",
-      "sha256": "sha256:7a31b50d82d1835318c6a3b6ce265b1828f26aaa8c9567d219aef6206f76f2bf",
-      "size": 1635780,
+      "path": "/manus-storage/public/game/sha256/b10e8332d61ea5ffc087f64a830006f9151398c2d9182eae9b2f4a6c18866438.woff2",
+      "sha256": "sha256:b10e8332d61ea5ffc087f64a830006f9151398c2d9182eae9b2f4a6c18866438",
+      "size": 1636484,
       "assetType": "font",
       "groupId": "fonts",
       "used": true
