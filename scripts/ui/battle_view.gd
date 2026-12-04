@@ -1,6 +1,6 @@
 class_name BattleView
 extends Control
-## Draws the 12x9 map, units, zones, highlights and combat effects. Input is reported through signals.
+## Draws the current stage map, units, zones, highlights and combat effects. Input is reported through signals.
 
 signal tile_clicked(tile: Vector2i)
 signal tile_hovered(tile: Vector2i)
@@ -46,6 +46,8 @@ static func cell_polygon(tile: Vector2i, inset: float = 0.0) -> PackedVector2Arr
 
 func set_state(s: BattleState) -> void:
 	state = s
+	custom_minimum_size = Vector2(state.cols * T, state.rows.size() * T)
+	size = custom_minimum_size
 	vis.clear()
 	fx.clear()
 	ghosts.clear()
@@ -246,8 +248,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_terrain() -> void:
-	for y in range(GameData.ROWS):
-		for x in range(GameData.COLS):
+	for y in range(state.rows.size()):
+		for x in range(state.cols):
 			var tile := Vector2i(x, y)
 			var terr := state.terrain(tile)
 			var r := Rect2(center_of(tile) - Vector2(T, T) * 0.5, Vector2(T, T))

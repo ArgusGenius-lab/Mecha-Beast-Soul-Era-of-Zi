@@ -91,9 +91,9 @@ func _test_data() -> void:
 	for i in range(GameData.stage_count()):
 		var st := GameData.stage(i)
 		var rows: Array = st.map
-		_check(rows.size() == GameData.ROWS, "map rows " + str(st.id))
+		_check(rows.size() == GameData.stage_height(st), "map rows " + str(st.id))
 		for row: String in rows:
-			_check(row.length() == GameData.COLS, "map cols " + str(st.id))
+			_check(row.length() == GameData.stage_width(st), "map cols " + str(st.id))
 		for sp: Array in st.spawns:
 			_check(not bool(GameData.terrain_at(rows, int(sp[0]), int(sp[1])).block), "spawn free " + str(st.id))
 		var seen: Dictionary = {}
@@ -103,6 +103,16 @@ func _test_data() -> void:
 			var key := "%d,%d" % [int(e[1]), int(e[2])]
 			_check(not seen.has(key), "enemy overlap " + str(st.id))
 			seen[key] = true
+		_check(rows.size() == GameData.stage_height(st), "map height helper " + str(st.id))
+		_check(GameData.stage_width(st) >= 12, "map width helper " + str(st.id))
+	_check(GameData.terrain_at(GameData.stage(1).map, 4, 4).id == "bridge", "s2 has safe bridge route")
+	var s2_battle := BattleState.new()
+	s2_battle.setup(GameData.stage(1), _roster(["tiger"]))
+	var s2_tiger := _by_id(s2_battle, "tiger")
+	_check(s2_battle.can_traverse_terrain(s2_tiger, Vector2i(4, 4)), "land unit can cross s2 bridge")
+	_check(not s2_battle.can_traverse_terrain(s2_tiger, Vector2i(4, 3)), "land unit still respects deep water")
+	var variable_stage := {"map": ["....", "...."]}
+	_check(GameData.stage_width(variable_stage) == 4 and GameData.stage_height(variable_stage) == 2, "variable map dimensions")
 	# every fusion combination yields a name
 	var ids: Array = GameData.PLAYER_ORDER
 	for i in range(ids.size()):

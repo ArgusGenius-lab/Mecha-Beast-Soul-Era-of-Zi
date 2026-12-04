@@ -12,6 +12,7 @@ const FUSE_TURNS := {2: 3, 3: 3, 4: 2}
 
 var stage: Dictionary = {}
 var rows: Array = []
+var cols := 0
 var features: Array = []
 var goal := "annihilate"
 var units: Array = []
@@ -35,6 +36,7 @@ var _undo: Dictionary = {}
 func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7) -> void:
 	stage = stage_data
 	rows = stage_data.get("map", [])
+	cols = GameData.map_width(rows)
 	features = stage_data.get("features", [])
 	goal = str(stage_data.get("goal", "annihilate"))
 	rngen.seed = seed_value
@@ -91,7 +93,7 @@ func unit_dist(a: BattleUnit, b: BattleUnit) -> int:
 	return best
 
 func in_bounds(p: Vector2i) -> bool:
-	return p.x >= 0 and p.x < GameData.COLS and p.y >= 0 and p.y < GameData.ROWS
+	return p.x >= 0 and p.x < cols and p.y >= 0 and p.y < rows.size()
 
 func occupied_cells(u: BattleUnit, anchor: Vector2i = Vector2i(-999, -999)) -> Array:
 	var origin := u.pos if anchor.x == -999 else anchor

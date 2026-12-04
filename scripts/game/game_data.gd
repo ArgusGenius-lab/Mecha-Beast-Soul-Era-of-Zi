@@ -318,6 +318,7 @@ const TERRAIN := {
 	".": {"id": "plain", "name": "平原", "cost": 1, "block": false, "tags": ["land"], "element": "", "color": Color("6b6a45")},
 	"f": {"id": "forest", "name": "森林", "cost": 2, "block": false, "tags": ["land"], "element": "wind", "color": Color("2f6b3a")},
 	"w": {"id": "water", "name": "水域", "cost": 2, "block": false, "tags": ["water"], "element": "water", "color": Color("2a6fb0")},
+	"p": {"id": "bridge", "name": "能量浮橋", "cost": 1, "block": false, "tags": ["land", "water"], "element": "thunder", "color": Color("4f9fc4")},
 	"l": {"id": "lava", "name": "岩漿", "cost": 2, "block": false, "tags": ["land"], "element": "fire", "color": Color("c4421c"), "hazard": 8},
 	"m": {"id": "mountain", "name": "山地", "cost": 3, "block": false, "tags": ["land"], "element": "earth", "color": Color("6a5b4a")},
 	"c": {"id": "crystal", "name": "能量晶", "cost": 1, "block": false, "tags": ["land"], "element": "thunder", "color": Color("3a4f8a")},
@@ -355,13 +356,13 @@ const STAGES: Array = [
 		"id": "s2", "name": "蒸氣峽谷", "goal": "annihilate", "deploy": 4,
 		"summary": "峽谷中有水與岩漿交錯。解鎖【雙機合體】與【戰場元素合成】。",
 		"goal_text": "殲滅所有敵機",
-		"features": ["combo", "pair", "zones"],
+		"features": ["combo", "pair", "zones", "bridge"],
 		"map": [
 			"....w...l...",
 			"..f.ww..ll..",
 			"....w....l..",
 			".m..ww..#...",
-			"....w.......",
+			"....pp......",
 			".m..ww..#...",
 			"....w....l..",
 			"..f.ww..ll..",
@@ -371,7 +372,7 @@ const STAGES: Array = [
 		"enemies": [["hyena", 9, 2], ["hyena", 10, 6], ["scorpion", 10, 3], ["scorpion", 10, 5], ["bear", 11, 4]],
 		"reward": {"alloy": 2, "crystal": 2, "cell": 2, "shard": 1, "dragon_soul": 1},
 		"recruit": "turtle",
-		"tips": ["技能會在目標格留下元素;兩種不同元素重疊就會產生【元素反應】。", "選擇相鄰友軍再按【合體】,兩機合為一體,數值大幅提升。"],
+		"tips": ["技能會在目標格留下元素;兩種不同元素重疊就會產生【元素反應】。", "中央的【能量浮橋】是所有陸行機體都能通過的安全路線;水域則保留給玄龜與蒼雷鷹作為捷徑。", "選擇相鄰友軍再按【合體】,兩機合為一體,數值大幅提升。"],
 	},
 	{
 		"id": "s3", "name": "晶石高地", "goal": "occupy", "deploy": 5,
@@ -445,6 +446,21 @@ static func stage_count() -> int:
 
 static func stage(index: int) -> Dictionary:
 	return STAGES[clampi(index, 0, STAGES.size() - 1)]
+
+static func map_width(rows: Array) -> int:
+	var width := 0
+	for row: Variant in rows:
+		width = maxi(width, str(row).length())
+	return width
+
+static func map_height(rows: Array) -> int:
+	return rows.size()
+
+static func stage_width(stage_data: Dictionary) -> int:
+	return map_width(stage_data.get("map", []))
+
+static func stage_height(stage_data: Dictionary) -> int:
+	return map_height(stage_data.get("map", []))
 
 static func terrain_at(rows: Array, x: int, y: int) -> Dictionary:
 	if y < 0 or y >= rows.size():

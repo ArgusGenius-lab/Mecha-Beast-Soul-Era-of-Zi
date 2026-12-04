@@ -105,7 +105,7 @@ func _build() -> void:
 	var frame := Control.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.position = MAP_POS - Vector2(3, 3)
-	frame.size = Vector2(GameData.COLS * GameData.TILE + 6.0, GameData.ROWS * GameData.TILE + 6.0)
+	frame.size = Vector2(GameData.stage_width(stage) * GameData.TILE + 6.0, GameData.stage_height(stage) * GameData.TILE + 6.0)
 	frame.draw.connect(func() -> void: frame.draw_rect(Rect2(Vector2.ZERO, frame.size), UiKit.BORDER, false, 3.0))
 	_hud_group.add_child(frame)
 	view.tile_clicked.connect(click_tile)
