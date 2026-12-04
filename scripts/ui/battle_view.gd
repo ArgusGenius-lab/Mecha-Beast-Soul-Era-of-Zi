@@ -307,7 +307,9 @@ func _draw_sprite(id_tex: String, c: Vector2, size: float, mod: Color) -> void:
 
 func _draw_unit(u: BattleUnit, font: Font) -> void:
 	var v := _vis(u)
-	var c := _unit_pos(u)
+	var anchor_c := _unit_pos(u)
+	var footprint_offset := Vector2((u.footprint.x - 1) * T * 0.5, (u.footprint.y - 1) * T * 0.5)
+	var c := anchor_c + footprint_offset
 	var side_col := PLAYER_COLOR if u.side == "player" else ENEMY_COLOR
 	var dim := u.side == "player" and u.acted and state.phase == "player"
 	var mod := Color(0.55, 0.55, 0.6, 1.0) if dim else Color.WHITE
@@ -317,16 +319,41 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	var pop := 1.0 + 0.25 * float(v.pop) / 0.4
 	var fused := u.is_fused()
 	var footprint_scale := float(maxi(u.footprint.x, u.footprint.y))
-	# platform
-	var base_r := 27.0 * footprint_scale + (6.0 * (u.scale - 1.0))
-	draw_circle(Vector2(c.x, c.y + 18), base_r * 0.95, Color(0, 0, 0, 0.35))
-	draw_arc(Vector2(c.x, c.y + 14), base_r, 0, TAU, 40, Color(side_col, 0.9), 3.0)
+	# 45度立體平台：棋盤仍是正面方格，機甲以菱形頂面與側面陰影呈現抬升感。
+	var platform_c := c + Vector2(0, 22)
+	var platform_hw := 29.0 * footprint_scale + (5.0 * (u.scale - 1.0))
+	var platform_hh := 13.0 * footprint_scale + (2.0 * (u.scale - 1.0))
+	var platform_depth := 9.0 * footprint_scale
+	var platform_top := PackedVector2Array([
+		platform_c + Vector2(0, -platform_hh),
+		platform_c + Vector2(platform_hw, 0),
+		platform_c + Vector2(0, platform_hh),
+		platform_c + Vector2(-platform_hw, 0),
+	])
+	var platform_front := PackedVector2Array([
+		platform_top[3], platform_top[2], platform_top[2] + Vector2(0, platform_depth), platform_top[3] + Vector2(0, platform_depth),
+	])
+	var platform_right := PackedVector2Array([
+		platform_top[1], platform_top[2], platform_top[2] + Vector2(0, platform_depth), platform_top[1] + Vector2(0, platform_depth),
+	])
+	draw_colored_polygon(PackedVector2Array([
+		platform_c + Vector2(0, platform_depth + 7),
+		platform_c + Vector2(platform_hw + 6, platform_depth + 7),
+		platform_c + Vector2(0, platform_hh + platform_depth + 10),
+		platform_c + Vector2(-platform_hw - 6, platform_depth + 7),
+	]), Color(0, 0, 0, 0.34))
+	draw_colored_polygon(platform_front, Color(side_col.lerp(UiKit.PANEL, 0.62), 0.96))
+	draw_colored_polygon(platform_right, Color(side_col.lerp(UiKit.PANEL, 0.45), 0.98))
+	draw_colored_polygon(platform_top, Color("162840"))
+	draw_polyline(platform_top, Color(side_col, 0.92), 2.5, true)
+	draw_line(platform_top[3], platform_top[1], Color(UiKit.CYAN, 0.38), 1.0)
+	var mech_c := c + Vector2(0, -9 - 4 * (footprint_scale - 1.0))
 	if fused:
 		var pulse := 0.5 + 0.5 * sin(_time * 4.0)
-		draw_circle(c, 40.0 + 6.0 * pulse, Color(UiKit.ORANGE, 0.16))
-		draw_arc(c, 38.0 + 4.0 * pulse, 0, TAU, 48, Color(UiKit.ORANGE_HI, 0.85), 2.0)
+		draw_circle(mech_c, 40.0 + 6.0 * pulse, Color(UiKit.ORANGE, 0.16))
+		draw_arc(mech_c, 38.0 + 4.0 * pulse, 0, TAU, 48, Color(UiKit.ORANGE_HI, 0.85), 2.0)
 	if u.has_status("awake"):
-		draw_circle(c, 44.0, Color(UiKit.GOLD, 0.2 + 0.1 * sin(_time * 5.0)))
+		draw_circle(mech_c, 44.0, Color(UiKit.GOLD, 0.2 + 0.1 * sin(_time * 5.0)))
 	if u.uid == selected_uid:
 		var s := 0.5 + 0.5 * sin(_time * 6.0)
 		for cell: Vector2i in state.occupied_cells(u):
@@ -346,13 +373,13 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 		size = (46.0 if n == 2 else 40.0 if n == 3 else 36.0) * pop
 		for i in range(n):
 			var part: BattleUnit = u.parts[i]
-			_draw_sprite(part.tex, c + (offsets[i] as Vector2), size, mod)
+			_draw_sprite(part.tex, mech_c + (offsets[i] as Vector2), size, mod)
 	else:
 		var sz := 58.0 * u.scale * footprint_scale * pop
-		_draw_sprite(u.tex, c + Vector2(0, -2), sz, mod)
+		_draw_sprite(u.tex, mech_c, sz, mod)
 	# hp bar
 	var bw := 52.0
-	var bp := Vector2(c.x - bw / 2.0, c.y - 34.0 - (6.0 * (u.scale - 1.0)))
+	var bp := Vector2(mech_c.x - bw / 2.0, mech_c.y - 34.0 - (6.0 * (u.scale - 1.0)))
 	draw_rect(Rect2(bp, Vector2(bw, 7)), Color(0.02, 0.04, 0.08, 0.9))
 	var frac := u.hp_ratio()
 	var hc := UiKit.GOOD if frac > 0.5 else UiKit.GOLD if frac > 0.25 else UiKit.BAD
