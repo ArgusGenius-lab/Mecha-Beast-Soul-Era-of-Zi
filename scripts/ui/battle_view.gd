@@ -7,9 +7,7 @@ signal tile_hovered(tile: Vector2i)
 signal cancelled
 
 const T := GameData.TILE
-const ISO_HALF_W := T * 0.5
-const ISO_HALF_H := T * 0.25
-const ISO_ORIGIN := Vector2(GameData.ROWS * ISO_HALF_W + 20.0, 28.0)
+const GRID_ORIGIN := Vector2.ZERO
 const PLAYER_COLOR := Color("35d0ff")
 const ENEMY_COLOR := Color("ff5d6c")
 
@@ -26,7 +24,6 @@ var _shake := 0.0
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(GameData.COLS * T, GameData.ROWS * T)
-	custom_minimum_size = Vector2((GameData.COLS + GameData.ROWS) * ISO_HALF_W + 40.0, (GameData.COLS + GameData.ROWS) * ISO_HALF_H + 80.0)
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
@@ -41,13 +38,11 @@ func density() -> float:
 	return clampf(float(TuningStore.get_value("environment.particles.density", 0.4)), 0.0, 2.0)
 
 static func center_of(tile: Vector2i) -> Vector2:
-	return ISO_ORIGIN + Vector2((tile.x - tile.y) * ISO_HALF_W, (tile.x + tile.y) * ISO_HALF_H)
+	return GRID_ORIGIN + Vector2(tile.x * T + T * 0.5, tile.y * T + T * 0.5)
 
-static func diamond(tile: Vector2i, inset: float = 0.0) -> PackedVector2Array:
-	var c := center_of(tile)
-	var hw := maxf(2.0, ISO_HALF_W - inset)
-	var hh := maxf(2.0, ISO_HALF_H - inset * 0.5)
-	return PackedVector2Array([c + Vector2(0, -hh), c + Vector2(hw, 0), c + Vector2(0, hh), c + Vector2(-hw, 0)])
+static func cell_polygon(tile: Vector2i, inset: float = 0.0) -> PackedVector2Array:
+	var r := Rect2(GRID_ORIGIN + Vector2(tile.x * T, tile.y * T) + Vector2(inset, inset), Vector2(T, T) - Vector2(inset * 2.0, inset * 2.0))
+	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
 
 func set_state(s: BattleState) -> void:
 	state = s
@@ -211,10 +206,8 @@ func _process(delta: float) -> void:
 
 # ---- input ------------------------------------------------------------------
 func tile_at(pos: Vector2) -> Vector2i:
-	var q := pos - ISO_ORIGIN
-	var fx := q.x / ISO_HALF_W
-	var fy := q.y / ISO_HALF_H
-	return Vector2i(roundi((fx + fy) * 0.5), roundi((fy - fx) * 0.5))
+	var q := pos - GRID_ORIGIN
+	return Vector2i(floori(q.x / T), floori(q.y / T))
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
@@ -262,10 +255,10 @@ func _draw_terrain() -> void:
 			if t != null:
 				draw_texture_rect(t, r, false)
 			else:
-				draw_colored_polygon(diamond(tile), terr.color)
+				draw_colored_polygon(cell_polygon(tile), terr.color)
 			if str(terr.id) == "crystal" and state.picked.has(tile):
-				draw_colored_polygon(diamond(tile, 2.0), Color(0.02, 0.04, 0.08, 0.6))
-			draw_polyline(diamond(tile, 1.0), Color(0, 0, 0, 0.35), 1.0, true)
+				draw_colored_polygon(cell_polygon(tile, 2.0), Color(0.02, 0.04, 0.08, 0.6))
+			draw_polyline(cell_polygon(tile, 1.0), Color(0, 0, 0, 0.35), 1.0, true)
 
 func _draw_zones(font: Font) -> void:
 	for p: Vector2i in state.zones:
@@ -274,20 +267,20 @@ func _draw_zones(font: Font) -> void:
 		var c: Color = info.get("color", Color.WHITE)
 		var r := Rect2(center_of(p) - Vector2(T, T) * 0.5, Vector2(T, T))
 		var pulse := 0.28 + 0.1 * sin(_time * 3.0 + float(p.x + p.y))
-		draw_colored_polygon(diamond(p, 2.0), Color(c, pulse))
-		draw_polyline(diamond(p, 2.0), Color(c, 0.9), 2.0, true)
+		draw_colored_polygon(cell_polygon(p, 2.0), Color(c, pulse))
+		draw_polyline(cell_polygon(p, 2.0), Color(c, 0.9), 2.0, true)
 		draw_string(font, r.position + Vector2(4, 14), str(info.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.95))
 		draw_string(font, r.position + Vector2(T - 16, T - 4), str(int(z.turns)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.8))
 
 func _draw_marks() -> void:
 	for p: Vector2i in fills:
 		var c: Color = fills[p]
-		draw_colored_polygon(diamond(p, 1.0), c)
+		draw_colored_polygon(cell_polygon(p, 1.0), c)
 	for p: Vector2i in outlines:
 		var c2: Color = outlines[p]
-		draw_polyline(diamond(p, 2.0), c2, 3.0, true)
+		draw_polyline(cell_polygon(p, 2.0), c2, 3.0, true)
 	if state.in_bounds(hover):
-		draw_polyline(diamond(hover, 1.0), Color(1, 1, 1, 0.8), 2.0, true)
+		draw_polyline(cell_polygon(hover, 1.0), Color(1, 1, 1, 0.8), 2.0, true)
 
 func _unit_order(a: BattleUnit, b: BattleUnit) -> bool:
 	return a.pos.y < b.pos.y
@@ -337,7 +330,7 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	if u.uid == selected_uid:
 		var s := 0.5 + 0.5 * sin(_time * 6.0)
 		for cell: Vector2i in state.occupied_cells(u):
-			draw_polyline(diamond(cell, 1.0), Color(UiKit.ORANGE_HI, 0.55 + 0.4 * s), 3.0, true)
+			draw_polyline(cell_polygon(cell, 1.0), Color(UiKit.ORANGE_HI, 0.55 + 0.4 * s), 3.0, true)
 	# sprites
 	if fused:
 		var n := u.parts.size()
@@ -368,15 +361,15 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	# element badge
 	var et := UiKit.element_tex(u.element)
 	if et != null:
-		draw_texture_rect(et, Rect2(Vector2(u.pos.x * T + 2, u.pos.y * T + T - 18), Vector2(16, 16)), false)
+		draw_texture_rect(et, Rect2(Vector2(c.x - T * 0.5 + 3, c.y + T * 0.5 - 19), Vector2(16, 16)), false)
 	# fusion timer
 	if fused and u.side == "player":
-		var br := Rect2(Vector2(u.pos.x * T + T - 22, u.pos.y * T + 2), Vector2(20, 16))
+		var br := Rect2(Vector2(c.x + T * 0.5 - 22, c.y - T * 0.5 + 2), Vector2(20, 16))
 		draw_rect(br, Color(UiKit.ORANGE, 0.95))
 		draw_string(font, br.position + Vector2(0, 13), "合%d" % u.fuse_turns, HORIZONTAL_ALIGNMENT_CENTER, br.size.x, 11, Color.WHITE)
 	# status chips
-	var sx := u.pos.x * T + T - 12.0
-	var sy := u.pos.y * T + T - 14.0
+	var sx := c.x + T * 0.5 - 12.0
+	var sy := c.y + T * 0.5 - 14.0
 	for k: String in u.status:
 		var good := GameData.STATUS_GOOD.has(k)
 		var rc := Rect2(Vector2(sx, sy), Vector2(11, 12))
@@ -385,12 +378,12 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 		sx -= 12.0
 	if u.fusing_with != 0:
 		var a := 0.6 + 0.4 * sin(_time * 8.0)
-		draw_string(font, Vector2(u.pos.x * T - 8, u.pos.y * T - 4), "合體中!", HORIZONTAL_ALIGNMENT_CENTER, T + 16, 13, Color(1.0, 0.4, 0.45, a))
+		draw_string(font, Vector2(c.x - T * 0.5 - 8, c.y - T * 0.5 - 4), "合體中!", HORIZONTAL_ALIGNMENT_CENTER, T + 16, 13, Color(1.0, 0.4, 0.45, a))
 		var partner := state.get_unit(u.fusing_with)
 		if partner != null:
 			draw_line(c, center_of(partner.pos), Color(1.0, 0.4, 0.45, a), 3.0)
 	if u.boss:
-		draw_string(font, Vector2(u.pos.x * T - 8, u.pos.y * T + 4), "首領", HORIZONTAL_ALIGNMENT_CENTER, T + 16, 12, Color(1, 0.85, 0.3))
+		draw_string(font, Vector2(c.x - T * 0.5 - 8, c.y - T * 0.5 + 4), "首領", HORIZONTAL_ALIGNMENT_CENTER, T + 16, 12, Color(1, 0.85, 0.3))
 
 func _draw_ghosts() -> void:
 	for g: Dictionary in ghosts:
