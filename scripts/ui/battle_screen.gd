@@ -8,6 +8,7 @@ signal quit_to_title
 
 const T := GameData.TILE
 const MAP_POS := Vector2(24, 80)
+const MAP_AREA_SIZE := Vector2(780, 576)
 
 var campaign: Campaign
 var stage_index := 0
@@ -38,6 +39,11 @@ var _hud_group: Control
 func setup(c: Campaign, index: int) -> void:
 	campaign = c
 	stage_index = index
+
+func _map_tile_size(stage: Dictionary) -> float:
+	var width := maxi(1, GameData.stage_width(stage))
+	var height := maxi(1, GameData.stage_height(stage))
+	return minf(float(T), minf(MAP_AREA_SIZE.x / float(width), MAP_AREA_SIZE.y / float(height)))
 
 func _ready() -> void:
 	UiKit.full(self)
@@ -99,13 +105,17 @@ func _build() -> void:
 	_end_button.pressed.connect(_on_end_pressed)
 	row.add_child(_end_button)
 	# map
+	var map_tile := _map_tile_size(stage)
 	view = BattleView.new()
-	view.position = MAP_POS
 	_hud_group.add_child(view)
+	view.set_tile_size(map_tile)
+	var map_size := Vector2(GameData.stage_width(stage) * map_tile, GameData.stage_height(stage) * map_tile)
+	var map_origin := MAP_POS + Vector2(0, maxf(0.0, (MAP_AREA_SIZE.y - map_size.y) * 0.5))
+	view.position = map_origin
 	var frame := Control.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.position = MAP_POS - Vector2(3, 3)
-	frame.size = Vector2(GameData.stage_width(stage) * GameData.TILE + 6.0, GameData.stage_height(stage) * GameData.TILE + 6.0)
+	frame.position = map_origin - Vector2(3, 3)
+	frame.size = map_size + Vector2(6, 6)
 	frame.draw.connect(func() -> void: frame.draw_rect(Rect2(Vector2.ZERO, frame.size), UiKit.BORDER, false, 3.0))
 	_hud_group.add_child(frame)
 	view.tile_clicked.connect(click_tile)

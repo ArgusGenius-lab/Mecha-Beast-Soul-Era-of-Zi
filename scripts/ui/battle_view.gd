@@ -6,12 +6,12 @@ signal tile_clicked(tile: Vector2i)
 signal tile_hovered(tile: Vector2i)
 signal cancelled
 
-const T := GameData.TILE
 const GRID_ORIGIN := Vector2.ZERO
 const PLAYER_COLOR := Color("35d0ff")
 const ENEMY_COLOR := Color("ff5d6c")
 
 var state: BattleState
+var tile_size := float(GameData.TILE)
 var fills: Dictionary = {}       # Vector2i -> Color
 var outlines: Dictionary = {}    # Vector2i -> Color
 var selected_uid := 0
@@ -23,10 +23,20 @@ var _time := 0.0
 var _shake := 0.0
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(GameData.COLS * T, GameData.ROWS * T)
+	custom_minimum_size = Vector2(GameData.COLS * tile_size, GameData.ROWS * tile_size)
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
+
+func set_tile_size(value: float) -> void:
+	tile_size = maxf(32.0, value)
+	if state != null:
+		custom_minimum_size = Vector2(state.cols * tile_size, state.rows.size() * tile_size)
+		size = custom_minimum_size
+	queue_redraw()
+
+func _px(value: float) -> float:
+	return value * tile_size / float(GameData.TILE)
 
 func speed() -> float:
 	return clampf(float(TuningStore.get_value("ui.battle.animation_speed", 1.0)), 0.5, 2.0)
@@ -37,16 +47,16 @@ func reduced() -> bool:
 func density() -> float:
 	return clampf(float(TuningStore.get_value("environment.particles.density", 0.4)), 0.0, 2.0)
 
-static func center_of(tile: Vector2i) -> Vector2:
-	return GRID_ORIGIN + Vector2(tile.x * T + T * 0.5, tile.y * T + T * 0.5)
+func center_of(tile: Vector2i) -> Vector2:
+	return GRID_ORIGIN + Vector2(tile.x * tile_size + tile_size * 0.5, tile.y * tile_size + tile_size * 0.5)
 
-static func cell_polygon(tile: Vector2i, inset: float = 0.0) -> PackedVector2Array:
-	var r := Rect2(GRID_ORIGIN + Vector2(tile.x * T, tile.y * T) + Vector2(inset, inset), Vector2(T, T) - Vector2(inset * 2.0, inset * 2.0))
+func cell_polygon(tile: Vector2i, inset: float = 0.0) -> PackedVector2Array:
+	var r := Rect2(GRID_ORIGIN + Vector2(tile.x * tile_size, tile.y * tile_size) + Vector2(inset, inset), Vector2(tile_size, tile_size) - Vector2(inset * 2.0, inset * 2.0))
 	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
 
 func set_state(s: BattleState) -> void:
 	state = s
-	custom_minimum_size = Vector2(state.cols * T, state.rows.size() * T)
+	custom_minimum_size = Vector2(state.cols * tile_size, state.rows.size() * tile_size)
 	size = custom_minimum_size
 	vis.clear()
 	fx.clear()
@@ -209,7 +219,7 @@ func _process(delta: float) -> void:
 # ---- input ------------------------------------------------------------------
 func tile_at(pos: Vector2) -> Vector2i:
 	var q := pos - GRID_ORIGIN
-	return Vector2i(floori(q.x / T), floori(q.y / T))
+	return Vector2i(floori(q.x / tile_size), floori(q.y / tile_size))
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
@@ -252,7 +262,7 @@ func _draw_terrain() -> void:
 		for x in range(state.cols):
 			var tile := Vector2i(x, y)
 			var terr := state.terrain(tile)
-			var r := Rect2(center_of(tile) - Vector2(T, T) * 0.5, Vector2(T, T))
+			var r := Rect2(center_of(tile) - Vector2(tile_size, tile_size) * 0.5, Vector2(tile_size, tile_size))
 			var t := UiKit.tex("res://assets/tiles/t_%s.png" % str(terr.id))
 			if t != null:
 				draw_texture_rect(t, r, false)
@@ -267,12 +277,12 @@ func _draw_zones(font: Font) -> void:
 		var z: Dictionary = state.zones[p]
 		var info: Dictionary = GameData.ZONES.get(str(z.type), {})
 		var c: Color = info.get("color", Color.WHITE)
-		var r := Rect2(center_of(p) - Vector2(T, T) * 0.5, Vector2(T, T))
+		var r := Rect2(center_of(p) - Vector2(tile_size, tile_size) * 0.5, Vector2(tile_size, tile_size))
 		var pulse := 0.28 + 0.1 * sin(_time * 3.0 + float(p.x + p.y))
 		draw_colored_polygon(cell_polygon(p, 2.0), Color(c, pulse))
 		draw_polyline(cell_polygon(p, 2.0), Color(c, 0.9), 2.0, true)
 		draw_string(font, r.position + Vector2(4, 14), str(info.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.95))
-		draw_string(font, r.position + Vector2(T - 16, T - 4), str(int(z.turns)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.8))
+		draw_string(font, r.position + Vector2(tile_size - 16, tile_size - 4), str(int(z.turns)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.8))
 
 func _draw_marks() -> void:
 	for p: Vector2i in fills:
@@ -310,7 +320,7 @@ func _draw_sprite(id_tex: String, c: Vector2, size: float, mod: Color) -> void:
 func _draw_unit(u: BattleUnit, font: Font) -> void:
 	var v := _vis(u)
 	var anchor_c := _unit_pos(u)
-	var footprint_offset := Vector2((u.footprint.x - 1) * T * 0.5, (u.footprint.y - 1) * T * 0.5)
+	var footprint_offset := Vector2((u.footprint.x - 1) * tile_size * 0.5, (u.footprint.y - 1) * tile_size * 0.5)
 	var c := anchor_c + footprint_offset
 	var side_col := PLAYER_COLOR if u.side == "player" else ENEMY_COLOR
 	var dim := u.side == "player" and u.acted and state.phase == "player"
@@ -322,10 +332,10 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	var fused := u.is_fused()
 	var footprint_scale := float(maxi(u.footprint.x, u.footprint.y))
 	# 45度立體平台：棋盤仍是正面方格，機甲以菱形頂面與側面陰影呈現抬升感。
-	var platform_c := c + Vector2(0, 22)
-	var platform_hw := 29.0 * footprint_scale + (5.0 * (u.scale - 1.0))
-	var platform_hh := 13.0 * footprint_scale + (2.0 * (u.scale - 1.0))
-	var platform_depth := 9.0 * footprint_scale
+	var platform_c := c + Vector2(0, _px(22.0))
+	var platform_hw := _px(29.0 * footprint_scale + (5.0 * (u.scale - 1.0)))
+	var platform_hh := _px(13.0 * footprint_scale + (2.0 * (u.scale - 1.0)))
+	var platform_depth := _px(9.0 * footprint_scale)
 	var platform_top := PackedVector2Array([
 		platform_c + Vector2(0, -platform_hh),
 		platform_c + Vector2(platform_hw, 0),
@@ -339,23 +349,23 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 		platform_top[1], platform_top[2], platform_top[2] + Vector2(0, platform_depth), platform_top[1] + Vector2(0, platform_depth),
 	])
 	draw_colored_polygon(PackedVector2Array([
-		platform_c + Vector2(0, platform_depth + 7),
-		platform_c + Vector2(platform_hw + 6, platform_depth + 7),
-		platform_c + Vector2(0, platform_hh + platform_depth + 10),
-		platform_c + Vector2(-platform_hw - 6, platform_depth + 7),
+		platform_c + Vector2(0, platform_depth + _px(7.0)),
+		platform_c + Vector2(platform_hw + _px(6.0), platform_depth + _px(7.0)),
+		platform_c + Vector2(0, platform_hh + platform_depth + _px(10.0)),
+		platform_c + Vector2(-platform_hw - _px(6.0), platform_depth + _px(7.0)),
 	]), Color(0, 0, 0, 0.34))
 	draw_colored_polygon(platform_front, Color(side_col.lerp(UiKit.PANEL, 0.62), 0.96))
 	draw_colored_polygon(platform_right, Color(side_col.lerp(UiKit.PANEL, 0.45), 0.98))
 	draw_colored_polygon(platform_top, Color("162840"))
 	draw_polyline(platform_top, Color(side_col, 0.92), 2.5, true)
 	draw_line(platform_top[3], platform_top[1], Color(UiKit.CYAN, 0.38), 1.0)
-	var mech_c := c + Vector2(0, -9 - 4 * (footprint_scale - 1.0))
+	var mech_c := c + Vector2(0, -_px(9.0 + 4.0 * (footprint_scale - 1.0)))
 	if fused:
 		var pulse := 0.5 + 0.5 * sin(_time * 4.0)
-		draw_circle(mech_c, 40.0 + 6.0 * pulse, Color(UiKit.ORANGE, 0.16))
-		draw_arc(mech_c, 38.0 + 4.0 * pulse, 0, TAU, 48, Color(UiKit.ORANGE_HI, 0.85), 2.0)
+		draw_circle(mech_c, _px(40.0 + 6.0 * pulse), Color(UiKit.ORANGE, 0.16))
+		draw_arc(mech_c, _px(38.0 + 4.0 * pulse), 0, TAU, 48, Color(UiKit.ORANGE_HI, 0.85), _px(2.0))
 	if u.has_status("awake"):
-		draw_circle(mech_c, 44.0, Color(UiKit.GOLD, 0.2 + 0.1 * sin(_time * 5.0)))
+		draw_circle(mech_c, _px(44.0), Color(UiKit.GOLD, 0.2 + 0.1 * sin(_time * 5.0)))
 	if u.uid == selected_uid:
 		var s := 0.5 + 0.5 * sin(_time * 6.0)
 		for cell: Vector2i in state.occupied_cells(u):
@@ -372,33 +382,35 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 				offsets = [Vector2(-13, 6), Vector2(13, 6), Vector2(0, -10)]
 			_:
 				offsets = [Vector2(-14, -8), Vector2(14, -8), Vector2(-14, 12), Vector2(14, 12)]
-		size = (46.0 if n == 2 else 40.0 if n == 3 else 36.0) * pop
+		size = _px(46.0 if n == 2 else 40.0 if n == 3 else 36.0) * pop
 		for i in range(n):
 			var part: BattleUnit = u.parts[i]
-			_draw_sprite(part.tex, mech_c + (offsets[i] as Vector2), size, mod)
+			var part_offset: Vector2 = offsets[i]
+			_draw_sprite(part.tex, mech_c + Vector2(_px(part_offset.x), _px(part_offset.y)), size, mod)
 	else:
-		var sz := 58.0 * u.scale * footprint_scale * pop
+		var sz := _px(58.0) * u.scale * footprint_scale * pop
 		_draw_sprite(u.tex, mech_c, sz, mod)
 	# hp bar
-	var bw := 52.0
-	var bp := Vector2(mech_c.x - bw / 2.0, mech_c.y - 34.0 - (6.0 * (u.scale - 1.0)))
-	draw_rect(Rect2(bp, Vector2(bw, 7)), Color(0.02, 0.04, 0.08, 0.9))
+	var bw := _px(52.0)
+	var bh := _px(7.0)
+	var bp := Vector2(mech_c.x - bw / 2.0, mech_c.y - _px(34.0 + 6.0 * (u.scale - 1.0)))
+	draw_rect(Rect2(bp, Vector2(bw, bh)), Color(0.02, 0.04, 0.08, 0.9))
 	var frac := u.hp_ratio()
 	var hc := UiKit.GOOD if frac > 0.5 else UiKit.GOLD if frac > 0.25 else UiKit.BAD
-	draw_rect(Rect2(bp + Vector2(1, 1), Vector2((bw - 2) * frac, 5)), hc)
-	draw_rect(Rect2(bp, Vector2(bw, 7)), Color(0, 0, 0, 0.9), false, 1.0)
+	draw_rect(Rect2(bp + Vector2(_px(1.0), _px(1.0)), Vector2((bw - _px(2.0)) * frac, _px(5.0))), hc)
+	draw_rect(Rect2(bp, Vector2(bw, bh)), Color(0, 0, 0, 0.9), false, _px(1.0))
 	# element badge
 	var et := UiKit.element_tex(u.element)
 	if et != null:
-		draw_texture_rect(et, Rect2(Vector2(c.x - T * 0.5 + 3, c.y + T * 0.5 - 19), Vector2(16, 16)), false)
+		draw_texture_rect(et, Rect2(Vector2(c.x - tile_size * 0.5 + 3, c.y + tile_size * 0.5 - 19), Vector2(16, 16)), false)
 	# fusion timer
 	if fused and u.side == "player":
-		var br := Rect2(Vector2(c.x + T * 0.5 - 22, c.y - T * 0.5 + 2), Vector2(20, 16))
+		var br := Rect2(Vector2(c.x + tile_size * 0.5 - 22, c.y - tile_size * 0.5 + 2), Vector2(20, 16))
 		draw_rect(br, Color(UiKit.ORANGE, 0.95))
 		draw_string(font, br.position + Vector2(0, 13), "合%d" % u.fuse_turns, HORIZONTAL_ALIGNMENT_CENTER, br.size.x, 11, Color.WHITE)
 	# status chips
-	var sx := c.x + T * 0.5 - 12.0
-	var sy := c.y + T * 0.5 - 14.0
+	var sx := c.x + tile_size * 0.5 - 12.0
+	var sy := c.y + tile_size * 0.5 - 14.0
 	for k: String in u.status:
 		var good := GameData.STATUS_GOOD.has(k)
 		var rc := Rect2(Vector2(sx, sy), Vector2(11, 12))
@@ -407,12 +419,12 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 		sx -= 12.0
 	if u.fusing_with != 0:
 		var a := 0.6 + 0.4 * sin(_time * 8.0)
-		draw_string(font, Vector2(c.x - T * 0.5 - 8, c.y - T * 0.5 - 4), "合體中!", HORIZONTAL_ALIGNMENT_CENTER, T + 16, 13, Color(1.0, 0.4, 0.45, a))
+		draw_string(font, Vector2(c.x - tile_size * 0.5 - 8, c.y - tile_size * 0.5 - 4), "合體中!", HORIZONTAL_ALIGNMENT_CENTER, tile_size + 16, 13, Color(1.0, 0.4, 0.45, a))
 		var partner := state.get_unit(u.fusing_with)
 		if partner != null:
 			draw_line(c, center_of(partner.pos), Color(1.0, 0.4, 0.45, a), 3.0)
 	if u.boss:
-		draw_string(font, Vector2(c.x - T * 0.5 - 8, c.y - T * 0.5 + 4), "首領", HORIZONTAL_ALIGNMENT_CENTER, T + 16, 12, Color(1, 0.85, 0.3))
+		draw_string(font, Vector2(c.x - tile_size * 0.5 - 8, c.y - tile_size * 0.5 + 4), "首領", HORIZONTAL_ALIGNMENT_CENTER, tile_size + 16, 12, Color(1, 0.85, 0.3))
 
 func _draw_ghosts() -> void:
 	for g: Dictionary in ghosts:

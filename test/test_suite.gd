@@ -111,6 +111,8 @@ func _test_data() -> void:
 	var s2_tiger := _by_id(s2_battle, "tiger")
 	_check(s2_battle.can_traverse_terrain(s2_tiger, Vector2i(4, 4)), "land unit can cross s2 bridge")
 	_check(not s2_battle.can_traverse_terrain(s2_tiger, Vector2i(4, 3)), "land unit still respects deep water")
+	_check(GameData.stage_width(GameData.stage(2)) == 15, "s3 uses 15x9 map")
+	_check(GameData.stage_width(GameData.stage(4)) == 18, "s5 uses 18x9 map")
 	var variable_stage := {"map": ["....", "...."]}
 	_check(GameData.stage_width(variable_stage) == 4 and GameData.stage_height(variable_stage) == 2, "variable map dimensions")
 	# every fusion combination yields a name
