@@ -31,10 +31,13 @@ var set_id := ""
 var skill_pow := 0
 var regen := 0
 var fuse_bonus := 0
+var fusion_key := ""
+var fusion_art := ""
+var is_fusion_unit := false
 var acted := false
 var moved := false
 var status: Dictionary = {}
-var parts: Array = []      # leaf BattleUnits while fused (empty for single units)
+var parts: Array = []      # saved leaf BattleUnits for restoration; never permanent visual parts
 var fuse_turns := 0
 var fusing_with := 0       # enemy telegraph: uid of the partner
 var fusing_turns := 0
@@ -42,13 +45,13 @@ var fusion_name := ""
 var alive := true
 
 func is_fused() -> bool:
-	return parts.size() >= 2
+	return is_fusion_unit and parts.size() >= 2
 
 func part_count() -> int:
 	return maxi(1, parts.size())
 
 func leaf_ids() -> Array:
-	if not is_fused():
+	if not is_fusion_unit:
 		return [base_id]
 	var out: Array = []
 	for p: BattleUnit in parts:
@@ -56,7 +59,7 @@ func leaf_ids() -> Array:
 	return out
 
 func leaf_elements() -> Array:
-	if not is_fused():
+	if not is_fusion_unit:
 		return [element]
 	var out: Array = []
 	for p: BattleUnit in parts:

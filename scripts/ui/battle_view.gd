@@ -9,6 +9,9 @@ signal cancelled
 const GRID_ORIGIN := Vector2.ZERO
 const PLAYER_COLOR := Color("35d0ff")
 const ENEMY_COLOR := Color("ff5d6c")
+const FUSION_ART := {
+	"tiger+wolf": "fusion_twinfang_king",
+}
 
 var state: BattleState
 var tile_size := float(GameData.TILE)
@@ -19,8 +22,10 @@ var hover := Vector2i(-1, -1)
 var vis: Dictionary = {}         # uid -> visual state
 var fx: Array = []
 var ghosts: Array = []
+var fusion_reveals: Dictionary = {} # fused uid -> staged reveal data
 var _time := 0.0
 var _shake := 0.0
+var _special_fx: Dictionary = {}
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(GameData.COLS * tile_size, GameData.ROWS * tile_size)
@@ -61,8 +66,39 @@ func set_state(s: BattleState) -> void:
 	vis.clear()
 	fx.clear()
 	ghosts.clear()
+	fusion_reveals.clear()
 	for u: BattleUnit in state.units:
 		_vis(u)
+
+func _set_special_fx(kind: String, points: Array, value: float) -> void:
+	_special_fx = {"kind": kind, "points": points, "t": value}
+	queue_redraw()
+
+func play_core_capture(player_units: Array) -> void:
+	var points: Array = []
+	for u: BattleUnit in player_units:
+		if u != null and u.alive:
+			points.append(center_of(u.pos))
+	if points.is_empty():
+		return
+	var tw := create_tween()
+	tw.tween_method(_set_special_fx.bind("capture", points), 0.0, 1.0, 1.05 / speed())
+	await tw.finished
+	_special_fx.clear()
+	queue_redraw()
+
+func play_victory_beams(player_units: Array) -> void:
+	var points: Array = []
+	for u: BattleUnit in player_units:
+		if u != null and u.alive:
+			points.append(center_of(u.pos))
+	if points.is_empty():
+		return
+	var tw := create_tween()
+	tw.tween_method(_set_special_fx.bind("victory", points), 0.0, 1.0, 1.15 / speed())
+	await tw.finished
+	_special_fx.clear()
+	queue_redraw()
 
 func _vis(u: BattleUnit) -> Dictionary:
 	if not vis.has(u.uid):
@@ -81,6 +117,9 @@ func is_animating() -> bool:
 			return true
 	for e: Dictionary in fx:
 		if bool(e.get("block", false)):
+			return true
+	for reveal: Dictionary in fusion_reveals.values():
+		if float(reveal.get("t", 0.0)) < float(reveal.get("dur", 0.0)):
 			return true
 	return false
 
@@ -129,7 +168,7 @@ func on_event(kind: String, data: Dictionary) -> void:
 			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -26), "text": "+%d" % int(data.amount), "color": UiKit.GOOD, "dur": 0.9 / sp, "size": 20})
 			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.GOOD, "radius": 34.0, "dur": 0.5 / sp})
 		"defeat":
-			var ghost := {"tex": str(data.tex), "pos": center_of(data.pos), "scale": float(data.scale), "t": 0.0, "dur": 0.55 / sp, "tint": data.get("tint", Color.WHITE), "parts": data.get("parts", [])}
+			var ghost := {"tex": str(data.tex), "pos": center_of(data.pos), "scale": float(data.scale), "t": 0.0, "dur": 0.55 / sp, "tint": data.get("tint", Color.WHITE), "art": str(data.get("fusion_art", ""))}
 			ghosts.append(ghost)
 			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": Color("ffb36b"), "radius": 56.0, "dur": 0.5 / sp, "block": true})
 			_add_fx({"kind": "burst", "pos": center_of(data.pos), "color": Color("ffd24a"), "dur": 0.5 / sp, "count": int(round(14.0 * density() + 4.0))})
@@ -144,10 +183,11 @@ func on_event(kind: String, data: Dictionary) -> void:
 		"resist":
 			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -34), "text": "抵抗", "color": UiKit.MUTED, "dur": 0.8 / sp, "size": 16})
 		"fuse":
-			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.ORANGE_HI, "radius": 90.0, "dur": 0.7 / sp, "block": true})
-			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.CYAN, "radius": 60.0, "dur": 0.5 / sp})
-			_add_fx({"kind": "burst", "pos": center_of(data.pos), "color": UiKit.ORANGE_HI, "dur": 0.6 / sp, "count": int(round(22.0 * density() + 6.0))})
-			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -56), "text": str(data.name), "color": UiKit.ORANGE_HI, "dur": 1.5 / sp, "size": 24})
+			fusion_reveals[int(data.uid)] = {"pos": center_of(data.pos), "name": str(data.name), "ids": data.get("ids", []), "t": 0.0, "dur": 1.8 / sp, "tex": str(data.get("fusion_art", _fusion_art(data.get("ids", []))))}
+			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.ORANGE_HI, "radius": 104.0, "dur": 0.95 / sp, "block": true})
+			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.CYAN, "radius": 72.0, "dur": 0.7 / sp})
+			_add_fx({"kind": "burst", "pos": center_of(data.pos), "color": UiKit.ORANGE_HI, "dur": 0.8 / sp, "count": int(round(26.0 * density() + 8.0))})
+			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -56), "text": "合體完成・%s" % str(data.name), "color": UiKit.ORANGE_HI, "dur": 1.8 / sp, "size": 22})
 			var fu := state.get_unit(int(data.uid))
 			if fu != null:
 				var vf := _vis(fu)
@@ -180,6 +220,9 @@ func _add_fx(e: Dictionary) -> void:
 	e["t"] = 0.0
 	fx.append(e)
 
+func _fusion_art(ids: Array) -> String:
+	return str(FUSION_ART.get(GameData.fusion_key(ids), ""))
+
 # ---- update -----------------------------------------------------------------
 func _process(delta: float) -> void:
 	_time += delta
@@ -210,6 +253,12 @@ func _process(delta: float) -> void:
 	for e: Dictionary in fx:
 		e.t = float(e.t) + delta
 	fx = fx.filter(func(e: Dictionary) -> bool: return float(e.t) < float(e.dur))
+	for uid: Variant in fusion_reveals.keys():
+		var reveal: Dictionary = fusion_reveals[uid]
+		reveal.t = float(reveal.t) + delta
+		fusion_reveals[uid] = reveal
+		if float(reveal.t) >= float(reveal.dur):
+			fusion_reveals.erase(uid)
 	for g: Dictionary in ghosts:
 		g.t = float(g.t) + delta
 	ghosts = ghosts.filter(func(g: Dictionary) -> bool: return float(g.t) < float(g.dur))
@@ -371,25 +420,12 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 		for cell: Vector2i in state.occupied_cells(u):
 			draw_polyline(cell_polygon(cell, 1.0), Color(UiKit.ORANGE_HI, 0.55 + 0.4 * s), 3.0, true)
 	# sprites
-	if fused:
-		var n := u.parts.size()
-		var size := 40.0 * pop
-		var offsets: Array = []
-		match n:
-			2:
-				offsets = [Vector2(-10, 2), Vector2(10, -2)]
-			3:
-				offsets = [Vector2(-13, 6), Vector2(13, 6), Vector2(0, -10)]
-			_:
-				offsets = [Vector2(-14, -8), Vector2(14, -8), Vector2(-14, 12), Vector2(14, 12)]
-		size = _px(46.0 if n == 2 else 40.0 if n == 3 else 36.0) * pop
-		for i in range(n):
-			var part: BattleUnit = u.parts[i]
-			var part_offset: Vector2 = offsets[i]
-			_draw_sprite(part.tex, mech_c + Vector2(_px(part_offset.x), _px(part_offset.y)), size, mod)
+	var reveal: Dictionary = fusion_reveals.get(u.uid, {})
+	if fused and not reveal.is_empty():
+		_draw_fusion_unit(u, mech_c, _px(58.0) * u.scale * footprint_scale * pop, mod, reveal)
 	else:
 		var sz := _px(58.0) * u.scale * footprint_scale * pop
-		_draw_sprite(u.tex, mech_c, sz, mod)
+		_draw_fusion_unit(u, mech_c, sz, mod, {}) if fused else _draw_sprite(u.tex, mech_c, sz, mod)
 	# hp bar
 	var bw := _px(52.0)
 	var bh := _px(7.0)
@@ -434,9 +470,57 @@ func _draw_ghosts() -> void:
 		var mod := Color(1, 1, 1, a)
 		var tint: Color = g.tint
 		mod = Color(mod.r * tint.r, mod.g * tint.g, mod.b * tint.b, a)
-		_draw_sprite(str(g.tex), g.pos, sz, mod)
+		if str(g.get("art", "")) != "":
+			var art_tex := UiKit.tex("res://assets/ai/%s.png" % str(g.art))
+			if art_tex != null:
+				draw_texture_rect(art_tex, Rect2(g.pos - Vector2.ONE * sz * 0.5, Vector2.ONE * sz), false, mod)
+		else:
+			_draw_sprite(str(g.tex), g.pos, sz, mod)
+
+func _draw_fusion_unit(u: BattleUnit, c: Vector2, sz: float, mod: Color, reveal: Dictionary) -> void:
+		var art := u.fusion_art if u.fusion_art != "" else str(reveal.get("tex", ""))
+		var tex := UiKit.tex("res://assets/ai/%s.png" % art) if art != "" else null
+		if tex != null:
+			var alpha := 1.0
+			if not reveal.is_empty():
+				alpha = smoothstep(0.48, 0.88, clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0))
+			draw_texture_rect(tex, Rect2(c - Vector2.ONE * sz * 0.5, Vector2.ONE * sz), false, Color(mod.r, mod.g, mod.b, mod.a * alpha))
+		else:
+			_draw_sprite(u.tex, c, sz, mod)
+
+func _draw_fusion_parts(u: BattleUnit, c: Vector2, part_size: float, mod: Color, reveal: Dictionary) -> void:
+	var k := clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0)
+	var converge := smoothstep(0.0, 0.58, k)
+	var part_alpha := 1.0 - smoothstep(0.35, 0.72, k)
+	var flash := smoothstep(0.66, 0.82, k) * (1.0 - smoothstep(0.82, 1.0, k))
+	var n := u.parts.size()
+	var offsets: Array = []
+	match n:
+		2:
+			offsets = [Vector2(-18, 6), Vector2(18, -6)]
+		3:
+			offsets = [Vector2(-18, 8), Vector2(18, 8), Vector2(0, -16)]
+		_:
+			offsets = [Vector2(-18, -10), Vector2(18, -10), Vector2(-18, 16), Vector2(18, 16)]
+	for i in range(n):
+		var part: BattleUnit = u.parts[i]
+		var part_offset: Vector2 = offsets[i]
+		var alpha_mod := Color(mod.r, mod.g, mod.b, mod.a * part_alpha)
+		_draw_sprite(part.tex, c + Vector2(_px(part_offset.x * (1.0 - converge)), _px(part_offset.y * (1.0 - converge))), part_size * (1.0 - 0.12 * converge), alpha_mod)
+	var art := str(reveal.get("tex", ""))
+	var tex := UiKit.tex("res://assets/ai/%s.png" % art) if art != "" else null
+	if tex != null and k > 0.56:
+		var art_k := smoothstep(0.56, 0.88, k)
+		var art_size := _px(92.0) * (0.72 + 0.28 * art_k)
+		var art_mod := Color(1.0, 1.0, 1.0, art_k)
+		draw_texture_rect(tex, Rect2(c - Vector2.ONE * art_size * 0.5, Vector2.ONE * art_size), false, art_mod)
+	if flash > 0.0:
+		draw_circle(c, _px(56.0 + 26.0 * flash), Color(1.0, 0.95, 0.78, 0.32 * flash))
+	draw_arc(c, _px(48.0 + 22.0 * k), -PI * 0.85, PI * 0.55, 40, Color(UiKit.ORANGE_HI, 0.95 * (1.0 - k)), _px(3.0))
 
 func _draw_fx(font: Font) -> void:
+	if not _special_fx.is_empty():
+		_draw_special_fx(font)
 	for e: Dictionary in fx:
 		var k: float = clampf(float(e.t) / float(e.dur), 0.0, 1.0)
 		match str(e.kind):
@@ -472,3 +556,31 @@ func _draw_fx(font: Font) -> void:
 				var alpha := 1.0 if k < 0.7 else 1.0 - (k - 0.7) / 0.3
 				draw_string_outline(font, origin, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0, 0, alpha * 0.9))
 				draw_string(font, origin, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col4, alpha))
+
+func _draw_special_fx(font: Font) -> void:
+	var kind := str(_special_fx.get("kind", ""))
+	var points: Array = _special_fx.get("points", [])
+	var k := clampf(float(_special_fx.get("t", 0.0)), 0.0, 1.0)
+	if kind == "capture":
+		var origin := center_of(Vector2i(state.cols / 2, state.rows.size() / 2))
+		for i in range(points.size()):
+			var target: Vector2 = points[i]
+			var phase := fmod(k + float(i) * 0.13, 1.0)
+			var head := origin.lerp(target, phase)
+			draw_line(origin, target, Color(UiKit.CYAN, 0.12 * (1.0 - k)), 9.0)
+			draw_line(origin, target, Color(UiKit.ORANGE_HI, 0.20 * (1.0 - k)), 3.0)
+			draw_circle(head, 5.0 + 4.0 * (1.0 - k), Color(UiKit.CYAN, 0.9 * (1.0 - k)))
+			draw_circle(target, 18.0 + 22.0 * k, Color(UiKit.ORANGE, 0.15 * (1.0 - k)))
+		var txt := "核心掠奪／覆寫完成"
+		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		var pos := Vector2((size.x - tw) * 0.5, size.y * 0.5 - 54.0 * k)
+		draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 5, Color(0, 0, 0, 0.9))
+		draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(UiKit.ORANGE_HI, 1.0 - k * 0.55))
+	elif kind == "victory":
+		for i in range(points.size()):
+			var p: Vector2 = points[i]
+			var pulse := 0.75 + 0.25 * sin(_time * 8.0 + float(i))
+			var height := 94.0 * smoothstep(0.0, 0.35, k) * (1.0 - 0.2 * k)
+			draw_line(p + Vector2(0, 18), p - Vector2(0, height), Color(UiKit.CYAN, 0.20 * pulse), 22.0)
+			draw_line(p + Vector2(0, 18), p - Vector2(0, height), Color(UiKit.CYAN, 0.75 * pulse), 5.0)
+			draw_circle(p - Vector2(0, height), 9.0 + 4.0 * pulse, Color(0.75, 0.95, 1.0, 0.8 * pulse))

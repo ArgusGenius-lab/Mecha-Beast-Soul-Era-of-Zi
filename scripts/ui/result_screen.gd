@@ -88,7 +88,7 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)
-	var camp := UiKit.button(UiKit.T("回到營地"), "normal", Vector2(0, 50), 20)
+	var camp := UiKit.button(UiKit.T("回到指揮中心"), "normal", Vector2(0, 50), 20)
 	camp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	camp.pressed.connect(func() -> void: to_camp.emit())
 	row.add_child(camp)

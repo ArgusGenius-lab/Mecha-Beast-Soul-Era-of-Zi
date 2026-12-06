@@ -36,19 +36,33 @@ func start_new_campaign() -> void:
 	campaign = Campaign.new()
 	campaign.new_game()
 	campaign.save()
-	show_camp()
+	show_command_center()
 
 func continue_campaign() -> void:
 	campaign = Campaign.load_saved()
-	show_camp()
+	show_command_center()
 
-func show_camp() -> void:
+func show_command_center(mode: String = "home") -> void:
+	if campaign == null:
+		campaign = Campaign.load_saved()
+	var s := CommandCenter.new()
+	s.setup(campaign, mode)
+	s.open_campaign.connect(func() -> void: show_camp("出擊"))
+	s.open_loadout.connect(func() -> void: show_camp("編成"))
+	s.open_forge.connect(func() -> void: show_camp("合成爐"))
+	s.open_ai_challenge.connect(func() -> void: show_command_center("ai"))
+	s.open_pvp.connect(func() -> void: show_command_center("pvp"))
+	s.to_title.connect(show_title)
+	_swap("command_center", s)
+
+func show_camp(initial_tab: String = "編成") -> void:
 	if campaign == null:
 		campaign = Campaign.load_saved()
 	var s := CampScreen.new()
 	s.setup(campaign)
+	s.open_tab(initial_tab)
 	s.sortie.connect(start_battle)
-	s.to_title.connect(show_title)
+	s.to_command_center.connect(show_command_center)
 	_swap("camp", s)
 
 func start_battle(index: int) -> void:
@@ -65,7 +79,7 @@ func start_battle(index: int) -> void:
 func _on_battle_finished(result: String, data: Dictionary) -> void:
 	var s := ResultScreen.new()
 	s.setup(campaign, stage_index, result, data)
-	s.to_camp.connect(show_camp)
+	s.to_camp.connect(show_command_center)
 	s.retry.connect(func() -> void: start_battle(stage_index))
 	s.next_stage.connect(func() -> void: start_battle(stage_index + 1))
 	_swap("result", s)

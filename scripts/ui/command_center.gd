@@ -1,0 +1,163 @@
+class_name CommandCenter
+extends Control
+## Campaign hub: routes the player to existing systems and reserves future modes.
+
+signal open_campaign
+signal open_loadout
+signal open_forge
+signal open_ai_challenge
+signal open_pvp
+signal to_title
+
+var campaign: Campaign
+var panel_mode := "home"
+var _content: Control
+var _title: Label
+
+func setup(c: Campaign, mode: String = "home") -> void:
+	campaign = c
+	panel_mode = mode
+
+func _ready() -> void:
+	UiKit.full(self)
+	var bg := TextureRect.new()
+	bg.texture = UiKit.tex("res://assets/ui/bg_camp.png")
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiKit.full(bg)
+	add_child(bg)
+	var shade := ColorRect.new()
+	shade.color = Color(0.02, 0.04, 0.08, 0.42)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiKit.full(shade)
+	add_child(shade)
+
+	var head := UiKit.panel(Color("0b1424"), UiKit.BORDER, 0)
+	UiKit.at(head, 0, 0, 1280, 64)
+	add_child(head)
+	var hr := HBoxContainer.new()
+	hr.add_theme_constant_override("separation", 14)
+	head.add_child(hr)
+	_title = UiKit.label("指揮中心 - Zi基地", 25, UiKit.ORANGE_HI)
+	hr.add_child(_title)
+	var sub := UiKit.label("鋼鐵獸魂：Zi紀元", 13, UiKit.MUTED)
+	hr.add_child(sub)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hr.add_child(spacer)
+	var res := UiKit.label(_resource_line(), 14, UiKit.TEXT)
+	hr.add_child(res)
+	var back := UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(112, 38))
+	back.pressed.connect(func() -> void:
+		campaign.save()
+		to_title.emit())
+	hr.add_child(back)
+
+	_content = Control.new()
+	UiKit.at(_content, 24, 84, 1232, 612)
+	add_child(_content)
+	_refresh()
+
+func _resource_line() -> String:
+	var parts: Array[String] = []
+	for id: String in ["alloy", "crystal", "cell", "shard"]:
+		parts.append("%s %d" % [GameData.item_name(id), campaign.count(id)])
+	return "　".join(PackedStringArray(parts))
+
+func _refresh() -> void:
+	UiKit.clear(_content)
+	if panel_mode == "home":
+		_title.text = "指揮中心 - Zi基地"
+		_build_home()
+	elif panel_mode == "ai":
+		_title.text = "指揮中心 - AI 挑戰賽"
+		_build_reserved("AI 挑戰賽", "單機對戰模式的擴充入口", "未來可在此挑戰獨立 AI 編隊、特殊規則與排行榜外的本機試煉。第一階段先保留模式邊界，尚未加入獨立 AI 關卡資料。", UiKit.CYAN)
+	else:
+		_title.text = "指揮中心 - 線上 PVP"
+		_build_reserved("線上 PVP 對戰", "房間、配對與賽季系統預留入口", "線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。", UiKit.ORANGE_HI)
+
+func _card(title: String, desc: String, style: String, icon_text: String, callback: Callable) -> Control:
+	var b := Button.new()
+	# GridContainer needs a real horizontal minimum; without it, a zero-width
+	# button can collapse to its content and make the mode cards unreadable.
+	b.custom_minimum_size = Vector2(380, 154)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	UiKit.style_button(b, style)
+	b.pressed.connect(callback)
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 5)
+	UiKit.full(col)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(col)
+	var icon := UiKit.label(icon_text, 30, UiKit.GOLD)
+	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(icon)
+	var lab := UiKit.label(title, 22, UiKit.TEXT)
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(lab)
+	var detail := UiKit.wrap_label(desc, 13, UiKit.MUTED)
+	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(detail)
+	return b
+
+func _build_home() -> void:
+	var intro := UiKit.panel(Color(0.05, 0.09, 0.16, 0.94), UiKit.GOLD, 10)
+	UiKit.at(intro, 0, 0, 1232, 116)
+	_content.add_child(intro)
+	var iv := VBoxContainer.new()
+	iv.add_theme_constant_override("separation", 4)
+	intro.add_child(iv)
+	iv.add_child(UiKit.label("歡迎回到 Zi 基地，指揮官。", 25, UiKit.GOLD))
+	iv.add_child(UiKit.wrap_label("在這裡管理獸魂機體、準備戰役，並探索未來的對戰模式。所有入口都會保留清楚的功能邊界，現階段的線上內容不會被誤標為已完成。", 15, UiKit.TEXT))
+	iv.add_child(UiKit.label("戰役進度：%d / %d 關解鎖　・　已通關 %d 關　・　編隊 %d 台" % [campaign.unlocked + 1, GameData.stage_count(), campaign.cleared.size(), campaign.roster.size()], 14, UiKit.CYAN))
+
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	UiKit.at(grid, 0, 132, 1232, 332)
+	_content.add_child(grid)
+	grid.add_child(_card("戰役出擊", "進入既有的關卡選擇、編成與戰鬥流程。", "primary", "CAMPAIGN", func() -> void: open_campaign.emit()))
+	grid.add_child(_card("編制 / 倉庫", "調整出擊機體、裝備與魂石，查看目前資源。", "normal", "LOADOUT", func() -> void: open_loadout.emit()))
+	grid.add_child(_card("合成爐", "把素材、裝備與魂石合成更高階的戰力。", "normal", "FORGE", func() -> void: open_forge.emit()))
+	grid.add_child(_card("AI 挑戰賽 (預留)", "單機特殊規則與 AI 試煉的預留入口。", "normal", "AI", func() -> void: open_ai_challenge.emit()))
+	grid.add_child(_card("線上 PVP (尚未開放)", "房間、配對與賽季功能尚未開放。", "ghost", "PVP", func() -> void: open_pvp.emit()))
+	grid.add_child(_card("圖鑑與合體研究", "在戰役準備中查看合體、反應與地形知識。", "normal", "RESEARCH", func() -> void: open_campaign.emit()))
+
+	var note := UiKit.panel(Color(0.04, 0.07, 0.12, 0.92), UiKit.BORDER, 8)
+	UiKit.at(note, 0, 482, 1232, 116)
+	_content.add_child(note)
+	var nv := VBoxContainer.new()
+	nv.add_theme_constant_override("separation", 4)
+	note.add_child(nv)
+	nv.add_child(UiKit.label("指揮中心藍圖", 17, UiKit.CYAN))
+	nv.add_child(UiKit.wrap_label("目前可用：戰役、編成、合成爐、圖鑑與關卡獎勵。未來可擴充：AI 挑戰規則、每日 / 特殊關卡、道具商店、PVP 房間與賽季；這些入口目前只呈現規劃狀態，不會建立虛假的網路連線。", 14, UiKit.MUTED))
+
+func _build_reserved(name: String, subtitle: String, desc: String, accent: Color) -> void:
+	var p := UiKit.panel(Color(0.05, 0.09, 0.16, 0.96), accent, 12)
+	UiKit.at(p, 180, 70, 872, 400)
+	_content.add_child(p)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 12)
+	p.add_child(v)
+	var mark := UiKit.label("尚未開放", 34, accent)
+	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(mark)
+	var h := UiKit.label(name, 28, UiKit.TEXT)
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(h)
+	var st := UiKit.label(subtitle, 17, UiKit.CYAN)
+	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(st)
+	var body := UiKit.wrap_label(desc, 16, UiKit.MUTED)
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(body)
+	var back := UiKit.button("返回指揮中心", "primary", Vector2(0, 52), 20)
+	back.pressed.connect(func() -> void:
+		panel_mode = "home"
+		_refresh())
+	v.add_child(back)

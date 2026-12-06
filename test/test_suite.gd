@@ -111,6 +111,8 @@ func _test_data() -> void:
 	var s2_tiger := _by_id(s2_battle, "tiger")
 	_check(s2_battle.can_traverse_terrain(s2_tiger, Vector2i(4, 4)), "land unit can cross s2 bridge")
 	_check(not s2_battle.can_traverse_terrain(s2_tiger, Vector2i(4, 3)), "land unit still respects deep water")
+	var turtle_def := GameData.unit_def("turtle")
+	_check((turtle_def.get("terrain_access", []) as Array).has("water"), "s1 recruit turtle is amphibious")
 	_check(GameData.stage_width(GameData.stage(2)) == 15, "s3 uses 15x9 map")
 	_check(GameData.stage_width(GameData.stage(4)) == 18, "s5 uses 18x9 map")
 	var variable_stage := {"map": ["....", "...."]}
@@ -186,6 +188,7 @@ func _test_fusion() -> void:
 	var wolf := _by_id(b, "wolf")
 	var eagle := _by_id(b, "eagle")
 	var rhino := _by_id(b, "rhino")
+	var hy := _by_id(b, "hyena")
 	# spawns are at x=1..4 on y=1: all adjacent in a row
 	var opts := b.fusion_options(tiger)
 	_check(opts.size() >= 3, "fusion options exist")
@@ -197,10 +200,25 @@ func _test_fusion() -> void:
 		if u.is_fused():
 			fused = u
 	_check(fused != null and fused.part_count() == 2, "fused unit present")
+	_check(_by_id(b, "tiger") == null and _by_id(b, "wolf") == null, "source units despawned while fused")
 	_check(fused.display_name == "雙牙獵王", "fused name")
+	_check(fused.is_fusion_unit and fused.fusion_key == "tiger+wolf", "independent fusion identity")
+	_check(fused.fusion_art == "fusion_twinfang_king" and ResourceLoader.exists("res://assets/ai/%s.png" % fused.fusion_art), "dedicated fusion art")
+	_check(fused.footprint == Vector2i(1, 1) and is_equal_approx(fused.scale, 1.25), "fusion footprint and elite scale")
+	_check(fused.terrain_access.has("water") and fused.mov == 5 and fused.rng == 2, "fusion terrain and mobility spec")
 	_check(fused.hp >= wolf_hp + tiger_hp - 5, "fused HP pool")
 	_check(fused.atk > tiger.atk, "fused atk higher than single")
+	_check(fused.skills.has("twinfang_overdrive") and GameData.skill_def("twinfang_overdrive").has("pow"), "dedicated fusion skill")
 	_check(fused.skills.has("fusion_strike"), "fusion strike")
+	_check(b.unit_at(fused.pos) == fused and b.reachable(fused).has(Vector2i(1, 2)), "fusion click and movement query")
+	_check(b.act_move(fused, Vector2i(1, 2)), "fusion moves")
+	hy.pos = Vector2i(2, 2)
+	hy.hp = 9999
+	hy.max_hp = 9999
+	_check(b.targets_in_range(fused, fused.pos, b.eff_rng(fused)).has(hy), "fusion attack range")
+	_check(b.act_attack(fused, hy), "fusion attacks")
+	fused.acted = false
+	fused.moved = false
 	# chain fusion with eagle (needs adjacency: fused sits at tiger pos 1,1; eagle at 3,1 not adjacent)
 	var chain := b.fusion_options(fused)
 	var found_chain := false
@@ -472,9 +490,11 @@ func _test_campaign() -> void:
 	var c4 := Campaign.new()
 	c4.new_game()
 	var out := c4.apply_victory(0, 5, {"fusion": {}, "reaction": {}})
-	_check(out.recruited == "rhino" and c4.roster.has("rhino") and c4.unlocked == 1, "recruit + unlock")
+	_check(out.recruited == "turtle" and c4.roster.has("turtle") and c4.unlocked == 1, "s1 recruit + unlock")
 	var out2 := c4.apply_victory(0, 5, {"fusion": {}, "reaction": {}})
 	_check(out2.recruited == "", "no double recruit")
+	var out3 := c4.apply_victory(1, 6, {"fusion": {}, "reaction": {}})
+	_check(out3.recruited == "rhino" and c4.roster.has("rhino"), "s2 recruit rhino")
 	# squad
 	c4.trim_squad(0)
 	_check(c4.squad.size() <= 3, "squad limit")
@@ -562,13 +582,26 @@ func _test_scenes() -> void:
 	_check(main.has_method("show_title"), "main has router")
 	main.call("start_new_campaign")
 	await get_tree().process_frame
-	_check(main.get("screen_name") == "camp", "new campaign opens camp")
+	_check(main.get("screen_name") == "command_center", "new campaign opens command center")
 	main.call("start_battle", 0)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(main.get("screen_name") == "battle", "battle screen opens")
 	var screen: Variant = main.get("current_screen")
 	_check(screen != null and screen.get("state") != null, "battle state exists")
+	# The playable battle now starts behind the story transmission overlay.
+	# Simulate advancing every line, then wait for the opening banner to finish.
+	var story_guard := 0
+	while screen != null and screen.get("_story_dialogue") != null and story_guard < 12:
+		var dialogue: Variant = screen.get("_story_dialogue")
+		if dialogue != null:
+			dialogue.call("_advance")
+		story_guard += 1
+		await get_tree().process_frame
+	var ready_guard := 0
+	while screen != null and bool(screen.get("busy")) and ready_guard < 180:
+		ready_guard += 1
+		await get_tree().process_frame
 	if screen != null and screen.get("state") != null:
 		var st: BattleState = screen.get("state")
 		var tiger := _by_id(st, "tiger")

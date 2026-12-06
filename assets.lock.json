@@ -36,6 +36,30 @@
   },
   "bundles": {},
   "assets": {
+    "assets/ai/avatar_adjutant.png": {
+      "path": "https://files.manuscdn.com/user_upload_by_module/session_file/310519664108050721/HRPGtkyBPOFdAInV.png",
+      "sha256": "sha256:61854467e5b918b8a4af1fb78af56e8c182a79c9e1224525ebe0923f5d783c65",
+      "size": 25049,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/ai/avatar_commander.png": {
+      "path": "https://files.manuscdn.com/user_upload_by_module/session_file/310519664108050721/albHeaBhKtmqxVEv.png",
+      "sha256": "sha256:b34fcb1eb6cd9179e55a574a006ee29b887f582814f03ffb05e1d6b85ce05435",
+      "size": 25177,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/ai/avatar_unknown_ai.png": {
+      "path": "https://files.manuscdn.com/user_upload_by_module/session_file/310519664108050721/WAEnoCWZfBoOStgC.png",
+      "sha256": "sha256:aa1bb2f719b1e13122e675b56d8fc4f478a00fd45076d299ec7bfb99fff23057",
+      "size": 28113,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
     "assets/ai/battle_background.png": {
       "path": "/manus-storage/game/sha256/0028713061339069fe1bc12bfcbaad53cfc536df6c9e1dbe0b7aa5ca1658a4c0.png",
       "sha256": "sha256:0028713061339069fe1bc12bfcbaad53cfc536df6c9e1dbe0b7aa5ca1658a4c0",
@@ -56,6 +80,14 @@
       "path": "/manus-storage/game/sha256/a5c9e60b51006c09ae8cf80679fde84b34d43d98444da3dd84196ce858b21560.png",
       "sha256": "sha256:a5c9e60b51006c09ae8cf80679fde84b34d43d98444da3dd84196ce858b21560",
       "size": 3905061,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": false
+    },
+    "assets/ai/fusion_twinfang_king.png": {
+      "path": "/manus-storage/public/game/sha256/b5ac722da16589310fa5a7e075c42b4754f8fc9876c20113f6b6a99132156f09.png",
+      "sha256": "sha256:b5ac722da16589310fa5a7e075c42b4754f8fc9876c20113f6b6a99132156f09",
+      "size": 5610832,
       "assetType": "image",
       "groupId": "ai",
       "used": false

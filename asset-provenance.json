@@ -1,5 +1,71 @@
 {
   "assets": {
+    "assets/ai/avatar_adjutant.png": {
+      "declaredUseEvidence": [],
+      "generator": {},
+      "inputs": [],
+      "license": {},
+      "origin": "unknown",
+      "referenceEvidence": [
+        "scripts/ui/story_dialogue.gd"
+      ],
+      "regions": [],
+      "sha256": "sha256:61854467e5b918b8a4af1fb78af56e8c182a79c9e1224525ebe0923f5d783c65",
+      "shipped": false,
+      "size": 25049,
+      "source": {},
+      "status": "present",
+      "transformations": [],
+      "useEvidence": [
+        "scripts/ui/story_dialogue.gd"
+      ],
+      "used": true,
+      "usedBy": []
+    },
+    "assets/ai/avatar_commander.png": {
+      "declaredUseEvidence": [],
+      "generator": {},
+      "inputs": [],
+      "license": {},
+      "origin": "unknown",
+      "referenceEvidence": [
+        "scripts/ui/story_dialogue.gd"
+      ],
+      "regions": [],
+      "sha256": "sha256:b34fcb1eb6cd9179e55a574a006ee29b887f582814f03ffb05e1d6b85ce05435",
+      "shipped": false,
+      "size": 25177,
+      "source": {},
+      "status": "present",
+      "transformations": [],
+      "useEvidence": [
+        "scripts/ui/story_dialogue.gd"
+      ],
+      "used": true,
+      "usedBy": []
+    },
+    "assets/ai/avatar_unknown_ai.png": {
+      "declaredUseEvidence": [],
+      "generator": {},
+      "inputs": [],
+      "license": {},
+      "origin": "unknown",
+      "referenceEvidence": [
+        "scripts/ui/story_dialogue.gd"
+      ],
+      "regions": [],
+      "sha256": "sha256:aa1bb2f719b1e13122e675b56d8fc4f478a00fd45076d299ec7bfb99fff23057",
+      "shipped": false,
+      "size": 28113,
+      "source": {},
+      "status": "present",
+      "transformations": [],
+      "useEvidence": [
+        "scripts/ui/story_dialogue.gd"
+      ],
+      "used": true,
+      "usedBy": []
+    },
     "assets/ai/battle_background.png": {
       "declaredUseEvidence": [],
       "generator": {},
@@ -47,6 +113,24 @@
       "sha256": "sha256:a5c9e60b51006c09ae8cf80679fde84b34d43d98444da3dd84196ce858b21560",
       "shipped": false,
       "size": 3905061,
+      "source": {},
+      "status": "present",
+      "transformations": [],
+      "useEvidence": [],
+      "used": false,
+      "usedBy": []
+    },
+    "assets/ai/fusion_twinfang_king.png": {
+      "declaredUseEvidence": [],
+      "generator": {},
+      "inputs": [],
+      "license": {},
+      "origin": "unknown",
+      "referenceEvidence": [],
+      "regions": [],
+      "sha256": "sha256:b5ac722da16589310fa5a7e075c42b4754f8fc9876c20113f6b6a99132156f09",
+      "shipped": false,
+      "size": 5610832,
       "source": {},
       "status": "present",
       "transformations": [],
@@ -1243,7 +1327,8 @@
       "license": {},
       "origin": "unknown",
       "referenceEvidence": [
-        "scripts/ui/camp_screen.gd"
+        "scripts/ui/camp_screen.gd",
+        "scripts/ui/command_center.gd"
       ],
       "regions": [],
       "sha256": "sha256:f896b6db243d494e3dcd82199b0d3c6a1193d8edd436c4f7160d5b4b021e9547",
@@ -1253,7 +1338,8 @@
       "status": "present",
       "transformations": [],
       "useEvidence": [
-        "scripts/ui/camp_screen.gd"
+        "scripts/ui/camp_screen.gd",
+        "scripts/ui/command_center.gd"
       ],
       "used": true,
       "usedBy": []
@@ -1541,9 +1627,9 @@
         ]
       }
     ],
-    "pckSha256": "sha256:dade331f695b4a1ffa52a2c8507a82a1f3f31a2752478af15dc088f3ae926be1",
+    "pckSha256": "sha256:1be258f11622ed0e17789689dd223a46ad8d69cb5ab1b18e0ce714e856ee2b80",
     "profile": "release",
-    "sourceFingerprint": "sha256:8a54ebb0123f36b2cca76dc332b1c11a9f9744146fe978645a78ec70d3eacfc7"
+    "sourceFingerprint": "sha256:da7649e3d0f21e356d06bafd1c0fbd04bd526604fba99040733408735e90eff3"
   },
   "procedures": {},
   "summary": {
@@ -1576,9 +1662,9 @@
     },
     "files": {
       "downloaded": 0,
-      "retained": 79,
+      "retained": 83,
       "shipped": 59,
-      "used": 7
+      "used": 10
     },
     "origins": {
       "ai": {
@@ -1612,9 +1698,9 @@
         "used": 0
       },
       "unknown": {
-        "retained": 64,
+        "retained": 68,
         "shipped": 59,
-        "used": 7
+        "used": 10
       }
     },
     "packs": {

@@ -314,7 +314,7 @@ func kill(u: BattleUnit, _src: BattleUnit = null) -> void:
 			partner.fusing_turns = 0
 		event.emit("fuse_interrupted", {"pos": partner.pos if partner != null else u.pos})
 		say("敵方的合體被打斷了!")
-	event.emit("defeat", {"uid": u.uid, "pos": u.pos, "name": u.display_name, "side": u.side, "tex": u.tex, "scale": u.scale, "tint": u.tint, "parts": u.leaf_ids()})
+		event.emit("defeat", {"uid": u.uid, "pos": u.pos, "name": u.display_name, "side": u.side, "tex": u.tex, "scale": u.scale, "tint": u.tint, "fusion_art": u.fusion_art})
 	say("%s 被擊破!" % u.display_name)
 
 # ----------------------------------------------------------------------------
@@ -800,15 +800,17 @@ func _connected(u: BattleUnit, others: Array) -> bool:
 func make_fused(leaves: Array, leader: BattleUnit, enemy: bool) -> BattleUnit:
 	var n := leaves.size()
 	var f := BattleUnit.new()
+	var ids: Array = leaves.map(func(x: BattleUnit) -> String: return x.base_id)
 	f.uid = next_uid
 	next_uid += 1
 	f.side = leader.side
-	f.base_id = leader.base_id
+	f.base_id = "fusion:%s" % GameData.fusion_key(ids)
 	f.element = leader.element
 	f.tex = leader.tex
 	f.pos = leader.pos
 	f.parts = leaves.duplicate()
-	var ids: Array = leaves.map(func(x: BattleUnit) -> String: return x.base_id)
+	f.fusion_key = GameData.fusion_key(ids)
+	f.is_fusion_unit = true
 	f.display_name = GameData.fusion_name(ids, enemy)
 	f.fusion_name = f.display_name
 	var sum_hp := 0
@@ -846,6 +848,28 @@ func make_fused(leaves: Array, leader: BattleUnit, enemy: bool) -> BattleUnit:
 	f.skills = ["fusion_strike"]
 	f.aoe = 0 if n == 2 else 1
 	f.scale = 1.0 + 0.18 * float(n - 1)
+	var spec := GameData.fusion_def(ids)
+	if not spec.is_empty() and not enemy:
+		f.display_name = str(spec.get("name", f.display_name))
+		f.fusion_name = f.display_name
+		f.element = str(spec.get("element", f.element))
+		f.tex = str(spec.get("tex", f.tex))
+		f.fusion_art = str(spec.get("art", ""))
+		var spec_fp: Array = spec.get("footprint", [1, 1])
+		f.footprint = Vector2i(maxi(1, int(spec_fp[0])), maxi(1, int(spec_fp[1])))
+		f.scale = float(spec.get("scale", f.scale))
+		f.skills = (spec.get("skills", f.skills) as Array).duplicate()
+		f.aoe = int(spec.get("aoe", f.aoe))
+		f.mov = int(spec.get("mov", f.mov))
+		f.rng = int(spec.get("rng", f.rng))
+		f.terrain_access.clear()
+		for tag: Variant in (spec.get("terrain_access", ["land"]) as Array):
+			f.terrain_access.append(str(tag))
+		f.flying = bool(spec.get("flying", f.flying))
+		f.max_hp = int(round(float(sum_max) * float(spec.get("hp_mult", 1.15))))
+		f.hp = mini(f.max_hp, sum_hp + int(round(float(sum_max) * 0.15)))
+		f.atk = int(round(float(sum_atk) * float(spec.get("atk_mult", 1.2))))
+		f.def = int(round(float(sum_def) * float(spec.get("def_mult", 1.15))))
 	if enemy:
 		f.skills = []
 		f.scale = 1.25
@@ -855,7 +879,6 @@ func make_fused(leaves: Array, leader: BattleUnit, enemy: bool) -> BattleUnit:
 			if l.max_hp > strongest.max_hp:
 				strongest = l
 		f.tex = strongest.tex
-		f.base_id = strongest.base_id
 		f.element = strongest.element
 		f.atk = int(round(float(sum_atk) * 0.75))
 		f.def = int(round(float(sum_def) * 0.7))
@@ -893,7 +916,7 @@ func act_fuse(u: BattleUnit, partners: Array) -> bool:
 	stats.fusions = int(stats.fusions) + 1
 	var key := GameData.fusion_key(leaves.map(func(x: BattleUnit) -> String: return x.base_id))
 	discovered.fusion[key] = true
-	event.emit("fuse", {"uid": f.uid, "pos": f.pos, "name": f.display_name, "count": leaves.size()})
+	event.emit("fuse", {"uid": f.uid, "pos": f.pos, "name": f.display_name, "count": leaves.size(), "ids": leaves.map(func(x: BattleUnit) -> String: return x.base_id), "fusion_art": f.fusion_art, "footprint": f.footprint})
 	say("合體成功!【%s】登場!" % f.display_name)
 	_on_arrive(f)
 	check_outcome()
@@ -1030,7 +1053,7 @@ func resolve_enemy_fusions() -> void:
 		units.erase(u)
 		units.erase(p)
 		units.append(f)
-		event.emit("fuse", {"uid": f.uid, "pos": f.pos, "name": f.display_name, "count": 2, "enemy": true})
+		event.emit("fuse", {"uid": f.uid, "pos": f.pos, "name": f.display_name, "count": 2, "ids": [u.base_id, p.base_id], "enemy": true, "fusion_art": f.fusion_art, "footprint": f.footprint})
 		say("敵方合體完成:【%s】!" % f.display_name)
 
 # ----------------------------------------------------------------------------

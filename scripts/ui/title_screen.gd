@@ -33,7 +33,7 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.at(title, 240, 200, 800, 130)
 	add_child(title)
-	var sub := UiKit.label(UiKit.T("獸型機甲 ・ 合成 ・ 合體 戰棋"), 24, UiKit.CYAN)
+	var sub := UiKit.label(UiKit.T("獸型機甲 - 合成 - 合體 戰棋"), 24, UiKit.CYAN)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.at(sub, 240, 330, 800, 36)
 	add_child(sub)
@@ -55,7 +55,7 @@ func _ready() -> void:
 	var lic := UiKit.button(UiKit.T("開放原始碼授權"), "ghost", Vector2(0, 38), 16)
 	lic.pressed.connect(func() -> void: open_licenses.emit())
 	menu.add_child(lic)
-	var hint := UiKit.label(UiKit.T("單機遊戲 ・ 滑鼠操作 ・ 進度自動儲存於本機"), 14, UiKit.MUTED)
+	var hint := UiKit.label(UiKit.T("單機遊戲 - 滑鼠操作 - 進度自動儲存於本機"), 14, UiKit.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.at(hint, 240, 680, 800, 24)
 	add_child(hint)
@@ -76,7 +76,7 @@ func _ask_new() -> void:
 	v.add_theme_constant_override("separation", 14)
 	p.add_child(v)
 	v.add_child(UiKit.label(UiKit.T("重新開始?"), 24, UiKit.ORANGE_HI))
-	v.add_child(UiKit.wrap_label(UiKit.T("目前的戰役進度、機體與裝備都會被清除,無法復原。"), 15, UiKit.TEXT))
+	v.add_child(UiKit.wrap_label(UiKit.T("目前的戰役進度、機體與裝備都會被清除，無法復原。"), 15, UiKit.TEXT))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)

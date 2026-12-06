@@ -35,6 +35,7 @@ var _log_label: RichTextLabel
 var _overlay: Control
 var _banner_layer: Control
 var _hud_group: Control
+var _story_dialogue: StoryDialogue = null
 
 func setup(c: Campaign, index: int) -> void:
 	campaign = c
@@ -182,7 +183,7 @@ func _start() -> void:
 	view.set_state(state)
 	state.begin_turn("player")
 	_refresh_all()
-	_show_briefing(true)
+	_play_start_story()
 
 func _exit_tree() -> void:
 	if TuningStore.has_method("end_run"):
@@ -331,15 +332,12 @@ func _refresh_info() -> void:
 	portrait.draw.connect(func() -> void:
 		portrait.draw_rect(Rect2(Vector2.ZERO, portrait.size), Color("08101e"))
 		portrait.draw_rect(Rect2(Vector2.ZERO, portrait.size), UiKit.BORDER, false, 1.0)
-		var n := u.parts.size() if u.is_fused() else 1
-		for i in range(n):
-			var tx := u.tex if not u.is_fused() else (u.parts[i] as BattleUnit).tex
-			var t := UiKit.tex("res://assets/units/%s.png" % tx)
-			if t == null:
-				continue
-			var sz := 80.0 if n == 1 else 52.0
-			var pos := Vector2(2, 2) if n == 1 else Vector2(4 + float(i % 2) * 28.0, 4 + float(i / 2) * 26.0 if n > 2 else 16 + float(i) * 6.0)
-			portrait.draw_texture_rect(t, Rect2(pos, Vector2(sz, sz)), false, u.tint if u.boss else Color.WHITE))
+		var tx := u.tex
+		var t := UiKit.tex("res://assets/units/%s.png" % tx)
+		if u.fusion_art != "":
+			t = UiKit.tex("res://assets/ai/%s.png" % u.fusion_art)
+		if t != null:
+			portrait.draw_texture_rect(t, Rect2(Vector2(2, 2), Vector2(80, 80)), false, u.tint if u.boss else Color.WHITE))
 	var names := VBoxContainer.new()
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	names.add_theme_constant_override("separation", 1)
@@ -354,7 +352,7 @@ func _refresh_info() -> void:
 		el_row.add_child(UiKit.icon_rect(et, Vector2(20, 20)))
 	var role := str(GameData.unit_def(u.base_id).get("role", ""))
 	if u.is_fused():
-		role = "合體・%d 機" % u.part_count()
+		role = "獨立合體・%d 機" % u.part_count()
 	el_row.add_child(UiKit.label("%s　%s" % [GameData.element_name(u.element), role], 14, UiKit.MUTED))
 	names.add_child(UiKit.label("耐久 %d / %d" % [u.hp, u.max_hp], 14, UiKit.TEXT))
 	var hp_bar := UiKit.bar(u.hp, u.max_hp, UiKit.GOOD if u.hp_ratio() > 0.5 else UiKit.GOLD if u.hp_ratio() > 0.25 else UiKit.BAD, Vector2(0, 10))
@@ -823,6 +821,86 @@ func _show_briefing(first: bool) -> void:
 func _banner_start() -> void:
 	await _banner(UiKit.T("第 {n} 回合・我方行動", {"n": 1}), UiKit.CYAN)
 
+func _play_start_story() -> void:
+	var sequence := StoryDialogue.load_lines(stage_index, "start")
+	if sequence.is_empty():
+		_show_briefing(true)
+		return
+	if stage_index == 3:
+		await _boss_intro_fx()
+	busy = true
+	_refresh_all()
+	_story_dialogue = StoryDialogue.new()
+	_story_dialogue.setup(sequence, stage_index == 0)
+	_story_dialogue.finished.connect(_on_start_story_finished)
+	add_child(_story_dialogue)
+
+func _boss_intro_fx() -> void:
+	var flash := ColorRect.new()
+	flash.color = Color(1.0, 0.05, 0.1, 0.0)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiKit.full(flash)
+	add_child(flash)
+	move_child(flash, get_child_count() - 1)
+	var original := position
+	var tw := create_tween()
+	for i in range(8):
+		var amp := 7.0 * (1.0 - float(i) / 9.0)
+		tw.tween_property(self, "position", original + Vector2((-1.0 if i % 2 == 0 else 1.0) * amp, (1.0 if i % 3 == 0 else -1.0) * amp * 0.55), 0.04)
+		tw.parallel().tween_property(flash, "color:a", 0.22 if i % 2 == 0 else 0.06, 0.04)
+	tw.tween_property(self, "position", original, 0.08)
+	tw.parallel().tween_property(flash, "color:a", 0.0, 0.08)
+	await tw.finished
+	position = original
+	flash.queue_free()
+
+func _on_start_story_finished() -> void:
+	if _story_dialogue != null:
+		_story_dialogue.queue_free()
+		_story_dialogue = null
+	busy = true
+	_refresh_all()
+	await _banner_start()
+	busy = false
+	_refresh_all()
+
+func _play_end_story(result: String, data: Dictionary) -> void:
+	var sequence := StoryDialogue.load_lines(stage_index, "end")
+	if sequence.is_empty():
+		finished.emit(result, data)
+		return
+	busy = true
+	_refresh_all()
+	_story_dialogue = StoryDialogue.new()
+	_story_dialogue.setup(sequence)
+	_story_dialogue.finished.connect(func() -> void: _on_end_story_finished(result, data))
+	add_child(_story_dialogue)
+
+func _on_end_story_finished(result: String, data: Dictionary) -> void:
+	if _story_dialogue != null:
+		_story_dialogue.queue_free()
+		_story_dialogue = null
+	if result == "victory" and stage_index == 4:
+		_show_thanks_dialog(result, data)
+		return
+	busy = false
+	finished.emit(result, data)
+
+func _show_thanks_dialog(result: String, data: Dictionary) -> void:
+	busy = true
+	var box := _modal(640, 300)
+	box.add_child(UiKit.label("荒野覺醒篇　通關確認", 28, UiKit.ORANGE_HI))
+	box.add_child(UiKit.wrap_label("感謝指揮官一路帶領機獸軍團突破五座戰場。\n所有通關紀錄、招募機體與合體研究成果已安全保存。", 18, UiKit.TEXT))
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(spacer)
+	var button := UiKit.button("確認並查看戰果", "primary", Vector2(0, 48), 18)
+	button.pressed.connect(func() -> void:
+		_close_overlay()
+		busy = false
+		finished.emit(result, data))
+	box.add_child(button)
+
 func _open_pause() -> void:
 	if busy or over:
 		return
@@ -869,4 +947,8 @@ func _on_outcome() -> void:
 	campaign.save()
 	_refresh_all()
 	await _banner(UiKit.T("作戰成功!") if result == "victory" else UiKit.T("作戰失敗…"), UiKit.GOLD if result == "victory" else UiKit.BAD)
-	finished.emit(result, data)
+	if result == "victory" and stage_index in [0, 2]:
+		await view.play_core_capture(state.side_units("player"))
+	if result == "victory" and stage_index == 4:
+		await view.play_victory_beams(state.side_units("player"))
+	_play_end_story(result, data)

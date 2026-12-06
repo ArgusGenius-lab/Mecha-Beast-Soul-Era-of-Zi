@@ -52,8 +52,8 @@ const UNITS := {
 		"flying": false, "terrain_access": ["land"], "tex": "u_wolf", "skills": ["gale_slash"], "desc": "移動力最高,擅長連斬與繞後。"},
 	"eagle": {"name": "蒼雷鷹", "element": "thunder", "role": "空戰型", "hp": 70, "atk": 24, "def": 8, "mov": 5, "rng": 2, "en": 5,
 		"flying": true, "terrain_access": ["all"], "tex": "u_eagle", "skills": ["thunder_dive"], "desc": "飛行單位,可在任何地形格移動並遠距離雷擊。"},
-	"rhino": {"name": "鐵犀", "element": "earth", "role": "重裝型", "hp": 150, "atk": 26, "def": 22, "mov": 3, "rng": 1, "en": 4,
-		"flying": false, "terrain_access": ["land"], "tex": "u_rhino", "skills": ["quake_ram"], "desc": "裝甲極厚的前線盾牌,衝撞造成震盪。"},
+		"rhino": {"name": "鐵犀", "element": "earth", "role": "重裝型", "hp": 150, "atk": 26, "def": 22, "mov": 3, "rng": 1, "en": 4,
+			"flying": false, "terrain_access": ["land"], "tex": "u_rhino", "skills": ["quake_ram"], "desc": "裝甲極厚的前線盾牌,衝撞造成震盪。"},
 	"turtle": {"name": "玄龜", "element": "water", "role": "支援型", "hp": 120, "atk": 18, "def": 18, "mov": 3, "rng": 2, "en": 6,
 		"flying": false, "terrain_access": ["land", "water"], "tex": "u_turtle", "skills": ["tide_cannon", "heal_wave"], "desc": "可穿越水域,背負水炮與修復裝置的後勤要塞。"},
 	"fox": {"name": "幻狐", "element": "light", "role": "干擾型", "hp": 75, "atk": 20, "def": 10, "mov": 5, "rng": 2, "en": 6,
@@ -73,7 +73,15 @@ const UNITS := {
 	"boss_bear": {"name": "暴君熊皇", "element": "fire", "role": "首領", "hp": 520, "atk": 38, "def": 26, "mov": 3, "rng": 2, "en": 0,
 		"flying": false, "terrain_access": ["land"], "footprint": [2, 2], "tex": "e_bear", "skills": [], "boss": true, "aoe": 1, "scale": 1.45, "tint": Color("d9a0ff"),
 		"desc": ""},
-}
+	}
+
+# Fusion units are independent units; source units are retained only for restoration.
+const FUSIONS := {
+		"tiger+wolf": {"name": "雙牙獵王", "element": "fire", "tex": "fusion_twinfang_king", "art": "fusion_twinfang_king", "footprint": [1, 1], "scale": 1.25, "hp_mult": 1.32, "atk_mult": 1.28, "def_mult": 1.22, "mov": 5, "rng": 2, "terrain_access": ["land", "water"], "skills": ["twinfang_overdrive", "fusion_strike"], "aoe": 1},
+	}
+
+static func fusion_def(ids: Array) -> Dictionary:
+	return FUSIONS.get(fusion_key(ids), {})
 
 static func unit_def(id: String) -> Dictionary:
 	return UNITS.get(id, {})
@@ -82,6 +90,8 @@ static func unit_def(id: String) -> Dictionary:
 # Skills
 # --------------------------------------------------------------------------
 const SKILLS := {
+	"twinfang_overdrive": {"name": "雙牙裂界", "element": "fire", "cost": 3, "rng": 2, "pow": 1.85, "kind": "attack", "stun": true, "zone": true,
+		"desc": "雙牙獵王的專屬必殺,以雙核心撕裂目標並使其暈眩。"},
 	"flame_claw": {"name": "烈焰爪擊", "element": "fire", "cost": 2, "rng": 1, "pow": 1.5, "kind": "attack", "zone": true,
 		"desc": "強力的火焰一擊,並在目標格留下火焰元素。"},
 	"gale_slash": {"name": "疾風連斬", "element": "wind", "cost": 2, "rng": 1, "pow": 0.85, "hits": 2, "kind": "attack", "zone": true,
@@ -348,8 +358,8 @@ const STAGES: Array = [
 		],
 		"spawns": [[1, 3], [1, 5], [2, 4], [1, 4], [0, 2], [0, 6]],
 		"enemies": [["hyena", 8, 2], ["hyena", 9, 4], ["hyena", 8, 6], ["scorpion", 10, 4]],
-		"reward": {"alloy": 3, "crystal": 1, "cell": 1},
-		"recruit": "rhino",
+			"reward": {"alloy": 3, "crystal": 1, "cell": 1},
+			"recruit": "turtle",
 		"tips": ["相鄰的兩台友軍可以發動【連攜】,兩機同時出擊,並引發元素反應。", "屬性相剋:火>風>地>雷>水>火,傷害 +25%。"],
 	},
 	{
@@ -370,8 +380,8 @@ const STAGES: Array = [
 		],
 		"spawns": [[0, 3], [0, 5], [1, 4], [1, 2], [1, 6], [0, 4]],
 		"enemies": [["hyena", 9, 2], ["hyena", 10, 6], ["scorpion", 10, 3], ["scorpion", 10, 5], ["bear", 11, 4]],
-		"reward": {"alloy": 2, "crystal": 2, "cell": 2, "shard": 1, "dragon_soul": 1},
-		"recruit": "turtle",
+			"reward": {"alloy": 2, "crystal": 2, "cell": 2, "shard": 1, "dragon_soul": 1},
+			"recruit": "rhino",
 		"tips": ["技能會在目標格留下元素;兩種不同元素重疊就會產生【元素反應】。", "中央的【能量浮橋】是所有陸行機體都能通過的安全路線;水域則保留給玄龜與蒼雷鷹作為捷徑。", "選擇相鄰友軍再按【合體】,兩機合為一體,數值大幅提升。"],
 	},
 	{

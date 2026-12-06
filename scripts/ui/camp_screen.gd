@@ -4,6 +4,7 @@ extends Control
 
 signal sortie(stage_index: int)
 signal to_title
+signal to_command_center
 
 const TABS := ["編成", "合成爐", "圖鑑", "出擊"]
 
@@ -28,6 +29,10 @@ func setup(c: Campaign) -> void:
 	if not c.roster.has(sel_unit):
 		sel_unit = str(c.roster.keys()[0])
 
+func open_tab(name: String) -> void:
+	if TABS.has(name):
+		tab = name
+
 func _ready() -> void:
 	UiKit.full(self)
 	var bg := TextureRect.new()
@@ -50,17 +55,17 @@ func _ready() -> void:
 	var hr := HBoxContainer.new()
 	hr.add_theme_constant_override("separation", 14)
 	head.add_child(hr)
-	hr.add_child(UiKit.label(UiKit.T("營地・格納庫"), 24, UiKit.ORANGE_HI))
+	hr.add_child(UiKit.label(UiKit.T("戰役準備・格納庫"), 24, UiKit.ORANGE_HI))
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hr.add_child(sp)
 	_res_box = HBoxContainer.new()
 	_res_box.add_theme_constant_override("separation", 14)
 	hr.add_child(_res_box)
-	var back := UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(110, 36))
+	var back := UiKit.button(UiKit.T("返回指揮中心"), "ghost", Vector2(140, 36))
 	back.pressed.connect(func() -> void:
 		campaign.save()
-		to_title.emit())
+		to_command_center.emit())
 	hr.add_child(back)
 	# tabs
 	var tabs := HBoxContainer.new()

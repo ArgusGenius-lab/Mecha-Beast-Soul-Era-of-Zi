@@ -24,3 +24,32 @@
 驗證結果：`npm run check` 通過、`npm run check -- --pack` 通過，15×9／18×9 列長與浮橋通行／深水限制測試通過，`git diff --check` 通過；最終 Preview generation 為 `1774403bfc9bafa466897def849ec91c0c4462a0df3a19b08b98bb61dd2c6b18`、buildId 為 `74bdc78767a53c95dbf2eefe1e907a6d`，狀態為 ready。Pack snapshot 為 `sha256:7d4f27fe6fc9b79ac9072d4d3314c0743f0b7081d84bdc3ef950651c6cfb1f87`，pack SHA256 為 `sha256:05aef3bbba92c496df4ec7e5f9f4b7be1fa71493ff5a14f9e18ceef4257733dd`。本輪尚未公開發布；下一步可再做固定核心路線＋seed 變體，而不採完全隨機地圖。
 
 <!-- 後續每天在此追加一段，記錄當日完成的功能、驗證結果與尚待處理事項。 -->
+
+## 2026-12-05｜合體戰鬥演出第一版
+
+本輪新增合體事件的零件 ID 傳遞，並在戰鬥畫面接入可重用的合體演出：零件向共同核心收束、橘／青雙色能量環、粒子爆發、白閃與完成圖淡入，演出期間由既有 `busy`／動畫等待流程鎖定輸入；演出只影響視覺，不改變合體數值、佔格與回合邏輯。三機／四機合體目前也會共用這套收束演出，沒有專屬圖時保留零件合成顯示。
+
+新增第一張專屬合體完成圖 `assets/ai/fusion_twinfang_king.png`，對應烈虎＋疾風狼的雙機合體【雙牙獵王】。圖像為透明 PNG，保留虎狼動物輪廓、硬邊金屬、橘色裝甲、青綠能源導管與共同核心光，並納入 `assets.lock.json`；視覺節奏與完成圖規格同步補入 `docs/visual-style.md`。
+
+## 2026-12-06｜手機分享連結與指揮中心
+
+本日完成 Web loading shell 的行動裝置比例修正，維持 1280×720、16:9 letterbox；窄版直向 viewport 顯示旋轉提示，橫向恢復完整遊戲。另完成 `CommandCenter` 指揮中心 Hub、戰役／格納庫／合成爐／圖鑑入口，以及明確標示尚未具備後端的 AI 挑戰賽與線上 PVP 預留頁，沒有假造網路連線。
+
+同日修正大廳 GridContainer 卡片水平尺寸，並完成第1關招募機體的水陸兩用調整，避免第2關水域造成卡關；主線劇情對話、通訊頭像與 Tween／粒子過場也已接入並完成資產登錄。
+
+## 2026-12-06｜真正獨立合體單位替換
+
+本輪將合體從「保存零件並排繪製」改為真正的單位替換：發動合體後，原參與機體會從 `BattleState.units` 暫時 Despawn，主導機體原 anchor 位置生成全新的獨立 `BattleUnit`。新單位以 `is_fusion_unit`、`fusion_key`、`fusion_art` 與資料化 `GameData.FUSIONS` 描述；烈虎＋疾風狼會生成【雙牙獵王】，使用 `assets/ai/fusion_twinfang_king.png`、1×1／1.25 倍精英比例、水域適性、提升後的 HP／攻擊／防禦／移動／射程，以及專屬必殺【雙牙裂界】。`parts` 僅作為解除合體時的隱藏還原資料，BattleView 不再永久並排繪製基礎機體。
+
+合體單位仍沿用既有正面方格佔格、45 度三分之四平台、陣營邊緣光、血條、選取框與輸入流程；其 `footprint` 會直接參與 `unit_at`、`reachable`、攻擊距離與滑鼠點擊判定。手動分離、回合逾時與玩家合體單位被擊破時，會依原本規則移除新單位並在周圍空格恢復保存的基礎機體；合體演出期間仍由 `busy` 鎖定輸入，完成後選取新單位。
+
+新增 headless 融合測試，明確驗證基礎機體 Despawn、獨立名稱／技能／立繪／數值／footprint／地形適性，以及新單位的點擊、移動、攻擊範圍與攻擊行為。`npm run check`、`npm run check -- --pack`、`git diff --check` 均通過；最新 Preview generation 為 `b1d2d91b721498e688eb88fd37eecaa30b88c1712d890d1bfa65464020417867`、buildId 為 `18dfb43fc7baa164e7a8cebbbc9c3f3a`，狀態為 `ready`。PCK snapshot 為 `sha256:2883438424c237c6d6ee4206c01e5ff723c22eb6e2030bb9622dc7dd3c52e8cb`，pack SHA256 為 `sha256:a31323d8c8ae79f8062c6698880ab6081d0158a063c0ab086193d4d3671f363c`。本輪未公開發布。
+
+
+最終重建補記：針對最後的敵方融合身份修正重新建置後，Preview generation 為 `cc345ca4ef96cf490d39454501809474558c5e05bdd66d824572e72dfc5fe467`、buildId 為 `64ce1fee03da820325fbca5d17ec970f`，`npm run preview:status` 為 `ready`。最新 `npm run check -- --pack` 通過，PCK snapshot 為 `sha256:ab15f551a9d64e91d2a932008d857dfce482fbfa9f2327361474a2e0f4c1069b`，pack SHA256 為 `sha256:0ea6ddd5fc75c3b29f3481918a0ad9e04da6462cbd9d7bfde83974fe2a9a7fc8`。
+
+## 2026-12-06｜標題與基地大廳 UI 缺字清理
+
+本輪完成極輕量 UI 缺字清理：標題畫面與基地大廳移除裝飾性特殊符號，將全形斜線與括號改為 ASCII 字元，基地功能卡片改用穩定的 ASCII 標籤；未改動核心戰鬥邏輯、資產或重新打包。`npm run check` 通過，`missingGlyphs: 0`、`fontBindings.errors: 0`，`git diff --check` 通過；既有 Preview generation `cc345ca4ef96cf490d39454501809474558c5e05bdd66d824572e72dfc5fe467`、buildId `64ce1fee03da820325fbca5d17ec970f`，狀態仍為 `ready`。
+
+因前一版 Preview 尚未包含上述來源修改，本輪補做僅限 UI 的 Preview 重建；新 generation 為 `b14bd1f6d9e77ed54a2b148bb83fdb2c6ce6dffae94f4b07faa2fb8d875aa2ae`、buildId 為 `7459a92f79c5d2a3e976a729883227ca`，狀態為 `ready`。
