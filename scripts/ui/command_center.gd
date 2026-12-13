@@ -8,6 +8,7 @@ signal open_forge
 signal open_ai_challenge
 signal open_pvp
 signal to_title
+signal language_changed
 
 var campaign: Campaign
 var panel_mode := "home"
@@ -53,6 +54,12 @@ func _ready() -> void:
 		campaign.save()
 		to_title.emit())
 	hr.add_child(back)
+	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(108, 38), 14)
+	language.pressed.connect(func() -> void:
+		I18n.cycle_locale()
+		language.text = I18n.locale_label()
+		language_changed.emit())
+	hr.add_child(language)
 
 	_content = Control.new()
 	UiKit.at(_content, 24, 84, 1232, 612)
@@ -68,13 +75,13 @@ func _resource_line() -> String:
 func _refresh() -> void:
 	UiKit.clear(_content)
 	if panel_mode == "home":
-		_title.text = "指揮中心 - Zi基地"
+		_title.text = UiKit.T("指揮中心 - Zi基地")
 		_build_home()
 	elif panel_mode == "ai":
-		_title.text = "指揮中心 - AI 挑戰賽"
+		_title.text = UiKit.T("指揮中心 - AI 挑戰賽")
 		_build_reserved("AI 挑戰賽", "單機對戰模式的擴充入口", "未來可在此挑戰獨立 AI 編隊、特殊規則與排行榜外的本機試煉。第一階段先保留模式邊界，尚未加入獨立 AI 關卡資料。", UiKit.CYAN)
 	else:
-		_title.text = "指揮中心 - 線上 PVP"
+		_title.text = UiKit.T("指揮中心 - 線上 PVP")
 		_build_reserved("線上 PVP 對戰", "房間、配對與賽季系統預留入口", "線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。", UiKit.ORANGE_HI)
 
 func _card(title: String, desc: String, style: String, icon_text: String, callback: Callable) -> Control:

@@ -5,6 +5,7 @@ extends Control
 signal new_campaign
 signal continue_campaign
 signal open_licenses
+signal language_changed
 
 var has_save := false
 var _confirm: Control = null
@@ -24,6 +25,13 @@ func _ready() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.full(shade)
 	add_child(shade)
+	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(132, 38), 15)
+	UiKit.at(language, 1124, 18, 132, 38)
+	language.pressed.connect(func() -> void:
+		I18n.cycle_locale()
+		language.text = I18n.locale_label()
+		language_changed.emit())
+	add_child(language)
 	var emblem := UiKit.icon_rect(UiKit.tex("res://assets/ui/emblem_fuse.png"), Vector2(112, 112))
 	UiKit.at(emblem, 584, 96, 112, 112)
 	add_child(emblem)

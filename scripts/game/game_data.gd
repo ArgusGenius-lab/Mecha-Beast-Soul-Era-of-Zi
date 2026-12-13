@@ -30,7 +30,8 @@ static func element_mult(attacker: String, defender: String) -> float:
 	return 1.0
 
 static func element_name(id: String) -> String:
-	return str((ELEMENTS.get(id, {}) as Dictionary).get("name", "?"))
+	var fallback := str((ELEMENTS.get(id, {}) as Dictionary).get("name", "?"))
+	return I18n.t("element." + id) if I18n.has_key("element." + id) else fallback
 
 static func element_color(id: String) -> Color:
 	return (ELEMENTS.get(id, {"color": Color.WHITE}) as Dictionary).get("color", Color.WHITE)
@@ -86,6 +87,10 @@ static func fusion_def(ids: Array) -> Dictionary:
 static func unit_def(id: String) -> Dictionary:
 	return UNITS.get(id, {})
 
+static func unit_name(id: String) -> String:
+	var fallback := str(unit_def(id).get("name", id))
+	return I18n.t("unit." + id) if I18n.has_key("unit." + id) else fallback
+
 # --------------------------------------------------------------------------
 # Skills
 # --------------------------------------------------------------------------
@@ -112,6 +117,18 @@ const SKILLS := {
 
 static func skill_def(id: String) -> Dictionary:
 	return SKILLS.get(id, {})
+
+static func skill_name(id: String) -> String:
+	var fallback := str(skill_def(id).get("name", id))
+	return I18n.t("skill." + id) if I18n.has_key("skill." + id) else fallback
+
+static func skill_desc(id: String) -> String:
+	return str(skill_def(id).get("desc", ""))
+
+static func terrain_name(terrain: Dictionary) -> String:
+	var id := str(terrain.get("id", ""))
+	var fallback := str(terrain.get("name", id))
+	return I18n.t("terrain." + id) if I18n.has_key("terrain." + id) else fallback
 
 # --------------------------------------------------------------------------
 # Equipment & materials
@@ -262,6 +279,8 @@ static func fusion_key(ids: Array) -> String:
 
 static func fusion_name(ids: Array, enemy: bool = false) -> String:
 	var key: String = fusion_key(ids)
+	if not enemy and I18n.has_key("fusion." + key):
+		return I18n.t("fusion." + key)
 	if enemy:
 		if ids.size() == 2:
 			return str(ENEMY_PAIR_NAMES.get(key, "融合・%s" % unit_def(str(ids[0])).get("name", "?")))
@@ -456,6 +475,11 @@ static func stage_count() -> int:
 
 static func stage(index: int) -> Dictionary:
 	return STAGES[clampi(index, 0, STAGES.size() - 1)]
+
+static func stage_name(stage_data: Dictionary) -> String:
+	var id := str(stage_data.get("id", ""))
+	var fallback := str(stage_data.get("name", id))
+	return I18n.t("stage." + id + ".name") if I18n.has_key("stage." + id + ".name") else fallback
 
 static func map_width(rows: Array) -> int:
 	var width := 0

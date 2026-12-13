@@ -123,7 +123,7 @@ func _test_data() -> void:
 		for j in range(i + 1, ids.size()):
 			_check(GameData.PAIR_NAMES.has(GameData.fusion_key([ids[i], ids[j]])), "pair name %s %s" % [ids[i], ids[j]])
 	_check(GameData.fusion_name(["tiger", "wolf", "eagle"]) == "天翔獸王", "triple name")
-	_check(GameData.fusion_name(["wolf", "tiger"]) == "雙牙獵王", "pair name order independent")
+	_check(GameData.fusion_name(["wolf", "tiger"]) == I18n.t("fusion.tiger+wolf"), "pair name order independent")
 
 func _test_battle_basics() -> void:
 	var b := _battle(["combo"], ["tiger"], [["hyena", 4, 1]])
@@ -506,7 +506,14 @@ func _test_localization() -> void:
 	for s: Dictionary in tuning.settings:
 		for k: String in ["label_key", "description_key", "unit_key"]:
 			_check(I18n.has_key(str(s[k])), "tuning key " + str(s[k]))
-	_check(I18n.get_locale() == "zh-TW", "locale pinned")
+	_check(I18n.SUPPORTED_LOCALES.has(I18n.get_locale()), "locale supported")
+	_check(FileAccess.file_exists("res://data/translations.csv"), "translation CSV")
+	var previous_locale := I18n.get_locale()
+	I18n.set_locale("ja", false)
+	_check(I18n.t("鋼鐵獸魂：Zi紀元") == "鋼鉄獣魂：Ziの時代", "Japanese translation")
+	I18n.set_locale(previous_locale, false)
+	SaveStore.set_language_preference("ko")
+	_check(SaveStore.get_language_preference() == "ko", "language preference save")
 	var font := load("res://assets/fonts/noto_sans_tc_regular.tres") as Font
 	_check(font != null, "ui font")
 	if font == null:

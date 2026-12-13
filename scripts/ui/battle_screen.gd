@@ -36,6 +36,7 @@ var _overlay: Control
 var _banner_layer: Control
 var _hud_group: Control
 var _story_dialogue: StoryDialogue = null
+var _story_enabled := true
 
 func setup(c: Campaign, index: int) -> void:
 	campaign = c
@@ -84,7 +85,7 @@ func _build() -> void:
 	title_box.add_theme_constant_override("separation", 0)
 	row.add_child(title_box)
 	var stage := GameData.stage(stage_index)
-	title_box.add_child(UiKit.label("第%d關　%s" % [stage_index + 1, str(stage.name)], 20, UiKit.ORANGE_HI))
+	title_box.add_child(UiKit.label("第%d關　%s" % [stage_index + 1, GameData.stage_name(stage)], 20, UiKit.ORANGE_HI))
 	_turn_label = UiKit.label("", 14, UiKit.CYAN)
 	title_box.add_child(_turn_label)
 	var goal_box := VBoxContainer.new()
@@ -177,6 +178,7 @@ func _start() -> void:
 	TuningStore.begin_run(false)
 	TuningStore.apply_boundary("NEXT_STAGE")
 	var stage := GameData.stage(stage_index)
+	_story_enabled = not campaign.cleared.has(str(stage.id))
 	state = BattleState.new()
 	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000)
 	state.event.connect(_on_event)
@@ -401,7 +403,7 @@ func _info_tile(p: Vector2i) -> void:
 		row.add_child(UiKit.icon_rect(tt, Vector2(64, 64)))
 	var col := VBoxContainer.new()
 	row.add_child(col)
-	col.add_child(UiKit.label(str(terr.name), 20, UiKit.TEXT))
+	col.add_child(UiKit.label(GameData.terrain_name(terr), 20, UiKit.TEXT))
 	var cost_text := "不可通行" if bool(terr.block) else "移動消耗 %d" % int(terr.cost)
 	col.add_child(UiKit.label(cost_text, 14, UiKit.MUTED))
 	if str(terr.element) != "":
@@ -487,14 +489,15 @@ func _actions_skill(u: BattleUnit) -> void:
 		var s := state.skill_info(u, sid)
 		var ok := state.can_use_skill(u, sid)
 		var targets := state.skill_targets(u, sid)
-		var b := _add_action("%s　能量 %d　射程 %d" % [str(s.name), int(s.cost), state.skill_range(u, sid)], "normal", func() -> void:
+		var b := _add_action("%s　能量 %d　射程 %d" % [GameData.skill_name(sid), int(s.cost), state.skill_range(u, sid)], "normal", func() -> void:
 			pending = {"skill": sid}
 			_set_mode("skill_target"), ok and not targets.is_empty())
-		b.tooltip_text = str(s.desc)
-		_panel_actions.add_child(UiKit.wrap_label(str(s.desc), 12, UiKit.MUTED))
+		b.tooltip_text = GameData.skill_desc(sid)
+		_panel_actions.add_child(UiKit.wrap_label(GameData.skill_desc(sid), 12, UiKit.MUTED))
 	_add_action(UiKit.T("返回"), "ghost", func() -> void:
 		menu_page = "main"
 		_refresh_actions())
+
 
 func _actions_combo(u: BattleUnit) -> void:
 	_panel_actions.add_child(UiKit.label(UiKit.T("選擇連攜夥伴"), 15, UiKit.ORANGE_HI))
@@ -792,7 +795,7 @@ func _show_briefing(first: bool) -> void:
 	var stage := GameData.stage(stage_index)
 	var box := _modal(760, 560)
 	box.add_child(UiKit.label(UiKit.T("作戰簡報"), 14, UiKit.CYAN))
-	box.add_child(UiKit.label("第%d關　%s" % [stage_index + 1, str(stage.name)], 30, UiKit.ORANGE_HI))
+	box.add_child(UiKit.label("第%d關　%s" % [stage_index + 1, GameData.stage_name(stage)], 30, UiKit.ORANGE_HI))
 	box.add_child(UiKit.wrap_label(str(stage.summary), 15, UiKit.TEXT))
 	box.add_child(UiKit.label(UiKit.T("目標:") + str(stage.goal_text), 16, UiKit.GOLD))
 	box.add_child(HSeparator.new())
@@ -822,6 +825,9 @@ func _banner_start() -> void:
 	await _banner(UiKit.T("第 {n} 回合・我方行動", {"n": 1}), UiKit.CYAN)
 
 func _play_start_story() -> void:
+	if not _story_enabled:
+		_show_briefing(true)
+		return
 	var sequence := StoryDialogue.load_lines(stage_index, "start")
 	if sequence.is_empty():
 		_show_briefing(true)
@@ -865,6 +871,12 @@ func _on_start_story_finished() -> void:
 	_refresh_all()
 
 func _play_end_story(result: String, data: Dictionary) -> void:
+	if not _story_enabled:
+		if result == "victory" and stage_index == 4:
+			_show_thanks_dialog(result, data)
+		else:
+			finished.emit(result, data)
+		return
 	var sequence := StoryDialogue.load_lines(stage_index, "end")
 	if sequence.is_empty():
 		finished.emit(result, data)

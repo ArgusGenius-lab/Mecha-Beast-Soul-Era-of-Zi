@@ -30,6 +30,7 @@ func show_title() -> void:
 	s.new_campaign.connect(start_new_campaign)
 	s.continue_campaign.connect(continue_campaign)
 	s.open_licenses.connect(func() -> void: OpenSourceLicenses.open(self))
+	s.language_changed.connect(show_title)
 	_swap("title", s)
 
 func start_new_campaign() -> void:
@@ -53,6 +54,7 @@ func show_command_center(mode: String = "home") -> void:
 	s.open_ai_challenge.connect(func() -> void: show_command_center("ai"))
 	s.open_pvp.connect(func() -> void: show_command_center("pvp"))
 	s.to_title.connect(show_title)
+	s.language_changed.connect(func() -> void: show_command_center(s.panel_mode))
 	_swap("command_center", s)
 
 func show_camp(initial_tab: String = "編成") -> void:

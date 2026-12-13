@@ -16,6 +16,7 @@ func _default_data() -> Dictionary:
 		"version": SAVE_VERSION,
 		"tutorial_version": 0,
 		"campaign": {},
+		"language_preference": "",
 	}
 
 func _load() -> void:
@@ -35,6 +36,7 @@ func _load() -> void:
 	_data.tutorial_version = clampi(int(candidate.get("tutorial_version", 0)), 0, TUTORIAL_VERSION)
 	var camp: Variant = candidate.get("campaign", {})
 	_data.campaign = camp if camp is Dictionary else {}
+	_data.language_preference = str(candidate.get("language_preference", ""))
 
 func save() -> bool:
 	var file := FileAccess.open(TEMP_PATH, FileAccess.WRITE)
@@ -70,3 +72,10 @@ func set_campaign(campaign: Dictionary) -> bool:
 func clear_campaign() -> void:
 	_data.campaign = {}
 	save()
+
+func get_language_preference() -> String:
+	return str(_data.get("language_preference", ""))
+
+func set_language_preference(locale: String) -> bool:
+	_data.language_preference = locale
+	return save()

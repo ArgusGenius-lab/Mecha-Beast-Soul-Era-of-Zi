@@ -108,6 +108,14 @@
       "groupId": "ai",
       "used": true
     },
+    "assets/fonts/NotoSansCJK-Regular.ttc": {
+      "path": "/manus-storage/public/game/sha256/b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a.ttc",
+      "sha256": "sha256:b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a",
+      "size": 19484784,
+      "assetType": "font",
+      "groupId": "fonts",
+      "used": true
+    },
     "assets/fonts/NotoSansTC-VF.subset.woff2": {
       "path": "/manus-storage/public/game/sha256/b10e8332d61ea5ffc087f64a830006f9151398c2d9182eae9b2f4a6c18866438.woff2",
       "sha256": "sha256:b10e8332d61ea5ffc087f64a830006f9151398c2d9182eae9b2f4a6c18866438",

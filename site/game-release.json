@@ -3,7 +3,7 @@
   "engineVersion": "4.7.2.stable.official.ed1daf0bf",
   "inputs": {
     "objectFormat": "sha1",
-    "tree": "dd3f98dba3e47265b9ff983765c826751cf730ca",
+    "tree": "a9850bb8e08b789106eefd85039229317a4f2ba6",
     "entries": [
       {
         "path": ".gitignore",
@@ -33,7 +33,7 @@
         "path": "assets.lock.json",
         "type": "file",
         "mode": "100644",
-        "object": "aa827539b15085453e8279666e962d6d1813e71f"
+        "object": "c183a8e737ccab5d5c059275197f228a56fe527c"
       },
       {
         "path": "assets/ai/avatar_adjutant.png",
@@ -133,6 +133,23 @@
         "type": "file",
         "mode": "100644",
         "object": "39421c2398b90e41ef1e983d080c136da8cd6d0d"
+      },
+      {
+        "path": "assets/fonts/NotoSansCJK-LICENSE.txt",
+        "type": "file",
+        "mode": "100644",
+        "object": "d952d62c065f3f35fb83a173496e90b21525aef3"
+      },
+      {
+        "path": "assets/fonts/NotoSansCJK-Regular.ttc",
+        "type": "managed",
+        "sha256": "sha256:b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a"
+      },
+      {
+        "path": "assets/fonts/NotoSansCJK-Regular.ttc.import",
+        "type": "file",
+        "mode": "100644",
+        "object": "9a8abd34a52bb277648d2cd10229f8d2a5542fba"
       },
       {
         "path": "assets/fonts/NotoSansTC-OFL.txt",
@@ -1096,7 +1113,7 @@
         "path": "autoload/i18n.gd",
         "type": "file",
         "mode": "100644",
-        "object": "f6be0cf7d111a552166008dfb00504ed358ae040"
+        "object": "a23c9a69b4a1c246d7c190159e0cb2051d3cd8ec"
       },
       {
         "path": "autoload/i18n.gd.uid",
@@ -1108,7 +1125,7 @@
         "path": "autoload/manus_font_theme.gd",
         "type": "file",
         "mode": "100644",
-        "object": "07e132d78f1fd0221270cc2616093509d49ba333"
+        "object": "f5675c2236083f97777f88aaf8e8bb67e5b744c7"
       },
       {
         "path": "autoload/manus_font_theme.gd.uid",
@@ -1120,7 +1137,7 @@
         "path": "autoload/save_store.gd",
         "type": "file",
         "mode": "100644",
-        "object": "809c22ac2c53ecd7e31132c367d05d5eec40aebf"
+        "object": "d62ee9dadaecfec41c57e19105dafd232f26618c"
       },
       {
         "path": "autoload/save_store.gd.uid",
@@ -1159,10 +1176,82 @@
         "object": "df8bda8944c6270cf8fb6bc8a8a9b947d671d8a9"
       },
       {
+        "path": "data/translations.csv",
+        "type": "file",
+        "mode": "100644",
+        "object": "3190c115b6765c123959cafe39f63195cb873508"
+      },
+      {
+        "path": "data/translations.csv.import",
+        "type": "file",
+        "mode": "100644",
+        "object": "438d3e984343bd71d6e38dc5cbe3accaa795bb9a"
+      },
+      {
+        "path": "data/translations.en.translation",
+        "type": "file",
+        "mode": "100644",
+        "object": "cbb828e558370f590431a0930bc82bab687bd7a0"
+      },
+      {
+        "path": "data/translations.ja.translation",
+        "type": "file",
+        "mode": "100644",
+        "object": "436a66504ede8a29cb6cb9b1da7037c25c90df54"
+      },
+      {
+        "path": "data/translations.ko.translation",
+        "type": "file",
+        "mode": "100644",
+        "object": "48d5092021fea466ee3b9f93ff9eddf2b14096c3"
+      },
+      {
+        "path": "data/translations.zh_CN.translation",
+        "type": "file",
+        "mode": "100644",
+        "object": "6b785ff9060e0966b774d337eda6249f18851481"
+      },
+      {
+        "path": "data/translations.zh_TW.translation",
+        "type": "file",
+        "mode": "100644",
+        "object": "d88828ca73215913d24edd9e9534b523d81e2246"
+      },
+      {
+        "path": "data/translations/en.translation",
+        "type": "file",
+        "mode": "100644",
+        "object": "887ca37c2cb2963f27829814a6a2a3aa0cbb67ab"
+      },
+      {
+        "path": "data/translations/ja.translation",
+        "type": "file",
+        "mode": "100644",
+        "object": "d593a63695354fa4d6a558b8e18345e06f98e172"
+      },
+      {
+        "path": "data/translations/ko.translation",
+        "type": "file",
+        "mode": "100644",
+        "object": "f23487a8a76a4b9b2cb01dcc784c7592787081f2"
+      },
+      {
+        "path": "data/translations/zh_CN.translation",
+        "type": "file",
+        "mode": "100644",
+        "object": "27b1325c484d7ebc4ab2392092938ff4f2de7096"
+      },
+      {
+        "path": "data/translations/zh_TW.translation",
+        "type": "file",
+        "mode": "100644",
+        "object": "38362937b5a7f6c4ead88bea2d15542697513c4a"
+      },
+      {
         "path": "docs/daily-progress.md",
         "type": "file",
         "mode": "100644",
-        "object": "77cb0da8b098a2777349cc0abc499ade8de1d6a6"
+        "object": "6a2253aea230d9af3b05aca135b095157fce7ce8"
       },
       {
         "path": "docs/game-multiplayer.md",
@@ -1216,7 +1305,7 @@
         "path": "project.godot",
         "type": "file",
         "mode": "100644",
-        "object": "7d4c8c9189d764305964f3b1cbd5942efaa01fa6"
+        "object": "7d504c14013b51f89ff851d518239f44455edc15"
       },
       {
         "path": "scenes/main.tscn",
@@ -1240,7 +1329,7 @@
         "path": "scripts/game/battle_unit.gd",
         "type": "file",
         "mode": "100644",
-        "object": "759944ad8115ded2fa5d029ab1e405886c1e187e"
+        "object": "e02aeb46bb8e3c9999f8583bbb749129f99c41ee"
       },
       {
         "path": "scripts/game/battle_unit.gd.uid",
@@ -1264,7 +1353,7 @@
         "path": "scripts/game/game_data.gd",
         "type": "file",
         "mode": "100644",
-        "object": "112c652bc4c1fcf68cb47351ae59f3a769cd923f"
+        "object": "f696ca46aabbc27703dc94cd9deed25369a9f85b"
       },
       {
         "path": "scripts/game/game_data.gd.uid",
@@ -1276,7 +1365,7 @@
         "path": "scripts/main.gd",
         "type": "file",
         "mode": "100644",
-        "object": "01fa8e2d2e9f2305159f1ba0920ed4ebfa251f42"
+        "object": "5a6dab6139f8fd3626b0f4e01732098232edfbda"
       },
       {
         "path": "scripts/main.gd.uid",
@@ -1378,7 +1467,7 @@
         "path": "scripts/ui/battle_screen.gd",
         "type": "file",
         "mode": "100644",
-        "object": "870d47fa5446507aa150be0cf77d0099a1bb6693"
+        "object": "d74b1ceac4973ea9682a93cd01fe9c6829a514ba"
       },
       {
         "path": "scripts/ui/battle_screen.gd.uid",
@@ -1414,7 +1503,7 @@
         "path": "scripts/ui/command_center.gd",
         "type": "file",
         "mode": "100644",
-        "object": "9f771e6a5994c67f1cf56e122f13bfee29d104ca"
+        "object": "0cd440c401d40f1315faa6d11fac9733c8967021"
       },
       {
         "path": "scripts/ui/command_center.gd.uid",
@@ -1462,7 +1551,7 @@
         "path": "scripts/ui/title_screen.gd",
         "type": "file",
         "mode": "100644",
-        "object": "8a1a65f2b827ffea29ab019be8ce40324ab6094f"
+        "object": "860e262901c6ef9cfea55f38c1aa1f8f8d0d8f1d"
       },
       {
         "path": "scripts/ui/title_screen.gd.uid",
@@ -1531,6 +1620,12 @@
         "object": "a2b115e2082012c1cbc0118216f6c1e696cf753f"
       },
       {
+        "path": "steel-beast-soul-zi-era-cb1674cc-web.zip",
+        "type": "file",
+        "mode": "100644",
+        "object": "ca6f1e02ea014e7aa2ef7737eded91f6bc5ae6ed"
+      },
+      {
         "path": "template-provenance.json",
         "type": "file",
         "mode": "100644",
@@ -1546,7 +1641,7 @@
         "path": "test/test_suite.gd",
         "type": "file",
         "mode": "100644",
-        "object": "947788bcc27a129caaffb86616b7717607aaa7be"
+        "object": "9115615c2fbc6c94c9cb15619f85d2ffe6566b1c"
       },
       {
         "path": "test/test_suite.gd.uid",
@@ -1583,6 +1678,18 @@
         "type": "file",
         "mode": "100755",
         "object": "1a224c7194816d30087ffe5af030cef96f2e61f7"
+      },
+      {
+        "path": "tools/build_translations.gd",
+        "type": "file",
+        "mode": "100644",
+        "object": "ec4cea22c160b42a66a7e16caa97373942ba68b7"
+      },
+      {
+        "path": "tools/build_translations.gd.uid",
+        "type": "file",
+        "mode": "100644",
+        "object": "4b75fb416930439805d62bc08c4218f512917abf"
       },
       {
         "path": "tools/capture.gd",
@@ -1683,7 +1790,7 @@
     ]
   },
   "build": {
-    "snapshotId": "sha256:b418d2829a5670a41a673ad8ed19c0ec12c4d866af94cfd4e58b9fbf96e2e926",
+    "snapshotId": "sha256:ad19b92a2dc52ec0d604e6827ef9c7cb0bf0457549e0735c90226d7a7ed35306",
     "toolchain": {
       "engineVersion": "4.7.2.stable.official.ed1daf0bf",
       "engineDigest": "sha256:8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e",
@@ -1696,21 +1803,21 @@
     "profile": "release",
     "export": {
       "profile": "release",
-      "snapshotId": "sha256:b418d2829a5670a41a673ad8ed19c0ec12c4d866af94cfd4e58b9fbf96e2e926",
+      "snapshotId": "sha256:ad19b92a2dc52ec0d604e6827ef9c7cb0bf0457549e0735c90226d7a7ed35306",
       "files": {
-        "THIRD_PARTY_NOTICES.txt": "sha256:16980081d6954b13d59efe574cd8b1c4450faafb7fa0731884f833e5fb2bb1bd",
+        "THIRD_PARTY_NOTICES.txt": "sha256:78da283dd427cce1db4d5e92150fa35969695783f4ff77458968e3cd488d8ac0",
         "index.apple-touch-icon.png": "sha256:4fa82e37746fd0b5e71dfb1730061713f2bad43a566e89a6533a15b2a918a4a4",
         "index.audio.position.worklet.js": "sha256:be33985bc7160d6bf9646f259cd86b259cd67b02ccb297ee5c44f8ac84327bc8",
         "index.audio.worklet.js": "sha256:5b476a9c9ce642c0ee4256436d1bc31d9c38f868aca0f9a8e2a57c18d2dec2a3",
-        "index.html": "sha256:50ac9f78a8c33509d681fc34dc9879dc2fa62f7a745f2e8d0999bd474365a5c7",
+        "index.html": "sha256:b73712fd96dacc4b411cd571865119b88953ea0b1bdd42fd72a693982e60ff18",
         "index.icon.png": "sha256:0215f901a077a5c9dbe176e912c51a2f2371508db5fadb7b55c3bcff1b5c3124",
         "index.js": "sha256:cb28c2d8ffd8981888823f1b6d98cdec4e3e11adf209ad556c22878e6d51c63a",
-        "index.pck": "sha256:1be258f11622ed0e17789689dd223a46ad8d69cb5ab1b18e0ce714e856ee2b80",
+        "index.pck": "sha256:82f8e348e5f2627192da4df754d29f4e2f0e5dee48ec98d2bd6eaa32ef395174",
         "index.png": "sha256:3cb4495c0b98dfbe4b663cbf2b6836473572339beb66d902367893162a70be0e",
         "index.wasm": "sha256:fc74679e3b97f76878947fcd4fbe1268cbfa6188182a2e33bbc3f5dc9bfa57d0",
-        "open-source-licenses.html": "sha256:5c1bc4eabaee07e8953cfcb16b90761926af28d3e52b56f1eeb7d12b2e7df245"
+        "open-source-licenses.html": "sha256:33b18bec1570d337232421a1d71c440e32c1bb500d300df6ac30c2c09d9e09de"
       },
-      "digest": "sha256:27c64e7f5a3599bd4b79f0396de3f23f81e9ec007dd2673b9ec5ab1e9f3e7127"
+      "digest": "sha256:20644312606292af159ecceaa6c0703f47ff14817a4b22ae4205448d85bac280"
     }
   },
   "artifacts": {
@@ -1719,21 +1826,21 @@
       "sha256": "sha256:fc74679e3b97f76878947fcd4fbe1268cbfa6188182a2e33bbc3f5dc9bfa57d0"
     },
     "pck": {
-      "path": "/manus-storage/public/game/sha256/1be258f11622ed0e17789689dd223a46ad8d69cb5ab1b18e0ce714e856ee2b80.pck",
-      "sha256": "sha256:1be258f11622ed0e17789689dd223a46ad8d69cb5ab1b18e0ce714e856ee2b80"
+      "path": "/manus-storage/public/game/sha256/82f8e348e5f2627192da4df754d29f4e2f0e5dee48ec98d2bd6eaa32ef395174.pck",
+      "sha256": "sha256:82f8e348e5f2627192da4df754d29f4e2f0e5dee48ec98d2bd6eaa32ef395174"
     }
   },
   "files": {
-    "THIRD_PARTY_NOTICES.txt": "sha256:16980081d6954b13d59efe574cd8b1c4450faafb7fa0731884f833e5fb2bb1bd",
+    "THIRD_PARTY_NOTICES.txt": "sha256:78da283dd427cce1db4d5e92150fa35969695783f4ff77458968e3cd488d8ac0",
     "game-sharing.json": "sha256:af30d02fdc78fd0effd4d28a6a3643ffbe027519f8e4024cfed23b33b8a72922",
     "index.apple-touch-icon.png": "sha256:4fa82e37746fd0b5e71dfb1730061713f2bad43a566e89a6533a15b2a918a4a4",
     "index.audio.position.worklet.js": "sha256:be33985bc7160d6bf9646f259cd86b259cd67b02ccb297ee5c44f8ac84327bc8",
     "index.audio.worklet.js": "sha256:5b476a9c9ce642c0ee4256436d1bc31d9c38f868aca0f9a8e2a57c18d2dec2a3",
-    "index.html": "sha256:2c2207ba6e4cffe5cafa47064fc4cc81b544d6004ef00c66738376dcfa472d8c",
+    "index.html": "sha256:6ee3419c0dfdffb3fad9d9fe2d27d07919301ab662a7ed795c61007cda67d894",
     "index.icon.png": "sha256:0215f901a077a5c9dbe176e912c51a2f2371508db5fadb7b55c3bcff1b5c3124",
     "index.js": "sha256:cb28c2d8ffd8981888823f1b6d98cdec4e3e11adf209ad556c22878e6d51c63a",
     "index.png": "sha256:3cb4495c0b98dfbe4b663cbf2b6836473572339beb66d902367893162a70be0e",
-    "open-source-licenses.html": "sha256:5c1bc4eabaee07e8953cfcb16b90761926af28d3e52b56f1eeb7d12b2e7df245",
+    "open-source-licenses.html": "sha256:33b18bec1570d337232421a1d71c440e32c1bb500d300df6ac30c2c09d9e09de",
     "share/8d6d7c9e7df3055a4f744067132d2b170ef399e9fc90a287f1436299a111315b.png": "sha256:8d6d7c9e7df3055a4f744067132d2b170ef399e9fc90a287f1436299a111315b"
   }
 }
