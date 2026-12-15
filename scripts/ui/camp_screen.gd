@@ -23,6 +23,7 @@ var _content: Control
 var _tab_buttons: Dictionary = {}
 var _res_box: HBoxContainer
 var _header_title: Label
+var _back_button: Button
 
 func setup(c: Campaign) -> void:
 	campaign = c
@@ -69,11 +70,11 @@ func _ready() -> void:
 		I18n.cycle_locale()
 		language.text = I18n.locale_label())
 	hr.add_child(language)
-	var back := UiKit.button(UiKit.T("返回指揮中心"), "ghost", Vector2(184, 36), 14)
-	back.pressed.connect(func() -> void:
+	_back_button = UiKit.button(UiKit.T("返回指揮中心"), "ghost", Vector2(184, 36), 14)
+	_back_button.pressed.connect(func() -> void:
 		campaign.save()
 		to_command_center.emit())
-	hr.add_child(back)
+	hr.add_child(_back_button)
 	# tabs
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
@@ -93,6 +94,8 @@ func _ready() -> void:
 func _on_locale_changed(_locale: String) -> void:
 	if is_instance_valid(_header_title):
 		_header_title.text = UiKit.T("戰役準備・格納庫")
+	if is_instance_valid(_back_button):
+		_back_button.text = UiKit.T("返回指揮中心")
 	for key: String in _tab_buttons:
 		if is_instance_valid(_tab_buttons[key]):
 			_tab_buttons[key].text = UiKit.T(key)

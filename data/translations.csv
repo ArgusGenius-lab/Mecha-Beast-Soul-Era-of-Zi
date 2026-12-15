@@ -555,7 +555,7 @@ zone.magnet,磁場,磁场,Magnetic Field,磁場,자기장
 不可通行,不可通行,不可通行,Impassable,通行不可,통행 불가
 屬性：{name}（同屬性機體停留可獲得地形共鳴）,屬性：{name}（同屬性機體停留可獲得地形共鳴）,属性：{name}（同属性机体停留可获得地形共鸣）,Element: {name} (same-element units gain Terrain Resonance here),属性：{name}（同属性機は地形共鳴を得る）,속성: {name} (같은 속성 기체는 지형 공명을 얻는다)
 元素格：{name}（剩餘 {turns} 回合）,元素格：{name}（剩餘 {turns} 回合）,元素格：{name}（剩余 {turns} 回合）,Element tile: {name} ({turns} turns left),属性マス：{name}（残り{turns}ターン）,원소 칸: {name} ({turns}턴 남음)
-・{name}屬性（同屬機體停留可獲得攻擊 +25%）,・{name}屬性（同屬機體停留可獲得攻擊 +25%）,・{name}属性（同属机体停留可获得攻击 +25%）, · {name} element (same-element units gain [Terrain Resonance] ATK +25%),・{name}属性（同属性機は攻撃+25%）, · {name} 속성 (같은 속성 기체는 공격 +25%)
+・{name}屬性（同屬機體停留可獲得【地形共鳴】攻擊 +25%）,・{name}屬性（同屬機體停留可獲得【地形共鳴】攻擊 +25%）,・{name}属性（同属机体停留可获得【地形共鸣】攻击 +25%）, · {name} element (same-element units gain [Terrain Resonance] ATK +25%),・{name}属性（同属性機は【地形共鳴】で攻撃+25%）, · {name} 속성 (같은 속성 기체는 공격 +25%)
 耐久,耐久,耐久,HP,耐久,내구
 防禦,防禦,防御,Defense,防御,방어
 移動,移動,移动,Move,移動,이동
@@ -568,3 +568,16 @@ ui.card_icon.campaign,CAMPAIGN,CAMPAIGN,◆,CAMPAIGN,CAMPAIGN
 ui.card_icon.loadout,LOADOUT,LOADOUT,◆,LOADOUT,LOADOUT
 ui.card_icon.forge,FORGE,FORGE,◆,FORGE,FORGE
 ui.card_icon.research,RESEARCH,RESEARCH,◆,RESEARCH,RESEARCH
+set.flare,烈焰,烈焰,Flame,烈火,화염
+set.storm,雷霆,雷霆,Storm,雷霆,뇌정
+set.dragon,龍皇,龙皇,Dragon Emperor,龍皇,용황
+set.flare.bonus,"全裝合體【烈焰共鳴】:攻擊力 +15%,攻擊使敵人灼燒。","全装合体【烈焰共鸣】:攻击力 +15%,攻击使敌人灼烧。","Full-Set Fusion [Flame Resonance]: ATK +15%, attacks burn foes.","全装合体【烈火共鳴】：攻撃力+15%、攻撃で敵を炎上させる。","풀세트 합체【화염 공명】: 공격력 +15%, 공격 시 적에게 화상."
+set.storm.bonus,"全裝合體【雷霆共鳴】:移動力 +1,攻擊使敵人減速。","全装合体【雷霆共鸣】:移动力 +1,攻击使敌人减速。","Full-Set Fusion [Storm Resonance]: Move +1, attacks slow foes.","全装合体【雷霆共鳴】：移動力+1、攻撃で敵を減速させる。","풀세트 합체【뇌정 공명】: 이동력 +1, 공격 시 적 감속."
+set.dragon.bonus,"全裝合體【龍皇共鳴】:全能力 +12%,合體持續 +1 回合。","全装合体【龙皇共鸣】:全能力 +12%,合体持续 +1 回合。","Full-Set Fusion [Dragon Resonance]: all stats +12%, fusion lasts +1 turn.","全装合体【龍皇共鳴】：全能力+12%、合体持続+1ターン。","풀세트 합체【용황 공명】: 전 능력 +12%, 합체 지속 +1턴."
+AI 挑戰賽,AI 挑戰賽,AI 挑战赛,AI Challenge,AIチャレンジ,AI 도전
+線上 PVP 對戰,線上 PVP 對戰,线上 PVP 对战,Online PVP,オンラインPVP,온라인 PVP
+單機對戰模式的擴充入口,單機對戰模式的擴充入口,单机对战模式的扩充入口,Expansion entry for solo battle modes,ソロ対戦モードの拡張入口,싱글 대전 모드 확장 입구
+房間、配對與賽季系統預留入口,房間、配對與賽季系統預留入口,房间、配对与赛季系统预留入口,Reserved entry for rooms, matchmaking and seasons,ルーム・マッチング・シーズンの準備中入口,방·매칭·시즌 시스템 준비 중 입구
+回到指揮中心,回到指揮中心,回到指挥中心,Return to Command Center,司令部へ戻る,지휘 본부로
+"未來可在此挑戰獨立 AI 編隊、特殊規則與排行榜外的本機試煉。第一階段先保留模式邊界，尚未加入獨立 AI 關卡資料。","未來可在此挑戰獨立 AI 編隊、特殊規則與排行榜外的本機試煉。第一階段先保留模式邊界，尚未加入獨立 AI 關卡資料。","未来可在此挑战独立 AI 编队、特殊规则与排行榜外的本机试炼。第一阶段先保留模式边界，尚未加入独立 AI 关卡资料。","Challenge standalone AI squads and special-rule trials here in the future. This phase only reserves the mode boundary; no AI stages yet.","ここでは将来、独立AI編隊や特殊ルールの試練に挑める。現段階ではモードの枠だけを確保し、AIステージは未実装だ。","앞으로 이곳에서 독립 AI 편대와 특수 규칙 시련에 도전할 수 있습니다. 현재 단계에서는 모드 경계만 마련했고 AI 스테이지는 아직 없습니다."
+"線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。","線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。","线上连线功能尚未开放。目前游戏仍是单机本地存档，不会在此假装建立连线或配对。未来可接入房间、配对、重播与赛季服务。","Online play is not open yet. The game is still single-player with local saves; no fake connections or matchmaking here. Rooms, replays and seasons may come later.","オンライン機能は未開放だ。現在はシングルプレイのローカルセーブのみで、接続やマッチングのふりはしない。将来ルームやリプレイ、シーズンに対応予定。","온라인 기능은 아직 열리지 않았습니다. 현재 게임은 싱글 플레이 로컬 저장이며, 연결이나 매칭을 흉내 내지 않습니다. 향후 방, 리플레이, 시즌이 추가될 수 있습니다."
