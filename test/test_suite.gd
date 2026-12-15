@@ -17,6 +17,9 @@ func _run() -> void:
 	for path: String in [SaveStore.SAVE_PATH]:
 		_saved_files[path] = FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else null
 	SaveStore.set("_data", SaveStore.call("_default_data"))
+	# Name assertions below are authored in zh_TW; fusion/unit names are
+	# localized now, so pin the locale for deterministic checks.
+	I18n.set_locale("zh_TW", false)
 	_test_data()
 	_test_battle_basics()
 	_test_fusion()
@@ -217,6 +220,12 @@ func _test_fusion() -> void:
 	hy.max_hp = 9999
 	_check(b.targets_in_range(fused, fused.pos, b.eff_rng(fused)).has(hy), "fusion attack range")
 	_check(b.act_attack(fused, hy), "fusion attacks")
+	fused.acted = false
+	fused.moved = false
+	fused.en = 5
+	var hy_hp_before := hy.hp
+	_check(b.act_skill(fused, "fusion_strike", hy), "fusion strike usable")
+	_check(hy.hp < hy_hp_before and fused.en == 3, "fusion strike damage and energy cost")
 	fused.acted = false
 	fused.moved = false
 	# chain fusion with eagle (needs adjacency: fused sits at tiger pos 1,1; eagle at 3,1 not adjacent)

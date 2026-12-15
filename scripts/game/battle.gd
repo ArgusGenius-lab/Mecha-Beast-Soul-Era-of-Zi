@@ -342,7 +342,7 @@ func trigger_reaction(key: String, center: Vector2i, source: BattleUnit, atk_val
 	var r: Dictionary = GameData.REACTIONS[key]
 	discovered.reaction[key] = true
 	stats.reactions = int(stats.reactions) + 1
-	event.emit("reaction", {"key": key, "name": r.name, "center": center, "color": r.color, "radius": int(r.aoe)})
+	event.emit("reaction", {"key": key, "name": GameData.reaction_name(key), "center": center, "color": r.color, "radius": int(r.aoe)})
 	say(I18n.t("battle.reaction", {"name": GameData.reaction_name(key)}))
 	for p: Vector2i in tiles_within(center, int(r.aoe)):
 		var t := unit_at(p)
@@ -598,8 +598,8 @@ func skill_list(u: BattleUnit) -> Array:
 func skill_info(u: BattleUnit, id: String) -> Dictionary:
 	if id == "fusion_strike":
 		var n := u.part_count()
-		return {"name": "合體必殺", "element": u.element, "cost": 2, "rng": eff_rng(u), "pow": 1.5 if n == 2 else 1.4, "kind": "fusion",
-			"desc": "合體專用的必殺技,範圍與反應隨合體數增加。"}
+		return {"name": I18n.t("skill.fusion_strike"), "element": u.element, "cost": 2, "rng": eff_rng(u), "pow": 1.5 if n == 2 else 1.4, "kind": "fusion",
+			"desc": I18n.t("skill.fusion_strike.desc")}
 	return GameData.skill_def(id)
 
 func can_use_skill(u: BattleUnit, id: String) -> bool:
@@ -634,13 +634,13 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 	var s := skill_info(u, id)
 	var kind := str(s.get("kind", "attack"))
 	u.en -= int(s.cost)
-	event.emit("skill", {"uid": u.uid, "name": s.name, "from": u.pos, "to": target.pos, "element": s.element, "kind": kind})
+	event.emit("skill", {"uid": u.uid, "name": GameData.skill_name(id), "from": u.pos, "to": target.pos, "element": s.element, "kind": kind})
 	match kind:
 		"heal":
 			heal(target, int(ceil(float(target.max_hp) * float(s.heal))))
 			for k: String in ["burn", "slow", "weak", "blind", "silence", "stun"]:
 				target.status.erase(k)
-			say(I18n.t("battle.skill_heal", {"user": u.display_name, "skill": str(s.name), "target": target.display_name}))
+			say(I18n.t("battle.skill_heal", {"user": u.display_name, "skill": GameData.skill_name(id), "target": target.display_name}))
 		"buff":
 			add_status(target, str(s.status), int(s.get("turns", 2)))
 			say(I18n.t("battle.skill_buff", {"user": u.display_name, "skill": str(s.name), "target": target.display_name}))
@@ -660,7 +660,7 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 				var radius := 1 if u.has_status("resonance") else 0
 				place_zone(pos, str(s.element), radius, 2, u)
 			_attack_effects(u, target)
-			say(I18n.t("battle.skill_used", {"user": u.display_name, "skill": str(s.name)}))
+			say(I18n.t("battle.skill_used", {"user": u.display_name, "skill": GameData.skill_name(id)}))
 	u.acted = true
 	u.moved = true
 	check_outcome()
@@ -980,7 +980,7 @@ func act_awaken(u: BattleUnit) -> bool:
 	u.en -= 2
 	u.status["awake"] = 3
 	event.emit("awaken", {"uid": u.uid, "pos": u.pos, "soul": u.soul})
-	say("%s 解放了【%s】!" % [u.display_name, str((GameData.SOULS[u.soul] as Dictionary).name)])
+	say(I18n.t("battle.soul_released", {"name": u.display_name, "soul": GameData.item_name(u.soul)}))
 	return true
 
 func can_infuse(u: BattleUnit) -> bool:

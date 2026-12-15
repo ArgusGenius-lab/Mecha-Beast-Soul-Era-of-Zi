@@ -179,7 +179,7 @@ func on_event(kind: String, data: Dictionary) -> void:
 			_add_fx({"kind": "burst", "pos": center_of(data.center), "color": c, "dur": 0.5 / sp, "count": int(round(18.0 * density() + 6.0))})
 			_add_fx({"kind": "text", "pos": center_of(data.center) + Vector2(0, -52), "text": str(data.name), "color": c, "dur": 1.3 / sp, "size": 24})
 		"status":
-			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -34), "text": str(GameData.STATUS_NAMES.get(data.name, data.name)), "color": Color("c9a0ff"), "dur": 0.9 / sp, "size": 16})
+			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -34), "text": GameData.status_name(str(data.name)), "color": Color("c9a0ff"), "dur": 0.9 / sp, "size": 16})
 		"resist":
 			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -34), "text": UiKit.T("fx.resist"), "color": UiKit.MUTED, "dur": 0.8 / sp, "size": 16})
 		"fuse":
@@ -330,7 +330,7 @@ func _draw_zones(font: Font) -> void:
 		var pulse := 0.28 + 0.1 * sin(_time * 3.0 + float(p.x + p.y))
 		draw_colored_polygon(cell_polygon(p, 2.0), Color(c, pulse))
 		draw_polyline(cell_polygon(p, 2.0), Color(c, 0.9), 2.0, true)
-		draw_string(font, r.position + Vector2(4, 14), str(info.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.95))
+		draw_string(font, r.position + Vector2(4, 14), GameData.zone_name(str(z.type)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.95))
 		draw_string(font, r.position + Vector2(tile_size - 16, tile_size - 4), str(int(z.turns)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.8))
 
 func _draw_marks() -> void:
@@ -451,16 +451,16 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 		var good := GameData.STATUS_GOOD.has(k)
 		var rc := Rect2(Vector2(sx, sy), Vector2(11, 12))
 		draw_rect(rc, Color(0.1, 0.4, 0.2, 0.95) if good else Color(0.45, 0.1, 0.25, 0.95))
-		draw_string(font, rc.position + Vector2(0, 10), str(GameData.STATUS_SHORT.get(k, "?")), HORIZONTAL_ALIGNMENT_CENTER, 11, 10, Color.WHITE)
+		draw_string(font, rc.position + Vector2(0, 10), GameData.status_short(str(k)), HORIZONTAL_ALIGNMENT_CENTER, 11, 10, Color.WHITE)
 		sx -= 12.0
 	if u.fusing_with != 0:
 		var a := 0.6 + 0.4 * sin(_time * 8.0)
-		draw_string(font, Vector2(c.x - tile_size * 0.5 - 8, c.y - tile_size * 0.5 - 4), "合體中!", HORIZONTAL_ALIGNMENT_CENTER, tile_size + 16, 13, Color(1.0, 0.4, 0.45, a))
+		draw_string(font, Vector2(c.x - tile_size * 0.5 - 8, c.y - tile_size * 0.5 - 4), I18n.t("合體中!"), HORIZONTAL_ALIGNMENT_CENTER, tile_size + 16, 13, Color(1.0, 0.4, 0.45, a))
 		var partner := state.get_unit(u.fusing_with)
 		if partner != null:
 			draw_line(c, center_of(partner.pos), Color(1.0, 0.4, 0.45, a), 3.0)
 	if u.boss:
-		draw_string(font, Vector2(c.x - tile_size * 0.5 - 8, c.y - tile_size * 0.5 + 4), "首領", HORIZONTAL_ALIGNMENT_CENTER, tile_size + 16, 12, Color(1, 0.85, 0.3))
+		draw_string(font, Vector2(c.x - tile_size * 0.5 - 8, c.y - tile_size * 0.5 + 4), I18n.t("首領"), HORIZONTAL_ALIGNMENT_CENTER, tile_size + 16, 12, Color(1, 0.85, 0.3))
 
 func _draw_ghosts() -> void:
 	for g: Dictionary in ghosts:
@@ -571,7 +571,7 @@ func _draw_special_fx(font: Font) -> void:
 			draw_line(origin, target, Color(UiKit.ORANGE_HI, 0.20 * (1.0 - k)), 3.0)
 			draw_circle(head, 5.0 + 4.0 * (1.0 - k), Color(UiKit.CYAN, 0.9 * (1.0 - k)))
 			draw_circle(target, 18.0 + 22.0 * k, Color(UiKit.ORANGE, 0.15 * (1.0 - k)))
-		var txt := "核心掠奪／覆寫完成"
+		var txt := UiKit.T("fx.core_capture")
 		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 		var pos := Vector2((size.x - tw) * 0.5, size.y * 0.5 - 54.0 * k)
 		draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 5, Color(0, 0, 0, 0.9))
