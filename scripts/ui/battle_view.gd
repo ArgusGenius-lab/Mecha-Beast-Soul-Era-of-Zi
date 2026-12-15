@@ -150,7 +150,7 @@ func on_event(kind: String, data: Dictionary) -> void:
 				_add_fx({"kind": "beam", "a": center_of(data.from), "b": center_of(data.to), "color": col, "dur": 0.3 / sp, "block": true})
 				_add_fx({"kind": "text", "pos": center_of(data.from) + Vector2(0, -40), "text": str(data.name), "color": col, "dur": 0.9 / sp, "size": 18})
 			elif kind == "combo":
-				_add_fx({"kind": "text", "pos": center_of(data.from) + Vector2(0, -44), "text": "連攜・%s" % str(data.name), "color": UiKit.GOLD, "dur": 1.0 / sp, "size": 18})
+				_add_fx({"kind": "text", "pos": center_of(data.from) + Vector2(0, -44), "text": UiKit.T("fx.combo", {"name": str(data.name)}), "color": UiKit.GOLD, "dur": 1.0 / sp, "size": 18})
 				_add_fx({"kind": "beam", "a": center_of(data.from), "b": center_of(data.to), "color": UiKit.GOLD, "dur": 0.3 / sp, "block": true})
 			else:
 				_add_fx({"kind": "beam", "a": center_of(data.from), "b": center_of(data.to), "color": Color.WHITE, "dur": 0.16 / sp, "block": true, "width": 3.0})
@@ -181,13 +181,13 @@ func on_event(kind: String, data: Dictionary) -> void:
 		"status":
 			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -34), "text": str(GameData.STATUS_NAMES.get(data.name, data.name)), "color": Color("c9a0ff"), "dur": 0.9 / sp, "size": 16})
 		"resist":
-			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -34), "text": "抵抗", "color": UiKit.MUTED, "dur": 0.8 / sp, "size": 16})
+			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -34), "text": UiKit.T("fx.resist"), "color": UiKit.MUTED, "dur": 0.8 / sp, "size": 16})
 		"fuse":
 			fusion_reveals[int(data.uid)] = {"pos": center_of(data.pos), "name": str(data.name), "ids": data.get("ids", []), "t": 0.0, "dur": 1.8 / sp, "tex": str(data.get("fusion_art", _fusion_art(data.get("ids", []))))}
 			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.ORANGE_HI, "radius": 104.0, "dur": 0.95 / sp, "block": true})
 			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.CYAN, "radius": 72.0, "dur": 0.7 / sp})
 			_add_fx({"kind": "burst", "pos": center_of(data.pos), "color": UiKit.ORANGE_HI, "dur": 0.8 / sp, "count": int(round(26.0 * density() + 8.0))})
-			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -56), "text": "合體完成・%s" % str(data.name), "color": UiKit.ORANGE_HI, "dur": 1.8 / sp, "size": 22})
+			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -56), "text": UiKit.T("fx.fusion_done", {"name": str(data.name)}), "color": UiKit.ORANGE_HI, "dur": 1.8 / sp, "size": 22})
 			var fu := state.get_unit(int(data.uid))
 			if fu != null:
 				var vf := _vis(fu)
@@ -199,21 +199,21 @@ func on_event(kind: String, data: Dictionary) -> void:
 		"awaken":
 			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.GOLD, "radius": 80.0, "dur": 0.7 / sp, "block": true})
 			_add_fx({"kind": "burst", "pos": center_of(data.pos), "color": UiKit.GOLD, "dur": 0.6 / sp, "count": int(round(18.0 * density() + 6.0))})
-			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -44), "text": "魂石解放!", "color": UiKit.GOLD, "dur": 1.2 / sp, "size": 22})
+			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -44), "text": UiKit.T("fx.soul_awaken"), "color": UiKit.GOLD, "dur": 1.2 / sp, "size": 22})
 		"resonance":
 			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": GameData.element_color(str(data.element)), "radius": 44.0, "dur": 0.5 / sp})
-			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -36), "text": "地形共鳴", "color": GameData.element_color(str(data.element)), "dur": 1.0 / sp, "size": 16})
+			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -36), "text": UiKit.T("fx.terrain_resonance"), "color": GameData.element_color(str(data.element)), "dur": 1.0 / sp, "size": 16})
 		"crystal":
-			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -30), "text": "能量晶 +1", "color": UiKit.CYAN, "dur": 1.0 / sp, "size": 16})
+			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -30), "text": UiKit.T("fx.crystal_plus"), "color": UiKit.CYAN, "dur": 1.0 / sp, "size": 16})
 			_add_fx({"kind": "burst", "pos": center_of(data.pos), "color": UiKit.CYAN, "dur": 0.4 / sp, "count": 8})
 		"infuse":
 			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.CYAN, "radius": 60.0, "dur": 0.6 / sp, "block": true})
 		"zone":
 			_add_fx({"kind": "ring", "pos": center_of(data.center), "color": GameData.element_color(str(data.element)), "radius": 40.0, "dur": 0.4 / sp})
 		"fusing":
-			_add_fx({"kind": "text", "pos": center_of(data.a) + Vector2(0, -44), "text": "合體中!", "color": UiKit.BAD, "dur": 1.4 / sp, "size": 20})
+			_add_fx({"kind": "text", "pos": center_of(data.a) + Vector2(0, -44), "text": UiKit.T("fx.fusing"), "color": UiKit.BAD, "dur": 1.4 / sp, "size": 20})
 		"fuse_interrupted":
-			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -44), "text": "合體被打斷!", "color": UiKit.GOOD, "dur": 1.4 / sp, "size": 20})
+			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -44), "text": UiKit.T("fx.fusion_interrupted"), "color": UiKit.GOOD, "dur": 1.4 / sp, "size": 20})
 	queue_redraw()
 
 func _add_fx(e: Dictionary) -> void:
@@ -443,7 +443,7 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	if fused and u.side == "player":
 		var br := Rect2(Vector2(c.x + tile_size * 0.5 - 22, c.y - tile_size * 0.5 + 2), Vector2(20, 16))
 		draw_rect(br, Color(UiKit.ORANGE, 0.95))
-		draw_string(font, br.position + Vector2(0, 13), "合%d" % u.fuse_turns, HORIZONTAL_ALIGNMENT_CENTER, br.size.x, 11, Color.WHITE)
+		draw_string(font, br.position + Vector2(0, 13), UiKit.T("fx.fuse_count", {"count": u.fuse_turns}), HORIZONTAL_ALIGNMENT_CENTER, br.size.x, 11, Color.WHITE)
 	# status chips
 	var sx := c.x + tile_size * 0.5 - 12.0
 	var sy := c.y + tile_size * 0.5 - 14.0

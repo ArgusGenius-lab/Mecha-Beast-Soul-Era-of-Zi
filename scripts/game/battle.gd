@@ -313,9 +313,9 @@ func kill(u: BattleUnit, _src: BattleUnit = null) -> void:
 			partner.fusing_with = 0
 			partner.fusing_turns = 0
 		event.emit("fuse_interrupted", {"pos": partner.pos if partner != null else u.pos})
-		say("敵方的合體被打斷了!")
+		say(I18n.t("battle.enemy_fusion_interrupted"))
 		event.emit("defeat", {"uid": u.uid, "pos": u.pos, "name": u.display_name, "side": u.side, "tex": u.tex, "scale": u.scale, "tint": u.tint, "fusion_art": u.fusion_art})
-	say("%s 被擊破!" % u.display_name)
+	say(I18n.t("battle.defeated", {"name": u.display_name}))
 
 # ----------------------------------------------------------------------------
 # Zones and element reactions
@@ -343,7 +343,7 @@ func trigger_reaction(key: String, center: Vector2i, source: BattleUnit, atk_val
 	discovered.reaction[key] = true
 	stats.reactions = int(stats.reactions) + 1
 	event.emit("reaction", {"key": key, "name": r.name, "center": center, "color": r.color, "radius": int(r.aoe)})
-	say("元素反應【%s】!" % str(r.name))
+	say(I18n.t("battle.reaction", {"name": GameData.reaction_name(key)}))
 	for p: Vector2i in tiles_within(center, int(r.aoe)):
 		var t := unit_at(p)
 		if t == null or t.side == side:
@@ -398,7 +398,7 @@ func begin_turn(side: String) -> void:
 			u.fuse_turns -= 1
 			if u.fuse_turns <= 0:
 				split(u, false, true)
-				say("合體時間結束,機體自動分離。")
+				say(I18n.t("battle.fusion_expired"))
 
 func end_turn(side: String) -> void:
 	for u: BattleUnit in side_units(side):
@@ -423,7 +423,7 @@ func end_player_phase() -> void:
 				on_base = true
 		hold_turns = hold_turns + 1 if on_base else 0
 		if on_base:
-			say("據點佔領中… (%d/2)" % hold_turns)
+			say(I18n.t("battle.occupying", {"count": hold_turns}))
 		if hold_turns >= 2:
 			_finish("victory")
 			return
@@ -460,7 +460,7 @@ func _finish_enemy_phase() -> void:
 	stats.turns = turn
 	var limit := int(stage.get("turn_limit", 0))
 	if limit > 0 and turn > limit:
-		say("時間耗盡,任務失敗…")
+		say(I18n.t("battle.time_out"))
 		_finish("defeat")
 		return
 	phase = "player"
@@ -516,13 +516,13 @@ func _on_arrive(u: BattleUnit) -> void:
 		u.status["resonance"] = 3
 		_undo_lock(u)
 		event.emit("resonance", {"uid": u.uid, "pos": u.pos, "element": u.element})
-		say("%s 與地形融合,獲得【地形共鳴】!" % u.display_name)
+		say(I18n.t("battle.terrain_resonance", {"name": u.display_name}))
 	if str(t.id) == "crystal" and u.side == "player" and not picked.has(u.pos):
 		picked[u.pos] = true
 		crystals += 1
 		_undo_lock(u)
 		event.emit("crystal", {"pos": u.pos, "total": crystals})
-		say("取得能量晶 (%d)。" % crystals)
+		say(I18n.t("battle.crystal_gained", {"count": crystals}))
 
 func _undo_lock(u: BattleUnit) -> void:
 	if _undo.has(u.uid):
@@ -640,10 +640,10 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 			heal(target, int(ceil(float(target.max_hp) * float(s.heal))))
 			for k: String in ["burn", "slow", "weak", "blind", "silence", "stun"]:
 				target.status.erase(k)
-			say("%s 使用【%s】修復了 %s。" % [u.display_name, s.name, target.display_name])
+			say(I18n.t("battle.skill_heal", {"user": u.display_name, "skill": str(s.name), "target": target.display_name}))
 		"buff":
 			add_status(target, str(s.status), int(s.get("turns", 2)))
-			say("%s 使用【%s】強化了 %s。" % [u.display_name, s.name, target.display_name])
+			say(I18n.t("battle.skill_buff", {"user": u.display_name, "skill": str(s.name), "target": target.display_name}))
 		"fusion":
 			_do_fusion_strike(u, target)
 		_:
@@ -660,7 +660,7 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 				var radius := 1 if u.has_status("resonance") else 0
 				place_zone(pos, str(s.element), radius, 2, u)
 			_attack_effects(u, target)
-			say("%s 使用【%s】!" % [u.display_name, s.name])
+			say(I18n.t("battle.skill_used", {"user": u.display_name, "skill": str(s.name)}))
 	u.acted = true
 	u.moved = true
 	check_outcome()
@@ -684,7 +684,7 @@ func _do_fusion_strike(u: BattleUnit, target: BattleUnit) -> void:
 				trigger_reaction(key, pos, u, eff_atk(u), u.side)
 	if has_feature("zones"):
 		place_zone(pos, u.element, 1, 2, u)
-	say("%s 發動【合體必殺】!" % u.display_name)
+	say(I18n.t("battle.fusion_skill", {"name": u.display_name}))
 
 # ---- combo --------------------------------------------------------------------
 func combo_partners(u: BattleUnit) -> Array:
@@ -700,11 +700,11 @@ func combo_preview(u: BattleUnit, p: BattleUnit) -> Dictionary:
 	var a := u.element
 	var b := p.element
 	if a == b:
-		return {"name": "同屬共鳴", "mult": 1.3, "desc": "同屬性共鳴,傷害 +30% 並留下元素格。"}
+		return {"name": I18n.t("combo.same.name"), "mult": 1.3, "desc": I18n.t("combo.same.desc")}
 	if a == "light" or b == "light":
-		return {"name": "聖光增幅", "mult": 1.4, "desc": "傷害 +40%,並回復兩機耐久。"}
-	var r: Dictionary = GameData.reaction_for(a, b)
-	return {"name": str(r.get("name", "連攜")), "mult": 1.0, "desc": str(r.get("desc", "")), "reaction": GameData.pair_key(a, b)}
+		return {"name": I18n.t("combo.light.name"), "mult": 1.4, "desc": I18n.t("combo.light.desc")}
+	var key := GameData.pair_key(a, b)
+	return {"name": GameData.reaction_name(key), "mult": 1.0, "desc": GameData.reaction_desc(key), "reaction": key}
 
 func act_combo(u: BattleUnit, p: BattleUnit, target: BattleUnit) -> bool:
 	if not combo_partners(u).has(p) or target == null or not target.alive or target.side == u.side:
@@ -721,7 +721,7 @@ func act_combo(u: BattleUnit, p: BattleUnit, target: BattleUnit) -> bool:
 	var factor := 100.0 / (100.0 + eff_def(target) * 3.0)
 	var dmg := maxi(1, int(round(base * em * float(info.mult) * factor)))
 	var pos := target.pos
-	say("%s 與 %s 發動連攜【%s】!" % [u.display_name, p.display_name, info.name])
+	say(I18n.t("battle.combo_used", {"user": u.display_name, "partner": p.display_name, "name": info.name}))
 	apply_damage(u, target, dmg)
 	if info.has("reaction"):
 		trigger_reaction(str(info.reaction), pos, u, base, u.side)
@@ -917,7 +917,7 @@ func act_fuse(u: BattleUnit, partners: Array) -> bool:
 	var key := GameData.fusion_key(leaves.map(func(x: BattleUnit) -> String: return x.base_id))
 	discovered.fusion[key] = true
 	event.emit("fuse", {"uid": f.uid, "pos": f.pos, "name": f.display_name, "count": leaves.size(), "ids": leaves.map(func(x: BattleUnit) -> String: return x.base_id), "fusion_art": f.fusion_art, "footprint": f.footprint})
-	say("合體成功!【%s】登場!" % f.display_name)
+	say(I18n.t("battle.fusion_success", {"name": f.display_name}))
 	_on_arrive(f)
 	check_outcome()
 	return true
@@ -961,7 +961,7 @@ func split(f: BattleUnit, forced: bool, auto: bool = false) -> void:
 	f.alive = false
 	event.emit("split", {"pos": f.pos, "forced": forced, "name": f.display_name})
 	if forced:
-		say("%s 被擊潰,強制分離!各機以 1 點耐久脫離。" % f.display_name)
+		say(I18n.t("battle.fusion_broken", {"name": f.display_name}))
 
 func act_split(f: BattleUnit) -> bool:
 	if not can_act(f) or not f.is_fused():
@@ -995,7 +995,7 @@ func act_infuse(u: BattleUnit) -> bool:
 	u.acted = true
 	u.moved = true
 	event.emit("infuse", {"uid": u.uid, "pos": u.pos})
-	say("能量晶注入 %s:攻擊力上升並回復耐久。" % u.display_name)
+	say(I18n.t("battle.crystal_infused", {"name": u.display_name}))
 	return true
 
 # ----------------------------------------------------------------------------
@@ -1026,7 +1026,7 @@ func plan_enemy_fusion() -> void:
 				a.fusing_turns = 1
 				b.fusing_turns = 1
 				event.emit("fusing", {"a": a.pos, "b": b.pos})
-				say("警告:%s 與 %s 正在合體!請在下一回合前擊破或暈眩其中一機。" % [a.display_name, b.display_name])
+				say(I18n.t("battle.fusion_warning", {"a": a.display_name, "b": b.display_name}))
 				return
 
 func resolve_enemy_fusions() -> void:
@@ -1044,7 +1044,7 @@ func resolve_enemy_fusions() -> void:
 				p.fusing_turns = 0
 				done[p.uid] = true
 			event.emit("fuse_interrupted", {"pos": u.pos})
-			say("敵方的合體被打斷了!")
+			say(I18n.t("battle.enemy_fusion_interrupted"))
 			continue
 		done[p.uid] = true
 		u.fusing_with = 0
@@ -1054,7 +1054,7 @@ func resolve_enemy_fusions() -> void:
 		units.erase(p)
 		units.append(f)
 		event.emit("fuse", {"uid": f.uid, "pos": f.pos, "name": f.display_name, "count": 2, "ids": [u.base_id, p.base_id], "enemy": true, "fusion_art": f.fusion_art, "footprint": f.footprint})
-		say("敵方合體完成:【%s】!" % f.display_name)
+		say(I18n.t("battle.enemy_fusion_done", {"name": f.display_name}))
 
 # ----------------------------------------------------------------------------
 # Enemy AI

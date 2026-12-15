@@ -66,6 +66,8 @@ static func button(label: String, minimum_width: float = 260.0) -> Button:
 	result.text = label
 	result.custom_minimum_size = Vector2(minimum_width, 46.0)
 	result.focus_mode = Control.FOCUS_ALL
+	result.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	result.add_theme_font_size_override("font_size", 16)
 	result.add_theme_color_override("font_color", TEXT)
 	result.add_theme_color_override("font_hover_color", Color.WHITE)
@@ -100,6 +102,8 @@ static func quiet_button(label: String, font_size: int = 13) -> Button:
 	result.text = label
 	result.focus_mode = Control.FOCUS_ALL
 	result.custom_minimum_size = Vector2(0.0, 32.0)
+	result.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	result.add_theme_font_size_override("font_size", font_size)
 	result.add_theme_color_override("font_color", SUBTLE)
 	result.add_theme_color_override("font_hover_color", TEXT)
@@ -124,6 +128,9 @@ static func label(text: String, font_size: int = 18, color: Color = TEXT) -> Lab
 	result.text = text
 	result.add_theme_font_size_override("font_size", font_size)
 	result.add_theme_color_override("font_color", color)
+	result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	result.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return result
 
 
@@ -279,7 +286,8 @@ static func glass_chip(accent: Color = Color.TRANSPARENT, padding: Vector2 = Vec
 
 ## Menu list item: text-only, left aligned; MenuList draws the sliding selection cursor.
 static func style_menu_item(control: Button, font_size: int = 22) -> void:
-	control.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	control.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	control.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	control.focus_mode = Control.FOCUS_ALL
 	control.custom_minimum_size = Vector2(maxf(control.custom_minimum_size.x, 300.0), font_size * 2.1)
 	control.add_theme_font_override("font", load(FONT_MENU) as Font)
@@ -317,6 +325,7 @@ static func key_hint(key: String, action: String) -> HBoxContainer:
 	cap_style.content_margin_top = 2.0
 	cap_style.content_margin_bottom = 2.0
 	cap.add_theme_stylebox_override("normal", cap_style)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(cap)
 	var text := label(action, 13, MUTED)

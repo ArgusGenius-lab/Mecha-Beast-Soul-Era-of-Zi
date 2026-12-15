@@ -12,6 +12,10 @@ if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--export" ) ]]; then
   exit 2
 fi
 cd "$PROJECT_DIR"
+# Fail fast on missing five-language entries or newly authored visible CJK
+# literals that bypass UiKit.T/I18n.t.  Keep this before the shared importer so
+# future stages and modes cannot silently reintroduce fallback copy.
+python3 "$PROJECT_DIR/tools/check_localization.py"
 # The shared verifier owns import/error handling and game-verification.json.
 node "$RUNTIME_DIR/verify.mjs"
 if [[ "${1:-}" == "--export" ]]; then

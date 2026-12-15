@@ -14,6 +14,8 @@ var campaign: Campaign
 var panel_mode := "home"
 var _content: Control
 var _title: Label
+var _resource_label: Label
+var _language_button: Button
 
 func setup(c: Campaign, mode: String = "home") -> void:
 	campaign = c
@@ -40,37 +42,44 @@ func _ready() -> void:
 	var hr := HBoxContainer.new()
 	hr.add_theme_constant_override("separation", 14)
 	head.add_child(hr)
-	_title = UiKit.label("指揮中心 - Zi基地", 25, UiKit.ORANGE_HI)
+	_title = UiKit.label(UiKit.T("指揮中心 - Zi基地"), 25, UiKit.ORANGE_HI)
 	hr.add_child(_title)
-	var sub := UiKit.label("鋼鐵獸魂：Zi紀元", 13, UiKit.MUTED)
+	var sub := UiKit.label(UiKit.T("鋼鐵獸魂：Zi紀元"), 13, UiKit.MUTED)
 	hr.add_child(sub)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hr.add_child(spacer)
-	var res := UiKit.label(_resource_line(), 14, UiKit.TEXT)
-	hr.add_child(res)
-	var back := UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(112, 38))
+	_resource_label = UiKit.label(_resource_line(), 14, UiKit.TEXT)
+	hr.add_child(_resource_label)
+	var back := UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(128, 38), 14)
 	back.pressed.connect(func() -> void:
 		campaign.save()
 		to_title.emit())
 	hr.add_child(back)
-	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(108, 38), 14)
-	language.pressed.connect(func() -> void:
+	_language_button = UiKit.button(I18n.locale_label(), "ghost", Vector2(108, 38), 14)
+	_language_button.pressed.connect(func() -> void:
 		I18n.cycle_locale()
-		language.text = I18n.locale_label()
 		language_changed.emit())
-	hr.add_child(language)
+	I18n.locale_changed.connect(_on_locale_changed)
+	hr.add_child(_language_button)
 
 	_content = Control.new()
 	UiKit.at(_content, 24, 84, 1232, 612)
 	add_child(_content)
 	_refresh()
 
+func _on_locale_changed(_locale: String) -> void:
+	if is_instance_valid(_language_button):
+		_language_button.text = I18n.locale_label()
+	if is_instance_valid(_resource_label):
+		_resource_label.text = _resource_line()
+	_refresh()
+
 func _resource_line() -> String:
 	var parts: Array[String] = []
 	for id: String in ["alloy", "crystal", "cell", "shard"]:
 		parts.append("%s %d" % [GameData.item_name(id), campaign.count(id)])
-	return "　".join(PackedStringArray(parts))
+	return UiKit.T("ui.resources", {"items": "　".join(PackedStringArray(parts))})
 
 func _refresh() -> void:
 	UiKit.clear(_content)
@@ -79,10 +88,10 @@ func _refresh() -> void:
 		_build_home()
 	elif panel_mode == "ai":
 		_title.text = UiKit.T("指揮中心 - AI 挑戰賽")
-		_build_reserved("AI 挑戰賽", "單機對戰模式的擴充入口", "未來可在此挑戰獨立 AI 編隊、特殊規則與排行榜外的本機試煉。第一階段先保留模式邊界，尚未加入獨立 AI 關卡資料。", UiKit.CYAN)
+		_build_reserved(UiKit.T("AI 挑戰賽"), UiKit.T("單機對戰模式的擴充入口"), UiKit.T("未來可在此挑戰獨立 AI 編隊、特殊規則與排行榜外的本機試煉。第一階段先保留模式邊界，尚未加入獨立 AI 關卡資料。"), UiKit.CYAN)
 	else:
 		_title.text = UiKit.T("指揮中心 - 線上 PVP")
-		_build_reserved("線上 PVP 對戰", "房間、配對與賽季系統預留入口", "線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。", UiKit.ORANGE_HI)
+		_build_reserved(UiKit.T("線上 PVP 對戰"), UiKit.T("房間、配對與賽季系統預留入口"), UiKit.T("線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。"), UiKit.ORANGE_HI)
 
 func _card(title: String, desc: String, style: String, icon_text: String, callback: Callable) -> Control:
 	var b := Button.new()
@@ -115,11 +124,12 @@ func _build_home() -> void:
 	UiKit.at(intro, 0, 0, 1232, 116)
 	_content.add_child(intro)
 	var iv := VBoxContainer.new()
+	iv.alignment = BoxContainer.ALIGNMENT_CENTER
 	iv.add_theme_constant_override("separation", 4)
 	intro.add_child(iv)
-	iv.add_child(UiKit.label("歡迎回到 Zi 基地，指揮官。", 25, UiKit.GOLD))
-	iv.add_child(UiKit.wrap_label("在這裡管理獸魂機體、準備戰役，並探索未來的對戰模式。所有入口都會保留清楚的功能邊界，現階段的線上內容不會被誤標為已完成。", 15, UiKit.TEXT))
-	iv.add_child(UiKit.label("戰役進度：%d / %d 關解鎖　・　已通關 %d 關　・　編隊 %d 台" % [campaign.unlocked + 1, GameData.stage_count(), campaign.cleared.size(), campaign.roster.size()], 14, UiKit.CYAN))
+	iv.add_child(UiKit.label(UiKit.T("歡迎回到 Zi 基地，指揮官。"), 25, UiKit.GOLD))
+	iv.add_child(UiKit.wrap_label(UiKit.T("在這裡管理獸魂機體、準備戰役，並探索未來的對戰模式。所有入口都會保留清楚的功能邊界，現階段的線上內容不會被誤標為已完成。"), 15, UiKit.TEXT))
+	iv.add_child(UiKit.label(UiKit.T("ui.campaign_progress", {"unlocked": campaign.unlocked + 1, "total": GameData.stage_count(), "cleared": campaign.cleared.size(), "roster": campaign.roster.size()}), 14, UiKit.CYAN))
 
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -127,21 +137,22 @@ func _build_home() -> void:
 	grid.add_theme_constant_override("v_separation", 12)
 	UiKit.at(grid, 0, 132, 1232, 332)
 	_content.add_child(grid)
-	grid.add_child(_card("戰役出擊", "進入既有的關卡選擇、編成與戰鬥流程。", "primary", "CAMPAIGN", func() -> void: open_campaign.emit()))
-	grid.add_child(_card("編制 / 倉庫", "調整出擊機體、裝備與魂石，查看目前資源。", "normal", "LOADOUT", func() -> void: open_loadout.emit()))
-	grid.add_child(_card("合成爐", "把素材、裝備與魂石合成更高階的戰力。", "normal", "FORGE", func() -> void: open_forge.emit()))
-	grid.add_child(_card("AI 挑戰賽 (預留)", "單機特殊規則與 AI 試煉的預留入口。", "normal", "AI", func() -> void: open_ai_challenge.emit()))
-	grid.add_child(_card("線上 PVP (尚未開放)", "房間、配對與賽季功能尚未開放。", "ghost", "PVP", func() -> void: open_pvp.emit()))
-	grid.add_child(_card("圖鑑與合體研究", "在戰役準備中查看合體、反應與地形知識。", "normal", "RESEARCH", func() -> void: open_campaign.emit()))
+	grid.add_child(_card(UiKit.T("戰役出擊"), UiKit.T("進入既有的關卡選擇、編成與戰鬥流程。"), "primary", "CAMPAIGN", func() -> void: open_campaign.emit()))
+	grid.add_child(_card(UiKit.T("編制 / 倉庫"), UiKit.T("調整出擊機體、裝備與魂石，查看目前資源。"), "normal", "LOADOUT", func() -> void: open_loadout.emit()))
+	grid.add_child(_card(UiKit.T("合成爐"), UiKit.T("把素材、裝備與魂石合成更高階的戰力。"), "normal", "FORGE", func() -> void: open_forge.emit()))
+	grid.add_child(_card(UiKit.T("AI 挑戰賽 (預留)"), UiKit.T("單機特殊規則與 AI 試煉的預留入口。"), "normal", "AI", func() -> void: open_ai_challenge.emit()))
+	grid.add_child(_card(UiKit.T("線上 PVP (尚未開放)"), UiKit.T("房間、配對與賽季功能尚未開放。"), "ghost", "PVP", func() -> void: open_pvp.emit()))
+	grid.add_child(_card(UiKit.T("圖鑑與合體研究"), UiKit.T("在戰役準備中查看合體、反應與地形知識。"), "normal", "RESEARCH", func() -> void: open_campaign.emit()))
 
 	var note := UiKit.panel(Color(0.04, 0.07, 0.12, 0.92), UiKit.BORDER, 8)
 	UiKit.at(note, 0, 482, 1232, 116)
 	_content.add_child(note)
 	var nv := VBoxContainer.new()
+	nv.alignment = BoxContainer.ALIGNMENT_CENTER
 	nv.add_theme_constant_override("separation", 4)
 	note.add_child(nv)
-	nv.add_child(UiKit.label("指揮中心藍圖", 17, UiKit.CYAN))
-	nv.add_child(UiKit.wrap_label("目前可用：戰役、編成、合成爐、圖鑑與關卡獎勵。未來可擴充：AI 挑戰規則、每日 / 特殊關卡、道具商店、PVP 房間與賽季；這些入口目前只呈現規劃狀態，不會建立虛假的網路連線。", 14, UiKit.MUTED))
+	nv.add_child(UiKit.label(UiKit.T("指揮中心藍圖"), 17, UiKit.CYAN))
+	nv.add_child(UiKit.wrap_label(UiKit.T("目前可用：戰役、編成、合成爐、圖鑑與關卡獎勵。未來可擴充：AI 挑戰規則、每日 / 特殊關卡、道具商店、PVP 房間與賽季；這些入口目前只呈現規劃狀態，不會建立虛假的網路連線。"), 14, UiKit.MUTED))
 
 func _build_reserved(name: String, subtitle: String, desc: String, accent: Color) -> void:
 	var p := UiKit.panel(Color(0.05, 0.09, 0.16, 0.96), accent, 12)
@@ -151,7 +162,7 @@ func _build_reserved(name: String, subtitle: String, desc: String, accent: Color
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 12)
 	p.add_child(v)
-	var mark := UiKit.label("尚未開放", 34, accent)
+	var mark := UiKit.label(UiKit.T("尚未開放"), 34, accent)
 	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(mark)
 	var h := UiKit.label(name, 28, UiKit.TEXT)
@@ -163,7 +174,7 @@ func _build_reserved(name: String, subtitle: String, desc: String, accent: Color
 	var body := UiKit.wrap_label(desc, 16, UiKit.MUTED)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(body)
-	var back := UiKit.button("返回指揮中心", "primary", Vector2(0, 52), 20)
+	var back := UiKit.button(UiKit.T("返回指揮中心"), "primary", Vector2(0, 52), 20)
 	back.pressed.connect(func() -> void:
 		panel_mode = "home"
 		_refresh())

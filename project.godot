@@ -49,7 +49,7 @@ window/stretch/aspect="keep"
 
 [internationalization]
 
-locale/translations=PackedStringArray("res://data/translations/zh_TW.translation", "res://data/translations/zh_CN.translation", "res://data/translations/en.translation", "res://data/translations/ja.translation", "res://data/translations/ko.translation")
+locale/translations=PackedStringArray("res://data/translations.zh_TW.translation", "res://data/translations.zh_CN.translation", "res://data/translations.en.translation", "res://data/translations.ja.translation", "res://data/translations.ko.translation")
 
 [input]
 

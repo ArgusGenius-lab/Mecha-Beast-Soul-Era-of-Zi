@@ -35,17 +35,19 @@ func _ready() -> void:
 	var emblem := UiKit.icon_rect(UiKit.tex("res://assets/ui/emblem_fuse.png"), Vector2(112, 112))
 	UiKit.at(emblem, 584, 96, 112, 112)
 	add_child(emblem)
-	var title := UiKit.label(UiKit.T("鋼鐵獸魂：Zi紀元"), 96, Color.WHITE)
+	var title_size := 78 if I18n.current_locale() in ["en", "ko"] else 96
+	var title := UiKit.label(UiKit.T("鋼鐵獸魂：Zi紀元"), title_size, Color.WHITE)
 	title.add_theme_color_override("font_outline_color", Color("c85a10"))
 	title.add_theme_constant_override("outline_size", 14)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.at(title, 240, 200, 800, 130)
+	UiKit.at(title, 120, 200, 1040, 130)
 	add_child(title)
 	var sub := UiKit.label(UiKit.T("獸型機甲 - 合成 - 合體 戰棋"), 24, UiKit.CYAN)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.at(sub, 240, 330, 800, 36)
 	add_child(sub)
 	var menu := VBoxContainer.new()
+	menu.alignment = BoxContainer.ALIGNMENT_CENTER
 	menu.add_theme_constant_override("separation", 12)
 	UiKit.at(menu, 500, 400, 280, 260)
 	add_child(menu)
@@ -81,6 +83,7 @@ func _ask_new() -> void:
 	UiKit.at(p, 440, 240, 400, 220)
 	_confirm.add_child(p)
 	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 14)
 	p.add_child(v)
 	v.add_child(UiKit.label(UiKit.T("重新開始?"), 24, UiKit.ORANGE_HI))

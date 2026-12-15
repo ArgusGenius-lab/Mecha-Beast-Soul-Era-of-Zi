@@ -90,7 +90,7 @@ func _build() -> void:
 	_speaker = UiKit.label("", 22, UiKit.CYAN)
 	_speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_speaker)
-	_hint = UiKit.label("點擊或按空白鍵繼續", 13, UiKit.MUTED)
+	_hint = UiKit.label(UiKit.T("點擊或按空白鍵繼續"), 13, UiKit.MUTED)
 	top.add_child(_hint)
 	var content := HBoxContainer.new()
 	content.add_theme_constant_override("separation", 12)
@@ -116,18 +116,19 @@ func _show_line() -> void:
 		_typewriter = null
 	_typewriter_active = false
 	var line: Dictionary = lines[index] if lines[index] is Dictionary else {"speaker": "系統", "text": str(lines[index])}
-	var speaker := str(line.get("speaker", "系統"))
-	_alert = bool(line.get("alert", false)) or speaker == "不明AI" or speaker == "神秘存在"
-	var accent := UiKit.BAD if _alert else UiKit.CYAN if speaker != "系統" else UiKit.GOLD
+	var speaker_key := str(line.get("speaker", "系統"))
+	var speaker := UiKit.T(speaker_key)
+	_alert = bool(line.get("alert", false)) or speaker_key == "不明AI" or speaker_key == "神秘存在"
+	var accent := UiKit.BAD if _alert else UiKit.CYAN if speaker_key != "系統" else UiKit.GOLD
 	var border := UiKit.BAD if _alert else UiKit.BORDER
 	_panel.add_theme_stylebox_override("panel", UiKit.box(Color(0.035, 0.075, 0.14, 0.97), border, 10, 2 if _alert else 1))
 	_speaker.text = "%s 　[%d/%d]" % [speaker, index + 1, lines.size()]
 	_speaker.add_theme_color_override("font_color", accent)
-	_avatar.texture = UiKit.tex(_avatar_path(speaker, _alert))
-	var full_text := str(line.get("text", ""))
+	_avatar.texture = UiKit.tex(_avatar_path(speaker_key, _alert))
+	var full_text := UiKit.T(str(line.get("text", "")))
 	_body.text = full_text
 	_body.add_theme_color_override("font_color", UiKit.TEXT if not _alert else Color("ffe8ed"))
-	_hint.text = "點擊或按空白鍵繼續" if index + 1 < lines.size() else "點擊或按空白鍵開始"
+	_hint.text = UiKit.T("點擊或按空白鍵繼續") if index + 1 < lines.size() else UiKit.T("點擊或按空白鍵開始")
 	_hint.add_theme_color_override("font_color", UiKit.BAD if _alert else UiKit.MUTED)
 	if _intro_mode:
 		_body.visible_characters = 0

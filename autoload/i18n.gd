@@ -109,7 +109,11 @@ func t(key: String, replacements: Dictionary = {}) -> String:
 	return text(key, replacements)
 
 func has_key(key: String) -> bool:
-	return TranslationServer.translate(key) != key or _catalog.has(key)
+	# CSV is the canonical runtime catalog.  Include it here so data helpers
+	# (unit/item/stage/set names) do not mistake a CSV key for a missing key and
+	# silently fall back to the Traditional Chinese design-data value.
+	var csv_locale: Dictionary = _csv_catalog.get(_locale, {})
+	return TranslationServer.translate(key) != key or _catalog.has(key) or csv_locale.has(key)
 
 func catalog_keys() -> Array:
 	return _catalog.keys()

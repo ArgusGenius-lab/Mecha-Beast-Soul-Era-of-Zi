@@ -91,6 +91,16 @@ static func unit_name(id: String) -> String:
 	var fallback := str(unit_def(id).get("name", id))
 	return I18n.t("unit." + id) if I18n.has_key("unit." + id) else fallback
 
+static func unit_role(id: String) -> String:
+	var d := unit_def(id)
+	var key := "unit." + id + ".role"
+	return I18n.t(key) if I18n.has_key(key) else str(d.get("role", ""))
+
+static func unit_desc(id: String) -> String:
+	var d := unit_def(id)
+	var key := "unit." + id + ".desc"
+	return I18n.t(key) if I18n.has_key(key) else str(d.get("desc", ""))
+
 # --------------------------------------------------------------------------
 # Skills
 # --------------------------------------------------------------------------
@@ -123,7 +133,8 @@ static func skill_name(id: String) -> String:
 	return I18n.t("skill." + id) if I18n.has_key("skill." + id) else fallback
 
 static func skill_desc(id: String) -> String:
-	return str(skill_def(id).get("desc", ""))
+	var key := "skill." + id + ".desc"
+	return I18n.t(key) if I18n.has_key(key) else str(skill_def(id).get("desc", ""))
 
 static func terrain_name(terrain: Dictionary) -> String:
 	var id := str(terrain.get("id", ""))
@@ -166,8 +177,21 @@ const SETS := {
 	"dragon": {"name": "龍皇", "bonus": "全裝合體【龍皇共鳴】:全能力 +12%,合體持續 +1 回合。", "color": Color("3de08a")},
 }
 
+static func set_name(id: String) -> String:
+	var d: Dictionary = SETS.get(id, {})
+	var key := "set." + id
+	return I18n.t(key) if I18n.has_key(key) else str(d.get("name", id))
+
+static func set_bonus(id: String, fallback: String = "") -> String:
+	var key := "set." + id + ".bonus"
+	return I18n.t(key) if I18n.has_key(key) else (str(SETS.get(id, {}).get("bonus", fallback)))
+
 const SLOT_NAMES := {"weapon": "武裝", "armor": "裝甲", "module": "模組"}
 const SLOTS: Array[String] = ["weapon", "armor", "module"]
+
+static func slot_name(id: String) -> String:
+	var key := "slot." + id
+	return I18n.t(key) if I18n.has_key(key) else str(SLOT_NAMES.get(id, id))
 
 # --------------------------------------------------------------------------
 # Soul stones
@@ -218,6 +242,9 @@ static func find_recipe(a: String, b: String) -> Dictionary:
 	return {}
 
 static func item_name(id: String) -> String:
+	var key := "item." + id
+	if I18n.has_key(key):
+		return I18n.t(key)
 	if MATERIALS.has(id):
 		return str((MATERIALS[id] as Dictionary).name)
 	if EQUIP.has(id):
@@ -225,6 +252,15 @@ static func item_name(id: String) -> String:
 	if SOULS.has(id):
 		return str((SOULS[id] as Dictionary).name)
 	return id
+
+static func item_desc(id: String) -> String:
+	var key := "item." + id + ".desc"
+	if I18n.has_key(key):
+		return I18n.t(key)
+	for table: Dictionary in [MATERIALS, EQUIP, SOULS]:
+		if table.has(id):
+			return str((table[id] as Dictionary).get("desc", ""))
+	return ""
 
 static func item_color(id: String) -> Color:
 	for table: Dictionary in [MATERIALS, EQUIP, SOULS]:
@@ -312,6 +348,16 @@ const REACTIONS := {
 
 static func reaction_for(a: String, b: String) -> Dictionary:
 	return REACTIONS.get(pair_key(a, b), {})
+
+static func reaction_name(key: String) -> String:
+	var data: Dictionary = REACTIONS.get(key, {})
+	var fallback := str(data.get("name", key))
+	return I18n.t("reaction." + key + ".name") if I18n.has_key("reaction." + key + ".name") else fallback
+
+static func reaction_desc(key: String) -> String:
+	var data: Dictionary = REACTIONS.get(key, {})
+	var fallback := str(data.get("desc", ""))
+	return I18n.t("reaction." + key + ".desc") if I18n.has_key("reaction." + key + ".desc") else fallback
 
 # zone id -> {name, color, dmg per turn, status applied}
 const ZONES := {
@@ -480,6 +526,20 @@ static func stage_name(stage_data: Dictionary) -> String:
 	var id := str(stage_data.get("id", ""))
 	var fallback := str(stage_data.get("name", id))
 	return I18n.t("stage." + id + ".name") if I18n.has_key("stage." + id + ".name") else fallback
+
+static func stage_summary(stage_data: Dictionary) -> String:
+	var id := str(stage_data.get("id", ""))
+	var fallback := str(stage_data.get("summary", ""))
+	return I18n.t("stage." + id + ".summary") if I18n.has_key("stage." + id + ".summary") else fallback
+
+static func stage_goal(stage_data: Dictionary) -> String:
+	var id := str(stage_data.get("id", ""))
+	var fallback := str(stage_data.get("goal_text", ""))
+	return I18n.t("stage." + id + ".goal") if I18n.has_key("stage." + id + ".goal") else fallback
+
+static func stage_tip(stage_id: String, index: int, fallback: String) -> String:
+	var key := "stage." + stage_id + ".tip." + str(index)
+	return I18n.t(key) if I18n.has_key(key) else fallback
 
 static func map_width(rows: Array) -> int:
 	var width := 0

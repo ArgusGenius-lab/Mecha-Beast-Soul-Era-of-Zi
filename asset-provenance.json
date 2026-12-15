@@ -1589,6 +1589,42 @@
       "useEvidence": [],
       "used": false,
       "usedBy": []
+    },
+    "marketing/itch_cover.gif": {
+      "declaredUseEvidence": [],
+      "generator": {},
+      "inputs": [],
+      "license": {},
+      "origin": "unknown",
+      "referenceEvidence": [],
+      "regions": [],
+      "sha256": "sha256:cc1afa5aa30e50173c729a09af99853fbc5f61611a62736561088155e6bc6308",
+      "shipped": false,
+      "size": 2133400,
+      "source": {},
+      "status": "present",
+      "transformations": [],
+      "useEvidence": [],
+      "used": false,
+      "usedBy": []
+    },
+    "marketing/itch_cover.png": {
+      "declaredUseEvidence": [],
+      "generator": {},
+      "inputs": [],
+      "license": {},
+      "origin": "unknown",
+      "referenceEvidence": [],
+      "regions": [],
+      "sha256": "sha256:ae8ab8bd61ba8db44c1ffca946ded5fa587c20bc75fe2bdaed08edf5a1a847b9",
+      "shipped": true,
+      "size": 569382,
+      "source": {},
+      "status": "present",
+      "transformations": [],
+      "useEvidence": [],
+      "used": false,
+      "usedBy": []
     }
   },
   "discoveries": {},
@@ -1616,20 +1652,11 @@
         "sha256": "sha256:3cb4495c0b98dfbe4b663cbf2b6836473572339beb66d902367893162a70be0e",
         "size": 21443,
         "sourcePaths": []
-      },
-      {
-        "contentMatches": [],
-        "path": "share/8d6d7c9e7df3055a4f744067132d2b170ef399e9fc90a287f1436299a111315b.png",
-        "sha256": "sha256:8d6d7c9e7df3055a4f744067132d2b170ef399e9fc90a287f1436299a111315b",
-        "size": 76198,
-        "sourcePaths": [
-          "assets/share/favicon.png"
-        ]
       }
     ],
-    "pckSha256": "sha256:82f8e348e5f2627192da4df754d29f4e2f0e5dee48ec98d2bd6eaa32ef395174",
-    "profile": "release",
-    "sourceFingerprint": "sha256:92bfc19c7faab21388027a9ba38bcb655cdaccf79a4d24776f11c9ddc3e420c4"
+    "pckSha256": "sha256:d4a85c0b241519b887520686a8126e1cc36874e58b9c2f00f113c9bfb58c167f",
+    "profile": "preview",
+    "sourceFingerprint": "sha256:dcd9886d9bd64152e123c0b3e933bf5b04631afbbb400b9bd4b3764ea51ecf65"
   },
   "procedures": {},
   "summary": {
@@ -1656,14 +1683,14 @@
       "used": 0
     },
     "exportedHostMedia": {
-      "paths": 4,
-      "uniqueHashes": 4,
+      "paths": 3,
+      "uniqueHashes": 3,
       "unmatchedSourcePaths": 3
     },
     "files": {
       "downloaded": 0,
-      "retained": 83,
-      "shipped": 59,
+      "retained": 85,
+      "shipped": 60,
       "used": 10
     },
     "origins": {
@@ -1698,8 +1725,8 @@
         "used": 0
       },
       "unknown": {
-        "retained": 68,
-        "shipped": 59,
+        "retained": 70,
+        "shipped": 60,
         "used": 10
       }
     },

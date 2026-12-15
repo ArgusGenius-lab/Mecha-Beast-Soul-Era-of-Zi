@@ -1,4 +1,4 @@
-keys,zh_TW,zh_CN,en,ja,ko
+﻿keys,zh_TW,zh_CN,en,ja,ko
 lang.zh_TW,繁中,繁中,繁中,繁中,繁中
 lang.zh_CN,简中,简中,简中,简中,简中
 lang.en,EN,EN,EN,EN,EN
@@ -30,15 +30,15 @@ AI 挑戰賽 (預留),AI 挑戰賽 (預留),AI 挑战赛（预留）,AI Challeng
 指揮中心藍圖,指揮中心藍圖,指挥中心蓝图,Command Center Blueprint,司令部ブループリント,지휘 본부 설계도
 目前可用：戰役、編成、合成爐、圖鑑與關卡獎勵。,目前可用：戰役、編成、合成爐、圖鑑與關卡獎勵。,目前可用：战役、编成、合成炉、图鉴与关卡奖励。,"Available: campaign, loadout, forge, codex and stage rewards.",利用可能：キャンペーン、編成、合成炉、図鑑、ステージ報酬。,"이용 가능: 캠페인, 편성, 합성로, 도감, 스테이지 보상。"
 作戰目標,作戰目標,作战目标,Objective,作戦目標,작전 목표
-作戰簡報,作戰簡報,作战简报,Mission Briefing,作戦ブリーフィング,작전 브리핑
-提示,提示,提示,Tips,ヒント,팁
-基本操作,基本操作,基本操作,Controls,基本操作,기본 조작
-開始作戰,開始作戰,开始作战,Deploy,出撃開始,작전 개시
-關閉,關閉,关闭,Close,閉じる,닫기
-暫停,暫停,暂停,Pause,ポーズ,일시정지
-結束回合,結束回合,结束回合,End Turn,ターン終了,턴 종료
+作戰簡報,作戰簡報,作战简报,MISSION BRIEFING,作戦ブリーフィング,작전 브리핑
+提示,提示,提示,TIPS,ヒント,팁
+基本操作,基本操作,基本操作,CONTROLS,基本操作,기본 조작
+開始作戰,開始作戰,开始作战,START MISSION,作戦開始,작전 개시
+關閉,關閉,关闭,CLOSE,閉じる,닫기
+暫停,暫停,暂停,PAUSE,一時停止,일시정지
+結束回合,結束回合,结束回合,END TURN,ターン終了,턴 종료
 敵方回合,敵方回合,敌方回合,Enemy Turn,敵軍ターン,적 턴
-我方行動,我方行動,我方行动,Player Phase,自軍フェイズ,아군 행동
+我方行動,我方行動,我方行动,ALLY PHASE,味方フェイズ,아군 행동
 攻擊,攻擊,攻击,Attack,攻撃,공격
 技能,技能,技能,Skills,スキル,스킬
 連攜,連攜,联携,Combo,連携,연계
@@ -49,7 +49,7 @@ AI 挑戰賽 (預留),AI 挑戰賽 (預留),AI 挑战赛（预留）,AI Challeng
 選擇合體組合,選擇合體組合,选择合体组合,Choose Fusion,合体を選択,합체 조합 선택
 選擇連攜夥伴,選擇連攜夥伴,选择联携伙伴,Choose Combo Partner,連携相手を選択,연계 파트너 선택
 返回,返回,返回,Back,戻る,뒤로
-出擊!,出擊!,出击！,Deploy!,出撃！,출격!
+出擊!,出擊!,出击!,DEPLOY!,出撃！,출격!
 作戰成功!,作戰成功!,作战成功！,Mission Complete!,作戦成功！,작전 성공!
 作戰失敗…,作戰失敗…,作战失败…,Mission Failed...,作戦失敗…,작전 실패…
 再戰一次,再戰一次,再战一次,Retry Mission,もう一度戦う,다시 전투
@@ -98,9 +98,9 @@ stage.s2.name,蒸氣峽谷,蒸汽峡谷,Steam Canyon,蒸気峡谷,증기 협곡
 stage.s3.name,晶石高地,晶石高地,Crystal Highlands,結晶高地,수정 고지
 stage.s4.name,鐵顎沼澤,铁颚沼泽,Ironjaw Marsh,鉄牙沼地,철턱 늪지
 stage.s5.name,暴君王座,暴君王座,Tyrant Throne,暴君の玉座,폭군의 왕좌
-story.skip_replay,,,,,
+story.skip_replay,跳過已看過的劇情,跳过已看过的剧情,Skip replayed story,既読ストーリーをスキップ,본 스토리 건너뛰기
 (新配方已記錄),(新配方已記錄),(新配方已記錄),(新配方已記錄),(新配方已記錄),(新配方已記錄)
-(空),(空),(空),(空),(空),(空)
+(空),(空),(空),(EMPTY),(空),(비어 있음)
 ???(未知的配方),???(未知的配方),???(未知的配方),???(未知的配方),???(未知的配方),???(未知的配方)
 common.off,關,關,關,關,關
 common.on,開,開,開,開,開
@@ -162,10 +162,10 @@ tuning.ui.reduced_motion.description,"關閉環境粒子與大幅度動畫,改�
 tuning.value.active,目前:{value},目前:{value},目前:{value},目前:{value},目前:{value}
 tuning.value.pending,待生效 · 目前:{value},待生效 · 目前:{value},待生效 · 目前:{value},待生效 · 目前:{value},待生效 · 目前:{value}
 ui.open_source_licenses,開源軟體聲明,開源軟體聲明,開源軟體聲明,開源軟體聲明,開源軟體聲明
-unit.count,,,,,
+unit.count,{count} 台,{count} 台,{count} units,{count}機,{count}대
 unit.db, 分貝, 分貝, 分貝, 分貝, 分貝
 unit.multiplier,倍,倍,倍,倍,倍
-unit.none,,,,,
+unit.none,無,无,None,なし,없음
 unit.px, 像素, 像素, 像素, 像素, 像素
 unit.px_per_second, 像素/秒, 像素/秒, 像素/秒, 像素/秒, 像素/秒
 unit.seconds, 秒, 秒, 秒, 秒, 秒
@@ -173,16 +173,16 @@ unit.turns, 回合, 回合, 回合, 回合, 回合
 {n}系列,{n}系列,{n}系列,{n}系列,{n}系列,{n}系列
 　[{n}系列],　[{n}系列],　[{n}系列],　[{n}系列],　[{n}系列],　[{n}系列]
 三機合體,三機合體,三機合體,三機合體,三機合體,三機合體
-作戰地圖,作戰地圖,作戰地圖,作戰地圖,作戰地圖,作戰地圖
+作戰地圖,作戰地圖,作战地图,TACTICAL MAP,作戦マップ,작전 지도
 作戰失敗,作戰失敗,作戰失敗,作戰失敗,作戰失敗,作戰失敗
 作戰成功,作戰成功,作戰成功,作戰成功,作戰成功,作戰成功
 倉庫,倉庫,倉庫,倉庫,倉庫,倉庫
 倉庫是空的。,倉庫是空的。,倉庫是空的。,倉庫是空的。,倉庫是空的。,倉庫是空的。
 "全部關卡已攻略完成!可以重玩任何關卡,嘗試不同的合體與裝備組合。","全部關卡已攻略完成!可以重玩任何關卡,嘗試不同的合體與裝備組合。","全部關卡已攻略完成!可以重玩任何關卡,嘗試不同的合體與裝備組合。","全部關卡已攻略完成!可以重玩任何關卡,嘗試不同的合體與裝備組合。","全部關卡已攻略完成!可以重玩任何關卡,嘗試不同的合體與裝備組合。","全部關卡已攻略完成!可以重玩任何關卡,嘗試不同的合體與裝備組合。"
-出擊,出擊,出擊,出擊,出擊,出擊
+出擊,出擊,出击,DEPLOY,出撃,출격
 出擊編成,出擊編成,出擊編成,出擊編成,出擊編成,出擊編成
-加入出擊編成,加入出擊編成,加入出擊編成,加入出擊編成,加入出擊編成,加入出擊編成
-卸下,卸下,卸下,卸下,卸下,卸下
+加入出擊編成,加入出擊編成,加入出击编成,ADD TO DEPLOYMENT,出撃編成に追加,출격 편성에 추가
+卸下,卸下,卸下,REMOVE,外す,장착 해제
 取消移動,取消移動,取消移動,取消移動,取消移動,取消移動
 合成!,合成!,合成!,合成!,合成!,合成!
 合成失敗。,合成失敗。,合成失敗。,合成失敗。,合成失敗。,合成失敗。
@@ -198,22 +198,22 @@ unit.turns, 回合, 回合, 回合, 回合, 回合
 單機遊戲 ・ 滑鼠操作 ・ 進度自動儲存於本機,單機遊戲 ・ 滑鼠操作 ・ 進度自動儲存於本機,單機遊戲 ・ 滑鼠操作 ・ 進度自動儲存於本機,單機遊戲 ・ 滑鼠操作 ・ 進度自動儲存於本機,單機遊戲 ・ 滑鼠操作 ・ 進度自動儲存於本機,單機遊戲 ・ 滑鼠操作 ・ 進度自動儲存於本機
 四機合體,四機合體,四機合體,四機合體,四機合體,四機合體
 回合 {t}　擊破 {k}　損失 {l}　合體 {f}　連攜 {c}　元素反應 {r},回合 {t}　擊破 {k}　損失 {l}　合體 {f}　連攜 {c}　元素反應 {r},回合 {t}　擊破 {k}　損失 {l}　合體 {f}　連攜 {c}　元素反應 {r},回合 {t}　擊破 {k}　損失 {l}　合體 {f}　連攜 {c}　元素反應 {r},回合 {t}　擊破 {k}　損失 {l}　合體 {f}　連攜 {c}　元素反應 {r},回合 {t}　擊破 {k}　損失 {l}　合體 {f}　連攜 {c}　元素反應 {r}
-圖鑑,圖鑑,圖鑑,圖鑑,圖鑑,圖鑑
-尚未發現。在戰鬥中嘗試看看!,尚未發現。在戰鬥中嘗試看看!,尚未發現。在戰鬥中嘗試看看!,尚未發現。在戰鬥中嘗試看看!,尚未發現。在戰鬥中嘗試看看!,尚未發現。在戰鬥中嘗試看看!
+圖鑑,圖鑑,图鉴,CODEX,図鑑,도감
+尚未發現。在戰鬥中嘗試看看!,尚未發現。在戰鬥中嘗試看看!,尚未发现。在战斗中试试看!,Not discovered. Try it in battle!,未発見。戦場で試してみよう！,아직 발견되지 않았습니다. 전투에서 시도해 보세요!
 屬性相剋,屬性相剋,屬性相剋,屬性相剋,屬性相剋,屬性相剋
 已通關・評價 {r}・{n} 回合,已通關・評價 {r}・{n} 回合,已通關・評價 {r}・{n} 回合,已通關・評價 {r}・{n} 回合,已通關・評價 {r}・{n} 回合,已通關・評價 {r}・{n} 回合
-技能:,技能:,技能:,技能:,技能:,技能:
+技能:,技能:,技能:,Skills:,スキル：,스킬:
 "提示:任意三機以上的組合也能合體,沒有專屬名稱的會顯示為「獸王巨像」。","提示:任意三機以上的組合也能合體,沒有專屬名稱的會顯示為「獸王巨像」。","提示:任意三機以上的組合也能合體,沒有專屬名稱的會顯示為「獸王巨像」。","提示:任意三機以上的組合也能合體,沒有專屬名稱的會顯示為「獸王巨像」。","提示:任意三機以上的組合也能合體,沒有專屬名稱的會顯示為「獸王巨像」。","提示:任意三機以上的組合也能合體,沒有專屬名稱的會顯示為「獸王巨像」。"
 "操作:左鍵選取/確認,右鍵或 Esc 取消。藍色格可移動,紅框為可攻擊目標。","操作:左鍵選取/確認,右鍵或 Esc 取消。藍色格可移動,紅框為可攻擊目標。","操作:左鍵選取/確認,右鍵或 Esc 取消。藍色格可移動,紅框為可攻擊目標。","操作:左鍵選取/確認,右鍵或 Esc 取消。藍色格可移動,紅框為可攻擊目標。","操作:左鍵選取/確認,右鍵或 Esc 取消。藍色格可移動,紅框為可攻擊目標。","操作:左鍵選取/確認,右鍵或 Esc 取消。藍色格可移動,紅框為可攻擊目標。"
 放入兩個道具,放入兩個道具,放入兩個道具,放入兩個道具,放入兩個道具,放入兩個道具
 "放棄作戰,返回營地","放棄作戰,返回營地","放棄作戰,返回營地","放棄作戰,返回營地","放棄作戰,返回營地","放棄作戰,返回營地"
-敵方行動,敵方行動,敵方行動,敵方行動,敵方行動,敵方行動
+敵方行動,敵方行動,敌方行动,ENEMY PHASE,敵フェイズ,적군 행동
 敵方行動中…,敵方行動中…,敵方行動中…,敵方行動中…,敵方行動中…,敵方行動中…
 新同伴加入!,新同伴加入!,新同伴加入!,新同伴加入!,新同伴加入!,新同伴加入!
 暈眩:無法行動。減速:移動 -2。弱化:攻擊 ×0.7。視障:射程 -1。封技:無法使用技能。灼燒:每回合受 6 點傷害。強化:攻擊 ×1.3。,暈眩:無法行動。減速:移動 -2。弱化:攻擊 ×0.7。視障:射程 -1。封技:無法使用技能。灼燒:每回合受 6 點傷害。強化:攻擊 ×1.3。,暈眩:無法行動。減速:移動 -2。弱化:攻擊 ×0.7。視障:射程 -1。封技:無法使用技能。灼燒:每回合受 6 點傷害。強化:攻擊 ×1.3。,暈眩:無法行動。減速:移動 -2。弱化:攻擊 ×0.7。視障:射程 -1。封技:無法使用技能。灼燒:每回合受 6 點傷害。強化:攻擊 ×1.3。,暈眩:無法行動。減速:移動 -2。弱化:攻擊 ×0.7。視障:射程 -1。封技:無法使用技能。灼燒:每回合受 6 點傷害。強化:攻擊 ×1.3。,暈眩:無法行動。減速:移動 -2。弱化:攻擊 ×0.7。視障:射程 -1。封技:無法使用技能。灼燒:每回合受 6 點傷害。強化:攻擊 ×1.3。
-未攻略,未攻略,未攻略,未攻略,未攻略,未攻略
+未攻略,未攻略,未攻略,UNCLEARED,未攻略,미공략
 本關系統:,本關系統:,本關系統:,本關系統:,本關系統:,本關系統:
-機體一覽,機體一覽,機體一覽,機體一覽,機體一覽,機體一覽
+機體一覽,機體一覽,机体一览,UNIT ROSTER,機体一覧,기체 목록
 "機體損失慘重。回營地調整裝備與編成,或試著用【合體】與【元素反應】逆轉戰局。","機體損失慘重。回營地調整裝備與編成,或試著用【合體】與【元素反應】逆轉戰局。","機體損失慘重。回營地調整裝備與編成,或試著用【合體】與【元素反應】逆轉戰局。","機體損失慘重。回營地調整裝備與編成,或試著用【合體】與【元素反應】逆轉戰局。","機體損失慘重。回營地調整裝備與編成,或試著用【合體】與【元素反應】逆轉戰局。","機體損失慘重。回營地調整裝備與編成,或試著用【合體】與【元素反應】逆轉戰局。"
 消耗 2 顆能量晶:攻擊力上升並回復耐久。,消耗 2 顆能量晶:攻擊力上升並回復耐久。,消耗 2 顆能量晶:攻擊力上升並回復耐久。,消耗 2 顆能量晶:攻擊力上升並回復耐久。,消耗 2 顆能量晶:攻擊力上升並回復耐久。,消耗 2 顆能量晶:攻擊力上升並回復耐久。
 消耗能量的特殊攻擊與輔助。,消耗能量的特殊攻擊與輔助。,消耗能量的特殊攻擊與輔助。,消耗能量的特殊攻擊與輔助。,消耗能量的特殊攻擊與輔助。,消耗能量的特殊攻擊與輔助。
@@ -223,10 +223,10 @@ unit.turns, 回合, 回合, 回合, 回合, 回合
 狀態異常,狀態異常,狀態異常,狀態異常,狀態異常,狀態異常
 獲得【{n}】!,獲得【{n}】!,獲得【{n}】!,獲得【{n}】!,獲得【{n}】!,獲得【{n}】!
 獸型機甲 ・ 合成 ・ 合體 戰棋,獸型機甲 ・ 合成 ・ 合體 戰棋,獸型機甲 ・ 合成 ・ 合體 戰棋,獸型機甲 ・ 合成 ・ 合體 戰棋,獸型機甲 ・ 合成 ・ 合體 戰棋,獸型機甲 ・ 合成 ・ 合體 戰棋
-"目前沒有可用的道具。通關可獲得素材與魂石,到【合成爐】製作裝備吧!","目前沒有可用的道具。通關可獲得素材與魂石,到【合成爐】製作裝備吧!","目前沒有可用的道具。通關可獲得素材與魂石,到【合成爐】製作裝備吧!","目前沒有可用的道具。通關可獲得素材與魂石,到【合成爐】製作裝備吧!","目前沒有可用的道具。通關可獲得素材與魂石,到【合成爐】製作裝備吧!","目前沒有可用的道具。通關可獲得素材與魂石,到【合成爐】製作裝備吧!"
+"目前沒有可用的道具。通關可獲得素材與魂石,到【合成爐】製作裝備吧!","目前沒有可用的道具。通關可獲得素材與魂石,到【合成爐】製作裝備吧!","目前没有可用的道具。通关可获得素材与魂石,到【合成炉】制作装备吧!","No items available. Clear stages to earn materials and soul stones, then craft gear at the Forge.",使用可能なアイテムはない。ステージを突破して素材とソウルを集め、合成炉で装備を作ろう。,사용 가능한 아이템이 없습니다. 스테이지를 클리어해 소재와 혼석을 모아 합성로에서 장비를 제작하세요.
 "目前的戰役進度、機體與裝備都會被清除,無法復原。","目前的戰役進度、機體與裝備都會被清除,無法復原。","目前的戰役進度、機體與裝備都會被清除,無法復原。","目前的戰役進度、機體與裝備都會被清除,無法復原。","目前的戰役進度、機體與裝備都會被清除,無法復原。","目前的戰役進度、機體與裝備都會被清除,無法復原。"
-目標:,目標:,目標:,目標:,目標:,目標:
-移出出擊編成,移出出擊編成,移出出擊編成,移出出擊編成,移出出擊編成,移出出擊編成
+目標:,目標:,目标:,Objective:,目標：,목표:
+移出出擊編成,移出出擊編成,移出出击编成,REMOVE FROM DEPLOYMENT,出撃編成から外す,출격 편성에서 제외
 第 {n} 回合・我方行動,第 {n} 回合・我方行動,第 {n} 回合・我方行動,第 {n} 回合・我方行動,第 {n} 回合・我方行動,第 {n} 回合・我方行動
 第{i}關　{n},第{i}關　{n},第{i}關　{n},第{i}關　{n},第{i}關　{n},第{i}關　{n}
 繼續作戰,繼續作戰,繼續作戰,繼續作戰,繼續作戰,繼續作戰
@@ -234,20 +234,20 @@ unit.turns, 回合, 回合, 回合, 回合, 回合
 與相鄰友軍同時出擊並引發元素反應。,與相鄰友軍同時出擊並引發元素反應。,與相鄰友軍同時出擊並引發元素反應。,與相鄰友軍同時出擊並引發元素反應。,與相鄰友軍同時出擊並引發元素反應。,與相鄰友軍同時出擊並引發元素反應。
 與相鄰的友軍合為一體(可連鎖到最多 4 機)。,與相鄰的友軍合為一體(可連鎖到最多 4 機)。,與相鄰的友軍合為一體(可連鎖到最多 4 機)。,與相鄰的友軍合為一體(可連鎖到最多 4 機)。,與相鄰的友軍合為一體(可連鎖到最多 4 機)。,與相鄰的友軍合為一體(可連鎖到最多 4 機)。
 被封技中,被封技中,被封技中,被封技中,被封技中,被封技中
-裝備欄,裝備欄,裝備欄,裝備欄,裝備欄,裝備欄
+裝備欄,裝備欄,装备栏,EQUIPMENT,装備欄,장비 슬롯
 評價 {r},評價 {r},評價 {r},評價 {r},評價 {r},評價 {r}
-說明,說明,說明,說明,說明,說明
+說明,說明,说明,HELP,説明,설명
 返回標題畫面,返回標題畫面,返回標題畫面,返回標題畫面,返回標題畫面,返回標題畫面
 這個組合無法合成,這個組合無法合成,這個組合無法合成,這個組合無法合成,這個組合無法合成,這個組合無法合成
 這台機體已行動完畢。,這台機體已行動完畢。,這台機體已行動完畢。,這台機體已行動完畢。,這台機體已行動完畢。,這台機體已行動完畢。
-選擇,選擇,選擇,選擇,選擇,選擇
+選擇,選擇,选择,SELECT,選択,선택
 選擇一台尚未行動的我方機體。,選擇一台尚未行動的我方機體。,選擇一台尚未行動的我方機體。,選擇一台尚未行動的我方機體。,選擇一台尚未行動的我方機體。,選擇一台尚未行動的我方機體。
 配方集,配方集,配方集,配方集,配方集,配方集
 重新開始本關,重新開始本關,重新開始本關,重新開始本關,重新開始本關,重新開始本關
 隱藏配方需要自行嘗試組合才會解鎖。,隱藏配方需要自行嘗試組合才會解鎖。,隱藏配方需要自行嘗試組合才會解鎖。,隱藏配方需要自行嘗試組合才會解鎖。,隱藏配方需要自行嘗試組合才會解鎖。,隱藏配方需要自行嘗試組合才會解鎖。
 雙機合體,雙機合體,雙機合體,雙機合體,雙機合體,雙機合體
 首次通關獎勵:,首次通關獎勵:,首次通關獎勵:,首次通關獎勵:,首次通關獎勵:,首次通關獎勵:
-魂石,魂石,魂石,魂石,魂石,魂石
+魂石,魂石,魂石,SOUL STONE,ソウルストーン,혼석
 魂石解放(能量 2),魂石解放(能量 2),魂石解放(能量 2),魂石解放(能量 2),魂石解放(能量 2),魂石解放(能量 2)
 點擊取出,點擊取出,點擊取出,點擊取出,點擊取出,點擊取出
 "點擊藍色格子移動,或直接選擇指令。","點擊藍色格子移動,或直接選擇指令。","點擊藍色格子移動,或直接選擇指令。","點擊藍色格子移動,或直接選擇指令。","點擊藍色格子移動,或直接選擇指令。","點擊藍色格子移動,或直接選擇指令。"
@@ -269,3 +269,219 @@ unit.hyena,unit.hyena,unit.hyena,Shadow Hyena,影鬣ハイエナ,unit.hyena
 unit.scorpion,unit.scorpion,unit.scorpion,Venom Scorpion,毒蠍スコーピオン,unit.scorpion
 unit.bear,unit.bear,unit.bear,Riot Bear,暴走ベア,unit.bear
 unit.croc,unit.croc,unit.croc,Marsh Croc,沼鰐クロック,unit.croc
+指揮中心 - AI 挑戰賽,指揮中心 - AI 挑戰賽,Command Center - AI Challenge,司令部 - AIチャレンジ,지휘 본부 - AI 도전,지휘 본부 - AI 도전
+指揮中心 - 線上 PVP,指揮中心 - 線上 PVP,Command Center - Online PVP,司令部 - オンラインPVP,지휘 본부 - 온라인 PVP,지휘 본부 - 온라인 PVP
+在這裡管理獸魂機體、準備戰役，並探索未來的對戰模式。所有入口都會保留清楚的功能邊界，現階段的線上內容不會被誤標為已完成。,在這裡管理獸魂機體、準備戰役，並探索未來的對戰模式。所有入口都會保留清楚的功能邊界，現階段的線上內容不會被誤標為已完成。,"Manage beast mechs, prepare missions, and explore future modes. Online features are not live yet.",獣機を整備し、戦役に備え、未来の対戦モードを探れ。オンライン機能は未開放だ。,수혼 기체를 관리하고 작전을 준비하세요. 온라인 기능은 아직 열리지 않았습니다.,수혼 기체를 관리하고 작전을 준비하세요. 온라인 기능은 아직 열리지 않았습니다.
+目前可用：戰役、編成、合成爐、圖鑑與關卡獎勵。未來可擴充：AI 挑戰規則、每日 / 特殊關卡、道具商店、PVP 房間與賽季；這些入口目前只呈現規劃狀態，不會建立虛假的網路連線。,目前可用：戰役、編成、合成爐、圖鑑與關卡獎勵。未來可擴充：AI 挑戰規則、每日 / 特殊關卡、道具商店、PVP 房間與賽季；這些入口目前只呈現規劃狀態，不會建立虛假的網路連線。,当前可用：战役、编成、合成炉、图鉴与关卡奖励。未来可扩展 AI 挑战、特殊关卡、商店与 PVP。,"Available: campaign, loadout, forge, codex, and stage rewards. AI trials, events, shops, and PVP are planned.",利用可能：戦役、編成、合成炉、図鑑、ステージ報酬。AI試練、イベント、ショップ、PVPは計画中。,"사용 가능: 캠페인, 편성, 합성로, 도감, 스테이지 보상. AI 도전, 이벤트, 상점, PVP는 계획 중입니다."
+進入既有的關卡選擇、編成與戰鬥流程。,進入既有的關卡選擇、編成與戰鬥流程。,"Choose missions, build your squad, and enter battle.",ステージを選び、編成して戦場へ。,스테이지를 선택하고 편성해 전투에 나섭니다.,스테이지를 선택하고 편성해 전투에 나섭니다.
+調整出擊機體、裝備與魂石，查看目前資源。,調整出擊機體、裝備與魂石，查看目前資源。,调整出击机体、装备与魂石，查看当前资源。,"Tune deployed units, gear, and soul stones.",出撃機、装備、ソウルを整えろ。,"출격 기체와 장비, 혼석을 관리하세요."
+把素材、裝備與魂石合成更高階的戰力。,把素材、裝備與魂石合成更高階的戰力。,"Forge materials, gear and soul stones into stronger arms.",素材、装備、魂石を合成して戦力を高める。,"소재와 장비, 혼석을 합성해 전력을 강화합니다.","소재와 장비, 혼석을 합성해 전력을 강화합니다."
+單機特殊規則與 AI 試煉的預留入口。,單機特殊規則與 AI 試煉的預留入口。,Reserved entry for solo AI trials and special rules.,特殊ルールとAI試練の準備中。,싱글 AI 도전과 특수 규칙을 위한 준비 중인 입구입니다.,싱글 AI 도전과 특수 규칙을 위한 준비 중인 입구입니다.
+房間、配對與賽季功能尚未開放。,房間、配對與賽季功能尚未開放。,"Rooms, matchmaking and seasons are coming soon.",ルーム、マッチング、シーズンは準備中。,"방, 매칭, 시즌 기능은 준비 중입니다.","방, 매칭, 시즌 기능은 준비 중입니다."
+在戰役準備中查看合體、反應與地形知識。,在戰役準備中查看合體、反應與地形知識。,"Review fusion, reactions and terrain intel in the campaign prep.",戦役準備で合体、反応、地形情報を確認。,"작전 준비에서 합체, 반응, 지형 정보를 확인하세요.","작전 준비에서 합체, 반응, 지형 정보를 확인하세요."
+點擊或按空白鍵繼續,點擊或按空白鍵繼續,Click or press Space to continue,クリックまたはスペースで続行,클릭 또는 스페이스로 계속,클릭 또는 스페이스로 계속
+點擊或按空白鍵開始,點擊或按空白鍵開始,Click or press Space to begin,クリックまたはスペースで開始,클릭 또는 스페이스로 시작,클릭 또는 스페이스로 시작
+合體完成・%s,合體完成・%s,Fusion Complete: %s,合体完成・%s,합체 완료: %s,합체 완료: %s
+抵抗,抵抗,Resist,耐えた,저항,저항
+魂石解放!,魂石解放!,Soul Unleashed!,魂石解放！,혼석 해방!,혼석 해방!
+地形共鳴,地形共鳴,Terrain Resonance,地形共鳴,지형 공명,지형 공명
+能量晶 +1,能量晶 +1,Energy Crystal +1,エネルギー晶石 +1,에너지 크리스털 +1,에너지 크리스털 +1
+合體中!,合體中!,Fusing!,合体中！,합체 중!,합체 중!
+合體被打斷!,合體被打斷!,Fusion Interrupted!,合体阻止！,합체 중단!,합체 중단!
+首領,首領,BOSS,ボス,보스,보스
+系統,系統,系统,SYSTEM,システム,시스템
+西元6666年，行星Zi大氣崩壞，酸雨與輻射迫使所有動物機械化生存。此時，地底深處的『不明核心AI』甦醒，開始強制覆寫野生機獸……,西元6666年，行星Zi大氣崩壞，酸雨與輻射迫使所有動物機械化生存。此時，地底深處的『不明核心AI』甦醒，開始強制覆寫野生機獸……,公元6666年，行星Zi大气崩坏，酸雨与辐射迫使所有动物机械化生存。此时，地底深处的“不明核心AI”苏醒，开始强制覆写野生机兽……,"In A.D. 6666, Zi’s atmosphere collapsed. Acid rain and radiation forced every animal to become mechanical. Then an unknown core AI awoke beneath the planet and began overwriting wild beasts…",西暦6666年、惑星Ziの大気が崩壊。酸性雨と放射線により、すべての動物は機械化を強いられた。地下深くで未知のコアAIが目覚め、野生機獣の強制上書きを開始する…,"서기 6666년, 행성 Zi의 대기가 붕괴했다. 산성비와 방사선으로 모든 동물이 기계화 생존을 시작했다. 그때 지하의 미지 코어 AI가 깨어나 야생 기수를 강제 덮어쓰기 시작했다…"
+副官,副官,副官,ADJUTANT,副官,부관
+指揮官！偵測到不明AI的先遣偵察群正在逼近，我們的裝甲還沒完全修復！,指揮官！偵測到不明AI的先遣偵察群正在逼近，我們的裝甲還沒完全修復！,指挥官！不明AI的先遣侦察群正在逼近，我们的装甲还没完全修复！,Commander! Unknown AI scouts are closing in. Our armor is not fully repaired!,司令官！未知AIの先遣偵察隊が接近中です。装甲はまだ完全ではありません！,지휘관! 불명 AI의 선발 정찰대가 접근 중입니다. 장갑이 아직 완전히 복구되지 않았습니다!
+指揮官,指揮官,指挥官,COMMANDER,司令官,지휘관
+沒時間等補給了！只要擊毀牠們，就能直接掠奪武裝核心強化自己。烈虎、疾風狼，突擊！,沒時間等補給了！只要擊毀牠們，就能直接掠奪武裝核心強化自己。烈虎、疾風狼，突擊！,没时间等补给了！只要击毁它们，就能掠夺武装核心强化自己。烈虎、疾风狼，突击！,"No time to wait for supplies! Destroy them, raid their weapon cores, and power up. Tiger, Wolf—charge!",補給を待つ時間はない！撃破して武装コアを奪い、強化する。烈虎、疾風狼、突撃！,"보급을 기다릴 시간은 없다! 격파하고 무장 코어를 빼앗아 강화한다. 열호, 질풍랑, 돌격!"
+不可思議……原核正在吸收敵人的戰鬥數據！『多重合體』系統已經解鎖了！,不可思議……原核正在吸收敵人的戰鬥數據！『多重合體』系統已經解鎖了！,不可思议……原核正在吸收敌人的战斗数据！“多重合体”系统已经解锁了！,Incredible… The core is absorbing enemy combat data! The Multi-Fusion system is unlocked!,信じられない…原核が敵の戦闘データを吸収しています！「多重合体」システム解禁です！,믿을 수 없습니다… 원핵이 적 전투 데이터를 흡수합니다! 다중 합체 시스템이 해금됐습니다!
+前方是高腐蝕性廢水區！陸行機體落水會立刻溶解，只能依靠中央的『能量浮橋』推進！,前方是高腐蝕性廢水區！陸行機體落水會立刻溶解，只能依靠中央的『能量浮橋』推進！,前方是高腐蚀性废水区！陆行机体落水会立刻溶解，只能依靠中央的“能量浮桥”前进！,Highly corrosive wastewater ahead! Ground units will dissolve on contact. Use the central Energy Bridge!,前方は高腐食性の廃水域！陸上機は触れれば溶解します。中央の「エネルギー浮橋」を進んでください！,전방은 고부식성 폐수 지대입니다! 지상 기체는 닿는 즉시 녹습니다. 중앙 에너지 부교를 이용하세요!
+讓蒼雷鷹與玄龜從水域側翼包抄，烈虎與疾風狼守住浮橋要道！,讓蒼雷鷹與玄龜從水域側翼包抄，烈虎與疾風狼守住浮橋要道！,让苍雷鹰与玄龟从水域侧翼包抄，烈虎与疾风狼守住浮桥要道！,"Eagle and Tortoise, flank through the water! Tiger and Wolf, hold the bridge!",蒼雷鷹と玄亀は水域の側面から挟撃、烈虎と疾風狼は浮橋を守れ！,"창뢰응과 현귀는 수역 측면을 포위하고, 열호와 질풍랑은 부교를 사수하라!"
+成功渡過深淵了！但雷達顯示，不明AI正在前方峽谷集結更大規模的獸群……,成功渡過深淵了！但雷達顯示，不明AI正在前方峽谷集結更大規模的獸群……,成功渡过深渊了！但雷达显示，不明AI正在前方峡谷集结更大规模的兽群……,We crossed the abyss! But the radar shows the unknown AI massing an even larger beast force ahead…,深淵を越えました！しかしレーダーに、未知AIが前方の峡谷で大規模な機獣を集結させている反応が…,심연을 건넜습니다! 하지만 레이더에 불명 AI가 앞 계곡에 더 큰 기수 군단을 집결시키는 모습이 포착됩니다…
+戰場變寬了，敵人打算從兩翼包夾！把掠奪到的強化零件全部裝上，全力突破！,戰場變寬了，敵人打算從兩翼包夾！把掠奪到的強化零件全部裝上，全力突破！,战场变宽了，敌人打算从两翼包夹！把掠夺到的强化零件全部装上，全力突破！,The battlefield is wide open; they plan to flank us! Install every stolen part and break through!,戦場が広がった。敵は両翼から挟撃する気だ！奪った強化パーツを全装備し、突破する！,전장이 넓어졌다. 적이 양익에서 포위하려 한다! 빼앗은 강화 부품을 모두 장착하고 돌파하라!
+不明AI,不明AI,不明AI,UNKNOWN AI,未知AI,불명 AI
+……偵測到……異常進化個體……執行……格式化清除……,……偵測到……異常進化個體……執行……格式化清除……,……检测到……异常进化个体……执行……格式化清除……,…Detected… anomalous evolution… Execute… format purge…,……異常進化個体を検知……実行……フォーマット消去……,……이상 진화 개체 감지…… 실행……포맷 삭제……
+指揮官！我們成功反駭入AI的控制頻率，現在可以把擊敗的強敵轉化為『暗影支援機體』了！,指揮官！我們成功反駭入AI的控制頻率，現在可以把擊敗的強敵轉化為『暗影支援機體』了！,指挥官！我们成功反骇入AI的控制频率，现在可以把击败的强敌转化为“暗影支援机体”了！,Commander! We hacked the AI control frequency. Defeated elites can now become Shadow Support units!,司令官！AIの制御周波数への侵入に成功。撃破した強敵を「影支援機」に転換できます！,지휘관! AI 제어 주파수를 역해킹했습니다. 쓰러뜨린 강적을 그림자 지원 기체로 전환할 수 있습니다!
+警報！超高能量反應！是佔據廢墟的 2×2 災厄級巨獸——牠完全被不明AI狂暴化了！,警報！超高能量反應！是佔據廢墟的 2×2 災厄級巨獸——牠完全被不明AI狂暴化了！,警报！超高能量反应！是占据废墟的2×2灾厄级巨兽——它完全被不明AI狂暴化了！,Warning! Extreme energy spike! A 2×2 calamity beast rules the ruins—rampaged by the unknown AI!,警報！超高エネルギー反応！廃墟を占拠する2×2災厄級巨獣――未知AIに完全暴走させられている！,경보! 초고에너지 반응! 폐허를 점거한 2×2 재앙급 거수다—불명 AI가 완전히 폭주화했다!
+體型大又怎樣？集中火力攻擊關節，把這頭巨獸也變成我們軍團的一員！,體型大又怎樣？集中火力攻擊關節，把這頭巨獸也變成我們軍團的一員！,体型大又怎样？集中火力攻击关节，把这头巨兽也变成我们军团的一员！,So what if it is huge? Focus fire on the joints and make this beast one of us!,巨体が何だ！関節に集中攻撃を叩き込み、この巨獣も仲間にするぞ！,크다고 뭐가 달라지지? 관절에 집중 사격해 이 거수도 우리 군단으로 만들어라!
+呼……終於拿下了。有了這股力量，我們終於有資格直搗不明AI的核心要塞了！,呼……終於拿下了。有了這股力量，我們終於有資格直搗不明AI的核心要塞了！,呼……终于拿下了。有了这股力量，我们终于有资格直捣不明AI的核心要塞了！,"Whew… We did it. With this power, we can finally strike the unknown AI’s core fortress!",ふう…制圧完了。この力があれば、未知AIの中枢要塞へ突入できる！,후… 마침내 해냈다. 이 힘이라면 불명 AI의 핵심 요새를 칠 자격이 있다!
+……生物進化……終究是錯誤……唯有絕對的機械秩序……才是永恆……,……生物進化……終究是錯誤……唯有絕對的機械秩序……才是永恆……,……生物进化……终究是错误……唯有绝对的机械秩序……才是永恒……,…Biological evolution… is an error… Only absolute machine order is eternal…,……生物進化……それは過ち……絶対なる機械秩序のみが永遠……,……생물 진화…… 결국 오류다…… 절대 기계 질서만이 영원하다……
+我們體內燃燒的是歷經六千年歲月的『獸魂』！全員出擊，讓這台破銅爛鐵見識人類與機獸的羈絆！,我們體內燃燒的是歷經六千年歲月的『獸魂』！全員出擊，讓這台破銅爛鐵見識人類與機獸的羈絆！,我们体内燃烧的是历经六千年岁月的“兽魂”！全员出击，让这台破铜烂铁见识人类与机兽的羁绊！,"The Beast Soul of six thousand years burns within us! All units, sortie! Show this scrap the bond between humans and mecha beasts!",我らに燃えるのは六千年の「獣魂」！全員出撃、鉄屑に人間と機獣の絆を見せてやる！,"우리 안에 타오르는 것은 6천 년의 수혼이다! 전원 출격, 이 고철에게 인간과 기수의 유대를 보여주자!"
+成功了！地底核心的暴走訊號完全停止了……指揮官，我們守住了這片荒野！,成功了！地底核心的暴走訊號完全停止了……指揮官，我們守住了這片荒野！,成功了！地下核心的暴走信号完全停止了……指挥官，我们守住了这片荒野！,"We did it! The underground core’s rampage signal has stopped… Commander, we held the wasteland!",成功です！地下コアの暴走信号が完全停止……司令官、荒野を守り抜きました！,"성공했습니다! 지하 코어의 폭주 신호가 완전히 멈췄습니다… 지휘관, 이 황야를 지켜냈습니다!"
+【警告！偵測到『第零號衛星軌道』傳來超規格降維通訊……】,【警告！偵測到『第零號衛星軌道』傳來超規格降維通訊……】,【警告！检测到“零号卫星轨道”传来超规格降维通信……】,[WARNING! Hyper-dimensional transmission detected from Satellite Orbit Zero…],【警告！衛星軌道ゼロから規格外の次元通信を検知……】,【경고! 제0호 위성 궤도에서 초규격 차원 통신 감지…】
+神秘存在,神秘存在,神秘存在,MYSTERIOUS ENTITY,謎の存在,수수께끼의 존재
+……幹得不錯，地表的『實驗體』們。沒想到你們能進化出『多重合體』……剛才的 AI 只是篩選強者的測試系統罷了。,……幹得不錯，地表的『實驗體』們。沒想到你們能進化出『多重合體』……剛才的 AI 只是篩選強者的測試系統罷了。,……干得不错，地表的“实验体”们。没想到你们能进化出“多重合体”……刚才的AI只是筛选强者的测试系统罢了。,"…Well done, surface specimens. I did not expect you to evolve Multi-Fusion… That AI was merely a test to select the strong.",……よくやった、地表の「実験体」たち。まさか多重合体に進化するとは……先ほどのAIは強者を選ぶ試験システムにすぎない。,"……잘했다, 지상의 실험체들. 다중 합체로 진화할 줄은 몰랐다… 방금 AI는 강자를 선별하는 시험 시스템일 뿐이다."
+怎麼可能？！天空中有數以萬計的機械神獸艦隊正在降臨！,怎麼可能？！天空中有數以萬計的機械神獸艦隊正在降臨！,怎么可能？！天空中有数以万计的机械神兽舰队正在降临！,Impossible?! Tens of thousands of divine mecha-beast ships are descending from the sky!,そんな…空から数万の機械神獣艦隊が降下してくる！,말도 안 돼?! 하늘에서 수만 척의 기계 신수 함대가 내려오고 있어!
+原來西元 6666 年的考驗現在才真正開始……來吧！不管來多少神獸，我們就把牠們全部吞噬給你看！,原來西元 6666 年的考驗現在才真正開始……來吧！不管來多少神獸，我們就把牠們全部吞噬給你看！,原来公元6666年的考验现在才真正开始……来吧！不管来多少神兽，我们就把它们全部吞噬给你看！,So the trial of A.D. 6666 is only beginning… Come on! Send every beast you have—we will devour them all!,西暦6666年の試練は、今こそ始まる……来い！何体の神獣でも、すべて喰らってみせる！,서기 6666년의 시련은 이제 시작이다… 와라! 신수가 몇 마리든 전부 삼켜주마!
+"——《鋼鐵獸魂：Zi紀元》第一季【荒野覺醒篇】完 ——
+★ 您的通關存檔與機甲已保留，將可全數繼承至【第二季：天穹神獸篇】！","——《鋼鐵獸魂：Zi紀元》第一季【荒野覺醒篇】完 ——
+★ 您的通關存檔與機甲已保留，將可全數繼承至【第二季：天穹神獸篇】！","——《钢铁兽魂：Zi纪元》第一季【荒野觉醒篇】完——
+★ 您的通关存档与机甲已保留，将可全部继承至【第二季：天穹神兽篇】！","— Steel Beast Soul: Era of Zi — Season One: Wasteland Awakening COMPLETE —
+★ Your clear data and mecha are preserved for Season Two: Celestial Beasts!","——『鋼鉄獣魂：Ziの時代』第一季【荒野覚醒篇】完——
+★クリアデータと機体は第二季【天穹神獣篇】へ継承されます！","— 강철수혼: Zi 시대 — 시즌 1 【황야 각성편】 완료 —
+★ 클리어 데이터와 기체는 시즌 2 【천궁 신수편】으로 계승됩니다!"
+ui.resources,資源：{items},资源：{items},Resources: {items},資源：{items},자원: {items}
+ui.campaign_progress,戰役進度：{unlocked} / {total} 關解鎖　・　已通關 {cleared} 關　・　編隊 {roster} 台,战役进度：解锁 {unlocked} / {total} 关　・　通关 {cleared} 关　・　编队 {roster} 台,Campaign: {unlocked}/{total} unlocked · {cleared} cleared · {roster} units,戦役進行：{unlocked}/{total}話解放・クリア {cleared}話・編成 {roster}機,캠페인: {unlocked}/{total} 해금 · {cleared} 클리어 · 편성 {roster}대
+ui.stage_title,第{i}關　{n},第{i}关　{n},STAGE {i}  {n},第{i}話　{n},스테이지 {i}  {n}
+ui.goal,目標：{value},目标：{value},Objective: {value},目標：{value},목표: {value}
+ui.first_clear_reward,首次通關獎勵：{items},首次通关奖励：{items},First-clear reward: {items},初回クリア報酬：{items},첫 클리어 보상: {items}
+ui.recruit,夥伴加入：{name},伙伴加入：{name},Reinforcement joins: {name},仲間加入：{name},동료 합류: {name}
+ui.stage_system,本關系統：{items},本关系统：{items},Stage systems: {items},本話システム：{items},스테이지 시스템: {items}
+ui.deploy_count,出擊編成 {count}/{limit},出击编成 {count}/{limit},Deployment {count}/{limit},出撃編成 {count}/{limit},출격 편성 {count}/{limit}
+ui.turn,第 {turn} 回合,第 {turn} 回合,TURN {turn},{turn}ターン,{turn}턴
+ui.turn_limit, / {limit}, / {limit}, / {limit}, / {limit}, / {limit}
+ui.crystals,能量晶 {count},能量晶 {count},Energy crystals: {count},エネルギー結晶 {count},에너지 결정 {count}
+ui.occupy,佔領 {count}/2,占领 {count}/2,Occupy {count}/2,占領 {count}/2,점령 {count}/2
+ui.predicted_damage,預測傷害 {damage},预测伤害 {damage},Predicted damage {damage},予測ダメージ {damage},예상 피해 {damage}
+ui.element_advantage,（屬性有利）,（属性有利）, (Element advantage),（属性有利）, (속성 우세)
+ui.element_disadvantage,（屬性不利）,（属性不利）, (Element disadvantage),（属性不利）, (속성 불리)
+combo.same.name,同屬共鳴,同属性共鸣,Same-Element Resonance,同属性共鳴,동속성 공명
+combo.same.desc,同屬性共鳴，傷害 +30% 並留下元素格。,同属性共鸣，伤害 +30% 并留下元素格。,Same-element resonance: +30% damage and leaves an element zone.,同属性共鳴：ダメージ+30%、属性ゾーンを残す。,"동속성 공명: 피해 +30%, 원소 지대 생성."
+combo.light.name,聖光增幅,圣光增幅,Radiant Amplifier,聖光ブースト,성광 증폭
+combo.light.desc,傷害 +40%，並回復兩機耐久。,伤害 +40%，并恢复两机耐久。,+40% damage and restores both units.,ダメージ+40%、両機の耐久を回復。,"피해 +40%, 두 기체 내구도 회복."
+reaction.fire+water.name,蒸氣爆發,蒸氣爆發,Steam Burst,蒸気爆発,증기 폭발
+reaction.fire+wind.name,烈焰風暴,烈焰風暴,Flame Storm,烈火嵐,화염 폭풍
+reaction.fire+thunder.name,爆燃,爆燃,Flashburn,爆燃,폭연
+reaction.fire+earth.name,熔岩噴發,熔岩噴發,Lava Eruption,溶岩噴出,용암 분출
+reaction.water+wind.name,冰霜凍結,冰霜凍結,Frost Freeze,氷結凍結,서리 빙결
+reaction.water+thunder.name,感電領域,感電領域,Shock Field,感電領域,감전 영역
+reaction.water+earth.name,泥沼陷阱,泥沼陷阱,Mire Trap,泥沼罠,늪 함정
+reaction.wind+thunder.name,雷暴,雷暴,Thunderstorm,雷嵐,뇌우
+reaction.wind+earth.name,沙塵暴,沙塵暴,Sandstorm,砂塵嵐,모래 폭풍
+reaction.thunder+earth.name,磁暴,磁暴,Magnetic Storm,磁気嵐,자기 폭풍
+reaction.fire+water.desc,爆炸並產生蒸氣，範圍內敵人攻擊下降。,爆炸并产生蒸汽，范围内敌人攻击下降。,Explodes into steam and lowers enemy attack in the area.,爆発して蒸気を発生、範囲内の敵攻撃を低下。,폭발해 증기를 만들고 범위 내 적 공격력을 낮춘다.
+reaction.fire+wind.desc,火勢隨風擴散，灼燒範圍內的敵人。,火势随风扩散，灼烧范围内的敌人。,"Fire spreads with the wind, burning enemies in the area.",炎が風に乗って広がり、範囲内の敵を焼く。,불길이 바람을 타고 퍼져 범위 내 적을 태운다.
+reaction.fire+thunder.desc,引爆目標，造成大傷害並使其暈眩。,引爆目标，造成大量伤害并使其眩晕。,Detonates the target for heavy damage and stun.,対象を爆破し、大ダメージとスタンを与える。,대상을 폭발시켜 큰 피해와 기절을 준다.
+reaction.fire+earth.desc,地面化為熔岩，持續灼傷站在上面的單位。,地面化为熔岩，持续灼伤站在上面的单位。,"Turns the ground to lava, burning units standing on it.",地面を溶岩に変え、上のユニットを継続的に焼く。,지면을 용암으로 바꿔 위의 기체를 계속 태운다.
+reaction.water+wind.desc,冰霜凍結範圍內的敵人一回合。,冰霜冻结范围内的敌人一回合。,Freezes enemies in the area for one turn.,氷霜で範囲内の敵を1ターン凍結。,범위 내 적을 1턴 동안 빙결시킨다.
+reaction.water+thunder.desc,水導電形成感電區，持續傷害並減速。,水导电形成感电区，持续伤害并减速。,Conductive water creates a shock field that damages and slows.,水が電気を通し、継続ダメージと減速を与える。,물이 전기를 흘려 지속 피해와 감속을 준다.
+reaction.water+earth.desc,地面泥濘，站上去的單位移動力大減。,地面泥泞，站上去的单位移动力大减。,Muddies the ground and greatly reduces movement.,地面を泥沼にし、上のユニットの移動力を大幅低下。,지면을 진흙탕으로 만들어 이동력을 크게 낮춘다.
+reaction.wind+thunder.desc,雷雲席捲，大範圍雷擊。,雷云席卷，大范围雷击。,Thunderclouds sweep the field with wide lightning strikes.,雷雲が広がり、広範囲を雷撃する。,뇌운이 휩쓸며 광역 낙뢰를 일으킨다.
+reaction.wind+earth.desc,沙塵遮蔽視野，範圍內單位射程 -1。,沙尘遮蔽视野，范围内单位射程 -1。,Sand obscures vision and reduces range by 1.,砂塵が視界を遮り、範囲内の射程-1。,모래바람이 시야를 가려 사거리 -1.
+reaction.thunder+earth.desc,磁場紊亂，封鎖範圍內單位的技能。,磁场紊乱，封锁范围内单位的技能。,Disrupts the magnetic field and seals skills in the area.,磁場を乱し、範囲内のスキルを封じる。,자기장을 교란해 범위 내 스킬을 봉인한다.
+battle.reaction,元素反應【{name}】!,元素反应【{name}】!,ELEMENT REACTION: [{name}]!,属性反応【{name}】！,원소 반응 【{name}】!
+slot.weapon,武裝,武装,Weapon,武装,무장
+slot.armor,裝甲,装甲,Armor,装甲,장갑
+slot.module,模組,模组,Module,モジュール,모듈
+feature.combo,連攜,连携,Combo,コンボ,연계
+feature.pair,雙機合體,双机合体,Pair Fusion,二機合体,2기 합체
+feature.triple,三機合體,三机合体,Triple Fusion,三機合体,3기 합체
+feature.quad,四機合體,四机合体,Quad Fusion,四機合体,4기 합체
+feature.zones,元素格與反應,元素格与反应,Element Zones & Reactions,属性ゾーンと反応,원소 지대와 반응
+feature.terrain,地形共鳴・能量晶,地形共鸣・能量晶,Terrain Resonance & Crystals,地形共鳴・エネルギー結晶,지형 공명・에너지 결정
+feature.awaken,魂石解放,魂石解放,Soul Awakening,ソウル解放,소울 해방
+feature.enemy_fusion,敵方合體,敌方合体,Enemy Fusion,敵軍合体,적군 합체
+battle.enemy_fusion_interrupted,敵方的合體被打斷了!,敌方的合体被打断了!,Enemy fusion interrupted!,敵軍合体を阻止！,적군 합체 중단!
+battle.defeated,{name} 被擊破!,{name} 被击破!,{name} destroyed!,{name}撃破！,{name} 격파!
+battle.fusion_expired,合體時間結束，機體自動分離。,合体时间结束，机体自动分离。,Fusion time expired. Units separate.,合体時間終了。機体を分離。,합체 시간이 끝나 기체가 분리된다.
+battle.occupying,據點佔領中… ({count}/2),据点占领中… ({count}/2),Capturing base… ({count}/2),拠点占領中… ({count}/2),거점 점령 중… ({count}/2)
+battle.time_out,時間耗盡，任務失敗…,时间耗尽，任务失败…,Time out. Mission failed…,時間切れ。ミッション失敗…,시간 초과. 임무 실패…
+battle.terrain_resonance,{name} 與地形融合，獲得【地形共鳴】!,{name} 与地形融合，获得【地形共鸣】!,{name} resonates with the terrain!,{name}、地形と共鳴！,{name} 지형 공명 발동!
+battle.crystal_gained,取得能量晶 ({count})。,获得能量晶 ({count})。,Energy crystals gained ({count}).,エネルギー結晶を取得（{count}）。,에너지 결정 획득 ({count}).
+battle.skill_heal,{user} 使用【{skill}】修復了 {target}。,{user} 使用【{skill}】修复了 {target}。,{user} used [{skill}] to repair {target}.,{user}は【{skill}】で{target}を修復。,{user}이(가) 【{skill}】로 {target} 수리.
+battle.skill_buff,{user} 使用【{skill}】強化了 {target}。,{user} 使用【{skill}】强化了 {target}。,{user} used [{skill}] to boost {target}.,{user}は【{skill}】で{target}を強化。,{user}이(가) 【{skill}】로 {target} 강화.
+battle.skill_used,{user} 使用【{skill}】!,{user} 使用【{skill}】!,{user} used [{skill}]!,{user}、【{skill}】発動！,{user} 【{skill}】 발동!
+battle.fusion_skill,{name} 發動【合體必殺】!,{name} 发动【合体必杀】!,{name} unleashes a fusion finisher!,{name}、合体必殺を放つ！,{name} 합체 필살기 발동!
+battle.combo_used,{user} 與 {partner} 發動連攜【{name}】!,{user} 与 {partner} 发动连携【{name}】!,{user} and {partner} launch [{name}]!,{user}と{partner}、【{name}】連携！,{user}과 {partner} 연계 【{name}】!
+battle.fusion_success,合體成功!【{name}】登場!,合体成功!【{name}】登场!,Fusion complete! [{name}] enters!,合体成功！【{name}】出陣！,합체 성공! 【{name}】 등장!
+battle.fusion_broken,{name} 被擊潰，強制分離!各機以 1 點耐久脫離。,{name} 被击溃，强制分离!各机以 1 点耐久脱离。,{name} destroyed. Forced split; each unit escapes with 1 HP.,{name}撃破。強制分離、各機は耐久1で離脱。,"{name} 격파. 강제 분리, 각 기체 내구 1로 이탈."
+battle.crystal_infused,能量晶注入 {name}：攻擊力上升並回復耐久。,能量晶注入 {name}：攻击力上升并恢复耐久。,"Energy crystal infused into {name}: attack up, HP restored.",{name}に結晶注入：攻撃上昇、耐久回復。,"{name} 에너지 결정 주입: 공격력 상승, 내구 회복."
+battle.fusion_warning,警告：{a} 與 {b} 正在合體!請在下一回合前擊破或暈眩其中一機。,警告：{a} 与 {b} 正在合体!请在下一回合前击破或眩晕其中一机。,Warning: {a} and {b} are fusing! Defeat or stun one before next turn.,警告：{a}と{b}が合体中！次ターンまでに撃破かスタンを！,경고: {a}와 {b} 합체 중! 다음 턴 전 하나를 격파하거나 기절시켜라.
+battle.enemy_fusion_done,敵方合體完成:【{name}】!,敌方合体完成:【{name}】!,Enemy fusion complete: [{name}]!,敵軍合体完了：【{name}】！,적군 합체 완료: 【{name}】!
+ui.energy,能量 {value},能量 {value},Energy {value},エネルギー {value},에너지 {value}
+ui.fusion_turns,合體剩餘 {turns} 回合,合体剩余 {turns} 回合,Fusion: {turns} turns left,合体残り{turns}ターン,합체 {turns}턴 남음
+ui.soul,魂石：{name},魂石：{name},Soul: {name},ソウル：{name},소울: {name}
+ui.terrain_hazard,每回合對非火屬性地面機體造成 {damage} 傷害,每回合对非火属性地面机体造成 {damage} 伤害,Deals {damage} damage each turn to non-fire ground units,毎ターン、非火属性地上機に{damage}ダメージ,매 턴 비화속 지상 기체에 {damage} 피해
+ui.skill_button,{name}　能量 {cost}　射程 {range},{name}　能量 {cost}　射程 {range},{name}  Energy {cost}  Range {range},{name}　EN {cost}　射程 {range},{name}　에너지 {cost}　사거리 {range}
+result.arc_complete,荒野覺醒篇　通關確認,荒野觉醒篇　通关确认,WILDERNESS AWAKENING — CLEAR,荒野覚醒篇　クリア確認,황야 각성편　클리어 확인
+result.arc_thanks,"感謝指揮官一路帶領機獸軍團突破五座戰場。
+所有通關紀錄、招募機體與合體研究成果已安全保存。","感谢指挥官一路带领机兽军团突破五座战场。
+所有通关记录、招募机体与合体研究成果已安全保存。","Thank you, Commander. All clear records, recruits, and fusion research are safely saved.",指揮官、五つの戦場を突破した。クリア記録、仲間、合体研究は保存された。,"지휘관, 다섯 전장을 돌파했습니다. 클리어 기록과 동료, 합체 연구를 저장했습니다."
+result.view_results,確認並查看戰果,确认并查看战果,View Battle Results,戦果を確認,전과 확인
+fx.combo,連攜・{name},连携・{name},COMBO: {name},連携・{name},연계 · {name}
+fx.resist,抵抗,抵抗,RESIST,耐性,저항
+fx.fusion_done,合體完成・{name},合体完成・{name},FUSION COMPLETE: {name},合体完了・{name},합체 완료 · {name}
+fx.soul_awaken,魂石解放!,魂石解放!,SOUL AWAKENED!,ソウル解放！,소울 해방!
+fx.terrain_resonance,地形共鳴,地形共鸣,TERRAIN RESONANCE,地形共鳴,지형 공명
+fx.crystal_plus,能量晶 +1,能量晶 +1,ENERGY CRYSTAL +1,エネルギー結晶 +1,에너지 결정 +1
+fx.fusing,合體中!,合体中!,FUSING!,合体中！,합체 중!
+fx.fusion_interrupted,合體被打斷!,合体被打断!,FUSION INTERRUPTED!,合体阻止！,합체 중단!
+fx.fuse_count,合{count},合{count},FUSE {count},合{count},합체 {count}
+戰役準備・格納庫,戰役準備・格納庫,战役准备・格纳库,CAMPAIGN PREP · HANGAR,戦役準備・格納庫,작전 준비 · 격납고
+編成,編成,编成,LOADOUT,編成,편성
+stage.s1.summary,在荒原與叛軍的偵察部隊交戰。學習基本操作與【連攜合體技】。,在荒原与叛军的侦察部队交战。学习基本操作与【连携合体技】。,Engage rebel scouts in the wasteland. Learn basic controls and combo fusion.,荒野で反乱軍偵察隊と交戦。基本操作と連携合体技を学べ。,황야에서 반군 정찰대를 상대한다. 기본 조작과 연계 합체기를 익혀라.
+stage.s2.summary,峽谷中有水與岩漿交錯。解鎖【雙機合體】與【戰場元素合成】。,峡谷中有水与岩浆交错。解锁【双机合体】与【战场元素合成】。,Water and magma cross the canyon. Unlock dual fusion and battlefield elemental synthesis.,峡谷に水とマグマが交差する。双機合体と戦場元素合成を解禁。,협곡에 물과 마그마가 교차한다. 2기 합체와 전장 원소 합성을 해금한다.
+stage.s3.summary,佔領高地據點。解鎖【地形融合】、能量晶注入與【魂石解放】。,占领高地据点。解锁【地形融合】、能量晶注入与【魂石解放】。,"Capture the highland outpost. Unlock terrain fusion, crystal infusion, and soul release.",高地拠点を占領せよ。地形融合、結晶注入、ソウル解放を解禁。,"고지 거점을 점령하라. 지형 융합, 결정 주입, 혼석 해방을 해금한다."
+stage.s4.summary,"鋼牙鱷王盤踞沼澤。解鎖【三機合體】,敵人也會發動【敵方合體】!","钢牙鳄王盘踞沼泽。解锁【三机合体】,敌人也会发动【敌方合体】!",Ironjaw Croc King rules the marsh. Unlock triple fusion—enemies can fuse too!,鉄牙鰐王が沼地を支配する。三機合体を解禁、敵軍も合体する！,"철턱 악어왕이 늪을 지배한다. 3기 합체 해금, 적도 합체한다!"
+stage.s5.summary,"最終決戰。全部合體系統解放,包含四機合體【究極獸神】。","最终决战。全部合体系统解放,包含四机合体【究极兽神】。","Final battle. All fusion systems unlock, including the four-unit Ultimate Beast God.",最終決戦。全合体システム解放、四機合体【究極獣神】も登場。,"최종 결전. 모든 합체 시스템 해금, 4기 합체 【궁극수신】 등장."
+stage.s1.goal,殲滅所有敵機,歼灭所有敌机,Destroy all enemy units,敵機を全滅させろ,모든 적 기체를 격파하라
+stage.s2.goal,殲滅所有敵機,歼灭所有敌机,Destroy all enemy units,敵機を全滅させろ,모든 적 기체를 격파하라
+stage.s3.goal,讓任一機體連續兩回合停留在據點(發光平台)上,让任一机体连续两回合停留在据点(发光平台)上,Hold the outpost (glowing platform) for two consecutive turns.,いずれかの機体を拠点（発光台）に2ターン連続で留めろ,아군 기체 하나를 거점(빛나는 플랫폼)에 2턴 연속 유지하라
+stage.s4.goal,擊破首領「鋼牙鱷王」,击破首领「钢牙鳄王」,Defeat the boss Ironjaw Croc King.,ボス【鉄牙鰐王】を撃破せよ,보스 철턱 악어왕을 격파하라
+stage.s5.goal,擊破首領「暴君熊皇」,击破首领「暴君熊皇」,Defeat the boss Tyrant Bear Emperor.,ボス【暴君熊皇】を撃破せよ,보스 폭군 곰 황제를 격파하라
+item.alloy,合金,合金,Alloy,合金,합금
+item.alloy.desc,基礎金屬材料。,基礎金屬材料。,Basic metal material.,基礎金属素材。,기초 금속 소재.
+item.crystal,晶石,晶石,Crystal,晶石,수정석
+item.crystal.desc,蘊含能量的藍色晶體。,蘊含能量的藍色晶體。,Blue crystal charged with energy.,エネルギーを宿す青い結晶。,에너지를 품은 푸른 결정.
+item.cell,能源核,能源核,Energy Cell,エネルギーセル,에너지 코어
+item.cell.desc,高密度能量電池。,高密度能量電池。,High-density energy battery.,高密度エネルギーバッテリー。,고밀도 에너지 배터리.
+item.shard,獸魂碎片,獸魂碎片,Beast Soul Shard,獣魂の欠片,수혼 파편
+item.shard.desc,從首領機體取得的稀有碎片。,從首領機體取得的稀有碎片。,Rare shard taken from boss units.,ボス機体から得た希少な欠片。,보스 기체에서 얻는 희귀 파편.
+item.claw,利爪刃,利爪刃,Claw Blade,爪刃,클로 블레이드
+item.claw.desc,攻擊力 +5,攻擊力 +5,Attack +5,攻撃力 +5,공격력 +5
+item.cannon,電磁炮,電磁炮,EM Cannon,電磁砲,전자포
+item.cannon.desc,"攻擊力 +3,射程 +1","攻擊力 +3,射程 +1","Attack +3, range +1",攻撃力 +3、射程 +1,"공격력 +3, 사거리 +1"
+item.flame_fang,烈焰牙,烈焰牙,Flame Fang,烈火牙,화염 송곳니
+item.flame_fang.desc,攻擊力 +9,攻擊力 +9,Attack +9,攻撃力 +9,공격력 +9
+item.thunder_cannon,雷鳴炮,雷鳴炮,Thunder Cannon,雷鳴砲,뇌명포
+item.thunder_cannon.desc,"攻擊力 +7,射程 +1","攻擊力 +7,射程 +1","Attack +7, range +1",攻撃力 +7、射程 +1,"공격력 +7, 사거리 +1"
+item.dragon_fang,破天龍牙,破天龍牙,Skybreaker Fang,破天竜牙,파천 용아
+item.dragon_fang.desc,攻擊力 +15,攻擊力 +15,Attack +15,攻撃力 +15,공격력 +15
+item.plate,鋼甲,鋼甲,Steel Plate,鋼甲,강철 장갑
+item.plate.desc,"防禦 +4,耐久 +12","防禦 +4,耐久 +12","Defense +4, HP +12",防御 +4、耐久 +12,"방어 +4, 내구 +12"
+item.crystal_shield,晶盾,晶盾,Crystal Shield,結晶盾,결정 방패
+item.crystal_shield.desc,"防禦 +3,耐久 +8","防禦 +3,耐久 +8","Defense +3, HP +8",防御 +3、耐久 +8,"방어 +3, 내구 +8"
+item.lava_armor,熔岩甲,熔岩甲,Lava Armor,溶岩甲,용암 장갑
+item.lava_armor.desc,"防禦 +8,耐久 +20","防禦 +8,耐久 +20","Defense +8, HP +20",防御 +8、耐久 +20,"방어 +8, 내구 +20"
+item.arrester,避雷盾,避雷盾,Stormguard Shield,避雷盾,피뢰 방패
+item.arrester.desc,"防禦 +8,耐久 +18","防禦 +8,耐久 +18","Defense +8, HP +18",防御 +8、耐久 +18,"방어 +8, 내구 +18"
+item.dragon_scale,龍鱗甲,龍鱗甲,Dragon Scale Armor,竜鱗甲,용린 갑주
+item.dragon_scale.desc,"防禦 +13,耐久 +40","防禦 +13,耐久 +40","Defense +13, HP +40",防御 +13、耐久 +40,"방어 +13, 내구 +40"
+item.thruster,推進器,推進器,Thruster,スラスター,추진기
+item.thruster.desc,移動力 +1,移動力 +1,Move +1,移動力 +1,이동력 +1
+item.sensor,感應器,感應器,Sensor,センサー,센서
+item.sensor.desc,最大能量 +2,最大能量 +2,Max energy +2,最大エネルギー +2,최대 에너지 +2
+item.repair,修復模組,修復模組,Repair Module,修復モジュール,수리 모듈
+item.repair.desc,每回合回復 8% 耐久,每回合回復 8% 耐久,Restore 8% HP each turn.,毎ターン耐久8%回復。,매 턴 내구 8% 회복.
+item.blast_core,爆燃核心,爆燃核心,Blast Core,爆燃コア,폭렬 코어
+item.blast_core.desc,技能威力 +25%,技能威力 +25%,Skill power +25%.,スキル威力 +25%。,스킬 위력 +25%.
+item.arc_core,電弧核心,電弧核心,Arc Core,電弧コア,전호 코어
+item.arc_core.desc,"技能威力 +15%,移動力 +1","技能威力 +15%,移動力 +1","Skill power +15%, move +1.",スキル威力 +15%、移動力 +1。,"스킬 위력 +15%, 이동력 +1."
+item.reactor,融合反應爐,融合反應爐,Fusion Reactor,融合炉,융합 반응로
+item.reactor.desc,"合體持續 +2 回合,攻擊 +4,防禦 +3","合體持續 +2 回合,攻擊 +4,防禦 +3","Fusion duration +2 turns, attack +4, defense +3.",合体持続+2ターン、攻撃+4、防御+3。,"합체 지속 +2턴, 공격 +4, 방어 +3."
+item.dragon_soul,龍魂,龍魂,Dragon Soul,竜魂,용혼
+item.dragon_soul.desc,"炎龍之魂。融合後攻擊 +6、耐久 +20,可解放為炎龍形態。","炎龍之魂。融合後攻擊 +6、耐久 +20,可解放為炎龍形態。","Flame dragon soul. Fusion: attack +6, HP +20; awaken into Flame Dragon form.",炎竜の魂。合体で攻撃+6、耐久+20。解放で炎竜形態へ。,"화염룡의 혼. 합체 시 공격 +6, 내구 +20. 해방하면 화염룡 형태."
+item.phoenix_soul,鳳魂,鳳魂,Phoenix Soul,鳳凰魂,봉황혼
+item.phoenix_soul.desc,"鳳凰之魂。融合後移動 +1、攻擊 +4,解放後極速飛翔。","鳳凰之魂。融合後移動 +1、攻擊 +4,解放後極速飛翔。","Phoenix soul. Fusion: move +1, attack +4; awaken for swift flight.",鳳凰の魂。合体で移動+1、攻撃+4。解放で高速飛翔。,"봉황의 혼. 합체 시 이동 +1, 공격 +4. 해방 후 고속 비행."
+item.qilin_soul,麒麟魂,麒麟魂,Qilin Soul,麒麟魂,기린혼
+item.qilin_soul.desc,"麒麟之魂。融合後防禦 +8、耐久 +30,解放後如山堅固。","麒麟之魂。融合後防禦 +8、耐久 +30,解放後如山堅固。","Qilin soul. Fusion: defense +8, HP +30; awaken for mountain-hard armor.",麒麟の魂。合体で防御+8、耐久+30。解放で山の如き堅牢さ。,"기린의 혼. 합체 시 방어 +8, 내구 +30. 해방 후 산처럼 견고."
+item.tortoise_soul,玄武魂,玄武魂,Tortoise Soul,玄武魂,현무혼
+item.tortoise_soul.desc,"玄武之魂。融合後防禦 +6、每回合回復 6%,解放後水幕守護。","玄武之魂。融合後防禦 +6、每回合回復 6%,解放後水幕守護。","Tortoise soul. Fusion: defense +6, restore 6% HP each turn; awaken for water-shield guard.",玄武の魂。合体で防御+6、毎ターン耐久6%回復。解放で水幕守護。,"현무의 혼. 합체 시 방어 +6, 매 턴 6% 회복. 해방 후 물막 수호."
+"1. 左鍵點選我方機體,藍色格為可移動範圍,點擊即可移動。","1. 左鍵點選我方機體,藍色格為可移動範圍,點擊即可移動。",1. 左键点击我方机体，蓝色格为可移动范围，点击即可移动。,1. Click an allied unit. Blue tiles show its move range; click a tile to move.,1. 味方機を左クリック。青いマスが移動範囲、クリックで移動。,1. 아군 기체를 좌클릭하세요. 파란 칸이 이동 범위이며 클릭해 이동합니다.
+2. 移動後在右側選擇指令:攻擊、技能、連攜、合體、待機。,2. 移動後在右側選擇指令:攻擊、技能、連攜、合體、待機。,2. 移动后在右侧选择指令：攻击、技能、连携、合体、待机。,"2. After moving, choose Attack, Skill, Combo, Fusion, or Wait on the right.",2. 移動後、右側から攻撃・スキル・連携・合体・待機を選択。,"2. 이동 후 오른쪽에서 공격, 스킬, 연계, 합체, 대기를 선택합니다."
+"3. 紅框代表可攻擊的敵人,游標移上去可以看到預測傷害。","3. 紅框代表可攻擊的敵人,游標移上去可以看到預測傷害。",3. 红框代表可攻击的敌人，鼠标移上去可以看到预测伤害。,3. Red outlines mark attackable enemies. Hover to preview damage.,3. 赤枠は攻撃可能な敵。カーソルを合わせると予測ダメージを表示。,3. 빨간 테두리는 공격 가능한 적입니다. 커서를 올리면 예상 피해를 봅니다.
+4. 右鍵或 Esc 取消;所有機體行動完畢會自動結束回合。,4. 右鍵或 Esc 取消;所有機體行動完畢會自動結束回合。,4. 右键或 Esc 取消；所有机体行动完毕会自动结束回合。,4. Right-click or press Esc to cancel. The turn ends when all units act.,4. 右クリックまたはEscでキャンセル。全機行動後、ターン終了。,4. 우클릭 또는 Esc로 취소합니다. 모든 기체가 행동하면 턴이 끝납니다.
+stage.s1.tip.0,"相鄰的兩台友軍可以發動【連攜】,兩機同時出擊,並引發元素反應。","相鄰的兩台友軍可以發動【連攜】,兩機同時出擊,並引發元素反應。",Adjacent allies can launch a Combo and trigger an elemental reaction.,隣接する味方機は連携を発動し、属性反応を起こせる。,인접한 아군 기체는 연계를 발동해 원소 반응을 일으킬 수 있습니다.
+stage.s1.tip.1,"屬性相剋:火>風>地>雷>水>火,傷害 +25%。","屬性相剋:火>風>地>雷>水>火,傷害 +25%。",Element counters: Fire > Wind > Earth > Thunder > Water > Fire; advantage deals +25% damage.,属性相性：火＞風＞地＞雷＞水＞火。有利ならダメージ+25%。,속성 상성: 화염 > 바람 > 땅 > 번개 > 물 > 화염. 유리하면 피해 +25%.
+stage.s2.tip.0,技能會在目標格留下元素;兩種不同元素重疊就會產生【元素反應】。,技能會在目標格留下元素;兩種不同元素重疊就會產生【元素反應】。,Skills leave elements on target tiles; overlapping elements create reactions.,スキルは対象マスに属性を残す。異なる属性が重なると反応が発生。,"스킬은 대상 칸에 원소를 남기며, 서로 다른 원소가 겹치면 반응이 발생합니다."
+stage.s2.tip.1,中央的【能量浮橋】是所有陸行機體都能通過的安全路線;水域則保留給玄龜與蒼雷鷹作為捷徑。,中央的【能量浮橋】是所有陸行機體都能通過的安全路線;水域則保留給玄龜與蒼雷鷹作為捷徑。,The central Energy Bridge is safe for all ground units; water is a shortcut for Tortoise and Eagle.,中央のエネルギー浮橋は全地上機が通行可能。水域は玄亀と蒼雷鷹の近道。,"중앙 에너지 부교는 모든 지상 기체가 통과 가능하며, 수역은 현귀와 창뢰응의 지름길입니다."
+stage.s2.tip.2,"選擇相鄰友軍再按【合體】,兩機合為一體,數值大幅提升。","選擇相鄰友軍再按【合體】,兩機合為一體,數值大幅提升。",Select adjacent allies and press Fusion to combine them and greatly raise their stats.,隣接する味方を選び「合体」を押せば、一体化して能力が大幅上昇。,인접한 아군을 선택해 합체를 누르면 하나가 되어 능력이 크게 상승합니다.
+stage.s3.tip.0,"站在與自己屬性相同的地形上,會獲得【地形共鳴】:攻擊力 +25%。","站在與自己屬性相同的地形上,會獲得【地形共鳴】:攻擊力 +25%。",Matching terrain grants Terrain Resonance: attack +25%.,同属性の地形に立つと地形共鳴が発生し、攻撃+25%。,자신과 같은 속성의 지형에 서면 지형 공명으로 공격력 +25%.
+stage.s3.tip.1,踩上能量晶可獲得能量晶;兩顆可為機體注入強化。,踩上能量晶可獲得能量晶;兩顆可為機體注入強化。,Step on energy crystals to collect them; two crystals can infuse a unit.,エネルギー結晶を踏むと取得。2個で機体を強化できる。,에너지 결정을 밟으면 획득합니다. 두 개로 기체를 강화할 수 있습니다.
+stage.s3.tip.2,"營地可將魂石融合到機體,戰鬥中使用【解放】進入強化形態。","營地可將魂石融合到機體,戰鬥中使用【解放】進入強化形態。",Fuse soul stones into units at camp; use Awaken in battle to enter enhanced form.,キャンプでソウルを機体に融合し、戦場で「解放」すると強化形態へ。,캠프에서 혼석을 기체에 융합하고 전투에서 해방을 사용해 강화 형태로 진입합니다.
+stage.s4.tip.0,"敵人頭上出現【合體中】標記時,在下一回合前擊破或暈眩其中一台就能打斷。","敵人頭上出現【合體中】標記時,在下一回合前擊破或暈眩其中一台就能打斷。","When Fusion appears above an enemy, defeat or stun one unit before next turn to interrupt it.",敵上に「合体中」が出たら、次ターンまでに撃破かスタンで阻止。,적 위에 합체 중 표식이 나타나면 다음 턴 전 격파하거나 기절시켜 중단하세요.
+stage.s4.tip.1,"三台以上友軍相鄰即可組成巨像,攻擊會波及周圍。","三台以上友軍相鄰即可組成巨像,攻擊會波及周圍。",Three or more adjacent allies can form a colossus whose attacks splash nearby units.,3機以上の味方が隣接すれば巨像を組み、周囲にも攻撃できる。,아군 3기 이상이 인접하면 거수를 이루어 주변에도 공격합니다.
+stage.s5.tip.0,四台機體相鄰可組成究極獸神。,四台機體相鄰可組成究極獸神。,Four adjacent units can form the Ultimate Beast God.,4機が隣接すると究極獣神を形成できる。,4기체가 인접하면 궁극수신을 만들 수 있습니다.
+stage.s5.tip.1,"裝備整套同系列可啟動【全裝合體】,先在營地合成吧。","裝備整套同系列可啟動【全裝合體】,先在營地合成吧。",Complete matching equipment sets to activate Full-Set Fusion at camp.,同系列装備を揃えると全装合体が発動。キャンプで合成しよう。,같은 계열 장비를 모두 갖추면 전장비 합체가 발동합니다. 캠프에서 합성하세요.
+ui.objective,目標：{value},目标：{value},Objective: {value},目標：{value},목표: {value}

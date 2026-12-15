@@ -67,6 +67,10 @@ static func label(text: String, size: int = 16, color: Color = TEXT) -> Label:
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
+	# Keep localized text centered inside the available container width.
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
@@ -109,6 +113,8 @@ static func style_button(b: Button, kind: String = "normal", size: int = 16) -> 
 	b.add_theme_color_override("font_pressed_color", Color.WHITE)
 	b.add_theme_color_override("font_disabled_color", Color("4a5b78"))
 	b.add_theme_font_size_override("font_size", size)
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
@@ -172,6 +178,10 @@ static func rich(text: String, size: int = 14) -> RichTextLabel:
 	r.fit_content = true
 	r.scroll_active = false
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	r.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	r.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r.add_theme_font_size_override("normal_font_size", size)
 	r.add_theme_font_size_override("bold_font_size", size)
 	r.add_theme_color_override("default_color", TEXT)

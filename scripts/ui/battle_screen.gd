@@ -79,21 +79,24 @@ func _build() -> void:
 	_hud_group.add_child(top)
 	_top = top
 	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 18)
 	top.add_child(row)
 	var title_box := VBoxContainer.new()
+	title_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	title_box.add_theme_constant_override("separation", 0)
 	row.add_child(title_box)
 	var stage := GameData.stage(stage_index)
-	title_box.add_child(UiKit.label("第%d關　%s" % [stage_index + 1, GameData.stage_name(stage)], 20, UiKit.ORANGE_HI))
+	title_box.add_child(UiKit.label(UiKit.T("ui.stage_title", {"i": stage_index + 1, "n": GameData.stage_name(stage)}), 20, UiKit.ORANGE_HI))
 	_turn_label = UiKit.label("", 14, UiKit.CYAN)
 	title_box.add_child(_turn_label)
 	var goal_box := VBoxContainer.new()
+	goal_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	goal_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	goal_box.add_theme_constant_override("separation", 0)
 	row.add_child(goal_box)
 	goal_box.add_child(UiKit.label(UiKit.T("作戰目標"), 12, UiKit.DIM))
-	_goal_label = UiKit.label(str(stage.goal_text), 15, UiKit.TEXT)
+	_goal_label = UiKit.label(GameData.stage_goal(stage), 15, UiKit.TEXT)
 	goal_box.add_child(_goal_label)
 	_res_label = UiKit.label("", 15, UiKit.CYAN)
 	row.add_child(_res_label)
@@ -128,6 +131,7 @@ func _build() -> void:
 	UiKit.at(side, 816, 80, 440, 576)
 	_hud_group.add_child(side)
 	var sv := VBoxContainer.new()
+	sv.alignment = BoxContainer.ALIGNMENT_CENTER
 	sv.add_theme_constant_override("separation", 8)
 	side.add_child(sv)
 	_panel_info = VBoxContainer.new()
@@ -150,6 +154,10 @@ func _build() -> void:
 	_log_label = RichTextLabel.new()
 	_log_label.bbcode_enabled = true
 	_log_label.scroll_active = false
+	_log_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_log_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_log_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	_log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_log_label.add_theme_font_size_override("normal_font_size", 14)
 	_log_label.add_theme_color_override("default_color", UiKit.TEXT)
 	_log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -229,16 +237,16 @@ func _refresh_all() -> void:
 
 func _refresh_top() -> void:
 	var limit := int(GameData.stage(stage_index).get("turn_limit", 0))
-	var turn_text := "第 %d 回合" % state.turn
+	var turn_text := UiKit.T("ui.turn", {"turn": state.turn})
 	if limit > 0:
-		turn_text += " / %d" % limit
+		turn_text += UiKit.T("ui.turn_limit", {"limit": limit})
 	turn_text += "　" + (UiKit.T("我方行動") if state.phase == "player" else UiKit.T("敵方行動"))
 	_turn_label.text = turn_text
 	var parts: Array = []
 	if state.has_feature("terrain"):
-		parts.append("能量晶 %d" % state.crystals)
+		parts.append(UiKit.T("ui.crystals", {"count": state.crystals}))
 	if state.goal == "occupy":
-		parts.append("佔領 %d/2" % state.hold_turns)
+		parts.append(UiKit.T("ui.occupy", {"count": state.hold_turns}))
 	_res_label.text = "　".join(PackedStringArray(parts))
 	_end_button.disabled = busy or state.phase != "player" or over
 
@@ -360,19 +368,19 @@ func _refresh_info() -> void:
 	var hp_bar := UiKit.bar(u.hp, u.max_hp, UiKit.GOOD if u.hp_ratio() > 0.5 else UiKit.GOLD if u.hp_ratio() > 0.25 else UiKit.BAD, Vector2(0, 10))
 	names.add_child(hp_bar)
 	if u.max_en > 0:
-		names.add_child(UiKit.label("能量 %s" % "●".repeat(u.en) + "○".repeat(maxi(0, u.max_en - u.en)), 13, UiKit.CYAN))
+		names.add_child(UiKit.label(UiKit.T("ui.energy", {"value": "●".repeat(u.en) + "○".repeat(maxi(0, u.max_en - u.en))}), 13, UiKit.CYAN))
 	_panel_info.add_child(UiKit.label(UiKit.stat_line(u), 14, UiKit.TEXT))
 	if u.is_fused() and u.side == "player":
-		_panel_info.add_child(UiKit.label("合體剩餘 %d 回合" % u.fuse_turns, 13, UiKit.ORANGE_HI))
+		_panel_info.add_child(UiKit.label(UiKit.T("ui.fusion_turns", {"turns": u.fuse_turns}), 13, UiKit.ORANGE_HI))
 	if not u.status.is_empty():
 		var chips: Array = []
 		for k: String in u.status:
 			chips.append("%s%d" % [str(GameData.STATUS_NAMES.get(k, k)), int(u.status[k])])
 		_panel_info.add_child(UiKit.wrap_label(UiKit.T("狀態:") + "、".join(PackedStringArray(chips)), 13, Color("c9a0ff")))
 	if u.set_id != "":
-		_panel_info.add_child(UiKit.wrap_label(str((GameData.SETS[u.set_id] as Dictionary).bonus), 12, UiKit.GOLD))
+		_panel_info.add_child(UiKit.wrap_label(GameData.set_bonus(u.set_id), 12, UiKit.GOLD))
 	if u.soul != "" and not u.is_fused():
-		_panel_info.add_child(UiKit.label("魂石:%s" % GameData.item_name(u.soul), 13, UiKit.GOLD))
+		_panel_info.add_child(UiKit.label(UiKit.T("ui.soul", {"name": GameData.item_name(u.soul)}), 13, UiKit.GOLD))
 	# damage preview
 	if selected != null and u.side == "enemy" and mode in ["attack", "move", "skill_target", "combo_target"]:
 		var dmg := 0
@@ -381,16 +389,16 @@ func _refresh_info() -> void:
 			var s := state.skill_info(selected, str(pending.get("skill", "")))
 			if float(s.get("pow", 0.0)) > 0.0:
 				dmg = state.calc_damage(selected, u, float(s.pow), str(s.element), true) * int(s.get("hits", 1))
-				label_text = "預測傷害 %d" % dmg
+				label_text = UiKit.T("ui.predicted_damage", {"damage": dmg})
 		elif state.targets_in_range(selected, selected.pos, state.eff_rng(selected)).has(u):
 			dmg = state.calc_damage(selected, u, 1.0, selected.element)
-			label_text = "預測傷害 %d" % dmg
+			label_text = UiKit.T("ui.predicted_damage", {"damage": dmg})
 		if label_text != "":
 			var mult := GameData.element_mult(selected.element, u.element)
 			if mult > 1.0:
-				label_text += "(屬性有利)"
+				label_text += UiKit.T("ui.element_advantage")
 			elif mult < 1.0:
-				label_text += "(屬性不利)"
+				label_text += UiKit.T("ui.element_disadvantage")
 			_panel_info.add_child(UiKit.label(label_text, 14, UiKit.ORANGE_HI))
 
 func _info_tile(p: Vector2i) -> void:
@@ -409,7 +417,7 @@ func _info_tile(p: Vector2i) -> void:
 	if str(terr.element) != "":
 		col.add_child(UiKit.label("屬性:%s(同屬性機體停留可獲得地形共鳴)" % GameData.element_name(str(terr.element)), 12, GameData.element_color(str(terr.element))))
 	if terr.has("hazard"):
-		col.add_child(UiKit.label("每回合對非火屬性地面機體造成 %d 傷害" % int(terr.hazard), 12, UiKit.BAD))
+		col.add_child(UiKit.label(UiKit.T("ui.terrain_hazard", {"damage": int(terr.hazard)}), 12, UiKit.BAD))
 	if state.zones.has(p):
 		var z: Dictionary = state.zones[p]
 		var zi: Dictionary = GameData.ZONES.get(str(z.type), {})
@@ -489,7 +497,7 @@ func _actions_skill(u: BattleUnit) -> void:
 		var s := state.skill_info(u, sid)
 		var ok := state.can_use_skill(u, sid)
 		var targets := state.skill_targets(u, sid)
-		var b := _add_action("%s　能量 %d　射程 %d" % [GameData.skill_name(sid), int(s.cost), state.skill_range(u, sid)], "normal", func() -> void:
+		var b := _add_action(UiKit.T("ui.skill_button", {"name": GameData.skill_name(sid), "cost": int(s.cost), "range": state.skill_range(u, sid)}), "normal", func() -> void:
 			pending = {"skill": sid}
 			_set_mode("skill_target"), ok and not targets.is_empty())
 		b.tooltip_text = GameData.skill_desc(sid)
@@ -783,6 +791,7 @@ func _modal(width: float, height: float) -> VBoxContainer:
 	UiKit.at(panel, (1280.0 - width) / 2.0, (720.0 - height) / 2.0, width, height)
 	_overlay.add_child(panel)
 	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
 	return box
@@ -795,13 +804,13 @@ func _show_briefing(first: bool) -> void:
 	var stage := GameData.stage(stage_index)
 	var box := _modal(760, 560)
 	box.add_child(UiKit.label(UiKit.T("作戰簡報"), 14, UiKit.CYAN))
-	box.add_child(UiKit.label("第%d關　%s" % [stage_index + 1, GameData.stage_name(stage)], 30, UiKit.ORANGE_HI))
-	box.add_child(UiKit.wrap_label(str(stage.summary), 15, UiKit.TEXT))
-	box.add_child(UiKit.label(UiKit.T("目標:") + str(stage.goal_text), 16, UiKit.GOLD))
+	box.add_child(UiKit.label(UiKit.T("ui.stage_title", {"i": stage_index + 1, "n": GameData.stage_name(stage)}), 30, UiKit.ORANGE_HI))
+	box.add_child(UiKit.wrap_label(GameData.stage_summary(stage), 15, UiKit.TEXT))
+	box.add_child(UiKit.label(UiKit.T("ui.objective", {"value": GameData.stage_goal(stage)}), 16, UiKit.GOLD))
 	box.add_child(HSeparator.new())
 	box.add_child(UiKit.label(UiKit.T("提示"), 15, UiKit.CYAN))
-	for tip: Variant in stage.tips:
-		box.add_child(UiKit.wrap_label("・" + str(tip), 14, UiKit.TEXT))
+	for tip_index: int in range((stage.tips as Array).size()):
+		box.add_child(UiKit.wrap_label("・" + GameData.stage_tip(str(stage.id), tip_index, str(stage.tips[tip_index])), 14, UiKit.TEXT))
 	box.add_child(HSeparator.new())
 	box.add_child(UiKit.label(UiKit.T("基本操作"), 15, UiKit.CYAN))
 	for line: String in [
@@ -901,12 +910,12 @@ func _on_end_story_finished(result: String, data: Dictionary) -> void:
 func _show_thanks_dialog(result: String, data: Dictionary) -> void:
 	busy = true
 	var box := _modal(640, 300)
-	box.add_child(UiKit.label("荒野覺醒篇　通關確認", 28, UiKit.ORANGE_HI))
-	box.add_child(UiKit.wrap_label("感謝指揮官一路帶領機獸軍團突破五座戰場。\n所有通關紀錄、招募機體與合體研究成果已安全保存。", 18, UiKit.TEXT))
+	box.add_child(UiKit.label(UiKit.T("result.arc_complete"), 28, UiKit.ORANGE_HI))
+	box.add_child(UiKit.wrap_label(UiKit.T("result.arc_thanks"), 18, UiKit.TEXT))
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(spacer)
-	var button := UiKit.button("確認並查看戰果", "primary", Vector2(0, 48), 18)
+	var button := UiKit.button(UiKit.T("result.view_results"), "primary", Vector2(0, 48), 18)
 	button.pressed.connect(func() -> void:
 		_close_overlay()
 		busy = false

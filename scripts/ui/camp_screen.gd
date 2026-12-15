@@ -22,6 +22,7 @@ var codex_page := "合體"
 var _content: Control
 var _tab_buttons: Dictionary = {}
 var _res_box: HBoxContainer
+var _header_title: Label
 
 func setup(c: Campaign) -> void:
 	campaign = c
@@ -55,14 +56,15 @@ func _ready() -> void:
 	var hr := HBoxContainer.new()
 	hr.add_theme_constant_override("separation", 14)
 	head.add_child(hr)
-	hr.add_child(UiKit.label(UiKit.T("戰役準備・格納庫"), 24, UiKit.ORANGE_HI))
+	_header_title = UiKit.label(UiKit.T("戰役準備・格納庫"), 24, UiKit.ORANGE_HI)
+	hr.add_child(_header_title)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hr.add_child(sp)
 	_res_box = HBoxContainer.new()
 	_res_box.add_theme_constant_override("separation", 14)
 	hr.add_child(_res_box)
-	var back := UiKit.button(UiKit.T("返回指揮中心"), "ghost", Vector2(140, 36))
+	var back := UiKit.button(UiKit.T("返回指揮中心"), "ghost", Vector2(184, 36), 14)
 	back.pressed.connect(func() -> void:
 		campaign.save()
 		to_command_center.emit())
@@ -77,10 +79,19 @@ func _ready() -> void:
 		b.pressed.connect(func() -> void: _switch(t))
 		tabs.add_child(b)
 		_tab_buttons[t] = b
+	I18n.locale_changed.connect(_on_locale_changed)
 	_content = Control.new()
 	UiKit.at(_content, 16, 114, 1248, 594)
 	add_child(_content)
 	_switch(tab)
+
+func _on_locale_changed(_locale: String) -> void:
+	if is_instance_valid(_header_title):
+		_header_title.text = UiKit.T("戰役準備・格納庫")
+	for key: String in _tab_buttons:
+		if is_instance_valid(_tab_buttons[key]):
+			_tab_buttons[key].text = UiKit.T(key)
+	_refresh()
 
 func _switch(t: String) -> void:
 	tab = t
@@ -106,7 +117,7 @@ func _refresh_resources() -> void:
 	for id: String in GameData.MATERIALS:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 4)
-		row.tooltip_text = "%s:%s" % [GameData.item_name(id), str((GameData.MATERIALS[id] as Dictionary).desc)]
+		row.tooltip_text = "%s:%s" % [GameData.item_name(id), GameData.item_desc(id)]
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(UiKit.icon_rect(UiKit.item_tex(id), Vector2(28, 28)))
 		row.add_child(UiKit.label("%s %d" % [GameData.item_name(id), campaign.count(id)], 14, UiKit.TEXT))
@@ -141,7 +152,7 @@ func _build_squad() -> void:
 	# roster
 	var left := _frame(0, 0, 300, 594)
 	left.add_child(UiKit.label(UiKit.T("機體一覽"), 18, UiKit.CYAN))
-	left.add_child(UiKit.label("%s %d / %d" % [UiKit.T("出擊編成"), campaign.squad.size(), limit], 14, UiKit.ORANGE_HI))
+	left.add_child(UiKit.label(UiKit.T("ui.deploy_count", {"count": campaign.squad.size(), "limit": limit}), 14, UiKit.ORANGE_HI))
 	var list := _scroll_in(left)
 	for id: String in GameData.PLAYER_ORDER:
 		if not campaign.roster.has(id):
@@ -168,8 +179,8 @@ func _build_squad() -> void:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(col)
-		col.add_child(UiKit.label(str(d.name), 18, UiKit.TEXT))
-		col.add_child(UiKit.label("%s・%s" % [GameData.element_name(str(d.element)), str(d.role)], 12, GameData.element_color(str(d.element))))
+		col.add_child(UiKit.label(GameData.unit_name(id), 18, UiKit.TEXT))
+		col.add_child(UiKit.label("%s・%s" % [GameData.element_name(str(d.element)), GameData.unit_role(id)], 12, GameData.element_color(str(d.element))))
 		if campaign.squad.has(id):
 			var tag := UiKit.label(UiKit.T("出擊"), 13, UiKit.ORANGE_HI)
 			row.add_child(tag)
@@ -190,7 +201,7 @@ func _unit_detail(box: VBoxContainer) -> void:
 	var d := GameData.unit_def(id)
 	var u := _preview_unit(id)
 	var base := BattleUnit.build(id, "player")
-	box.add_child(UiKit.label(str(d.name), 26, UiKit.ORANGE_HI))
+	box.add_child(UiKit.label(GameData.unit_name(id), 26, UiKit.ORANGE_HI))
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
 	box.add_child(top)
@@ -211,7 +222,7 @@ func _unit_detail(box: VBoxContainer) -> void:
 	el.add_theme_constant_override("separation", 6)
 	stats.add_child(el)
 	el.add_child(UiKit.icon_rect(UiKit.element_tex(str(d.element)), Vector2(22, 22)))
-	el.add_child(UiKit.label("%s・%s" % [GameData.element_name(str(d.element)), str(d.role)], 14, GameData.element_color(str(d.element))))
+	el.add_child(UiKit.label("%s・%s" % [GameData.element_name(str(d.element)), GameData.unit_role(id)], 14, GameData.element_color(str(d.element))))
 	for row: Array in [["耐久", base.max_hp, u.max_hp], ["攻擊", base.atk, u.atk], ["防禦", base.def, u.def], ["移動", base.mov, u.mov], ["射程", base.rng, u.rng], ["能量", base.max_en, u.max_en]]:
 		var line := HBoxContainer.new()
 		stats.add_child(line)
@@ -222,14 +233,14 @@ func _unit_detail(box: VBoxContainer) -> void:
 		line.add_child(UiKit.label(str(row[2]), 16, UiKit.GOOD if diff > 0 else UiKit.TEXT))
 		if diff > 0:
 			line.add_child(UiKit.label(" (+%d)" % diff, 12, UiKit.GOOD))
-	box.add_child(UiKit.wrap_label(str(d.desc), 13, UiKit.MUTED))
+	box.add_child(UiKit.wrap_label(GameData.unit_desc(id), 13, UiKit.MUTED))
 	var sk: Array = []
 	for sid: String in d.skills:
 		sk.append(str(GameData.skill_def(sid).name))
 	box.add_child(UiKit.wrap_label(UiKit.T("技能:") + "、".join(PackedStringArray(sk)), 13, UiKit.TEXT))
 	var set_id := campaign.set_bonus_of(id)
 	if set_id != "":
-		box.add_child(UiKit.wrap_label("◆ " + str((GameData.SETS[set_id] as Dictionary).bonus), 13, UiKit.GOLD))
+		box.add_child(UiKit.wrap_label("◆ " + GameData.set_bonus(set_id), 13, UiKit.GOLD))
 	else:
 		box.add_child(UiKit.wrap_label(UiKit.T("同系列 3 件裝備(武裝、裝甲、模組)可啟動全裝合體加成。"), 12, UiKit.DIM))
 	box.add_child(HSeparator.new())
@@ -258,7 +269,7 @@ func _unit_detail(box: VBoxContainer) -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(row)
 		row.add_child(UiKit.icon_rect(UiKit.item_tex(item_id) if item_id != "" else null, Vector2(38, 38)))
-		var slot_name := UiKit.T("魂石") if slot == "soul" else str(GameData.SLOT_NAMES[slot])
+		var slot_name := UiKit.T("魂石") if slot == "soul" else GameData.slot_name(slot)
 		var lab := UiKit.label("%s:%s" % [slot_name, GameData.item_name(item_id) if item_id != "" else UiKit.T("(空)")], 15, UiKit.TEXT if item_id != "" else UiKit.DIM)
 		row.add_child(lab)
 		box.add_child(b)
@@ -273,7 +284,7 @@ func _unit_detail(box: VBoxContainer) -> void:
 func _item_chooser(box: VBoxContainer) -> void:
 	var id := sel_unit
 	var entry: Dictionary = campaign.roster[id]
-	var slot_name := UiKit.T("魂石") if sel_slot == "soul" else str(GameData.SLOT_NAMES[sel_slot])
+	var slot_name := UiKit.T("魂石") if sel_slot == "soul" else GameData.slot_name(sel_slot)
 	box.add_child(UiKit.label("%s:%s" % [UiKit.T("選擇"), slot_name], 18, UiKit.CYAN))
 	var current := str(entry.soul) if sel_slot == "soul" else str((entry.equip as Dictionary).get(sel_slot, ""))
 	if current != "":
@@ -326,9 +337,9 @@ func _item_chooser(box: VBoxContainer) -> void:
 		if GameData.EQUIP.has(item_id):
 			var e: Dictionary = GameData.EQUIP[item_id]
 			tier_text = "★".repeat(int(e.tier))
-			desc = str(e.desc)
+			desc = GameData.item_desc(item_id)
 			if str(e.get("set", "")) != "":
-				desc += UiKit.T("　[{n}系列]", {"n": (GameData.SETS[str(e.set)] as Dictionary).name})
+				desc += UiKit.T("　[{n}系列]", {"n": GameData.set_name(str(e.set))})
 				name_color = (GameData.SETS[str(e.set)] as Dictionary).color
 		else:
 			desc = str((GameData.SOULS[item_id] as Dictionary).desc)
@@ -481,10 +492,10 @@ func _build_forge() -> void:
 
 func _item_tip(id: String) -> String:
 	if GameData.EQUIP.has(id):
-		return "%s\n%s" % [GameData.item_name(id), str((GameData.EQUIP[id] as Dictionary).desc)]
+		return "%s\n%s" % [GameData.item_name(id), GameData.item_desc(id)]
 	if GameData.SOULS.has(id):
-		return "%s\n%s" % [GameData.item_name(id), str((GameData.SOULS[id] as Dictionary).desc)]
-	return "%s\n%s" % [GameData.item_name(id), str((GameData.MATERIALS.get(id, {}) as Dictionary).get("desc", ""))]
+		return "%s\n%s" % [GameData.item_name(id), GameData.item_desc(id)]
+	return "%s\n%s" % [GameData.item_name(id), GameData.item_desc(id)]
 
 func _forge_slot(item_id: String, which: String) -> Control:
 	var b := Button.new()
@@ -599,8 +610,8 @@ func _codex_reactions(lst: VBoxContainer) -> void:
 	for key: String in GameData.REACTIONS:
 		var r: Dictionary = GameData.REACTIONS[key]
 		var parts: Array = key.split("+")
-		var sub := "%s + %s:%s" % [GameData.element_name(str(parts[0])), GameData.element_name(str(parts[1])), str(r.desc)]
-		_codex_row(lst, str(r.name), sub, r.color, campaign.codex_reactions.has(key))
+		var sub := "%s + %s:%s" % [GameData.element_name(str(parts[0])), GameData.element_name(str(parts[1])), GameData.reaction_desc(key)]
+		_codex_row(lst, GameData.reaction_name(key), sub, r.color, campaign.codex_reactions.has(key))
 
 func _codex_elements(lst: VBoxContainer) -> void:
 	lst.add_child(UiKit.label(UiKit.T("屬性相剋"), 16, UiKit.CYAN))
@@ -620,7 +631,7 @@ func _codex_elements(lst: VBoxContainer) -> void:
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 0)
 		row.add_child(col)
-		col.add_child(UiKit.label(str(t.name), 15, UiKit.TEXT))
+		col.add_child(UiKit.label(GameData.terrain_name(t), 15, UiKit.TEXT))
 		col.add_child(UiKit.wrap_label(info, 12, UiKit.MUTED))
 	lst.add_child(UiKit.label(UiKit.T("狀態異常"), 16, UiKit.CYAN))
 	lst.add_child(UiKit.wrap_label(UiKit.T("暈眩:無法行動。減速:移動 -2。弱化:攻擊 ×0.7。視障:射程 -1。封技:無法使用技能。灼燒:每回合受 6 點傷害。強化:攻擊 ×1.3。"), 13, UiKit.TEXT))
@@ -628,8 +639,8 @@ func _codex_elements(lst: VBoxContainer) -> void:
 func _codex_sets(lst: VBoxContainer) -> void:
 	for sid: String in GameData.SETS:
 		var s: Dictionary = GameData.SETS[sid]
-		lst.add_child(UiKit.label(UiKit.T("{n}系列", {"n": s.name}), 18, s.color))
-		lst.add_child(UiKit.wrap_label(str(s.bonus), 13, UiKit.TEXT))
+		lst.add_child(UiKit.label(UiKit.T("{n}系列", {"n": GameData.set_name(sid)}), 18, s.color))
+		lst.add_child(UiKit.wrap_label(GameData.set_bonus(str(s.get("id", "")), str(s.bonus)), 13, UiKit.TEXT))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		lst.add_child(row)
@@ -669,7 +680,7 @@ func _build_sortie() -> void:
 		col.offset_top = 6
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(col)
-		col.add_child(UiKit.label(UiKit.T("第{i}關　{n}", {"i": i + 1, "n": str(st.name) if not locked else "???"}), 18, UiKit.TEXT if not locked else UiKit.DIM))
+		col.add_child(UiKit.label(UiKit.T("ui.stage_title", {"i": i + 1, "n": GameData.stage_name(st) if not locked else UiKit.T("???")}), 18, UiKit.TEXT if not locked else UiKit.DIM))
 		var status := UiKit.T("尚未開放")
 		var sc := UiKit.DIM
 		if not locked:
@@ -683,23 +694,23 @@ func _build_sortie() -> void:
 		left.add_child(b)
 	var right := _frame(370, 0, 878, 594)
 	var st := GameData.stage(sel_stage)
-	right.add_child(UiKit.label(UiKit.T("第{i}關　{n}", {"i": sel_stage + 1, "n": st.name}), 28, UiKit.ORANGE_HI))
-	right.add_child(UiKit.wrap_label(str(st.summary), 15, UiKit.TEXT))
-	right.add_child(UiKit.label(UiKit.T("目標:") + str(st.goal_text), 16, UiKit.GOLD))
+	right.add_child(UiKit.label(UiKit.T("ui.stage_title", {"i": sel_stage + 1, "n": GameData.stage_name(st)}), 28, UiKit.ORANGE_HI))
+	right.add_child(UiKit.wrap_label(GameData.stage_summary(st), 15, UiKit.TEXT))
+	right.add_child(UiKit.label(UiKit.T("ui.goal", {"value": GameData.stage_goal(st)}), 16, UiKit.GOLD))
 	var rw: Array = []
 	for id: String in (st.reward as Dictionary):
 		rw.append("%s x%d" % [GameData.item_name(id), int((st.reward as Dictionary)[id])])
-	right.add_child(UiKit.wrap_label(UiKit.T("首次通關獎勵:") + "、".join(PackedStringArray(rw)), 13, UiKit.MUTED))
+	right.add_child(UiKit.wrap_label(UiKit.T("ui.first_clear_reward", {"items": "、".join(PackedStringArray(rw))}), 13, UiKit.MUTED))
 	if str(st.get("recruit", "")) != "" and not campaign.roster.has(str(st.recruit)):
-		right.add_child(UiKit.label(UiKit.T("同伴加入:") + str(GameData.unit_def(str(st.recruit)).name), 14, UiKit.CYAN))
+		right.add_child(UiKit.label(UiKit.T("ui.recruit", {"name": GameData.unit_name(str(st.recruit))}), 14, UiKit.CYAN))
 	var feats: Array = []
-	var feat_names := {"combo": "連攜", "pair": "雙機合體", "triple": "三機合體", "quad": "四機合體", "zones": "元素格與反應", "terrain": "地形共鳴・能量晶", "awaken": "魂石解放", "enemy_fusion": "敵方合體"}
+	var feat_names := {"combo": "feature.combo", "pair": "feature.pair", "triple": "feature.triple", "quad": "feature.quad", "zones": "feature.zones", "terrain": "feature.terrain", "awaken": "feature.awaken", "enemy_fusion": "feature.enemy_fusion"}
 	for f: String in st.features:
 		feats.append(UiKit.T(str(feat_names.get(f, f))))
-	right.add_child(UiKit.wrap_label(UiKit.T("本關系統:") + "、".join(PackedStringArray(feats)), 13, UiKit.MUTED))
+	right.add_child(UiKit.wrap_label(UiKit.T("ui.stage_system", {"items": "、".join(PackedStringArray(feats))}), 13, UiKit.MUTED))
 	right.add_child(HSeparator.new())
 	var limit := campaign.deploy_limit(sel_stage)
-	right.add_child(UiKit.label("%s %d / %d" % [UiKit.T("出擊編成"), campaign.squad.size(), limit], 16, UiKit.CYAN))
+	right.add_child(UiKit.label(UiKit.T("ui.deploy_count", {"count": campaign.squad.size(), "limit": limit}), 16, UiKit.CYAN))
 	var chips := HFlowContainer.new()
 	chips.add_theme_constant_override("h_separation", 8)
 	chips.add_theme_constant_override("v_separation", 8)
@@ -722,7 +733,7 @@ func _build_sortie() -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(row)
 		row.add_child(UiKit.icon_rect(UiKit.unit_tex(id), Vector2(48, 48)))
-		row.add_child(UiKit.label(str(GameData.unit_def(id).name), 14, UiKit.TEXT))
+		row.add_child(UiKit.label(GameData.unit_name(id), 14, UiKit.TEXT))
 		chips.add_child(b)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
