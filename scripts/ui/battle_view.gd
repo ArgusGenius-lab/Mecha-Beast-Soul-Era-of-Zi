@@ -13,6 +13,8 @@ const PLAYER_HP_COLOR := Color("2ee6a6")
 const ENEMY_HP_COLOR := Color("ff4d4d")
 const MOVE_SECONDS_PER_TILE := 0.09
 const CAMERA_PUNCH_ZOOM := 1.10
+const FUSION_ZOOM := 1.15
+const FUSION_SECONDS := 1.35
 const FUSION_ART := {
 	"tiger+wolf": "fusion_twinfang_king",
 }
@@ -173,6 +175,66 @@ func camera_punch(focus: Vector2) -> void:
 	_cam_tween.tween_property(self, "_cam_zoom", 1.0, 0.15 / speed()).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	_cam_tween.tween_callback(_camera_reset)
 
+func camera_fusion(focus: Vector2) -> void:
+	## Fusion close-up: zoom to 1.15x on the lead unit, hold through the
+	## flash, then smoothly return to exactly zoom = 1.0 / zero offset.
+	if reduced():
+		return
+	_cam_focus = focus
+	if _cam_tween != null and _cam_tween.is_valid():
+		_cam_tween.kill()
+	_cam_tween = create_tween()
+	_cam_tween.tween_property(self, "_cam_zoom", FUSION_ZOOM, 0.35 / speed()).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_cam_tween.tween_interval(0.55 / speed())
+	_cam_tween.tween_property(self, "_cam_zoom", 1.0, 0.30 / speed()).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	_cam_tween.tween_callback(_camera_reset)
+
+func _spawn_converging(pos: Vector2) -> void:
+	## Gold/cyan energy particles pulled inward toward the fusion point.
+	for cfg: Array in [[Color("ffd24a"), 34], [Color("9ff3ff"), 22]]:
+		var particles := CPUParticles2D.new()
+		particles.position = pos
+		particles.amount = maxi(1, int(round(float(cfg[1]) * clampf(density() + 0.6, 0.4, 2.0))))
+		particles.lifetime = 0.55
+		particles.one_shot = true
+		particles.explosiveness = 0.85
+		particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+		particles.emission_sphere_radius = _px(95.0)
+		particles.direction = Vector2.ZERO
+		particles.spread = 180.0
+		particles.gravity = Vector2.ZERO
+		particles.initial_velocity_min = 0.0
+		particles.initial_velocity_max = 10.0
+		particles.radial_accel_min = -520.0
+		particles.radial_accel_max = -380.0
+		particles.scale_amount_min = 1.6
+		particles.scale_amount_max = 3.0
+		particles.color = cfg[0]
+		add_child(particles)
+		particles.emitting = true
+		particles.finished.connect(particles.queue_free)
+
+func _spawn_pillar(pos: Vector2) -> void:
+	var particles := CPUParticles2D.new()
+	particles.position = pos + Vector2(0, _px(26.0))
+	particles.amount = maxi(1, int(round(40.0 * clampf(density() + 0.6, 0.4, 2.0))))
+	particles.lifetime = 0.7
+	particles.one_shot = true
+	particles.explosiveness = 0.25
+	particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	particles.emission_rect_extents = Vector2(_px(16.0), _px(4.0))
+	particles.direction = Vector2(0, -1)
+	particles.spread = 7.0
+	particles.gravity = Vector2(0, -160)
+	particles.initial_velocity_min = 300.0
+	particles.initial_velocity_max = 460.0
+	particles.scale_amount_min = 2.0
+	particles.scale_amount_max = 3.6
+	particles.color = Color("c8f6ff")
+	add_child(particles)
+	particles.emitting = true
+	particles.finished.connect(particles.queue_free)
+
 func _camera_reset() -> void:
 	_cam_zoom = 1.0
 	_cam_shake_amp = 0.0
@@ -283,12 +345,16 @@ func on_event(kind: String, data: Dictionary) -> void:
 		"resist":
 			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -34), "text": UiKit.T("fx.resist"), "color": UiKit.MUTED, "dur": 0.8 / sp, "size": 16})
 		"fuse":
-			fusion_reveals[int(data.uid)] = {"pos": center_of(data.pos), "name": str(data.name), "ids": data.get("ids", []), "t": 0.0, "dur": 1.8 / sp, "tex": str(data.get("fusion_art", _fusion_art(data.get("ids", []))))}
-			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.ORANGE_HI, "radius": 104.0, "dur": 0.95 / sp, "block": true})
-			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.CYAN, "radius": 72.0, "dur": 0.7 / sp})
-			_add_fx({"kind": "burst", "pos": center_of(data.pos), "color": UiKit.ORANGE_HI, "dur": 0.8 / sp, "count": int(round(26.0 * density() + 8.0))})
-			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -56), "text": UiKit.T("fx.fusion_done", {"name": str(data.name)}), "color": UiKit.ORANGE_HI, "dur": 1.8 / sp, "size": 22})
-			camera_punch(center_of(data.pos))
+			var dur := (0.35 if reduced() else FUSION_SECONDS) / sp
+			fusion_reveals[int(data.uid)] = {"pos": center_of(data.pos), "name": str(data.name), "ids": data.get("ids", []),
+				"parts": data.get("parts", []), "t": 0.0, "dur": dur, "flashed": false,
+				"tex": str(data.get("fusion_art", _fusion_art(data.get("ids", []))))}
+			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -64), "text": UiKit.T("fx.fusion_transform", {"name": str(data.name)}), "color": UiKit.GOLD, "dur": dur, "size": 24})
+			camera_fusion(center_of(data.pos))
+			if not reduced():
+				_spawn_converging(center_of(data.pos))
+				_spawn_pillar(center_of(data.pos))
+			AudioDirector.play_cue("fusion.transform")
 			var fu := state.get_unit(int(data.uid))
 			if fu != null:
 				var vf := _vis(fu)
@@ -397,6 +463,13 @@ func _process(delta: float) -> void:
 	for uid: Variant in fusion_reveals.keys():
 		var reveal: Dictionary = fusion_reveals[uid]
 		reveal.t = float(reveal.t) + delta
+		var rk := clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0)
+		if rk >= 0.58 and not bool(reveal.get("flashed", false)):
+			reveal.flashed = true
+			camera_shake(5.0, 0.18)
+			if not reduced():
+				_spawn_particles(reveal.pos, 30, Color("ffd24a"), 0.96, 420.0, 0.55, 3.6)
+				_spawn_particles(reveal.pos, 16, Color(1, 1, 1, 0.95), 0.98, 520.0, 0.4, 2.6)
 		fusion_reveals[uid] = reveal
 		if float(reveal.t) >= float(reveal.dur):
 			fusion_reveals.erase(uid)
@@ -564,7 +637,7 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	# sprites
 	var reveal: Dictionary = fusion_reveals.get(u.uid, {})
 	if fused and not reveal.is_empty():
-		_draw_fusion_unit(u, mech_c, _px(58.0) * u.scale * footprint_scale * pop, mod, reveal)
+		_draw_fusion_transform(u, mech_c, _px(58.0) * u.scale * footprint_scale, mod, reveal)
 	else:
 		var sz := _px(58.0) * u.scale * footprint_scale * pop
 		_draw_fusion_unit(u, mech_c, sz, mod, {}) if fused else _draw_sprite(u.tex, mech_c, sz, mod)
@@ -620,15 +693,78 @@ func _draw_ghosts() -> void:
 			_draw_sprite(str(g.tex), g.pos, sz, mod)
 
 func _draw_fusion_unit(u: BattleUnit, c: Vector2, sz: float, mod: Color, reveal: Dictionary) -> void:
-		var art := u.fusion_art if u.fusion_art != "" else str(reveal.get("tex", ""))
-		var tex := UiKit.tex("res://assets/ai/%s.png" % art) if art != "" else null
+	var art := u.fusion_art if u.fusion_art != "" else str(reveal.get("tex", ""))
+	var alpha := 1.0
+	if not reveal.is_empty():
+		alpha = smoothstep(0.58, 0.82, clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0))
+	var m := Color(mod.r, mod.g, mod.b, mod.a * alpha)
+	if art != "" and art != "fusion_emblem":
+		var tex := UiKit.tex("res://assets/ai/%s.png" % art)
 		if tex != null:
-			var alpha := 1.0
-			if not reveal.is_empty():
-				alpha = smoothstep(0.48, 0.88, clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0))
-			draw_texture_rect(tex, Rect2(c - Vector2.ONE * sz * 0.5, Vector2.ONE * sz), false, Color(mod.r, mod.g, mod.b, mod.a * alpha))
-		else:
-			_draw_sprite(u.tex, c, sz, mod)
+			draw_texture_rect(tex, Rect2(c - Vector2.ONE * sz * 0.5, Vector2.ONE * sz), false, m)
+			return
+	# No dedicated portrait for this combination: draw the transformed unit as
+	# a composite — lead body enlarged at center, partner bodies fused onto
+	# its flanks, gold energy ring and the fusion emblem above.
+	var n := u.parts.size()
+	for i in range(n):
+		var part: BattleUnit = u.parts[i]
+		if i == 0:
+			continue
+		var side := -1.0 if i % 2 == 1 else 1.0
+		var off := Vector2(side * sz * 0.34, sz * (0.10 + 0.16 * float(i - 1)))
+		_draw_sprite(part.tex, c + off, sz * 0.62, Color(m.r, m.g, m.b, m.a * 0.92))
+	_draw_sprite(u.tex, c, sz, m)
+	draw_arc(c, sz * 0.56, 0, TAU, 48, Color(UiKit.GOLD, 0.75 * alpha), _px(2.5))
+	var emblem := UiKit.tex("res://assets/ai/fusion_emblem.png")
+	if emblem != null:
+		var es := sz * 0.34
+		draw_texture_rect(emblem, Rect2(c + Vector2(-es * 0.5, -sz * 0.72), Vector2.ONE * es), false, m)
+
+func _draw_fusion_transform(u: BattleUnit, c: Vector2, sz: float, mod: Color, reveal: Dictionary) -> void:
+	## 1.35s staged transformation: partners leap in, energy pillar and
+	## converging charge, white flash, then the new unit bursts out with a
+	## shockwave while the camera settles back to normal.
+	var k := clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0)
+	var parts: Array = reveal.get("parts", [])
+	# energy pillar
+	var pillar_a := smoothstep(0.28, 0.48, k) * (1.0 - smoothstep(0.74, 0.96, k))
+	if pillar_a > 0.01:
+		var pw := _px(34.0) * (1.0 - 0.45 * k)
+		var top := c.y - _px(190.0)
+		var bottom := c.y + _px(34.0)
+		draw_rect(Rect2(c.x - pw, top, pw * 2.0, bottom - top), Color(1.0, 0.82, 0.35, 0.20 * pillar_a))
+		draw_rect(Rect2(c.x - pw * 0.55, top, pw * 1.1, bottom - top), Color(0.72, 0.96, 1.0, 0.34 * pillar_a))
+		draw_rect(Rect2(c.x - pw * 0.22, top, pw * 0.44, bottom - top), Color(1, 1, 1, 0.55 * pillar_a))
+	# converging charge dots
+	if k < 0.62:
+		var conv := smoothstep(0.0, 0.58, k)
+		for i in range(24):
+			var ang := TAU * float(i) / 24.0 + _time * 3.0
+			var r := _px(96.0) * (1.0 - conv) + _px(8.0)
+			var col := Color("ffd24a") if i % 2 == 0 else Color("9ff3ff")
+			draw_circle(c + Vector2(cos(ang), sin(ang) * 0.72) * r, _px(2.6), Color(col, 0.9 * (1.0 - k)))
+	# source units fly/slide into the lead position, then dissolve
+	var fly := smoothstep(0.0, 0.46, k)
+	var part_alpha := 1.0 - smoothstep(0.44, 0.62, k)
+	if part_alpha > 0.01:
+		for part_data: Dictionary in parts:
+			var from := center_of(part_data.pos) + Vector2(0, -_px(9.0))
+			var p := from.lerp(c, fly)
+			p.y -= sin(PI * fly) * _px(26.0)
+			var psz := _px(58.0) * (1.0 - 0.18 * fly)
+			_draw_sprite(str(part_data.tex), p, psz, Color(mod.r, mod.g, mod.b, mod.a * part_alpha))
+	# white flash at the moment of overlap
+	var flash := smoothstep(0.56, 0.64, k) * (1.0 - smoothstep(0.64, 0.86, k))
+	if flash > 0.01:
+		draw_rect(Rect2(Vector2(-size.x, -size.y), size * 3.0), Color(1, 1, 1, 0.62 * flash))
+	# shockwave + the new unit bursts out
+	if k > 0.60:
+		var wk := clampf((k - 0.60) / 0.40, 0.0, 1.0)
+		draw_arc(c, _px(30.0 + 110.0 * wk), 0, TAU, 56, Color(UiKit.GOLD, 0.9 * (1.0 - wk)), _px(4.0 * (1.0 - wk) + 1.0))
+		draw_arc(c, _px(18.0 + 76.0 * wk), 0, TAU, 48, Color(0.72, 0.96, 1.0, 0.8 * (1.0 - wk)), _px(3.0))
+		var pop_scale := 1.32 - 0.32 * smoothstep(0.60, 0.92, k)
+		_draw_fusion_unit(u, c, sz * pop_scale, mod, reveal)
 
 func _draw_fusion_parts(u: BattleUnit, c: Vector2, part_size: float, mod: Color, reveal: Dictionary) -> void:
 	var k := clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0)

@@ -84,6 +84,56 @@ const FUSIONS := {
 static func fusion_def(ids: Array) -> Dictionary:
 	return FUSIONS.get(fusion_key(ids), {})
 
+## Every fusion is a brand-new unit with its own spec: dedicated skill set,
+## fresh stats and mobility. Explicit FUSIONS entries win; all other
+## combinations (pair/triple/quad, player or enemy) get a generated spec
+## derived from the source units so no fusion is a mere stat buff.
+static func fusion_spec(ids: Array, enemy: bool = false) -> Dictionary:
+	var key := fusion_key(ids)
+	if not enemy and FUSIONS.has(key):
+		return (FUSIONS[key] as Dictionary).duplicate()
+	var n := clampi(ids.size(), 2, 4)
+	var canon := canon_sort(ids)
+	var first: Dictionary = unit_def(str(canon[0]))
+	var mov_sum := 0
+	var rng_max := 1
+	var access: Array = []
+	var flying := false
+	for id: Variant in ids:
+		var d := unit_def(str(id))
+		mov_sum += int(d.get("mov", 3))
+		rng_max = maxi(rng_max, int(d.get("rng", 1)))
+		flying = flying or bool(d.get("flying", false))
+		for tag: Variant in (d.get("terrain_access", ["land"]) as Array):
+			if not access.has(str(tag)):
+				access.append(str(tag))
+	if flying and not access.has("all"):
+		access.append("all")
+	var avg_mov := float(mov_sum) / float(maxi(1, ids.size()))
+	var mov := clampi(int(round(avg_mov)) + (1 if n == 2 else 0), 4, 6)
+	if n == 3:
+		mov = clampi(mov, 4, 5)
+	elif n >= 4:
+		mov = 4
+	var skill_id := "fusion_core_burst" if n == 2 else ("colossus_slam" if n == 3 else "beast_god_judgment")
+	return {
+		"name": fusion_name(ids, enemy),
+		"element": str(first.get("element", "fire")),
+		"tex": str(first.get("tex", "")),
+		"art": "fusion_emblem",
+		"footprint": [1, 1],
+		"scale": 1.22 if n == 2 else (1.38 if n == 3 else 1.55),
+		"hp_mult": 1.25 if n == 2 else (1.35 if n == 3 else 1.45),
+		"atk_mult": (0.72 if enemy else 0.78) if n == 2 else (0.68 if n == 3 else 0.60),
+		"def_mult": (0.62 if enemy else 0.70) if n == 2 else (0.65 if n == 3 else 0.60),
+		"mov": mov,
+		"rng": rng_max + 1,
+		"terrain_access": access,
+		"flying": flying,
+		"skills": [skill_id, "fusion_strike"],
+		"aoe": 0 if n == 2 else 1,
+	}
+
 static func unit_def(id: String) -> Dictionary:
 	return UNITS.get(id, {})
 
@@ -105,6 +155,12 @@ static func unit_desc(id: String) -> String:
 # Skills
 # --------------------------------------------------------------------------
 const SKILLS := {
+	"fusion_core_burst": {"name": "雙核爆裂", "element": "light", "cost": 3, "rng": 2, "pow": 1.7, "kind": "attack", "zone": true,
+		"desc": "雙機合體專屬技,雙核心同時爆發並在目標格留下元素。"},
+	"colossus_slam": {"name": "巨像崩擊", "element": "earth", "cost": 3, "rng": 2, "pow": 1.6, "kind": "attack", "stun": true, "zone": true,
+		"desc": "三機巨像專屬技,以壓倒性質量崩擊目標並使其暈眩。"},
+	"beast_god_judgment": {"name": "獸神裁決", "element": "light", "cost": 4, "rng": 3, "pow": 2.0, "kind": "attack", "stun": true, "zone": true,
+		"desc": "四機獸神專屬技,四象之力匯聚的裁決一擊。"},
 	"twinfang_overdrive": {"name": "雙牙裂界", "element": "fire", "cost": 3, "rng": 2, "pow": 1.85, "kind": "attack", "stun": true, "zone": true,
 		"desc": "雙牙獵王的專屬必殺,以雙核心撕裂目標並使其暈眩。"},
 	"flame_claw": {"name": "烈焰爪擊", "element": "fire", "cost": 2, "rng": 1, "pow": 1.5, "kind": "attack", "zone": true,

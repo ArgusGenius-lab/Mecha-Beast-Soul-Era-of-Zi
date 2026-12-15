@@ -24,6 +24,7 @@ func _run() -> void:
 	_test_battle_basics()
 	_test_fusion()
 	await _test_battle_feel()
+	await _test_fusion_transform()
 	_test_combo_and_reactions()
 	_test_zones_and_terrain()
 	_test_enemy_ai()
@@ -352,6 +353,49 @@ func _test_battle_feel() -> void:
 	await get_tree().create_timer(0.8).timeout
 	_check(view.camera_zoom() == 1.0, "camera zoom returns exactly to 1.0")
 	_check(view.camera_offset() == Vector2.ZERO, "camera offset returns exactly to zero")
+	view.queue_free()
+
+func _test_fusion_transform() -> void:
+	# non-tiger+wolf pair transforms into a brand-new unit with its own spec
+	var b := _battle(["combo", "pair", "triple", "quad"], ["eagle", "turtle", "fox", "rhino"], [["hyena", 9, 7]])
+	var eagle := _by_id(b, "eagle")
+	var turtle := _by_id(b, "turtle")
+	eagle.hp = int(round(float(eagle.max_hp) * 0.5))
+	turtle.hp = turtle.max_hp
+	eagle.en = eagle.max_en
+	turtle.en = 0
+	_check(b.act_fuse(eagle, [turtle]), "eagle+turtle fusion")
+	var f: BattleUnit = null
+	for u: BattleUnit in b.units:
+		if u.is_fused():
+			f = u
+	_check(f != null and f.base_id == "fusion:eagle+turtle", "new fusion identity")
+	_check(f.display_name == "雷潮鷹龜", "fusion unit name")
+	_check(f.skills.has("fusion_core_burst") and f.skills.has("fusion_strike"), "exclusive fusion skill set")
+	_check(not f.skills.has("thunder_dive") and not f.skills.has("tide_cannon"), "old skills replaced")
+	_check(f.mov >= 4 and f.rng >= 3, "fresh mobility and range")
+	_check(f.flying and f.terrain_access.has("all"), "fusion terrain access")
+	# HP/EN inherit the average ratio of the sources (50% + 100% -> 75%)
+	_check(absf(f.hp_ratio() - 0.75) < 0.02, "hp inherits average ratio")
+	_check(absf(float(f.en) / float(maxi(1, f.max_en)) - 0.5) < 0.1, "en inherits average ratio")
+	_check(b.act_split(f), "split restores sources")
+	_check(_by_id(b, "eagle") != null and _by_id(b, "turtle") != null, "sources restored after split")
+	# triple and quad get their own exclusive skills
+	var spec3 := GameData.fusion_spec(["tiger", "wolf", "eagle"])
+	_check((spec3.skills as Array).has("colossus_slam"), "triple exclusive skill")
+	var spec4 := GameData.fusion_spec(["tiger", "wolf", "eagle", "rhino"])
+	_check((spec4.skills as Array).has("beast_god_judgment") and int(spec4.mov) == 4, "quad exclusive skill and mobility")
+	var espec := GameData.fusion_spec(["bear", "croc"], true)
+	_check((espec.skills as Array).size() >= 2, "enemy fusion spec skills")
+	# fusion camera: 1.15x close-up, exact return to identity
+	_check(is_equal_approx(BattleView.FUSION_ZOOM, 1.15), "fusion zoom 1.15x")
+	_check(BattleView.FUSION_SECONDS >= 1.2 and BattleView.FUSION_SECONDS <= 1.5, "fusion演出 1.2-1.5s")
+	var view := BattleView.new()
+	add_child(view)
+	view.camera_fusion(Vector2(200, 200))
+	await get_tree().create_timer(1.6).timeout
+	_check(view.camera_zoom() == 1.0, "fusion camera zoom returns exactly to 1.0")
+	_check(view.camera_offset() == Vector2.ZERO, "fusion camera offset returns exactly to zero")
 	view.queue_free()
 
 func _test_combo_and_reactions() -> void:
