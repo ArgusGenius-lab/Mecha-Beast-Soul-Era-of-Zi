@@ -503,10 +503,13 @@ func _actions_main(u: BattleUnit) -> void:
 			menu_page = "combo"
 			_refresh_actions(), not partners.is_empty(), UiKit.T("與相鄰友軍同時出擊並引發元素反應。"))
 	if state.has_feature("pair"):
-		var opts := state.fusion_options(u)
-		_add_action(UiKit.T("合體"), "good", func() -> void:
-			menu_page = "fuse"
-			_refresh_actions(), not opts.is_empty(), UiKit.T("與相鄰的友軍合為一體(可連鎖到最多 4 機)。"))
+		if state.fusion_cooldown > 0:
+			_add_action(UiKit.T("ui.fusion_cooldown", {"turns": state.fusion_cooldown}), "good", func() -> void: pass, false, UiKit.T("ui.fusion_cooldown.desc", {"turns": state.fusion_cooldown}))
+		else:
+			var opts := state.fusion_options(u)
+			_add_action(UiKit.T("合體"), "good", func() -> void:
+				menu_page = "fuse"
+				_refresh_actions(), not opts.is_empty(), UiKit.T("與相鄰的友軍合為一體(可連鎖到最多 4 機)。"))
 	if u.is_fused():
 		_add_action(UiKit.T("分離"), "normal", func() -> void: _do_split())
 	if state.has_feature("awaken") and u.soul != "":
@@ -546,6 +549,12 @@ func _actions_combo(u: BattleUnit) -> void:
 		_refresh_actions())
 
 func _actions_fuse(u: BattleUnit) -> void:
+	if state.fusion_cooldown > 0:
+		_panel_actions.add_child(UiKit.wrap_label(UiKit.T("ui.fusion_cooldown.desc", {"turns": state.fusion_cooldown}), 15, UiKit.ORANGE_HI))
+		_add_action(UiKit.T("返回"), "ghost", func() -> void:
+			menu_page = "main"
+			_refresh_actions())
+		return
 	_panel_actions.add_child(UiKit.label(UiKit.T("選擇合體組合"), 15, UiKit.ORANGE_HI))
 	for opt: Dictionary in state.fusion_options(u):
 		var names: Array = []

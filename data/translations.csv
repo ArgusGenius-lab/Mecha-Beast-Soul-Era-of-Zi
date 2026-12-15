@@ -577,7 +577,9 @@ set.dragon.bonus,"全裝合體【龍皇共鳴】:全能力 +12%,合體持續 +1 
 AI 挑戰賽,AI 挑戰賽,AI 挑战赛,AI Challenge,AIチャレンジ,AI 도전
 線上 PVP 對戰,線上 PVP 對戰,线上 PVP 对战,Online PVP,オンラインPVP,온라인 PVP
 單機對戰模式的擴充入口,單機對戰模式的擴充入口,单机对战模式的扩充入口,Expansion entry for solo battle modes,ソロ対戦モードの拡張入口,싱글 대전 모드 확장 입구
-房間、配對與賽季系統預留入口,房間、配對與賽季系統預留入口,房间、配对与赛季系统预留入口,Reserved entry for rooms, matchmaking and seasons,ルーム・マッチング・シーズンの準備中入口,방·매칭·시즌 시스템 준비 중 입구
+房間、配對與賽季系統預留入口,房間、配對與賽季系統預留入口,房间、配对与赛季系统预留入口,"Reserved entry for rooms, matchmaking and seasons",ルーム・マッチング・シーズンの準備中入口,방·매칭·시즌 시스템 준비 중 입구
 回到指揮中心,回到指揮中心,回到指挥中心,Return to Command Center,司令部へ戻る,지휘 본부로
 "未來可在此挑戰獨立 AI 編隊、特殊規則與排行榜外的本機試煉。第一階段先保留模式邊界，尚未加入獨立 AI 關卡資料。","未來可在此挑戰獨立 AI 編隊、特殊規則與排行榜外的本機試煉。第一階段先保留模式邊界，尚未加入獨立 AI 關卡資料。","未来可在此挑战独立 AI 编队、特殊规则与排行榜外的本机试炼。第一阶段先保留模式边界，尚未加入独立 AI 关卡资料。","Challenge standalone AI squads and special-rule trials here in the future. This phase only reserves the mode boundary; no AI stages yet.","ここでは将来、独立AI編隊や特殊ルールの試練に挑める。現段階ではモードの枠だけを確保し、AIステージは未実装だ。","앞으로 이곳에서 독립 AI 편대와 특수 규칙 시련에 도전할 수 있습니다. 현재 단계에서는 모드 경계만 마련했고 AI 스테이지는 아직 없습니다."
 "線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。","線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。","线上连线功能尚未开放。目前游戏仍是单机本地存档，不会在此假装建立连线或配对。未来可接入房间、配对、重播与赛季服务。","Online play is not open yet. The game is still single-player with local saves; no fake connections or matchmaking here. Rooms, replays and seasons may come later.","オンライン機能は未開放だ。現在はシングルプレイのローカルセーブのみで、接続やマッチングのふりはしない。将来ルームやリプレイ、シーズンに対応予定。","온라인 기능은 아직 열리지 않았습니다. 현재 게임은 싱글 플레이 로컬 저장이며, 연결이나 매칭을 흉내 내지 않습니다. 향후 방, 리플레이, 시즌이 추가될 수 있습니다."
+ui.fusion_cooldown,合體冷卻：{turns} 回合,合体冷却：{turns} 回合,Fusion CD: {turns},合体クールダウン：{turns}ターン,합체 쿨다운: {turns}턴
+ui.fusion_cooldown.desc,合體系統冷卻中，{turns} 回合後可再次合體。,合体系统冷却中，{turns} 回合后可再次合体。,Fusion system cooling down. Ready again in {turns} turn(s).,合体システム冷却中。あと{turns}ターンで再合体可能。,합체 시스템 쿨다운 중. {turns}턴 후 다시 합체할 수 있습니다.

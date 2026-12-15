@@ -9,6 +9,10 @@ signal cancelled
 const GRID_ORIGIN := Vector2.ZERO
 const PLAYER_COLOR := Color("35d0ff")
 const ENEMY_COLOR := Color("ff5d6c")
+const PLAYER_HP_COLOR := Color("2ee6a6")
+const ENEMY_HP_COLOR := Color("ff4d4d")
+const MOVE_SECONDS_PER_TILE := 0.09
+const CAMERA_PUNCH_ZOOM := 1.10
 const FUSION_ART := {
 	"tiger+wolf": "fusion_twinfang_king",
 }
@@ -26,6 +30,15 @@ var fusion_reveals: Dictionary = {} # fused uid -> staged reveal data
 var _time := 0.0
 var _shake := 0.0
 var _special_fx: Dictionary = {}
+# Camera演出 on a pure-Control board: draw transform zoom about a focus point
+# plus a shake offset. Always returns exactly to zoom 1.0 / offset zero, and
+# tile_at() input math is never transformed, so clicks stay accurate.
+var _cam_zoom := 1.0
+var _cam_focus := Vector2.ZERO
+var _cam_shake_amp := 0.0
+var _cam_shake_t := 0.0
+var _cam_shake_dur := 0.0
+var _cam_tween: Tween = null
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(GameData.COLS * tile_size, GameData.ROWS * tile_size)
@@ -102,7 +115,7 @@ func play_victory_beams(player_units: Array) -> void:
 
 func _vis(u: BattleUnit) -> Dictionary:
 	if not vis.has(u.uid):
-		vis[u.uid] = {"p": center_of(u.pos), "lunge": Vector2.ZERO, "lunge_t": 0.0, "flash": 0.0, "shake": 0.0, "pop": 0.0, "moving": false}
+		vis[u.uid] = {"p": center_of(u.pos), "lunge": Vector2.ZERO, "lunge_t": 0.0, "flash": 0.0, "shake": 0.0, "pop": 0.0, "moving": false, "path": []}
 	return vis[u.uid]
 
 func clear_marks() -> void:
@@ -118,10 +131,84 @@ func is_animating() -> bool:
 	for e: Dictionary in fx:
 		if bool(e.get("block", false)):
 			return true
+	if _cam_zoom != 1.0 or _cam_shake_t > 0.0:
+		return true
 	for reveal: Dictionary in fusion_reveals.values():
 		if float(reveal.get("t", 0.0)) < float(reveal.get("dur", 0.0)):
 			return true
 	return false
+
+# ---- camera & particles -------------------------------------------------------
+func camera_zoom() -> float:
+	return _cam_zoom
+
+func camera_offset() -> Vector2:
+	if _cam_shake_t <= 0.0 or _cam_shake_dur <= 0.0:
+		return Vector2.ZERO
+	var k := _cam_shake_t / _cam_shake_dur
+	return Vector2(sin(_time * 90.0), cos(_time * 77.0)) * _cam_shake_amp * k
+
+func camera_shake(amp: float, dur: float) -> void:
+	if reduced():
+		return
+	# Never downgrade an active punch shake with a smaller hit shake.
+	if _cam_shake_t > 0.0 and _cam_shake_amp > amp:
+		return
+	_cam_shake_amp = amp
+	_cam_shake_dur = dur
+	_cam_shake_t = dur
+
+func camera_punch(focus: Vector2) -> void:
+	## Smooth zoom to 1.10x on the focus with a 5px / 0.18s shake, then return
+	## to exactly zoom = 1.0 and zero offset within 0.15s.
+	if reduced():
+		return
+	_cam_focus = focus
+	camera_shake(5.0, 0.18)
+	if _cam_tween != null and _cam_tween.is_valid():
+		_cam_tween.kill()
+	_cam_tween = create_tween()
+	_cam_tween.tween_property(self, "_cam_zoom", CAMERA_PUNCH_ZOOM, 0.12 / speed()).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_cam_tween.tween_interval(0.10 / speed())
+	_cam_tween.tween_property(self, "_cam_zoom", 1.0, 0.15 / speed()).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	_cam_tween.tween_callback(_camera_reset)
+
+func _camera_reset() -> void:
+	_cam_zoom = 1.0
+	_cam_shake_amp = 0.0
+	_cam_shake_t = 0.0
+	_cam_shake_dur = 0.0
+	queue_redraw()
+
+func _spawn_particles(pos: Vector2, amount: int, color: Color, explosiveness: float, velocity: float, lifetime: float, scale_amount: float) -> void:
+	var particles := CPUParticles2D.new()
+	particles.position = pos
+	particles.amount = maxi(1, int(round(float(amount) * clampf(density() + 0.6, 0.4, 2.0))))
+	particles.lifetime = lifetime
+	particles.one_shot = true
+	particles.explosiveness = explosiveness
+	particles.direction = Vector2(0, -1)
+	particles.spread = 180.0
+	particles.gravity = Vector2(0, 260)
+	particles.initial_velocity_min = velocity * 0.45
+	particles.initial_velocity_max = velocity
+	particles.damping_min = 60.0
+	particles.damping_max = 140.0
+	particles.scale_amount_min = scale_amount * 0.6
+	particles.scale_amount_max = scale_amount
+	particles.color = color
+	add_child(particles)
+	particles.emitting = true
+	particles.finished.connect(particles.queue_free)
+
+func _spawn_hit_sparks(pos: Vector2) -> void:
+	_spawn_particles(pos, 18, Color("ffb36b"), 0.92, 240.0, 0.38, 3.2)
+	_spawn_particles(pos, 8, Color(1, 1, 1, 0.95), 0.95, 320.0, 0.26, 2.2)
+
+func _spawn_explosion(pos: Vector2) -> void:
+	_spawn_particles(pos, 42, Color("ff8a3d"), 0.96, 380.0, 0.65, 4.6)
+	_spawn_particles(pos, 20, Color(1, 0.96, 0.85, 0.95), 0.98, 520.0, 0.45, 3.0)
+	_spawn_particles(pos, 16, Color("53d8ff"), 0.9, 300.0, 0.7, 2.6)
 
 # ---- events -----------------------------------------------------------------
 func on_event(kind: String, data: Dictionary) -> void:
@@ -131,7 +218,15 @@ func on_event(kind: String, data: Dictionary) -> void:
 			var u := state.get_unit(int(data.uid))
 			if u != null:
 				var v := _vis(u)
-				v.moving = true
+				var tiles: Array = data.get("path", [])
+				if tiles.size() < 2:
+					tiles = _orthogonal_tiles(data.from, data.to)
+				v.p = center_of(tiles[0])
+				var points: Array = []
+				for tile: Vector2i in tiles.slice(1):
+					points.append(center_of(tile))
+				v.path = points
+				v.moving = not points.is_empty()
 		"attack", "skill", "combo":
 			var u2 := state.get_unit(int(data.uid))
 			if u2 != null:
@@ -145,6 +240,8 @@ func on_event(kind: String, data: Dictionary) -> void:
 					var v3 := _vis(p)
 					v3.lunge = (center_of(data.to) - center_of(p.pos)).normalized() * 16.0
 					v3.lunge_t = 0.28 / sp
+			if kind == "skill" or kind == "combo":
+				camera_punch(center_of(data.to))
 			if kind == "skill":
 				var col := GameData.element_color(str(data.element))
 				_add_fx({"kind": "beam", "a": center_of(data.from), "b": center_of(data.to), "color": col, "dur": 0.3 / sp, "block": true})
@@ -159,11 +256,11 @@ func on_event(kind: String, data: Dictionary) -> void:
 			var pos: Vector2 = center_of(data.pos)
 			_add_fx({"kind": "text", "pos": pos + Vector2(randf_range(-8, 8), -26), "text": str(int(data.amount)), "color": Color("ffd0d0") if str(data.side) == "player" else Color.WHITE, "dur": 0.8 / sp, "size": 22})
 			_add_fx({"kind": "burst", "pos": pos, "color": Color("ffb36b"), "dur": 0.3 / sp, "count": int(round(8.0 * density() + 3.0))})
+			_spawn_hit_sparks(pos)
+			camera_shake(3.0, 0.1)
 			if tgt != null:
 				var vt := _vis(tgt)
 				vt.flash = 0.25
-				if not reduced():
-					_shake = 0.2
 		"heal":
 			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -26), "text": "+%d" % int(data.amount), "color": UiKit.GOOD, "dur": 0.9 / sp, "size": 20})
 			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.GOOD, "radius": 34.0, "dur": 0.5 / sp})
@@ -171,7 +268,10 @@ func on_event(kind: String, data: Dictionary) -> void:
 			var ghost := {"tex": str(data.tex), "pos": center_of(data.pos), "scale": float(data.scale), "t": 0.0, "dur": 0.55 / sp, "tint": data.get("tint", Color.WHITE), "art": str(data.get("fusion_art", ""))}
 			ghosts.append(ghost)
 			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": Color("ffb36b"), "radius": 56.0, "dur": 0.5 / sp, "block": true})
+			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": Color(1, 1, 1, 0.9), "radius": 92.0, "dur": 0.45 / sp})
 			_add_fx({"kind": "burst", "pos": center_of(data.pos), "color": Color("ffd24a"), "dur": 0.5 / sp, "count": int(round(14.0 * density() + 4.0))})
+			_spawn_explosion(center_of(data.pos))
+			camera_punch(center_of(data.pos))
 			vis.erase(int(data.uid))
 		"reaction":
 			var c: Color = data.color
@@ -188,6 +288,7 @@ func on_event(kind: String, data: Dictionary) -> void:
 			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.CYAN, "radius": 72.0, "dur": 0.7 / sp})
 			_add_fx({"kind": "burst", "pos": center_of(data.pos), "color": UiKit.ORANGE_HI, "dur": 0.8 / sp, "count": int(round(26.0 * density() + 8.0))})
 			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -56), "text": UiKit.T("fx.fusion_done", {"name": str(data.name)}), "color": UiKit.ORANGE_HI, "dur": 1.8 / sp, "size": 22})
+			camera_punch(center_of(data.pos))
 			var fu := state.get_unit(int(data.uid))
 			if fu != null:
 				var vf := _vis(fu)
@@ -216,6 +317,18 @@ func on_event(kind: String, data: Dictionary) -> void:
 			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -44), "text": UiKit.T("fx.fusion_interrupted"), "color": UiKit.GOOD, "dur": 1.4 / sp, "size": 20})
 	queue_redraw()
 
+func _orthogonal_tiles(from: Vector2i, to: Vector2i) -> Array:
+	## L-shaped orthogonal fallback; never a diagonal shortcut.
+	var tiles: Array = [from]
+	var cur := from
+	while cur.x != to.x:
+		cur.x += signi(to.x - cur.x)
+		tiles.append(cur)
+	while cur.y != to.y:
+		cur.y += signi(to.y - cur.y)
+		tiles.append(cur)
+	return tiles
+
 func _add_fx(e: Dictionary) -> void:
 	e["t"] = 0.0
 	fx.append(e)
@@ -239,10 +352,38 @@ func _process(delta: float) -> void:
 		var v := _vis(u)
 		var target := center_of(u.pos)
 		var p: Vector2 = v.p
-		if p.distance_to(target) > 0.5:
-			p = p.move_toward(target, 560.0 * sp * delta)
+		var path: Array = v.get("path", [])
+		if not path.is_empty():
+			# Tile-by-tile orthogonal walk: ~0.09s per tile, right-angle turns.
+			var step := tile_size / MOVE_SECONDS_PER_TILE * sp * delta
+			while step > 0.0 and not path.is_empty():
+				var waypoint: Vector2 = path[0]
+				var dist := p.distance_to(waypoint)
+				if dist <= step:
+					p = waypoint
+					step -= dist
+					path.pop_front()
+				else:
+					p = p.move_toward(waypoint, step)
+					step = 0.0
+			v.path = path
 			v.p = p
-			v.moving = p.distance_to(target) > 0.5
+			v.moving = not path.is_empty()
+			if path.is_empty():
+				v.p = target
+		elif p.distance_to(target) > 0.5:
+			# Position changed without a move event (split/fuse): walk an
+			# orthogonal L-route instead of sliding diagonally.
+			var from_tile := Vector2i(roundi((p.x - tile_size * 0.5) / tile_size), roundi((p.y - tile_size * 0.5) / tile_size))
+			var points: Array = []
+			for tile: Vector2i in _orthogonal_tiles(from_tile, u.pos).slice(1):
+				points.append(center_of(tile))
+			if points.is_empty():
+				v.p = target
+				v.moving = false
+			else:
+				v.path = points
+				v.moving = true
 		else:
 			v.p = target
 			v.moving = false
@@ -263,6 +404,7 @@ func _process(delta: float) -> void:
 		g.t = float(g.t) + delta
 	ghosts = ghosts.filter(func(g: Dictionary) -> bool: return float(g.t) < float(g.dur))
 	_shake = maxf(0.0, _shake - delta)
+	_cam_shake_t = maxf(0.0, _cam_shake_t - delta)
 	queue_redraw()
 
 # ---- input ------------------------------------------------------------------
@@ -294,10 +436,10 @@ func _draw() -> void:
 	if state == null:
 		return
 	var font := get_theme_default_font()
-	var off := Vector2.ZERO
-	if _shake > 0.0:
-		off = Vector2(sin(_time * 90.0), cos(_time * 77.0)) * 3.0 * (_shake / 0.2)
-	draw_set_transform(off, 0.0, Vector2.ONE)
+	# Zoom about the focus point (focus stays fixed), plus shake offset.
+	# At rest this is exactly identity: zoom Vector2.ONE, offset zero.
+	var off := camera_offset() + _cam_focus * (1.0 - _cam_zoom)
+	draw_set_transform(off, 0.0, Vector2.ONE * _cam_zoom)
 	_draw_terrain()
 	_draw_zones(font)
 	_draw_marks()
@@ -432,7 +574,7 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	var bp := Vector2(mech_c.x - bw / 2.0, mech_c.y - _px(34.0 + 6.0 * (u.scale - 1.0)))
 	draw_rect(Rect2(bp, Vector2(bw, bh)), Color(0.02, 0.04, 0.08, 0.9))
 	var frac := u.hp_ratio()
-	var hc := UiKit.GOOD if frac > 0.5 else UiKit.GOLD if frac > 0.25 else UiKit.BAD
+	var hc := PLAYER_HP_COLOR if u.side == "player" else ENEMY_HP_COLOR
 	draw_rect(Rect2(bp + Vector2(_px(1.0), _px(1.0)), Vector2((bw - _px(2.0)) * frac, _px(5.0))), hc)
 	draw_rect(Rect2(bp, Vector2(bw, bh)), Color(0, 0, 0, 0.9), false, _px(1.0))
 	# element badge

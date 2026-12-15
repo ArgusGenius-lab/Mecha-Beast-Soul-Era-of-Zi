@@ -9,6 +9,7 @@ const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), 
 const FUSE_ATK := {2: 0.72, 3: 0.62, 4: 0.55}
 const FUSE_DEF := {2: 0.65, 3: 0.6, 4: 0.55}
 const FUSE_TURNS := {2: 3, 3: 3, 4: 2}
+const FUSION_COOLDOWN_TURNS := 2
 
 var stage: Dictionary = {}
 var rows: Array = []
@@ -28,6 +29,9 @@ var enemy_queue: Array = []
 var rngen := RandomNumberGenerator.new()
 var stats := {"kills": 0, "losses": 0, "fusions": 0, "reactions": 0, "combos": 0, "turns": 1}
 var discovered := {"fusion": {}, "reaction": {}}
+## Player-side fusion cooldown: set to FUSION_COOLDOWN_TURNS after fusing or
+## splitting, decremented at the start of each player turn. Enemy fusion is exempt.
+var fusion_cooldown := 0
 var _undo: Dictionary = {}
 
 # ----------------------------------------------------------------------------
@@ -48,6 +52,7 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7) -> void:
 	phase = "player"
 	outcome = ""
 	hold_turns = 0
+	fusion_cooldown = 0
 	var spawns: Array = stage_data.get("spawns", [])
 	for i in range(mini(roster.size(), spawns.size())):
 		var entry: Dictionary = roster[i]
@@ -192,12 +197,15 @@ func move_cost(u: BattleUnit, p: Vector2i) -> int:
 		return 1
 	return int(terrain(p).cost)
 
-func reachable(u: BattleUnit) -> Dictionary:
+func _path_field(u: BattleUnit) -> Dictionary:
+	## Dijkstra over the same rules as reachable(), keeping parent links so a
+	## concrete step-by-step orthogonal path can be reconstructed for animation.
 	var best: Dictionary = {u.pos: 0}
+	var parent: Dictionary = {}
 	var open: Array = [u.pos]
 	var limit := eff_mov(u)
 	if limit <= 0:
-		return {u.pos: 0}
+		return {"best": best, "parent": parent}
 	while not open.is_empty():
 		var bi := 0
 		for i in range(open.size()):
@@ -224,8 +232,13 @@ func reachable(u: BattleUnit) -> Dictionary:
 				continue
 			if not best.has(n) or nd < int(best[n]):
 				best[n] = nd
+				parent[n] = cur
 				if not open.has(n):
 					open.append(n)
+	return {"best": best, "parent": parent}
+
+func reachable(u: BattleUnit) -> Dictionary:
+	var best: Dictionary = _path_field(u).best
 	var result: Dictionary = {}
 	for p: Vector2i in best:
 		var occ2 := unit_at(p)
@@ -240,6 +253,22 @@ func reachable(u: BattleUnit) -> Dictionary:
 			continue
 		result[p] = best[p]
 	return result
+
+func find_path(u: BattleUnit, to: Vector2i) -> Array:
+	## Orthogonal step-by-step path (start..to inclusive) following the same
+	## movement rules as reachable(). Empty when `to` cannot be reached.
+	if to == u.pos:
+		return [u.pos]
+	var field := _path_field(u)
+	var parent: Dictionary = field.parent
+	if not (field.best as Dictionary).has(to) or not parent.has(to):
+		return []
+	var path: Array = [to]
+	var cur := to
+	while cur != u.pos:
+		cur = parent[cur]
+		path.push_front(cur)
+	return path
 
 func targets_in_range(u: BattleUnit, from: Vector2i, rng_value: int, hostile: bool = true) -> Array:
 	var out: Array = []
@@ -363,6 +392,8 @@ func trigger_reaction(key: String, center: Vector2i, source: BattleUnit, atk_val
 # Turn flow
 # ----------------------------------------------------------------------------
 func begin_turn(side: String) -> void:
+	if side == "player" and fusion_cooldown > 0:
+		fusion_cooldown -= 1
 	if side == "enemy":
 		resolve_enemy_fusions()
 	for u: BattleUnit in side_units(side):
@@ -502,10 +533,11 @@ func can_act(u: BattleUnit) -> bool:
 
 func _move_unit(u: BattleUnit, to: Vector2i) -> void:
 	var from := u.pos
+	var path := find_path(u, to)
 	u.pos = to
 	u.moved = true
 	_undo[u.uid] = {"pos": from, "ok": true}
-	event.emit("move", {"uid": u.uid, "from": from, "to": to})
+	event.emit("move", {"uid": u.uid, "from": from, "to": to, "path": path})
 	_on_arrive(u)
 
 func _on_arrive(u: BattleUnit) -> void:
@@ -544,10 +576,11 @@ func act_undo_move(u: BattleUnit) -> bool:
 		return false
 	var from: Vector2i = (_undo[u.uid] as Dictionary).pos
 	var cur := u.pos
+	var path := find_path(u, from)
 	u.pos = from
 	u.moved = false
 	_undo.erase(u.uid)
-	event.emit("move", {"uid": u.uid, "from": cur, "to": from})
+	event.emit("move", {"uid": u.uid, "from": cur, "to": from, "path": path})
 	return true
 
 func act_wait(u: BattleUnit) -> bool:
@@ -756,6 +789,8 @@ func fusion_options(u: BattleUnit) -> Array:
 	var out: Array = []
 	if not can_act(u) or silenced(u) or _max_parts() < 2:
 		return out
+	if u.side == "player" and fusion_cooldown > 0:
+		return out
 	var cands: Array = []
 	for p: BattleUnit in side_units(u.side):
 		if p != u and not p.acted and not silenced(p):
@@ -914,6 +949,7 @@ func act_fuse(u: BattleUnit, partners: Array) -> bool:
 	units.append(f)
 	_undo.erase(u.uid)
 	stats.fusions = int(stats.fusions) + 1
+	fusion_cooldown = FUSION_COOLDOWN_TURNS
 	var key := GameData.fusion_key(leaves.map(func(x: BattleUnit) -> String: return x.base_id))
 	discovered.fusion[key] = true
 	event.emit("fuse", {"uid": f.uid, "pos": f.pos, "name": f.display_name, "count": leaves.size(), "ids": leaves.map(func(x: BattleUnit) -> String: return x.base_id), "fusion_art": f.fusion_art, "footprint": f.footprint})
@@ -935,6 +971,8 @@ func _free_tile_near(origin: Vector2i, taken: Array) -> Vector2i:
 func split(f: BattleUnit, forced: bool, auto: bool = false) -> void:
 	if not f.is_fused():
 		return
+	if f.side == "player":
+		fusion_cooldown = FUSION_COOLDOWN_TURNS
 	var ratio := 1.0 if f.max_hp <= 0 else clampf(float(f.hp) / float(f.max_hp), 0.0, 1.0)
 	units.erase(f)
 	var taken: Array = []
