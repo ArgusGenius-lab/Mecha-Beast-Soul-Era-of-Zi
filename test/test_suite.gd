@@ -23,6 +23,7 @@ func _run() -> void:
 	_test_data()
 	_test_battle_basics()
 	_test_fusion()
+	await _test_battle_feel()
 	_test_combo_and_reactions()
 	_test_zones_and_terrain()
 	_test_enemy_ai()
@@ -279,6 +280,14 @@ func _test_fusion() -> void:
 	for u: BattleUnit in b6.units:
 		if u.is_fused():
 			fz = u
+	# fusion cooldown blocks immediate chain fusion; it ticks down each
+	# player turn start and clears after two turns
+	_check(b6.fusion_cooldown == 2, "cooldown starts at 2 after fusion")
+	_check(b6.fusion_options(fz).is_empty(), "chain fusion blocked during cooldown")
+	b6.begin_turn("player")
+	_check(b6.fusion_cooldown == 1, "cooldown decrements on player turn start")
+	b6.begin_turn("player")
+	_check(b6.fusion_cooldown == 0, "cooldown clears after two player turns")
 	# put eagle next to the fused unit
 	var eg := _by_id(b6, "eagle")
 	eg.pos = fz.pos + Vector2i(0, 1)
@@ -295,6 +304,55 @@ func _test_fusion() -> void:
 	_check(tri != null and tri.part_count() == 3 and tri.aoe >= 1, "triple colossus")
 	_check(tri.display_name == "天翔獸王", "triple name")
 	_check(wolf != null and eagle != null and rhino != null, "refs")
+
+func _test_battle_feel() -> void:
+	# orthogonal step-by-step path (no diagonal shortcut)
+	var b := _battle(["combo", "pair"], ["tiger", "wolf"], [["hyena", 9, 7]])
+	var tiger := _by_id(b, "tiger")
+	var path := b.find_path(tiger, Vector2i(3, 3))
+	_check(path.size() >= 5, "path has intermediate tiles")
+	_check(path[0] == tiger.pos and path[path.size() - 1] == Vector2i(3, 3), "path endpoints")
+	var orthogonal := true
+	for i in range(1, path.size()):
+		var step: Vector2i = path[i] - path[i - 1]
+		if absi(step.x) + absi(step.y) != 1:
+			orthogonal = false
+	_check(orthogonal, "every path step is one orthogonal tile")
+	_check(b.find_path(tiger, Vector2i(9, 7)).is_empty(), "unreachable target has no path")
+	# hp bar faction colors
+	_check(BattleView.PLAYER_HP_COLOR == Color("2ee6a6"), "player hp bar color #2EE6A6")
+	_check(BattleView.ENEMY_HP_COLOR == Color("ff4d4d"), "enemy hp bar color #FF4D4D")
+	_check(is_equal_approx(BattleView.MOVE_SECONDS_PER_TILE, 0.09), "move speed 0.09s per tile")
+	_check(is_equal_approx(BattleView.CAMERA_PUNCH_ZOOM, 1.10), "camera punch zoom 1.10x")
+	# fusion cooldown: fuse -> 2, split -> 2, ticks down on player turns only
+	var wolf := _by_id(b, "wolf")
+	_check(b.fusion_cooldown == 0, "cooldown starts clear")
+	_check(b.act_fuse(tiger, [wolf]), "fuse for cooldown test")
+	_check(b.fusion_cooldown == BattleState.FUSION_COOLDOWN_TURNS, "cooldown set after fusion")
+	var fused: BattleUnit = null
+	for u: BattleUnit in b.units:
+		if u.is_fused():
+			fused = u
+	b.begin_turn("enemy")
+	_check(b.fusion_cooldown == 2, "enemy turn does not tick player cooldown")
+	fused.acted = false
+	_check(b.act_split(fused), "split during cooldown")
+	_check(b.fusion_cooldown == 2, "cooldown reset after split")
+	_check(b.fusion_options(_by_id(b, "tiger")).is_empty(), "fusion options empty during cooldown")
+	b.begin_turn("player")
+	_check(b.fusion_cooldown == 1, "cooldown 2 -> 1")
+	b.begin_turn("player")
+	_check(b.fusion_cooldown == 0, "cooldown 1 -> 0")
+	_check(not b.fusion_options(_by_id(b, "tiger")).is_empty(), "fusion available again after cooldown")
+	# camera punch returns exactly to identity
+	var view := BattleView.new()
+	add_child(view)
+	view.camera_punch(Vector2(200, 200))
+	_check(view.camera_zoom() > 1.0 or view.is_animating(), "camera punch starts")
+	await get_tree().create_timer(0.8).timeout
+	_check(view.camera_zoom() == 1.0, "camera zoom returns exactly to 1.0")
+	_check(view.camera_offset() == Vector2.ZERO, "camera offset returns exactly to zero")
+	view.queue_free()
 
 func _test_combo_and_reactions() -> void:
 	var b := _battle(["combo"], ["tiger", "wolf"], [["hyena", 1, 3]])
