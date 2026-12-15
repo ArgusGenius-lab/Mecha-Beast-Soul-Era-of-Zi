@@ -180,7 +180,11 @@ const SETS := {
 static func set_name(id: String) -> String:
 	var d: Dictionary = SETS.get(id, {})
 	var key := "set." + id
-	return I18n.t(key) if I18n.has_key(key) else str(d.get("name", id))
+	if I18n.has_key(key):
+		var value := I18n.t(key)
+		if value != "" and value != "<null>":
+			return value
+	return str(d.get("name", id))
 
 static func set_bonus(id: String, fallback: String = "") -> String:
 	var key := "set." + id + ".bonus"
@@ -319,15 +323,15 @@ static func fusion_name(ids: Array, enemy: bool = false) -> String:
 		return I18n.t("fusion." + key)
 	if enemy:
 		if ids.size() == 2:
-			return str(ENEMY_PAIR_NAMES.get(key, "融合・%s" % unit_def(str(ids[0])).get("name", "?")))
-		return "融合怪獸"
+			return I18n.t("fusion.enemy." + key) if I18n.has_key("fusion.enemy." + key) else I18n.t("fusion.enemy_generic", {"name": unit_name(str(ids[0]))})
+		return I18n.t("fusion.enemy_unknown")
 	if ids.size() == 2:
-		return str(PAIR_NAMES.get(key, "雙機合體"))
+		return I18n.t("fusion." + key) if I18n.has_key("fusion." + key) else I18n.t("雙機合體")
 	if ids.size() == 3:
 		if TRIPLE_NAMES.has(key):
-			return str(TRIPLE_NAMES[key])
-		return "獸王巨像・%s" % element_name(str(unit_def(str(canon_sort(ids)[0])).get("element", "fire")))
-	return str(QUAD_NAMES.get(key, "究極獸神"))
+			return I18n.t("fusion." + key) if I18n.has_key("fusion." + key) else str(TRIPLE_NAMES[key])
+		return I18n.t("fusion.colossus", {"element": element_name(str(unit_def(str(canon_sort(ids)[0])).get("element", "fire")))})
+	return I18n.t("fusion." + key) if I18n.has_key("fusion." + key) else I18n.t("fusion.quad_generic")
 
 # --------------------------------------------------------------------------
 # Element reactions (zone synthesis + combo attacks share this table)
@@ -373,6 +377,19 @@ const ZONES := {
 	"sand": {"name": "沙塵", "color": Color("d9b878"), "status": "blind"},
 	"magnet": {"name": "磁場", "color": Color("b48cff"), "status": "silence"},
 }
+
+static func status_name(id: String) -> String:
+	var fallback := str(STATUS_NAMES.get(id, id))
+	return I18n.t("status." + id) if I18n.has_key("status." + id) else fallback
+
+static func status_short(id: String) -> String:
+	var fallback := str(STATUS_SHORT.get(id, id))
+	return I18n.t("status." + id + ".short") if I18n.has_key("status." + id + ".short") else fallback
+
+static func zone_name(id: String) -> String:
+	var data: Dictionary = ZONES.get(id, {})
+	var fallback := str(data.get("name", id))
+	return I18n.t("zone." + id) if I18n.has_key("zone." + id) else fallback
 
 const STATUS_SHORT := {
 "stun": "暈", "slow": "緩", "weak": "弱", "blind": "盲", "silence": "封", "burn": "燒",

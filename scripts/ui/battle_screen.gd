@@ -48,12 +48,36 @@ func _map_tile_size(stage: Dictionary) -> float:
 	return minf(float(T), minf(MAP_AREA_SIZE.x / float(width), MAP_AREA_SIZE.y / float(height)))
 
 func _ready() -> void:
+	I18n.locale_changed.connect(_on_locale_changed)
 	UiKit.full(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
 	_start()
 
 # ---- construction -------------------------------------------------------------
+func _on_locale_changed(_locale: String) -> void:
+	# Unit display names are cached at build time; recompute them so a
+	# mid-battle language switch updates every visible name.
+	if state != null:
+		for u: BattleUnit in state.units:
+			if u.is_fused():
+				u.display_name = GameData.fusion_name(u.leaf_ids(), u.side == "enemy")
+				u.fusion_name = u.display_name
+			else:
+				u.display_name = GameData.unit_name(u.base_id)
+	# Rebuild static HUD labels (stage title, goal, buttons) in the new locale.
+	var selected_before := selected
+	var inspect_before := inspect
+	for child: Node in get_children():
+		remove_child(child)
+		child.queue_free()
+	_build()
+	selected = selected_before
+	inspect = inspect_before
+	if view != null and state != null:
+		view.set_state(state)
+	_refresh_all()
+
 func _build() -> void:
 	var bg := TextureRect.new()
 	bg.texture = UiKit.tex("res://assets/ui/bg_battle.png")
@@ -171,7 +195,8 @@ func _build() -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_overlay)
 	_apply_hud_opacity()
-	TuningStore.value_changed.connect(_on_tuning)
+	if not TuningStore.value_changed.is_connected(_on_tuning):
+		TuningStore.value_changed.connect(_on_tuning)
 
 func _on_tuning(id: String, _r: Variant, _a: Variant) -> void:
 	if id == "ui.hud.opacity":
@@ -261,7 +286,8 @@ func _refresh_marks() -> void:
 				var reach := state.reachable(selected)
 				if not selected.moved:
 					for p: Vector2i in reach:
-						view.fills[p] = Color(0.2, 0.75, 1.0, 0.32)
+						view.fills[p] = Color(0.15, 0.65, 1.0, 0.48)
+						view.outlines[p] = Color(0.45, 0.85, 1.0, 0.95)
 				# attackable enemies from current position
 				for t: BattleUnit in state.targets_in_range(selected, selected.pos, state.eff_rng(selected)):
 					view.outlines[t.pos] = Color(1, 0.3, 0.35, 0.95)
@@ -360,11 +386,11 @@ func _refresh_info() -> void:
 	var et := UiKit.element_tex(u.element)
 	if et != null:
 		el_row.add_child(UiKit.icon_rect(et, Vector2(20, 20)))
-	var role := str(GameData.unit_def(u.base_id).get("role", ""))
+	var role := GameData.unit_role(u.base_id)
 	if u.is_fused():
-		role = "獨立合體・%d 機" % u.part_count()
+		role = UiKit.T("ui.fusion_role", {"n": u.part_count()})
 	el_row.add_child(UiKit.label("%s　%s" % [GameData.element_name(u.element), role], 14, UiKit.MUTED))
-	names.add_child(UiKit.label("耐久 %d / %d" % [u.hp, u.max_hp], 14, UiKit.TEXT))
+	names.add_child(UiKit.label(UiKit.T("耐久 %d / %d") % [u.hp, u.max_hp], 14, UiKit.TEXT))
 	var hp_bar := UiKit.bar(u.hp, u.max_hp, UiKit.GOOD if u.hp_ratio() > 0.5 else UiKit.GOLD if u.hp_ratio() > 0.25 else UiKit.BAD, Vector2(0, 10))
 	names.add_child(hp_bar)
 	if u.max_en > 0:
@@ -412,16 +438,16 @@ func _info_tile(p: Vector2i) -> void:
 	var col := VBoxContainer.new()
 	row.add_child(col)
 	col.add_child(UiKit.label(GameData.terrain_name(terr), 20, UiKit.TEXT))
-	var cost_text := "不可通行" if bool(terr.block) else "移動消耗 %d" % int(terr.cost)
+	var cost_text := UiKit.T("不可通行") if bool(terr.block) else UiKit.T("移動消耗 {cost}", {"cost": int(terr.cost)})
 	col.add_child(UiKit.label(cost_text, 14, UiKit.MUTED))
 	if str(terr.element) != "":
-		col.add_child(UiKit.label("屬性:%s(同屬性機體停留可獲得地形共鳴)" % GameData.element_name(str(terr.element)), 12, GameData.element_color(str(terr.element))))
+		col.add_child(UiKit.label(UiKit.T("屬性：{name}（同屬性機體停留可獲得地形共鳴）", {"name": GameData.element_name(str(terr.element))}), 12, GameData.element_color(str(terr.element))))
 	if terr.has("hazard"):
 		col.add_child(UiKit.label(UiKit.T("ui.terrain_hazard", {"damage": int(terr.hazard)}), 12, UiKit.BAD))
 	if state.zones.has(p):
 		var z: Dictionary = state.zones[p]
 		var zi: Dictionary = GameData.ZONES.get(str(z.type), {})
-		_panel_info.add_child(UiKit.label("元素格:%s(剩餘 %d 回合)" % [str(zi.get("name", "")), int(z.turns)], 14, zi.get("color", UiKit.TEXT)))
+		_panel_info.add_child(UiKit.label(UiKit.T("元素格：{name}（剩餘 {turns} 回合）", {"name": GameData.zone_name(str(z.type)), "turns": int(z.turns)}), 14, zi.get("color", UiKit.TEXT)))
 
 # ---- action panel -------------------------------------------------------------
 func _add_action(text: String, kind: String, cb: Callable, enabled: bool = true, tip: String = "") -> Button:
@@ -511,7 +537,7 @@ func _actions_combo(u: BattleUnit) -> void:
 	_panel_actions.add_child(UiKit.label(UiKit.T("選擇連攜夥伴"), 15, UiKit.ORANGE_HI))
 	for p: BattleUnit in state.combo_partners(u):
 		var info := state.combo_preview(u, p)
-		_add_action("與 %s　【%s】" % [p.display_name, str(info.name)], "normal", func() -> void:
+		_add_action(UiKit.T("ui.combo_with", {"name": p.display_name, "combo": str(info.name)}), "normal", func() -> void:
 			pending = {"partner": p}
 			_set_mode("combo_target"))
 		_panel_actions.add_child(UiKit.wrap_label(str(info.desc), 12, UiKit.MUTED))
@@ -925,7 +951,7 @@ func _show_thanks_dialog(result: String, data: Dictionary) -> void:
 func _open_pause() -> void:
 	if busy or over:
 		return
-	var box := _modal(420, 380)
+	var box := _modal(420, 440)
 	box.add_child(UiKit.label(UiKit.T("暫停"), 28, UiKit.ORANGE_HI))
 	var items := [
 		[UiKit.T("繼續作戰"), "primary", func() -> void: _close_overlay()],
@@ -944,6 +970,13 @@ func _open_pause() -> void:
 		var b := UiKit.button(str(it[0]), str(it[1]), Vector2(0, 46), 17)
 		b.pressed.connect(it[2])
 		box.add_child(b)
+	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(0, 46), 17)
+	language.pressed.connect(func() -> void:
+		I18n.cycle_locale()
+		_refresh_top()
+		_refresh_panel()
+		_open_pause())
+	box.add_child(language)
 
 func _restart() -> void:
 	selected = null

@@ -1,5 +1,5 @@
 from pathlib import Path
-root=Path('/home/ubuntu/fusetactics')
+root=Path(__file__).resolve().parents[1]
 
 def repl(path, mapping):
  p=root/path; s=p.read_text()

@@ -64,6 +64,11 @@ func _ready() -> void:
 	_res_box = HBoxContainer.new()
 	_res_box.add_theme_constant_override("separation", 14)
 	hr.add_child(_res_box)
+	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(108, 36), 14)
+	language.pressed.connect(func() -> void:
+		I18n.cycle_locale()
+		language.text = I18n.locale_label())
+	hr.add_child(language)
 	var back := UiKit.button(UiKit.T("返回指揮中心"), "ghost", Vector2(184, 36), 14)
 	back.pressed.connect(func() -> void:
 		campaign.save()
@@ -101,6 +106,11 @@ func _switch(t: String) -> void:
 
 func _refresh() -> void:
 	_refresh_resources()
+	# Preserve scroll positions across rebuilds (e.g. picking a forge item
+	# should not jump the recipe list back to the top).
+	var saved_scrolls: Array[int] = []
+	for node: Node in _content.find_children("*", "ScrollContainer", true, false):
+		saved_scrolls.append((node as ScrollContainer).scroll_vertical)
 	UiKit.clear(_content)
 	match tab:
 		"編成":
@@ -111,6 +121,12 @@ func _refresh() -> void:
 			_build_codex()
 		"出擊":
 			_build_sortie()
+	if not saved_scrolls.is_empty():
+		var restore := func() -> void:
+			var scrolls := _content.find_children("*", "ScrollContainer", true, false)
+			for i: int in mini(scrolls.size(), saved_scrolls.size()):
+				(scrolls[i] as ScrollContainer).scroll_vertical = saved_scrolls[i]
+		restore.call_deferred()
 
 func _refresh_resources() -> void:
 	UiKit.clear(_res_box)
@@ -187,7 +203,7 @@ func _build_squad() -> void:
 		list.add_child(b)
 	# detail
 	var mid := _frame(310, 0, 420, 594)
-	_unit_detail(mid)
+	_unit_detail(_scroll_in(mid))
 	# chooser
 	var right := _frame(740, 0, 508, 594)
 	_item_chooser(right)
@@ -236,7 +252,7 @@ func _unit_detail(box: VBoxContainer) -> void:
 	box.add_child(UiKit.wrap_label(GameData.unit_desc(id), 13, UiKit.MUTED))
 	var sk: Array = []
 	for sid: String in d.skills:
-		sk.append(str(GameData.skill_def(sid).name))
+		sk.append(GameData.skill_name(sid))
 	box.add_child(UiKit.wrap_label(UiKit.T("技能:") + "、".join(PackedStringArray(sk)), 13, UiKit.TEXT))
 	var set_id := campaign.set_bonus_of(id)
 	if set_id != "":
@@ -342,7 +358,7 @@ func _item_chooser(box: VBoxContainer) -> void:
 				desc += UiKit.T("　[{n}系列]", {"n": GameData.set_name(str(e.set))})
 				name_color = (GameData.SETS[str(e.set)] as Dictionary).color
 		else:
-			desc = str((GameData.SOULS[item_id] as Dictionary).desc)
+			desc = GameData.item_desc(item_id)
 		col.add_child(UiKit.label("%s %s　x%d" % [GameData.item_name(item_id), tier_text, campaign.count(item_id)], 16, name_color))
 		var dl := UiKit.label(desc, 12, UiKit.MUTED)
 		dl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
@@ -437,7 +453,7 @@ func _build_forge() -> void:
 	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mid.add_child(rl)
 	if not recipe.is_empty() and GameData.EQUIP.has(str(recipe.out)) and (campaign.recipe_known(recipe) or not bool(recipe.get("hidden", false))):
-		var dd := UiKit.wrap_label(str((GameData.EQUIP[str(recipe.out)] as Dictionary).desc), 13, UiKit.MUTED)
+		var dd := UiKit.wrap_label(GameData.item_desc(str(recipe.out)), 13, UiKit.MUTED)
 		dd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		mid.add_child(dd)
 	var can := not recipe.is_empty() and campaign.can_afford(forge_a, forge_b)
@@ -601,7 +617,7 @@ func _codex_fusions(lst: VBoxContainer) -> void:
 			var ids: Array = key.split("+")
 			var names: Array = []
 			for id: Variant in ids:
-				names.append(str(GameData.unit_def(str(id)).name))
+				names.append(GameData.unit_name(str(id)))
 			var known := campaign.codex_fusions.has(key)
 			_codex_row(lst, str(table[key]), "+".join(PackedStringArray(names)), UiKit.ORANGE_HI, known, ids)
 	lst.add_child(UiKit.wrap_label(UiKit.T("提示:任意三機以上的組合也能合體,沒有專屬名稱的會顯示為「獸王巨像」。"), 12, UiKit.DIM))
@@ -619,16 +635,17 @@ func _codex_elements(lst: VBoxContainer) -> void:
 	lst.add_child(UiKit.label(UiKit.T("地形"), 16, UiKit.CYAN))
 	for g: String in GameData.TERRAIN:
 		var t: Dictionary = GameData.TERRAIN[g]
-		var info := "移動消耗 %d" % int(t.cost) if not bool(t.block) else "不可通行"
+		var info := UiKit.T("移動消耗 {cost}", {"cost": int(t.cost)}) if not bool(t.block) else UiKit.T("不可通行")
 		if str(t.element) != "":
-			info += "・%s屬性(同屬機體停留可獲得【地形共鳴】攻擊 +25%%)" % GameData.element_name(str(t.element))
+			info += UiKit.T("・{name}屬性（同屬機體停留可獲得【地形共鳴】攻擊 +25%）", {"name": GameData.element_name(str(t.element))})
 		if t.has("hazard"):
-			info += "・每回合對非火屬性地面機體造成 %d 傷害" % int(t.hazard)
+			info += "・" + UiKit.T("ui.terrain_hazard", {"damage": int(t.hazard)})
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		lst.add_child(row)
 		row.add_child(UiKit.icon_rect(UiKit.tex("res://assets/tiles/t_%s.png" % str(t.id)), Vector2(44, 44)))
 		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_theme_constant_override("separation", 0)
 		row.add_child(col)
 		col.add_child(UiKit.label(GameData.terrain_name(t), 15, UiKit.TEXT))
@@ -640,7 +657,7 @@ func _codex_sets(lst: VBoxContainer) -> void:
 	for sid: String in GameData.SETS:
 		var s: Dictionary = GameData.SETS[sid]
 		lst.add_child(UiKit.label(UiKit.T("{n}系列", {"n": GameData.set_name(sid)}), 18, s.color))
-		lst.add_child(UiKit.wrap_label(GameData.set_bonus(str(s.get("id", "")), str(s.bonus)), 13, UiKit.TEXT))
+		lst.add_child(UiKit.wrap_label(GameData.set_bonus(sid, str(s.bonus)), 13, UiKit.TEXT))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		lst.add_child(row)

@@ -76,7 +76,7 @@ static func label(text: String, size: int = 16, color: Color = TEXT) -> Label:
 
 static func wrap_label(text: String, size: int = 14, color: Color = MUTED) -> Label:
 	var l := label(text, size, color)
-	l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
 static func style_button(b: Button, kind: String = "normal", size: int = 16) -> void:
@@ -101,7 +101,7 @@ static func style_button(b: Button, kind: String = "normal", size: int = 16) -> 
 			base = PANEL
 			border = BORDER
 		"ghost":
-			base = Color(0, 0, 0, 0.25)
+			base = Color(0.04, 0.08, 0.15, 0.72)
 			border = BORDER
 	b.add_theme_stylebox_override("normal", box(base, border, 6, 1))
 	b.add_theme_stylebox_override("hover", box(hover, CYAN if kind != "primary" else Color.WHITE, 6, 1))
