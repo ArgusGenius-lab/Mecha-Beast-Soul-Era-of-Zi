@@ -226,6 +226,9 @@ func _exit_tree() -> void:
 
 # ---- events -------------------------------------------------------------------
 func _on_event(kind: String, data: Dictionary) -> void:
+	if kind == "cas_detached" and str(data.get("side", "")) == "player":
+		campaign.return_detached_cas(str(data.get("unit_id", "")), str(data.get("item_id", "")))
+		campaign.save()
 	if kind == "log":
 		_push_log(str(data.text))
 		return
@@ -400,10 +403,11 @@ func _refresh_info() -> void:
 	_panel_info.add_child(UiKit.label(UiKit.stat_line(u), 14, UiKit.TEXT))
 	if u.is_fused() and u.side == "player":
 		_panel_info.add_child(UiKit.label(UiKit.T("ui.fusion_turns", {"turns": u.fuse_turns}), 13, UiKit.ORANGE_HI))
+		_panel_info.add_child(UiKit.wrap_label(state.cas_equip_block_reason(u), 12, UiKit.ORANGE_HI))
 	if not u.status.is_empty():
 		var chips: Array = []
 		for k: String in u.status:
-			chips.append("%s%d" % [str(GameData.STATUS_NAMES.get(k, k)), int(u.status[k])])
+			chips.append("%s%d" % [GameData.status_name(k), int(u.status[k])])
 		_panel_info.add_child(UiKit.wrap_label(UiKit.T("狀態:") + "、".join(PackedStringArray(chips)), 13, Color("c9a0ff")))
 	if u.set_id != "":
 		_panel_info.add_child(UiKit.wrap_label(GameData.set_bonus(u.set_id), 12, UiKit.GOLD))
@@ -493,12 +497,9 @@ func _actions_main(u: BattleUnit) -> void:
 	var targets := state.targets_in_range(u, u.pos, state.eff_rng(u))
 	_add_action(UiKit.T("攻擊"), "primary", func() -> void: _set_mode("attack"), not targets.is_empty())
 	if not u.skills.is_empty():
-		var has_skill := false
-		for sid: String in u.skills:
-			has_skill = has_skill or state.can_use_skill(u, sid)
 		_add_action(UiKit.T("技能"), "normal", func() -> void:
 			menu_page = "skill"
-			_refresh_actions(), has_skill, UiKit.T("消耗能量的特殊攻擊與輔助。") if not state.silenced(u) else UiKit.T("被封技中"))
+			_refresh_actions(), true, UiKit.T("消耗能量的特殊攻擊與輔助。") if not state.silenced(u) else UiKit.T("battle.skill_silenced"))
 	if state.has_feature("combo"):
 		var partners := state.combo_partners(u)
 		_add_action(UiKit.T("連攜"), "normal", func() -> void:
@@ -531,8 +532,11 @@ func _actions_skill(u: BattleUnit) -> void:
 		var b := _add_action(UiKit.T("ui.skill_button", {"name": GameData.skill_name(sid), "cost": int(s.cost), "range": state.skill_range(u, sid)}), "normal", func() -> void:
 			pending = {"skill": sid}
 			_set_mode("skill_target"), ok and not targets.is_empty())
-		b.tooltip_text = GameData.skill_desc(sid)
+		var reason := state.skill_block_reason(u, sid)
+		b.tooltip_text = GameData.skill_desc(sid) if reason == "" else reason
 		_panel_actions.add_child(UiKit.wrap_label(GameData.skill_desc(sid), 12, UiKit.MUTED))
+		if reason != "":
+			_panel_actions.add_child(UiKit.wrap_label(reason, 12, UiKit.ORANGE_HI))
 	_add_action(UiKit.T("返回"), "ghost", func() -> void:
 		menu_page = "main"
 		_refresh_actions())

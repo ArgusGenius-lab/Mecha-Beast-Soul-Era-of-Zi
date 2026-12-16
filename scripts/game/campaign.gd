@@ -105,6 +105,24 @@ func equip(unit_id: String, item_id: String) -> bool:
 	eq[slot] = item_id
 	return true
 
+## Battle fusion auto-detaches CAS: remove it from the roster unit and return
+## exactly one copy to inventory (never duplicated, never lost).
+func return_detached_cas(unit_id: String, item_id: String) -> bool:
+	if not GameData.is_cas_item(item_id):
+		return false
+	if roster.has(unit_id):
+		var eq: Dictionary = (roster[unit_id] as Dictionary).equip
+		if str(eq.get("armor_set", "")) == item_id:
+			eq.erase("armor_set")
+			add_item(item_id, 1)
+			return true
+		if str(eq.get("armor_set", "")) != "":
+			return false
+	# Battle emits this once per detached leaf; return that equipped copy even
+	# if spare copies are already in inventory.
+	add_item(item_id, 1)
+	return true
+
 func unequip(unit_id: String, slot: String) -> bool:
 	if not roster.has(unit_id):
 		return false

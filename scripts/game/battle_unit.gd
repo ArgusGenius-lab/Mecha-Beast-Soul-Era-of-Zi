@@ -25,6 +25,7 @@ var aoe := 0
 var scale := 1.0
 var tint := Color.WHITE
 var skills: Array = []
+var skill_uses: Dictionary = {}  # skill id -> uses this battle (ammo limits)
 var equip: Dictionary = {}
 var soul := ""
 var set_id := ""
@@ -73,6 +74,10 @@ func leaf_elements() -> Array:
 	for p: BattleUnit in parts:
 		out.append(p.element)
 	return out
+
+func cas_item() -> String:
+	var item_id := str(equip.get("armor_set", ""))
+	return item_id if GameData.is_cas_item(item_id) else ""
 
 func has_status(name: String) -> bool:
 	return int(status.get(name, 0)) > 0

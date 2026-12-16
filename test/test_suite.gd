@@ -21,6 +21,7 @@ func _run() -> void:
 	# localized now, so pin the locale for deterministic checks.
 	I18n.set_locale("zh_TW", false)
 	_test_data()
+	_test_cas_balance()
 	_test_battle_basics()
 	_test_fusion()
 	await _test_battle_feel()
@@ -181,6 +182,129 @@ func _test_data() -> void:
 	_check(two_piece.set_id == "", "resonance not triggered at 2 pieces")
 	var three_piece := BattleUnit.build("tiger", "player", {"weapon": "flame_fang", "armor": "lava_armor", "module": "blast_core"})
 	_check(three_piece.set_id == "flare", "resonance triggered at threshold")
+
+func _test_cas_balance() -> void:
+	# Rule 1: fusion auto-detaches CAS, returns it, inherits nothing, split
+	# does not re-equip. Chain fusion and enemy fusion follow the same rule.
+	var camp := Campaign.new()
+	camp.new_game()
+	_check(camp.unlock_armor("cas_falcon_wing"), "cas balance unlock falcon")
+	_check(camp.equip("tiger", "cas_falcon_wing"), "single unit equips CAS")
+	var b := BattleState.new()
+	var stb := _blank_stage(["pair", "triple"])
+	stb.enemies = [["hyena", 9, 7]]
+	b.setup(stb, camp.battle_roster(0))
+	var tiger := _by_id(b, "tiger")
+	var wolf := _by_id(b, "wolf")
+	_check(b.can_equip_cas(tiger, "cas_falcon_wing"), "unfused can equip CAS")
+	_check(tiger.flying and tiger.cas_item() == "cas_falcon_wing", "CAS active before fusion")
+	_check(b.act_fuse(tiger, [wolf]), "fusion with CAS equipped")
+	var fused: BattleUnit = null
+	for u: BattleUnit in b.units:
+		if u.is_fused():
+			fused = u
+	_check(fused != null and fused.cas_item() == "" and not fused.skills.has("fan_sweep"), "fused unit has no CAS")
+	_check(not b.can_equip_cas(fused, "cas_falcon_wing") and b.cas_equip_block_reason(fused) != "", "fused cannot equip CAS with reason")
+	_check(b.detached_cas.size() == 1 and str(b.detached_cas[0].item_id) == "cas_falcon_wing", "CAS detached recorded")
+	_check(camp.return_detached_cas("tiger", "cas_falcon_wing") and camp.count("cas_falcon_wing") == 1, "CAS returned to inventory")
+	_check(str((camp.roster.tiger.equip as Dictionary).get("armor_set", "")) == "", "roster CAS slot cleared")
+	_check(tiger.cas_item() == "" and not tiger.flying, "source leaf CAS effects stripped")
+	fused.acted = false
+	_check(b.act_split(fused), "split after CAS detach")
+	_check(_by_id(b, "tiger").cas_item() == "", "split does not auto re-equip CAS")
+	# chain: partner joining later also detaches
+	var camp2 := Campaign.new()
+	camp2.new_game()
+	camp2.roster.eagle = {"equip": {}, "soul": ""}
+	camp2.squad = ["tiger", "wolf", "eagle"]
+	camp2.unlock_armor("cas_twin_cannon")
+	camp2.equip("eagle", "cas_twin_cannon")
+	var b2 := BattleState.new()
+	var stb2 := _blank_stage(["pair", "triple"])
+	stb2.enemies = [["hyena", 9, 7]]
+	b2.setup(stb2, camp2.battle_roster(0))
+	b2.act_fuse(_by_id(b2, "tiger"), [_by_id(b2, "wolf")])
+	b2.fusion_cooldown = 0
+	var f2: BattleUnit = null
+	for u2: BattleUnit in b2.units:
+		if u2.is_fused():
+			f2 = u2
+	f2.acted = false
+	var eagle2 := _by_id(b2, "eagle")
+	eagle2.pos = f2.pos + Vector2i(0, 1)
+	_check(b2.act_fuse(f2, [eagle2]), "chain fusion executes for CAS test")
+	_check(b2.detached_cas.size() == 1 and eagle2.cas_item() == "" and not eagle2.skills.has("fan_sweep"), "chain partner CAS detached")
+	# enemy fusion strips CAS too
+	var b3 := _battle(["pair"], ["tiger"], [["hyena", 5, 1], ["scorpion", 6, 1]])
+	var hy := _by_id(b3, "hyena")
+	var sc := _by_id(b3, "scorpion")
+	hy.equip = {"armor_set": "cas_twin_cannon"}
+	hy.skills.append("fan_sweep")
+	var ef := b3.make_fused([hy, sc], hy, true)
+	_check(ef.cas_item() == "" and hy.cas_item() == "" and not ef.skills.has("fan_sweep"), "enemy fusion strips CAS")
+	# Rule 2: particle cannon needs unmoved + full EN, spends all EN, then
+	# overheats through the next turn (no move/attack, evasion -50pp).
+	var camp3 := Campaign.new()
+	camp3.new_game()
+	camp3.unlock_armor("cas_particle_cannon")
+	camp3.equip("tiger", "cas_particle_cannon")
+	var b4 := BattleState.new()
+	var st4 := _blank_stage([])
+	st4.enemies = [["hyena", 5, 1]]
+	b4.setup(st4, camp3.battle_roster(0))
+	var pt := _by_id(b4, "tiger")
+	var target := _by_id(b4, "hyena")
+	target.hp = 9999
+	target.max_hp = 9999
+	pt.en = pt.max_en - 1
+	_check(not b4.can_use_skill(pt, "charged_particle_cannon") and b4.skill_block_reason(pt, "charged_particle_cannon") != "", "particle blocked without full EN")
+	pt.en = pt.max_en
+	pt.moved = true
+	_check(not b4.can_use_skill(pt, "charged_particle_cannon"), "particle blocked after moving")
+	pt.moved = false
+	_check(b4.skill_info(pt, "charged_particle_cannon").cost == pt.max_en, "particle costs full EN")
+	_check(b4.act_skill(pt, "charged_particle_cannon", target), "particle fires anchored at full EN")
+	_check(pt.en == 0 and pt.has_status("overheat"), "particle spends all EN and overheats")
+	pt.evade = 0.35
+	_check(b4.evade_chance(pt) == 0.0, "overheat evasion -50pp floors at zero")
+	var dmg_hot := b4.calc_damage(target, pt, 1.0, target.element)
+	pt.status.erase("overheat")
+	var dmg_cool := b4.calc_damage(target, pt, 1.0, target.element)
+	_check(dmg_hot > dmg_cool, "overheat anchored vulnerability +25% damage taken")
+	pt.status["overheat"] = 2
+	b4.end_turn("player")
+	b4.begin_turn("player")
+	_check(pt.acted and pt.moved and pt.has_status("overheat"), "overheat blocks next turn move and attack")
+	b4.end_turn("player")
+	b4.begin_turn("player")
+	_check(not pt.has_status("overheat") and not pt.acted and not pt.moved, "overheat clears after one full turn")
+	# Rule 3: full salvo once per battle, ammo exhausted, resets next battle.
+	var camp4 := Campaign.new()
+	camp4.new_game()
+	camp4.unlock_armor("cas_titan_launcher")
+	camp4.equip("tiger", "cas_titan_launcher")
+	var b5 := BattleState.new()
+	var st5 := _blank_stage([])
+	st5.enemies = [["hyena", 3, 1]]
+	b5.setup(st5, camp4.battle_roster(0))
+	var tt := _by_id(b5, "tiger")
+	var t5 := _by_id(b5, "hyena")
+	t5.hp = 9999
+	t5.max_hp = 9999
+	tt.en = tt.max_en
+	_check(b5.act_skill(tt, "full_salvo", t5), "full salvo first use")
+	tt.acted = false
+	tt.moved = false
+	tt.en = tt.max_en
+	_check(not b5.can_use_skill(tt, "full_salvo") and b5.skill_block_reason(tt, "full_salvo") == I18n.t("battle.ammo_exhausted"), "full salvo ammo exhausted")
+	var b6 := BattleState.new()
+	b6.setup(st5, camp4.battle_roster(0))
+	var tt6 := _by_id(b6, "tiger")
+	tt6.en = tt6.max_en
+	_check(b6.can_use_skill(tt6, "full_salvo"), "full salvo resets next battle")
+	# five-language prompts exist
+	for key: String in ["battle.cas_fusion_forbidden", "battle.cas_single_only", "battle.cas_auto_detached", "battle.skill_requires_unmoved", "battle.skill_requires_full_en", "battle.skill_not_enough_en", "battle.overheat_started", "battle.overheat_active", "battle.ammo_exhausted"]:
+		_check(I18n.has_key(key), "cas balance i18n " + key)
 
 func _test_battle_basics() -> void:
 	var b := _battle(["combo"], ["tiger"], [["hyena", 4, 1]])
