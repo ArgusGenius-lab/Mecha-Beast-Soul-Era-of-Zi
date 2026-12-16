@@ -722,3 +722,76 @@ battle.skill_unavailable,目前無法使用此技能。,目前无法使用此技
 battle.overheat_started,{name} 進入過熱狀態：下回合無法移動或攻擊，閃避 -50%。,{name} 进入过热状态：下回合无法移动或攻击，闪避 -50%。,"{name} overheated: cannot move or attack next turn, evasion -50%.",{name}過熱。次ターンは移動・攻撃不可、回避-50%。,"{name} 과열: 다음 턴 이동·공격 불가, 회피 -50%."
 battle.overheat_active,{name} 過熱中：無法移動或攻擊，閃避 -50%。,{name} 过热中：无法移动或攻击，闪避 -50%。,"{name} is overheated: cannot move or attack, evasion -50%.",{name}過熱中。移動・攻撃不可、回避-50%。,"{name} 과열 중: 이동·공격 불가, 회피 -50%."
 battle.ammo_exhausted,彈藥耗盡：每場戰鬥限用 1 次。,弹药耗尽：每场战斗限用 1 次。,Ammo exhausted: once per battle.,弾薬切れ：1戦闘に1回まで。,탄약 소진: 전투당 1회만 사용 가능.
+警告！真正的主腦訊號不是來自地底——它來自大氣層外！紫紅色空間傳送門正在開啟！,警告！真正的主腦訊號不是來自地底——它來自大氣層外！紫紅色空間傳送門正在開啟！,警告！真正的主脑信号不是来自地底——它来自大气层外！紫红色空间传送门正在开启！,Warning! The true mastermind signal isn't from underground—it's from beyond the atmosphere! A magenta portal is opening!,警告！真の主脳信号は地底ではない——大気圏外からだ！紫紅の空間門が開いている！,경고! 진짜 주뇌 신호는 지하가 아니라 대기권 밖에서 옵니다! 자홍색 공간 포털이 열리고 있습니다!
+百層浮空巨塔『艾恩核心塔』突破雲層，降臨大地之上。,百層浮空巨塔『艾恩核心塔』突破雲層，降臨大地之上。,百层浮空巨塔『艾恩核心塔』突破云层，降临大地之上。,"The hundred-floor floating fortress, Aincore Tower, breaks through the clouds above the earth.",百層の浮遊巨塔『アインコア・タワー』が雲を破り、大地の上に降臨した。,백 층의 부유 거탑 『아인코어 타워』가 구름을 뚫고 대지 위에 강림했다.
+地表的戰爭只是序章。全員整隊——我們的戰場，在天空！向浮空巨塔進發！,地表的戰爭只是序章。全員整隊——我們的戰場，在天空！向浮空巨塔進發！,地表的战争只是序章。全员整队——我们的战场，在天空！向浮空巨塔进发！,The surface war was only the prologue. Form up—our battlefield is the sky! Advance on the floating tower!,地上の戦いは序章に過ぎない。全員整列——我々の戦場は空だ！浮遊巨塔へ進発せよ！,지상의 전쟁은 서막일 뿐이다. 전원 정렬——우리의 전장은 하늘이다! 부유 거탑으로 진격하라!
+艾恩核心塔的空降部隊正在封鎖登塔航線，槍騎與機械鳥從雲層俯衝下來了！,艾恩核心塔的空降部隊正在封鎖登塔航線，槍騎與機械鳥從雲層俯衝下來了！,艾恩核心塔的空降部队正在封锁登塔航线，枪骑与机械鸟从云层俯冲下来了！,Aincore Tower's drop troops are sealing the ascent route—lancers and mech-birds are diving from the clouds!,アインコア・タワーの空挺部隊が登塔航路を封鎖、槍騎と機械鳥が雲から急降下してくる！,"아인코어 타워의 공수 부대가 등탑 항로를 봉쇄하고, 창기병과 기계새가 구름에서 급강하합니다!"
+仰攻又如何？把天空打穿，我們就從正面登塔！全機，迎擊！,仰攻又如何？把天空打穿，我們就從正面登塔！全機，迎擊！,仰攻又如何？把天空打穿，我们就从正面登塔！全机，迎击！,"So we fight uphill—then we punch through the sky and storm the tower head-on! All units, engage!",仰攻がどうした？空を撃ち破り、正面から登塔する！全機、迎撃！,"앙공이면 어떻습니까? 하늘을 뚫고 정면으로 탑에 오릅니다! 전 기체,영격!"
+……登塔者……確認……艾恩核心塔……防衛程序……啟動……,……登塔者……確認……艾恩核心塔……防衛程序……啟動……,……登塔者……确认……艾恩核心塔……防卫程序……启动……,...Climbers... confirmed... Aincore Tower... defense protocol... engaged...,……登塔者……確認……アインコア・タワー……防衛プログラム……起動……,……등탑자……확인……아인코어 타워……방위 프로그램……기동……
+登塔航線打通了！塔身外壁的武裝庫訊號正在回應我們的原核！,登塔航線打通了！塔身外壁的武裝庫訊號正在回應我們的原核！,登塔航线打通了！塔身外壁的武装库信号正在回应我们的原核！,The ascent route is open! An armory signal in the tower wall is responding to our cores!,登塔航路が開けた！塔外壁の武装庫信号が我々の原核に応答している！,등탑 항로가 열렸습니다! 탑 외벽 무기고 신호가 우리 원핵에 응답합니다!
+這座塔在考驗登塔者。很好——每一層，我們都用實力拿下！,這座塔在考驗登塔者。很好——每一層，我們都用實力拿下！,这座塔在考验登塔者。很好——每一层，我们都用实力拿下！,This tower tests its climbers. Good—we'll take every floor by force!,この塔は登塔者を試している。いいだろう——全ての階を実力で奪い取る！,이 탑은 등탑자를 시험하고 있습니다. 좋습니다——모든 층을 실력으로 차지하겠습니다!
+塔外氣流狂暴，斷橋下方就是深淵！飛行機械鳥群正隔著峽谷遠程騷擾！,塔外氣流狂暴，斷橋下方就是深淵！飛行機械鳥群正隔著峽谷遠程騷擾！,塔外气流狂暴，断桥下方就是深渊！飞行机械鸟群正隔着峡谷远程骚扰！,The tower winds are savage and the broken bridge hangs over an abyss! Mech-birds are sniping across the chasm!,塔外の気流は狂暴、断橋の下は深淵！機械鳥群が峡谷越しに遠距離攻撃してくる！,탑 밖 기류가 거세고 끊긴 다리 아래는 심연입니다! 기계새 무리가 협곡 너머에서 원거리로 괴롭힙니다!
+制空權就是生命線。蒼雷鷹領隊，所有能飛的火力——把天空奪回來！,制空權就是生命線。蒼雷鷹領隊，所有能飛的火力——把天空奪回來！,制空权就是生命线。苍雷鹰领队，所有能飞的火力——把天空夺回来！,"Air superiority is our lifeline. Thunder Eagle, lead every flying gun we have—take back the sky!",制空権こそ生命線。蒼雷鷹を先頭に、飛べる火力全てで空を取り戻せ！,제공권이 생명선입니다. 창뢰응을 선두로 날 수 있는 모든 화력으로 하늘을 되찾으십시오!
+深淵突破！武裝庫開啟——CAS外掛【獵鷹高機動翼】解鎖，可以自由裝備了！,深淵突破！武裝庫開啟——CAS外掛【獵鷹高機動翼】解鎖，可以自由裝備了！,深渊突破！武装库开启——CAS外挂【猎鹰高机动翼】解锁，可以自由装备了！,Abyss crossed! The armory opens—CAS armor Falcon High-Mobility Wing unlocked and ready to equip!,深淵突破！武装庫が開いた——CAS外装【ファルコン高機動翼】解放、自由に装備可能！,"심연 돌파! 무기고가 열렸습니다——CAS 외장 【팰컨 고기동익】 해금, 자유롭게 장착할 수 있습니다!"
+翅膀到手。下一層，讓他們見識真正的蒼穹突襲！,翅膀到手。下一層，讓他們見識真正的蒼穹突襲！,翅膀到手。下一层，让他们见识真正的苍穹突袭！,"Wings secured. Next floor, we show them a true sky assault!",翼を手に入れた。次の階で真の蒼穹突襲を見せてやる！,날개를 손에 넣었습니다. 다음 층에서 진짜 창공 습격을 보여주겠습니다!
+前方是鋼鐵防線！自動砲塔與重裝盾衛組成封鎖網，塔門的能量閘門正在關閉！,前方是鋼鐵防線！自動砲塔與重裝盾衛組成封鎖網，塔門的能量閘門正在關閉！,前方是钢铁防线！自动炮塔与重装盾卫组成封锁网，塔门的能量闸门正在关闭！,"Iron defense line ahead! Auto-turrets and aegis guards form a blockade, and the tower gate is closing!",前方に鋼鉄防衛線！自動砲塔と重装盾衛が封鎖網を組み、塔門のエネルギーゲートが閉じつつある！,전방에 강철 방어선! 자동 포탑과 중장 방패병이 봉쇄망을 이루고 탑문 에너지 게이트가 닫히고 있습니다!
+限時突破！不要跟盾牆糾纏，集中火力拆砲塔——一口氣貫穿防線！,限時突破！不要跟盾牆糾纏，集中火力拆砲塔——一口氣貫穿防線！,限时突破！不要跟盾墙纠缠，集中火力拆炮塔——一口气贯穿防线！,"Break through on the clock! Don't wrestle the shield wall—focus fire, scrap the turrets, and pierce the line!",制限時間内に突破せよ！盾壁に構うな、火力を集中して砲塔を壊し、一気に防衛線を貫け！,제한 시간 안에 돌파하십시오! 방패벽과 얽히지 말고 화력을 집중해 포탑을 부수고 단숨에 방어선을 관통하십시오!
+防線貫穿！第二武裝庫回應——CAS外掛【邦聯雙管重炮】解鎖！,防線貫穿！第二武裝庫回應——CAS外掛【邦聯雙管重炮】解鎖！,防线贯穿！第二武装库回应——CAS外挂【邦联双管重炮】解锁！,Line pierced! The second armory responds—CAS armor Confederation Twin Cannon unlocked!,防衛線貫通！第二武装庫が応答——CAS外装【連邦双管重砲】解放！,방어선 관통! 두 번째 무기고가 응답합니다——CAS 외장 【연방 쌍열 중포】 해금!
+重炮到手。塔內的傢伙，準備迎接炮火洗禮吧！,重炮到手。塔內的傢伙，準備迎接炮火洗禮吧！,重炮到手。塔内的家伙，准备迎接炮火洗礼吧！,Heavy cannon secured. Whatever waits inside—prepare for a baptism of fire!,重砲を手に入れた。塔の中の奴ら、砲火の洗礼を受ける覚悟をしろ！,"중포를 손에 넣었습니다. 탑 안의 녀석들, 포화의 세례를 받을 준비를 하십시오!"
+塔內是暗影迷宮……雷達被迷霧干擾，有東西在迴廊裡高速移動！,塔內是暗影迷宮……雷達被迷霧干擾，有東西在迴廊裡高速移動！,塔内是暗影迷宫……雷达被迷雾干扰，有东西在回廊里高速移动！,"Inside is a shadow labyrinth... radar is jammed by mist, and something is moving fast in the corridors!",塔内は暗影迷宮……レーダーが霧に干渉され、何かが回廊を高速移動している！,"탑 안은 암영 미궁……레이더가 안개에 방해받고, 무언가 회랑을 고속 이동하고 있습니다!"
+光學迷彩的暗殺者嗎？把牠們逼出森林與廢墟——開闊地上，影子無所遁形！,光學迷彩的暗殺者嗎？把牠們逼出森林與廢墟——開闊地上，影子無所遁形！,光学迷彩的暗杀者吗？把它们逼出森林与废墟——开阔地上，影子无所遁形！,"Optical-camouflage assassins? Drive them out of the woods and ruins—in the open, shadows have nowhere to hide!",光学迷彩の暗殺者か？森と廃墟から追い出せ——開けた場所では影も逃げられない！,광학 위장 암살자입니까? 숲과 폐허에서 몰아내십시오——개활지에서는 그림자도 숨을 곳이 없습니다!
+迷霧散了！第三武裝庫開啟——CAS外掛【暗影光學披風】解鎖！,迷霧散了！第三武裝庫開啟——CAS外掛【暗影光學披風】解鎖！,迷雾散了！第三武装库开启——CAS外挂【暗影光学披风】解锁！,The mist clears! Third armory open—CAS armor Shadow Optical Cloak unlocked!,霧が晴れた！第三武装庫が開いた——CAS外装【暗影光学マント】解放！,안개가 걷혔습니다! 세 번째 무기고가 열렸습니다——CAS 외장 【암영 광학 망토】 해금!
+以影制影。下一層的守護者，已經在等我們了。,以影制影。下一層的守護者，已經在等我們了。,以影制影。下一层的守护者，已经在等我们了。,Fight shadow with shadow. The next floor's guardian is already waiting.,影には影を。次の階の守護者が、既に我々を待っている。,그림자에는 그림자로. 다음 층의 수호자가 이미 우리를 기다리고 있습니다.
+登塔者啊，吾乃中層守護者『雙刀劍豪機神』。汝等的友軍，已是吾劍下的人質。,登塔者啊，吾乃中層守護者『雙刀劍豪機神』。汝等的友軍，已是吾劍下的人質。,登塔者啊，吾乃中层守护者『双刀剑豪机神』。汝等的友军，已是吾剑下的人质。,"Climbers, I am the mid-tower guardian, the Twin-Blade Swordmaster. Your ally is hostage to my blades.",登塔者よ、我は中層守護者『双刀剣豪機神』。汝らの友軍は既に我が剣の人質だ。,"등탑자여, 나는 중층 수호자 『쌍도 검호 기신』. 너희의 아군은 이미 내 검 아래 인질이다."
+護住友軍，壓制劍豪的連續追擊！雙劍再快，也快不過我們的羈絆——全員，極限連擊！,護住友軍，壓制劍豪的連續追擊！雙劍再快，也快不過我們的羈絆——全員，極限連擊！,护住友军，压制剑豪的连续追击！双剑再快，也快不过我们的羁绊——全员，极限连击！,"Protect our ally and break the Swordmaster's chained strikes! Twin blades can't outrun our bond—all units, limit combo!",友軍を守り、剣豪の連続追撃を制せ！双剣がどれほど速くとも、我々の絆には及ばない——全員、極限連撃！,"아군을 지키고 검호의 연속 추격을 제압하십시오! 쌍검이 아무리 빨라도 우리의 유대보다 빠를 수 없습니다——전원, 극한 연격!"
+漂亮的連擊……登塔者，汝等有資格窺見塔的上層。拿去吧，三機合體的進階圖鑑權限。,漂亮的連擊……登塔者，汝等有資格窺見塔的上層。拿去吧，三機合體的進階圖鑑權限。,漂亮的连击……登塔者，汝等有资格窺见塔的上层。拿去吧，三机合体的进阶图鉴权限。,"A splendid combo... Climbers, you are worthy of the upper tower. Take the advanced triple-fusion codex access.",見事な連撃……登塔者よ、汝らには塔の上層を窺う資格がある。受け取れ、三機合体の進階図鑑権限を。,"훌륭한 연격……등탑자여, 너희는 탑 상층을 엿볼 자격이 있다. 받아라, 3기 합체 고급 도감 권한을."
+友軍平安！三機合體進階圖鑑已解鎖，蒼嶽狼王與紅蓮聖雀的資料完整顯示了！,友軍平安！三機合體進階圖鑑已解鎖，蒼嶽狼王與紅蓮聖雀的資料完整顯示了！,友军平安！三机合体进阶图鉴已解锁，苍岳狼王与红莲圣雀的数据完整显示了！,Our ally is safe! Advanced triple-fusion codex unlocked—Azure Peak Wolf King and Crimson Lotus Phoenix data fully revealed!,友軍無事！三機合体進階図鑑が解放され、蒼嶽狼王と紅蓮聖雀のデータが完全表示された！,아군 무사! 3기 합체 고급 도감이 해금되어 창악 낭왕과 홍련 성작 데이터가 완전히 표시됩니다!
+中層突破。這座百層巨塔，我們一層一層打上去！,中層突破。這座百層巨塔，我們一層一層打上去！,中层突破。这座百层巨塔，我们一层一层打上去！,"Mid-tower cleared. This hundred-floor tower—we'll fight our way up, floor by floor!",中層突破。この百層巨塔を、一階ずつ攻め上がる！,중층 돌파. 이 백 층 거탑을 한 층씩 싸워 올라가겠습니다!
+守層領主,守層領主,守层领主,Floor Guardian,階層守護者,층 수호자
+stage.s6.name,星際訊號與浮空巨塔,星际信号与浮空巨塔,Stellar Signal & the Floating Tower,星間信号と浮遊巨塔,성간 신호와 부유 거탑
+stage.s7.name,高空風暴與蒼穹突襲,高空风暴与苍穹突袭,High Storm & Sky Assault,高空嵐と蒼穹突襲,고공 폭풍과 창공 습격
+stage.s8.name,鋼鐵防線的炮火洗禮,钢铁防线的炮火洗礼,Baptism of Fire on the Iron Line,鋼鉄防衛線の砲火洗礼,강철 방어선의 포화 세례
+stage.s9.name,迷霧迴廊的暗殺者,迷雾回廊的暗杀者,Assassins of the Mist Corridor,霧の回廊の暗殺者,안개 회랑의 암살자
+stage.s10.name,雙劍流光與極限連擊,双剑流光与极限连击,Twin Blades & Limit Combo,双剣流光と極限連撃,쌍검 유광과 극한 연격
+stage.s6.summary,"仰攻百層浮空要塞『艾恩核心塔』,擊退空降機械軍團。","仰攻百层浮空要塞『艾恩核心塔』,击退空降机械军团。",Assault the hundred-floor Aincore Tower and repel the drop legion.,百層浮遊要塞『アインコア・タワー』を仰攻し、空挺機械軍団を撃退せよ。,백 층 부유 요새 『아인코어 타워』를 앙공해 공수 기계 군단을 격퇴하라.
+stage.s7.summary,"穿越斷橋與深淵,奪下制空權,突破飛行機械鳥群的遠程騷擾。","穿越断桥与深渊,夺下制空权,突破飞行机械鸟群的远程骚扰。","Cross the broken bridge and abyss, seize air superiority, and break the mech-bird swarm.",断橋と深淵を越え、制空権を奪い、機械鳥群の遠距離攻撃を突破せよ。,끊긴 다리와 심연을 건너 제공권을 빼앗고 기계새 무리의 원거리 괴롭힘을 돌파하라.
+stage.s8.summary,限時突破自動防禦砲塔與重裝盾衛組成的火力封鎖線。,限时突破自动防御炮塔与重装盾卫组成的火力封锁线。,Break the turret-and-aegis blockade before time runs out.,自動砲塔と重装盾衛の火力封鎖線を制限時間内に突破せよ。,자동 포탑과 중장 방패병의 화력 봉쇄선을 제한 시간 안에 돌파하라.
+stage.s9.summary,"深入塔內暗影迷宮,提防高閃避光學迷彩機械豹的伏擊。","深入塔内暗影迷宫,提防高闪避光学迷彩机械豹的伏击。",Enter the shadow labyrinth and beware high-evasion camouflaged mech-panthers.,塔内暗影迷宮へ進み、高回避の光学迷彩機械豹の伏撃に備えよ。,탑 안 암영 미궁에 들어가 고회피 광학 위장 기계표범의 매복에 대비하라.
+stage.s10.summary,"對決中層守護者『雙刀劍豪機神』,保護受困友軍並擊破領主。","对决中层守护者『双刀剑豪机神』,保护受困友军并击破领主。","Face the Twin-Blade Swordmaster, protect the trapped ally, and defeat the guardian.",中層守護者『双刀剣豪機神』と対決し、囚われた友軍を守って領主を撃破せよ。,중층 수호자 『쌍도 검호 기신』과 대결해 갇힌 아군을 지키고 수호자를 격파하라.
+stage.s6.goal,擊退空降機械軍團,击退空降机械军团,Repel the drop legion,空挺機械軍団を撃退せよ,공수 기계 군단을 격퇴하라
+stage.s7.goal,殲滅飛行機械鳥群並突破深淵,歼灭飞行机械鸟群并突破深渊,Destroy the mech-bird swarm and cross the abyss,機械鳥群を全滅させ深淵を突破せよ,기계새 무리를 전멸시키고 심연을 돌파하라
+stage.s8.goal,12回合內殲滅防線守軍,12回合内歼灭防线守军,Destroy the defense line within 12 turns,12ターン以内に防衛線守軍を全滅させよ,12턴 안에 방어선 수비군을 전멸시켜라
+stage.s9.goal,殲滅迷霧迴廊的暗殺者,歼灭迷雾回廊的暗杀者,Destroy the mist corridor assassins,霧の回廊の暗殺者を全滅させよ,안개 회랑의 암살자를 전멸시켜라
+stage.s10.goal,"擊破雙刀劍豪機神,且受困友軍必須存活","击破双刀剑豪机神,且受困友军必须存活",Defeat the Twin-Blade Swordmaster; the trapped ally must survive,双刀剣豪機神を撃破せよ。囚われた友軍の生存が必須,쌍도 검호 기신을 격파하라. 갇힌 아군은 반드시 생존해야 한다
+stage.s6.tip.0,"空降槍騎與風暴機械鳥皆為飛行單位,先以遠程與合體技削減數量。","空降枪骑与风暴机械鸟皆为飞行单位,先以远程与合体技削减数量。",Lancers and raptors both fly—thin them with ranged fire and fusion skills first.,空挺槍騎も嵐機械鳥も飛行ユニット。遠距離と合体技で数を減らせ。,공수 창기병과 폭풍 기계새 모두 비행 유닛이다. 원거리와 합체기로 수를 줄여라.
+stage.s7.tip.0,中央浮橋是陸行機體的命脈;飛行敵軍會隔著深淵遠程騷擾。,中央浮桥是陆行机体的命脉;飞行敌军会隔着深渊远程骚扰。,The central bridge is the ground units' lifeline; flyers will snipe across the abyss.,中央浮橋は地上機の生命線。飛行敵は深淵越しに狙撃してくる。,중앙 부교는 지상 기체의 생명선이다. 비행 적은 심연 너머에서 저격한다.
+stage.s8.tip.0,"砲塔射程長但無法移動;用盾衛擋線的空隙切入,或以合體必殺快速拆塔。","炮塔射程长但无法移动;用盾卫挡线的空隙切入,或以合体必杀快速拆塔。",Turrets outrange you but cannot move—slip past the aegis line or smash them with fusion finishers.,砲塔は射程が長いが動けない。盾衛の隙を突くか合体必殺で素早く壊せ。,포탑은 사거리가 길지만 움직이지 못한다. 방패병의 틈을 파고들거나 합체 필살로 빠르게 부숴라.
+stage.s9.tip.0,機械豹在森林、廢墟與山地閃避率大增;把它們逼到開闊地或用必中範圍技處理。,机械豹在森林、废墟与山地闪避率大增;把它们逼到开阔地或用必中范围技处理。,"Panthers evade far better in forest, ruins, and mountains—force them into the open or use sure-hit area skills.",機械豹は森・廃墟・山地で回避率が大幅上昇。開けた場所へ追い込むか必中範囲技で処理せよ。,기계표범은 숲·폐허·산지에서 회피율이 크게 오른다. 개활지로 몰거나 필중 범위기로 처리하라.
+stage.s10.tip.0,"劍豪機神攻擊後會連續追擊;受困友軍倒下即作戰失敗,先派機體護衛中央。","剑豪机神攻击后会连续追击;受困友军倒下即作战失败,先派机体护卫中央。",The Swordmaster strikes again after attacking; if the trapped ally falls you lose—guard the center first.,剣豪機神は攻撃後に連続追撃する。囚われた友軍が倒れれば敗北、まず中央を護衛せよ。,검호 기신은 공격 후 연속 추격한다. 갇힌 아군이 쓰러지면 패배이니 먼저 중앙을 호위하라.
+unit.orbital_lancer,空降槍騎,空降枪骑,Drop Lancer,空挺槍騎,공수 창기병
+unit.storm_raptor,風暴機械鳥,风暴机械鸟,Storm Mech-Raptor,嵐機械鳥,폭풍 기계새
+unit.defense_turret,自動防禦砲塔,自动防御炮塔,Auto Defense Turret,自動防衛砲塔,자동 방위 포탑
+unit.aegis_guard,重裝盾衛,重装盾卫,Aegis Guard,重装盾衛,중장 방패병
+unit.shadow_panther,光學迷彩機械豹,光学迷彩机械豹,Camo Mech-Panther,光学迷彩機械豹,광학 위장 기계표범
+unit.boss_swordsman,雙刀劍豪機神,双刀剑豪机神,Twin-Blade Swordmaster,双刀剣豪機神,쌍도 검호 기신
+unit.orbital_lancer.role,敵・空降突擊,敌・空降突击,Enemy · Drop Assault,敵・空挺突撃,적 · 공수 돌격
+unit.storm_raptor.role,敵・飛行騷擾,敌・飞行骚扰,Enemy · Flying Harasser,敵・飛行攪乱,적 · 비행 교란
+unit.defense_turret.role,敵・固定砲台,敌・固定炮台,Enemy · Fixed Turret,敵・固定砲台,적 · 고정 포탑
+unit.aegis_guard.role,敵・重裝防線,敌・重装防线,Enemy · Heavy Defense,敵・重装防衛,적 · 중장 방어
+unit.shadow_panther.role,敵・暗殺伏擊,敌・暗杀伏击,Enemy · Assassin Ambusher,敵・暗殺伏撃,적 · 암살 매복
+unit.boss_swordsman.role,守層領主,守层领主,Floor Guardian,階層守護者,층 수호자
+ui.trial_tower,Zi 無限試煉塔（敬請期待）,Zi 无限试炼塔（敬请期待）,Zi Infinite Trial Tower (Coming Soon),Zi 無限試練塔（近日公開）,Zi 무한 시련탑 (출시 예정)
+ui.trial_tower_desc,"百層浮空巨塔的無限挑戰模式,敬請期待。","百层浮空巨塔的无限挑战模式,敬请期待。",Endless challenge mode in the hundred-floor tower. Coming soon.,百層浮遊巨塔の無限挑戦モード、近日公開。,"백 층 부유 거탑의 무한 도전 모드, 출시 예정."
+ui.trial_tower_icon,塔,塔,TOWER,塔,탑
+ui.trial_tower_locked,完成第二季全戰役後開放,完成第二季全战役后开放,Unlocks after completing the full Season 2 campaign.,第二季全戦役クリア後に開放,시즌 2 전체 캠페인 완료 후 개방
+ui.armor_reward,首通解鎖 CAS外掛【{name}】,首通解锁 CAS外挂【{name}】,First clear unlocks CAS armor [{name}],初回クリアでCAS外装【{name}】解放,첫 클리어 시 CAS 외장 【{name}】 해금
+ui.codex_reward,首通解鎖三機合體進階圖鑑權限,首通解锁三机合体进阶图鉴权限,First clear unlocks advanced triple-fusion codex access,初回クリアで三機合体進階図鑑権限を解放,첫 클리어 시 3기 합체 고급 도감 권한 해금
+ui.codex_triple_locked,進階圖鑑未解鎖:通關第10關後顯示完整資料。,进阶图鉴未解锁:通关第10关后显示完整数据。,Advanced codex locked: clear Stage 10 to reveal full data.,進階図鑑未解放：第10関クリア後に完全データ表示。,고급 도감 잠김: 10스테이지 클리어 후 전체 데이터 표시.
+result.armor_unlocked,CAS外掛解鎖【{name}】!可在編制中自由裝備。,CAS外挂解锁【{name}】!可在编制中自由装备。,CAS armor unlocked [{name}]! Equip it freely in loadout.,CAS外装解放【{name}】！編成で自由に装備可能。,CAS 외장 해금 【{name}】! 편성에서 자유롭게 장착할 수 있습니다.
+result.codex_unlocked,三機合體進階圖鑑權限解鎖!,三机合体进阶图鉴权限解锁!,Advanced triple-fusion codex access unlocked!,三機合体進階図鑑権限を解放！,3기 합체 고급 도감 권한 해금!
+battle.protected_ally,受困友軍・{name},受困友军・{name},Trapped Ally · {name},囚われた友軍・{name},갇힌 아군 · {name}
+battle.protected_ally_lost,受困友軍倒下了……作戰失敗。,受困友军倒下了……作战失败。,The trapped ally has fallen... Mission failed.,囚われた友軍が倒れた……作戦失敗。,갇힌 아군이 쓰러졌습니다……작전 실패.
+battle.chase_strike,{name}發動連續追擊!,{name}发动连续追击!,{name} unleashes a chase strike!,{name}の連続追撃！,{name}의 연속 추격!
+fx.sky_tower,艾恩核心塔 降臨,艾恩核心塔 降临,AINCORE TOWER DESCENDS,アインコア・タワー降臨,아인코어 타워 강림
+在絕對的機械軍團火力面前，單兵作戰只是送死——讓他們見識一下什麼叫真正的機械軍團指揮官！,在絕對的機械軍團火力面前，單兵作戰只是送死——讓他們見識一下什麼叫真正的機械軍團指揮官！,在绝对的机械军团火力面前，单兵作战只是送死——让他们见识一下什么叫真正的机械军团指挥官！,"Against the absolute firepower of a machine legion, fighting alone is suicide—show them what a true machine-legion commander looks like!",絶対的な機械軍団の火力の前では、単独作戦は死にに行くようなものだ——真の機械軍団指揮官を見せてやれ！,절대적인 기계 군단의 화력 앞에서 단독 작전은 자살행위다——진짜 기계 군단 지휘관이 무엇인지 보여줘라!
+這座塔的五十層以上，不是你們這些舊時代機體能踏足的領域……接下我的二刀流連斬吧！,這座塔的五十層以上，不是你們這些舊時代機體能踏足的領域……接下我的二刀流連斬吧！,这座塔的五十层以上，不是你们这些旧时代机体能踏足的领域……接下我的二刀流连斩吧！,Above this tower's fiftieth floor is no realm for old-era machines like you... Take my twin-blade chain slash!,この塔の五十階以上は、汝ら旧時代機体が踏み入れる領域ではない……我が二刀流連斬を受けよ！,이 탑의 50층 이상은 너희 같은 구시대 기체가 발을 들일 영역이 아니다……내 이도류 연참을 받아라!

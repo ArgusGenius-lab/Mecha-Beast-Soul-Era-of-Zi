@@ -628,13 +628,14 @@ func _codex_fusions(lst: VBoxContainer) -> void:
 			var names: Array = []
 			for id: Variant in ids:
 				names.append(GameData.unit_name(str(id)))
-			var known := campaign.codex_fusions.has(key)
+			var advanced_locked := ids.size() == 3 and key in ["wolf+rhino+turtle", "tiger+eagle+fox"] and not campaign.codex_triple_advanced
+			var known := campaign.codex_fusions.has(key) or (ids.size() == 3 and campaign.codex_triple_advanced)
 			var spec: Dictionary = GameData.FUSIONS.get(key, {})
 			var sub := "+".join(PackedStringArray(names))
 			if not spec.is_empty():
 				var skill_id := str((spec.get("skills", [""]) as Array)[0])
 				sub += "　" + GameData.fusion_role(ids) + "　" + GameData.skill_name(skill_id)
-			_codex_row(lst, GameData.fusion_name(ids), sub, spec.get("color", UiKit.ORANGE_HI), known, ids, str(spec.get("art_path", "")))
+			_codex_row(lst, GameData.fusion_name(ids), UiKit.T("ui.codex_triple_locked") if advanced_locked and not known else sub, spec.get("color", UiKit.ORANGE_HI), known, ids, str(spec.get("art_path", "")))
 	lst.add_child(UiKit.wrap_label(UiKit.T("提示:任意三機以上的組合也能合體,沒有專屬名稱的會顯示為「獸王巨像」。"), 12, UiKit.DIM))
 
 func _codex_reactions(lst: VBoxContainer) -> void:
@@ -723,7 +724,7 @@ func _build_sortie() -> void:
 		var st := GameData.stage(i)
 		var locked := i > campaign.unlocked
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, 80)
+		b.custom_minimum_size = Vector2(0, 52)
 		UiKit.style_button(b, "normal")
 		UiKit.set_selected(b, i == sel_stage)
 		b.disabled = locked
@@ -759,6 +760,10 @@ func _build_sortie() -> void:
 	for id: String in (st.reward as Dictionary):
 		rw.append("%s x%d" % [GameData.item_name(id), int((st.reward as Dictionary)[id])])
 	right.add_child(UiKit.wrap_label(UiKit.T("ui.first_clear_reward", {"items": "、".join(PackedStringArray(rw))}), 13, UiKit.MUTED))
+	if str(st.get("armor_reward", "")) != "":
+		right.add_child(UiKit.label(UiKit.T("ui.armor_reward", {"name": GameData.item_name(str(st.armor_reward))}), 14, UiKit.GOLD))
+	if str(st.get("codex_reward", "")) != "":
+		right.add_child(UiKit.label(UiKit.T("ui.codex_reward"), 14, UiKit.GOLD))
 	if str(st.get("recruit", "")) != "" and not campaign.roster.has(str(st.recruit)):
 		right.add_child(UiKit.label(UiKit.T("ui.recruit", {"name": GameData.unit_name(str(st.recruit))}), 14, UiKit.CYAN))
 	var feats: Array = []

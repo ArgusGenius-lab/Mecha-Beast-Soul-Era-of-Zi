@@ -66,6 +66,14 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7) -> void:
 		var sp: Array = spawns[i]
 		u.pos = Vector2i(int(sp[0]), int(sp[1]))
 		units.append(u)
+	for a: Array in stage_data.get("allies", []):
+		var al := BattleUnit.build(str(a[0]), "player")
+		al.uid = next_uid
+		next_uid += 1
+		al.pos = Vector2i(int(a[1]), int(a[2]))
+		al.protected_ally = true
+		al.display_name = I18n.t("battle.protected_ally", {"name": al.display_name})
+		units.append(al)
 	for e: Array in stage_data.get("enemies", []):
 		var en := BattleUnit.build(str(e[0]), "enemy")
 		en.uid = next_uid
@@ -538,6 +546,11 @@ func _finish_enemy_phase() -> void:
 func check_outcome() -> bool:
 	if outcome != "":
 		return true
+	for u: BattleUnit in units:
+		if u.protected_ally and not u.alive:
+			say(I18n.t("battle.protected_ally_lost"))
+			_finish("defeat")
+			return true
 	if side_units("player").is_empty():
 		_finish("defeat")
 		return true
@@ -565,7 +578,7 @@ func _finish(result: String) -> void:
 # Player actions
 # ----------------------------------------------------------------------------
 func can_act(u: BattleUnit) -> bool:
-	return u != null and u.alive and phase == "player" and u.side == "player" and not u.acted and outcome == ""
+	return u != null and u.alive and phase == "player" and u.side == "player" and not u.protected_ally and not u.acted and outcome == ""
 
 func _move_unit(u: BattleUnit, to: Vector2i) -> void:
 	var from := u.pos
@@ -1300,6 +1313,11 @@ func _ai_act(u: BattleUnit) -> void:
 			_splash(u, pos, u.aoe, 0.65, u.element, best_target)
 		elif u.is_fused():
 			pass
+		for _i in range(maxi(0, u.chase_strikes - 1)):
+			if best_target.alive and outcome == "":
+				say(I18n.t("battle.chase_strike", {"name": u.display_name}))
+				event.emit("attack", {"uid": u.uid, "from": u.pos, "to": best_target.pos})
+				apply_damage(u, best_target, int(round(float(calc_damage(u, best_target, 0.65, u.element)))))
 		u.acted = true
 		u.moved = true
 		return

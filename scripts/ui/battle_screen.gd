@@ -922,7 +922,7 @@ func _on_start_story_finished() -> void:
 
 func _play_end_story(result: String, data: Dictionary) -> void:
 	if not _story_enabled:
-		if result == "victory" and stage_index == 4:
+		if result == "victory" and stage_index == 9:
 			_show_thanks_dialog(result, data)
 		else:
 			finished.emit(result, data)
@@ -1020,4 +1020,5 @@ func _on_outcome() -> void:
 		await view.play_core_capture(state.side_units("player"))
 	if result == "victory" and stage_index == 4:
 		await view.play_victory_beams(state.side_units("player"))
+		await view.play_sky_tower()
 	_play_end_story(result, data)

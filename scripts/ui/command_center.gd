@@ -16,6 +16,7 @@ var _content: Control
 var _title: Label
 var _resource_label: Label
 var _language_button: Button
+var _tower_notice: Control
 
 func setup(c: Campaign, mode: String = "home") -> void:
 	campaign = c
@@ -97,7 +98,7 @@ func _card(title: String, desc: String, style: String, icon_text: String, callba
 	var b := Button.new()
 	# GridContainer needs a real horizontal minimum; without it, a zero-width
 	# button can collapse to its content and make the mode cards unreadable.
-	b.custom_minimum_size = Vector2(380, 154)
+	b.custom_minimum_size = Vector2(380, 118)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	UiKit.style_button(b, style)
@@ -121,7 +122,7 @@ func _card(title: String, desc: String, style: String, icon_text: String, callba
 
 func _build_home() -> void:
 	var intro := UiKit.panel(Color(0.05, 0.09, 0.16, 0.94), UiKit.GOLD, 10)
-	UiKit.at(intro, 0, 0, 1232, 116)
+	UiKit.at(intro, 0, 0, 1232, 96)
 	_content.add_child(intro)
 	var iv := VBoxContainer.new()
 	iv.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -135,7 +136,7 @@ func _build_home() -> void:
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
-	UiKit.at(grid, 0, 132, 1232, 332)
+	UiKit.at(grid, 0, 108, 1232, 386)
 	_content.add_child(grid)
 	grid.add_child(_card(UiKit.T("戰役出擊"), UiKit.T("進入既有的關卡選擇、編成與戰鬥流程。"), "primary", UiKit.T("ui.card_icon.campaign"), func() -> void: open_campaign.emit()))
 	grid.add_child(_card(UiKit.T("編制 / 倉庫"), UiKit.T("調整出擊機體、裝備與魂石，查看目前資源。"), "normal", UiKit.T("ui.card_icon.loadout"), func() -> void: open_loadout.emit()))
@@ -143,9 +144,10 @@ func _build_home() -> void:
 	grid.add_child(_card(UiKit.T("AI 挑戰賽 (預留)"), UiKit.T("單機特殊規則與 AI 試煉的預留入口。"), "normal", "AI", func() -> void: open_ai_challenge.emit()))
 	grid.add_child(_card(UiKit.T("線上 PVP (尚未開放)"), UiKit.T("房間、配對與賽季功能尚未開放。"), "ghost", "PVP", func() -> void: open_pvp.emit()))
 	grid.add_child(_card(UiKit.T("圖鑑與合體研究"), UiKit.T("在戰役準備中查看合體、反應與地形知識。"), "normal", UiKit.T("ui.card_icon.research"), func() -> void: open_campaign.emit()))
+	grid.add_child(_card(UiKit.T("ui.trial_tower"), UiKit.T("ui.trial_tower_desc"), "ghost", UiKit.T("ui.trial_tower_icon"), func() -> void: _show_tower_notice()))
 
 	var note := UiKit.panel(Color(0.04, 0.07, 0.12, 0.92), UiKit.BORDER, 8)
-	UiKit.at(note, 0, 482, 1232, 116)
+	UiKit.at(note, 0, 506, 1232, 92)
 	_content.add_child(note)
 	var nv := VBoxContainer.new()
 	nv.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -153,6 +155,26 @@ func _build_home() -> void:
 	note.add_child(nv)
 	nv.add_child(UiKit.label(UiKit.T("指揮中心藍圖"), 17, UiKit.CYAN))
 	nv.add_child(UiKit.wrap_label(UiKit.T("目前可用：戰役、編成、合成爐、圖鑑與關卡獎勵。未來可擴充：AI 挑戰規則、每日 / 特殊關卡、道具商店、PVP 房間與賽季；這些入口目前只呈現規劃狀態，不會建立虛假的網路連線。"), 14, UiKit.MUTED))
+
+func _show_tower_notice() -> void:
+	if is_instance_valid(_tower_notice):
+		_tower_notice.queue_free()
+	_tower_notice = UiKit.panel(Color(0.05, 0.03, 0.12, 0.98), Color(1.0, 0.25, 0.65), 12)
+	UiKit.at(_tower_notice, 340, 190, 600, 250)
+	add_child(_tower_notice)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 14)
+	_tower_notice.add_child(v)
+	var title := UiKit.label(UiKit.T("ui.trial_tower"), 30, Color(1.0, 0.55, 0.85))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	var body := UiKit.wrap_label(UiKit.T("ui.trial_tower_locked"), 19, UiKit.TEXT)
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(body)
+	var close := UiKit.button(UiKit.T("關閉"), "primary", Vector2(0, 50), 18)
+	close.pressed.connect(func() -> void: _tower_notice.queue_free())
+	v.add_child(close)
 
 func _build_reserved(name: String, subtitle: String, desc: String, accent: Color) -> void:
 	var p := UiKit.panel(Color(0.05, 0.09, 0.16, 0.96), accent, 12)

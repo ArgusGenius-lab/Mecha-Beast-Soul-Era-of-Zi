@@ -72,6 +72,11 @@ func _ready() -> void:
 			chip.add_child(UiKit.icon_rect(UiKit.item_tex(str(g[0])), Vector2(44, 44)))
 			chip.add_child(UiKit.label("%s x%d" % [GameData.item_name(str(g[0])), int(g[1])], 16, UiKit.TEXT))
 			grid.add_child(chip)
+		var armor_unlocked := str(rw.get("armor_unlocked", ""))
+		if armor_unlocked != "":
+			v.add_child(UiKit.label(UiKit.T("result.armor_unlocked", {"name": GameData.item_name(armor_unlocked)}), 19, UiKit.GOLD))
+		if str(rw.get("codex_unlocked", "")) != "":
+			v.add_child(UiKit.label(UiKit.T("result.codex_unlocked"), 19, UiKit.GOLD))
 		var rec := str(rw.get("recruited", ""))
 		if rec != "":
 			v.add_child(HSeparator.new())

@@ -21,6 +21,8 @@ var max_en := 0
 var flying := false
 var terrain_access: Array[String] = ["land"]
 var boss := false
+var protected_ally := false
+var chase_strikes := 0
 var aoe := 0
 var scale := 1.0
 var tint := Color.WHITE
@@ -102,6 +104,9 @@ static func build(id: String, side_name: String, equip_map: Dictionary = {}, sou
 	for tag: Variant in access:
 		u.terrain_access.append(str(tag))
 	u.boss = bool(def_data.get("boss", false))
+	u.chase_strikes = int(def_data.get("chase_strikes", 0))
+	u.evade = float(def_data.get("evade", 0.0))
+	u.evade_terrain = (def_data.get("evade_terrain", []) as Array).duplicate()
 	u.aoe = int(def_data.get("aoe", 0))
 	u.scale = float(def_data.get("scale", 1.0))
 	u.tint = def_data.get("tint", Color.WHITE)
