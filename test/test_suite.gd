@@ -391,6 +391,7 @@ func _test_fusion_transform() -> void:
 	_check(GameData.FUSIONS.size() == 26, "26 dedicated fusion forms")
 	var seen_skills := {}
 	var seen_stats := {}
+	var seen_art := {}
 	for key: String in GameData.FUSIONS:
 		var ids: Array = key.split("+")
 		var spec := GameData.fusion_spec(ids)
@@ -405,6 +406,11 @@ func _test_fusion_transform() -> void:
 		_check(I18n.has_key("skill." + str(sk[0])) and I18n.has_key("skill." + str(sk[0]) + ".desc"), "skill i18n " + key)
 		_check(int(spec.mov) >= 3 and int(spec.rng) >= 1, "fusion mobility " + key)
 		_check(str(spec.get("ring", "")) != "" and str(spec.get("emblem", "")) != "", "fusion visual " + key)
+		var art_path := str(spec.get("art_path", ""))
+		_check(art_path.begins_with("res://assets/ai/fusion_") and art_path.ends_with(".png"), "fusion art_path " + key)
+		_check(str(spec.get("art", "")) == art_path.get_file().get_basename(), "fusion art stem matches art_path " + key)
+		_check(not seen_art.has(art_path), "unique fusion art_path " + key)
+		seen_art[art_path] = true
 		var stat_key := "%s|%s|%s|%d|%d" % [spec.hp_mult, spec.atk_mult, spec.def_mult, int(spec.mov), int(spec.rng)]
 		_check(not seen_stats.has(stat_key), "distinct stats " + key)
 		seen_stats[stat_key] = true
