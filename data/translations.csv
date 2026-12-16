@@ -709,3 +709,5 @@ skill.tactical_overclock.desc,"CAS原核奈米修復矩陣專屬技,友軍攻擊
 battle.evaded,{name} 閃避了攻擊!,{name} 闪避了攻击!,{name} evaded the attack!,{name} は攻撃を回避した！,{name}이(가) 공격을 회피했다!
 status.overheat,過熱,过热,Overheat,過熱,과열
 status.overheat.short,熱,热,Hot,熱,열
+slot.armor_set,外掛武裝,外挂武装,Armor Set,換装武装,외장 무장
+ui.armor_locked,未解鎖,未解锁,Locked,未解放,잠김

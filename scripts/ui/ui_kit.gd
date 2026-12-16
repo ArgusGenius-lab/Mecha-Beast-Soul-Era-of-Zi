@@ -43,7 +43,9 @@ static func item_tex(id: String) -> Texture2D:
 		"material":
 			return tex("res://assets/icons/mat_%s.png" % id)
 		"equip":
-			var t := tex("res://assets/icons/eq_%s.png" % id)
+			var t := tex(GameData.armor_art_path(id)) if GameData.equip_locked(id) else null
+			if t == null:
+				t = tex("res://assets/icons/eq_%s.png" % id)
 			if t != null:
 				return t
 			# New equipment without dedicated art falls back to a same-glyph icon.

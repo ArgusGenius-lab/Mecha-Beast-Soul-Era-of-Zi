@@ -51,7 +51,7 @@ new series needs a unique on-hit effect.
 ## CAS series (implemented)
 
 `cas` (CAS外掛武裝) is a live example of the data-driven flow: six tier-4
-pieces, obtainable via hidden forge recipes (tier-2/3 gear + material).
+pieces, **locked tower-clear rewards** (`locked: true`): not craftable, not in any shop/list, cannot be equipped until `Campaign.unlock_armor(id)` is called (persisted in save `unlocked_armors`). They occupy the dedicated `armor_set` slot (one set per unit). Art auto-loads from `assets/ai/armor/<id>.png` with glyph-icon fallback. Codex shows locked silhouettes (??? / 未解鎖) only..
 
 | piece | slot | effect (all implemented in battle) |
 | --- | --- | --- |

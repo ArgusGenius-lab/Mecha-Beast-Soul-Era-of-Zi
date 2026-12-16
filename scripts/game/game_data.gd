@@ -320,12 +320,12 @@ const EQUIP := {
 	"blast_core": {"name": "爆燃核心", "slot": "module", "tier": 2, "stats": {"skill_pow": 25}, "series": "flare", "glyph": "core", "color": Color("ff5a2b"), "desc": "技能威力 +25%"},
 	"arc_core": {"name": "電弧核心", "slot": "module", "tier": 2, "stats": {"skill_pow": 15, "mov": 1}, "series": "storm", "glyph": "core", "color": Color("ffe033"), "desc": "技能威力 +15%,移動力 +1"},
 	"reactor": {"name": "融合反應爐", "slot": "module", "tier": 3, "stats": {"fuse_bonus": 2, "atk": 4, "def": 3}, "series": "dragon", "glyph": "reactor", "color": Color("ff4fd8"), "desc": "合體持續 +2 回合,攻擊 +4,防禦 +3"},
-	"cas_falcon_wing": {"name": "獵鷹高機動翼", "slot": "module", "tier": 4, "stats": {"mov": 2}, "series": "cas", "glyph": "thruster", "color": Color("66ccff"), "flying": true, "style": "高機動空中突襲", "desc": "飛行適性(無視深水與障礙),移動力 +2"},
-	"cas_twin_cannon": {"name": "邦聯雙管重炮", "slot": "weapon", "tier": 4, "stats": {"atk": 10, "rng": 2, "mov": -1}, "series": "cas", "glyph": "cannon", "color": Color("8fb7ff"), "grants_skill": "fan_sweep", "style": "遠程火力壓制", "desc": "攻擊力 +10,射程 +2,移動力 -1,解鎖【扇形掃射】"},
-	"cas_shadow_cloak": {"name": "暗影光學披風", "slot": "armor", "tier": 4, "stats": {"def": 6, "hp": 15}, "series": "cas", "glyph": "shield", "color": Color("7a5cff"), "evade": 0.35, "evade_terrain": ["forest", "mountain", "ruin"], "first_crit": true, "style": "隱形暗殺刺客", "desc": "森林/山地/廢墟閃避 +35%,首擊必定暴擊"},
-	"cas_particle_cannon": {"name": "猩紅荷電粒子炮", "slot": "weapon", "tier": 4, "stats": {"atk": 14}, "series": "cas", "glyph": "cannon", "color": Color("ff3355"), "grants_skill": "charged_particle_cannon", "style": "毀滅級貫穿砲擊", "desc": "攻擊力 +14,解鎖【荷電粒子炮】全圖直線貫穿,施放後過熱定身"},
-	"cas_titan_launcher": {"name": "泰坦全彈發射倉", "slot": "armor", "tier": 4, "stats": {"def_mult": 1.25, "hp_mult": 1.2, "mov": -1}, "series": "cas", "glyph": "plate", "color": Color("ffb03b"), "grants_skill": "full_salvo", "style": "重武裝移動堡壘", "desc": "防禦 +25%,耐久 +20%,移動力 -1,解鎖必中【全彈齊射】"},
-	"cas_nano_matrix": {"name": "原核奈米修復矩陣", "slot": "module", "tier": 4, "stats": {"en": 2}, "series": "cas", "glyph": "core", "color": Color("4dffb8"), "aura_heal": 15, "grants_skill": "tactical_overclock", "style": "戰術醫療支援", "desc": "周圍友軍每回合回復 15% 耐久,解鎖【戰術超頻】"},
+	"cas_falcon_wing": {"locked": true, "art_path": "res://assets/ai/armor/cas_falcon_wing.png", "name": "獵鷹高機動翼", "slot": "armor_set", "tier": 4, "stats": {"mov": 2}, "series": "cas", "glyph": "thruster", "color": Color("66ccff"), "flying": true, "style": "高機動空中突襲", "desc": "飛行適性(無視深水與障礙),移動力 +2"},
+	"cas_twin_cannon": {"locked": true, "art_path": "res://assets/ai/armor/cas_twin_cannon.png", "name": "邦聯雙管重炮", "slot": "armor_set", "tier": 4, "stats": {"atk": 10, "rng": 2, "mov": -1}, "series": "cas", "glyph": "cannon", "color": Color("8fb7ff"), "grants_skill": "fan_sweep", "style": "遠程火力壓制", "desc": "攻擊力 +10,射程 +2,移動力 -1,解鎖【扇形掃射】"},
+	"cas_shadow_cloak": {"locked": true, "art_path": "res://assets/ai/armor/cas_shadow_cloak.png", "name": "暗影光學披風", "slot": "armor_set", "tier": 4, "stats": {"def": 6, "hp": 15}, "series": "cas", "glyph": "shield", "color": Color("7a5cff"), "evade": 0.35, "evade_terrain": ["forest", "mountain", "ruin"], "first_crit": true, "style": "隱形暗殺刺客", "desc": "森林/山地/廢墟閃避 +35%,首擊必定暴擊"},
+	"cas_particle_cannon": {"locked": true, "art_path": "res://assets/ai/armor/cas_particle_cannon.png", "name": "猩紅荷電粒子炮", "slot": "armor_set", "tier": 4, "stats": {"atk": 14}, "series": "cas", "glyph": "cannon", "color": Color("ff3355"), "grants_skill": "charged_particle_cannon", "style": "毀滅級貫穿砲擊", "desc": "攻擊力 +14,解鎖【荷電粒子炮】全圖直線貫穿,施放後過熱定身"},
+	"cas_titan_launcher": {"locked": true, "art_path": "res://assets/ai/armor/cas_titan_launcher.png", "name": "泰坦全彈發射倉", "slot": "armor_set", "tier": 4, "stats": {"def_mult": 1.25, "hp_mult": 1.2, "mov": -1}, "series": "cas", "glyph": "plate", "color": Color("ffb03b"), "grants_skill": "full_salvo", "style": "重武裝移動堡壘", "desc": "防禦 +25%,耐久 +20%,移動力 -1,解鎖必中【全彈齊射】"},
+	"cas_nano_matrix": {"locked": true, "art_path": "res://assets/ai/armor/cas_nano_matrix.png", "name": "原核奈米修復矩陣", "slot": "armor_set", "tier": 4, "stats": {"en": 2}, "series": "cas", "glyph": "core", "color": Color("4dffb8"), "aura_heal": 15, "grants_skill": "tactical_overclock", "style": "戰術醫療支援", "desc": "周圍友軍每回合回復 15% 耐久,解鎖【戰術超頻】"},
 }
 
 # Equipment series are data-driven: add one entry here plus series.<id>.name /
@@ -333,11 +333,11 @@ const EQUIP := {
 # it up automatically. "bonus" series grant Full-Set Fusion at 3 pieces;
 # "effects" are applied generically by BattleUnit. See docs/equipment-series.md.
 const SERIES := {
-	"general": {"name": "通用", "desc": "基礎通用武裝,不屬於任何套裝系列。", "color": Color("9fb4cc"), "glyph": "plate", "order": 0, "enabled": true, "bonus": false, "effects": {}},
-	"flare": {"name": "烈焰", "desc": "全裝合體【烈焰共鳴】:攻擊力 +15%,攻擊使敵人灼燒。", "color": Color("ff6a2b"), "glyph": "claw", "order": 10, "enabled": true, "bonus": true, "effects": {"atk_mult": 1.15}},
-	"storm": {"name": "雷霆", "desc": "全裝合體【雷霆共鳴】:移動力 +1,攻擊使敵人減速。", "color": Color("ffd93b"), "glyph": "cannon", "order": 20, "enabled": true, "bonus": true, "effects": {"mov_add": 1}},
-	"dragon": {"name": "龍皇", "desc": "全裝合體【龍皇共鳴】:全能力 +12%,合體持續 +1 回合。", "color": Color("3de08a"), "glyph": "fang", "order": 30, "enabled": true, "bonus": true, "effects": {"hp_mult": 1.12, "atk_mult": 1.12, "def_mult": 1.12, "fuse_bonus_add": 1}},
-	"cas": {"name": "CAS外掛武裝", "desc": "外掛換裝武裝系列:每件賦予專屬戰術效果或技能。", "color": Color("66ccff"), "glyph": "cannon", "order": 40, "enabled": true, "bonus": false, "effects": {}},
+	"general": {"name": "通用", "desc": "基礎通用武裝,不屬於任何套裝系列。", "color": Color("9fb4cc"), "glyph": "plate", "order": 0, "enabled": true, "bonus": false, "resonance": {}},
+	"flare": {"name": "烈焰", "desc": "全裝合體【烈焰共鳴】:攻擊力 +15%,攻擊使敵人灼燒。", "color": Color("ff6a2b"), "glyph": "claw", "order": 10, "enabled": true, "bonus": true, "resonance": {"pieces": 3, "effects": {"atk_mult": 1.15}}},
+	"storm": {"name": "雷霆", "desc": "全裝合體【雷霆共鳴】:移動力 +1,攻擊使敵人減速。", "color": Color("ffd93b"), "glyph": "cannon", "order": 20, "enabled": true, "bonus": true, "resonance": {"pieces": 3, "effects": {"mov_add": 1}}},
+	"dragon": {"name": "龍皇", "desc": "全裝合體【龍皇共鳴】:全能力 +12%,合體持續 +1 回合。", "color": Color("3de08a"), "glyph": "fang", "order": 30, "enabled": true, "bonus": true, "resonance": {"pieces": 3, "effects": {"hp_mult": 1.12, "atk_mult": 1.12, "def_mult": 1.12, "fuse_bonus_add": 1}}},
+	"cas": {"name": "CAS外掛武裝", "desc": "外掛換裝武裝系列:每件賦予專屬戰術效果或技能。", "color": Color("66ccff"), "glyph": "cannon", "order": 40, "enabled": true, "bonus": false, "resonance": {}},
 }
 const DEFAULT_SERIES := "general"
 # Back-compat alias for older callers/tests.
@@ -386,8 +386,21 @@ static func series_desc(id: String) -> String:
 static func series_color(id: String) -> Color:
 	return series_def(id).get("color", Color("9fb4cc"))
 
+static func series_resonance(id: String) -> Dictionary:
+	return series_def(id).get("resonance", {}) if series_id(id) == id else {}
+
 static func series_has_bonus(id: String) -> bool:
-	return bool(series_def(id).get("bonus", false)) and series_id(id) == id
+	return not series_resonance(id).is_empty()
+
+static func series_resonance_pieces(id: String) -> int:
+	return int(series_resonance(id).get("pieces", 3))
+
+static func equip_locked(item_id: String) -> bool:
+	return bool((EQUIP.get(item_id, {}) as Dictionary).get("locked", false))
+
+static func armor_art_path(item_id: String) -> String:
+	var d: Dictionary = EQUIP.get(item_id, {})
+	return str(d.get("art_path", "res://assets/ai/armor/" + item_id + ".png"))
 
 static func set_name(id: String) -> String:
 	return series_name(id)
@@ -396,8 +409,8 @@ static func set_bonus(id: String, fallback: String = "") -> String:
 	var text := series_desc(id)
 	return text if text != "" else fallback
 
-const SLOT_NAMES := {"weapon": "武裝", "armor": "裝甲", "module": "模組"}
-const SLOTS: Array[String] = ["weapon", "armor", "module"]
+const SLOT_NAMES := {"weapon": "武裝", "armor": "裝甲", "module": "模組", "armor_set": "外掛武裝"}
+const SLOTS: Array[String] = ["weapon", "armor", "module", "armor_set"]  # armor_set = CAS外掛武裝槽,限裝1套
 
 static func slot_name(id: String) -> String:
 	var key := "slot." + id
@@ -441,12 +454,6 @@ const RECIPES: Array = [
 	{"a": "flame_fang", "b": "thunder_cannon", "out": "dragon_fang", "hidden": true},
 	{"a": "lava_armor", "b": "arrester", "out": "dragon_scale", "hidden": true},
 	{"a": "blast_core", "b": "arc_core", "out": "reactor", "hidden": true},
-	{"a": "blast_core", "b": "crystal", "out": "cas_falcon_wing", "hidden": true},
-	{"a": "thunder_cannon", "b": "alloy", "out": "cas_twin_cannon", "hidden": true},
-	{"a": "crystal_shield", "b": "shard", "out": "cas_shadow_cloak", "hidden": true},
-	{"a": "dragon_fang", "b": "cell", "out": "cas_particle_cannon", "hidden": true},
-	{"a": "dragon_scale", "b": "alloy", "out": "cas_titan_launcher", "hidden": true},
-	{"a": "repair", "b": "shard", "out": "cas_nano_matrix", "hidden": true},
 	{"a": "dragon_soul", "b": "qilin_soul", "out": "yellow_dragon_soul", "hidden": true},
 	{"a": "phoenix_soul", "b": "tortoise_soul", "out": "taiji_soul", "hidden": true},
 ]

@@ -13,6 +13,7 @@ var squad: Array = []                # ordered unit ids chosen to deploy
 var codex_fusions: Dictionary = {}
 var codex_reactions: Dictionary = {}
 var seen_tips: Dictionary = {}
+var unlocked_armors: Dictionary = {}  # CAS armor id -> true (tower rewards)
 
 func new_game() -> void:
 	roster.clear()
@@ -22,6 +23,7 @@ func new_game() -> void:
 	codex_fusions.clear()
 	codex_reactions.clear()
 	seen_tips.clear()
+	unlocked_armors.clear()
 	unlocked = 0
 	for id: String in ["tiger", "wolf", "eagle"]:
 		roster[id] = {"equip": {}, "soul": ""}
@@ -39,10 +41,23 @@ func add_item(id: String, amount: int = 1) -> void:
 	else:
 		inventory[id] = n
 
+func is_armor_unlocked(item_id: String) -> bool:
+	return not GameData.equip_locked(item_id) or bool(unlocked_armors.get(item_id, false))
+
+## Tower-clear reward API: unlock a CAS armor set and grant one copy.
+func unlock_armor(item_id: String) -> bool:
+	if not GameData.EQUIP.has(item_id) or not GameData.equip_locked(item_id):
+		return false
+	if bool(unlocked_armors.get(item_id, false)):
+		return false
+	unlocked_armors[item_id] = true
+	add_item(item_id, 1)
+	return true
+
 func items_of_kind(kind: String) -> Array:
 	var out: Array = []
 	for id: String in inventory:
-		if GameData.item_kind(id) == kind and count(id) > 0:
+		if GameData.item_kind(id) == kind and count(id) > 0 and is_armor_unlocked(id):
 			out.append(id)
 	out.sort()
 	return out
@@ -78,7 +93,7 @@ func craft(a: String, b: String) -> Dictionary:
 
 # ---- equipment --------------------------------------------------------------------
 func equip(unit_id: String, item_id: String) -> bool:
-	if not roster.has(unit_id) or not GameData.EQUIP.has(item_id) or count(item_id) <= 0:
+	if not roster.has(unit_id) or not GameData.EQUIP.has(item_id) or count(item_id) <= 0 or not is_armor_unlocked(item_id):
 		return false
 	var slot: String = str((GameData.EQUIP[item_id] as Dictionary).slot)
 	var entry: Dictionary = roster[unit_id]
@@ -134,7 +149,7 @@ func set_bonus_of(unit_id: String) -> String:
 			if GameData.series_has_bonus(s):
 				counts[s] = int(counts.get(s, 0)) + 1
 	for s: String in counts:
-		if int(counts[s]) >= 3:
+		if int(counts[s]) >= GameData.series_resonance_pieces(s):
 			return s
 	return ""
 
@@ -227,13 +242,18 @@ func to_dict() -> Dictionary:
 		"known_recipes": known_recipes.duplicate(true), "cleared": cleared.duplicate(true),
 		"unlocked": unlocked, "squad": squad.duplicate(),
 		"codex_fusions": codex_fusions.duplicate(true), "codex_reactions": codex_reactions.duplicate(true),
-		"seen_tips": seen_tips.duplicate(true),
+		"seen_tips": seen_tips.duplicate(true), "unlocked_armors": unlocked_armors.duplicate(true),
 	}
 
 func from_dict(d: Dictionary) -> bool:
 	if d.is_empty():
 		return false
 	new_game()
+	var ua: Variant = d.get("unlocked_armors", {})
+	if ua is Dictionary:
+		for id: String in ua:
+			if GameData.equip_locked(id) and bool(ua[id]):
+				unlocked_armors[id] = true
 	var r: Variant = d.get("roster", {})
 	if r is Dictionary and not (r as Dictionary).is_empty():
 		roster.clear()
@@ -244,7 +264,7 @@ func from_dict(d: Dictionary) -> bool:
 			var eq: Dictionary = {}
 			for slot: String in (e.get("equip", {}) as Dictionary):
 				var item_id := str((e.equip as Dictionary)[slot])
-				if GameData.EQUIP.has(item_id) and GameData.SLOTS.has(slot):
+				if GameData.EQUIP.has(item_id) and GameData.SLOTS.has(slot) and is_armor_unlocked(item_id):
 					eq[slot] = item_id
 			var soul := str(e.get("soul", ""))
 			roster[id] = {"equip": eq, "soul": soul if GameData.SOULS.has(soul) else ""}
@@ -252,7 +272,7 @@ func from_dict(d: Dictionary) -> bool:
 	if inv is Dictionary:
 		inventory.clear()
 		for id: String in (inv as Dictionary):
-			if GameData.item_kind(id) != "":
+			if GameData.item_kind(id) != "" and is_armor_unlocked(id):
 				var n := int((inv as Dictionary)[id])
 				if n > 0:
 					inventory[id] = n

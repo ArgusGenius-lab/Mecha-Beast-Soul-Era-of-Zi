@@ -699,11 +699,12 @@ func _codex_sets(lst: VBoxContainer) -> void:
 				var col := VBoxContainer.new()
 				col.add_theme_constant_override("separation", 0)
 				row.add_child(col)
-				col.add_child(UiKit.icon_rect(UiKit.item_tex(id), Vector2(56, 56)))
-				var nm := UiKit.label(GameData.item_name(id), 12, UiKit.TEXT)
+				var locked := GameData.equip_locked(id) and not campaign.is_armor_unlocked(id)
+				col.add_child(UiKit.icon_rect(null if locked else UiKit.item_tex(id), Vector2(56, 56)))
+				var nm := UiKit.label(UiKit.T("ui.armor_locked") if locked else GameData.item_name(id), 12, UiKit.DIM if locked else UiKit.TEXT)
 				nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				col.add_child(nm)
-				var style := GameData.item_style(id)
+				var style := "" if locked else GameData.item_style(id)
 				if style != "":
 					var sl := UiKit.label(style, 11, GameData.series_color(sid))
 					sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -155,9 +155,9 @@ static func build(id: String, side_name: String, equip_map: Dictionary = {}, sou
 	u.skill_pow = int(bonus.get("skill_pow", 0.0))
 	u.fuse_bonus = int(bonus.get("fuse_bonus", 0.0))
 	for set_name: String in set_counts:
-		if int(set_counts[set_name]) >= 3:
+		if int(set_counts[set_name]) >= GameData.series_resonance_pieces(set_name):
 			u.set_id = set_name
-	var fx: Dictionary = GameData.series_def(u.set_id).get("effects", {}) if u.set_id != "" else {}
+	var fx: Dictionary = GameData.series_resonance(u.set_id).get("effects", {}) if u.set_id != "" else {}
 	hp_v *= float(fx.get("hp_mult", 1.0))
 	atk_v *= float(fx.get("atk_mult", 1.0))
 	def_v *= float(fx.get("def_mult", 1.0))
