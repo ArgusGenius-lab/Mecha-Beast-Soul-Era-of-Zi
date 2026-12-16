@@ -53,6 +53,8 @@ new series needs a unique on-hit effect.
 `cas` (CAS外掛武裝) is a live example of the data-driven flow: six tier-4
 pieces, **locked tower-clear rewards** (`locked: true`): not craftable, not in any shop/list, cannot be equipped until `Campaign.unlock_armor(id)` is called (persisted in save `unlocked_armors`). They occupy the dedicated `armor_set` slot (one set per unit). Art auto-loads from `assets/ai/armor/<id>.png` with glyph-icon fallback. Codex shows locked silhouettes (??? / 未解鎖) only..
 
+Unlock binding: CAS 1-3 （獵鷹高機動翼 / 邦聯雙管重炮 / 暗影光學披風） are granted by clearing campaign stages 7/8/9. The remaining three （猩紅荷電粒子炮 / 泰坦全彈發射倉 / 原核奈米修復矩陣） stay `locked` and are reserved as rewards of the **AI 試煉塔 (AI Trial Tower)** mode — the command center's single reserved tower entry (formerly AI 挑戰賽）; do not add a separate tower entry. All six unlock through `Campaign.unlock_armor(id)`.
+
 | piece | slot | effect (all implemented in battle) |
 | --- | --- | --- |
 | 獵鷹高機動翼 | module | flying (ignores deep water/obstacles), Move +2 |

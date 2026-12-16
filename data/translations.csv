@@ -22,7 +22,7 @@ lang.ko,한국어,한국어,한국어,한국어,한국어
 戰役出擊,戰役出擊,战役出击,Campaign,キャンペーン,캠페인
 編制 / 倉庫,編制 / 倉庫,编成 / 仓库,Loadout / Hangar,編成 / 格納庫,편성 / 격납고
 合成爐,合成爐,合成炉,Forge,合成炉,합성로
-AI 挑戰賽 (預留),AI 挑戰賽 (預留),AI 挑战赛（预留）,AI Challenge (Reserved),AIチャレンジ（準備中）,AI 도전 (준비 중)
+AI 試煉塔 (預留),AI 試煉塔 (預留),AI 试炼塔（预留）,AI Trial Tower (Reserved),AI試練塔（準備中）,AI 시련탑 (준비 중)
 線上 PVP (尚未開放),線上 PVP (尚未開放),线上 PVP（尚未开放）,Online PVP (Coming Soon),オンラインPVP（準備中）,온라인 PVP (준비 중)
 圖鑑與合體研究,圖鑑與合體研究,图鉴与合体研究,Codex & Fusion Lab,図鑑と合体研究,도감 및 합체 연구
 尚未開放,尚未開放,尚未开放,Coming Soon,準備中,준비 중
@@ -269,14 +269,14 @@ unit.hyena,unit.hyena,影鬣狗,Shadow Hyena,影鬣ハイエナ,그림자 하이
 unit.scorpion,unit.scorpion,毒蝎,Venom Scorpion,毒蠍スコーピオン,독전갈
 unit.bear,unit.bear,暴走熊,Riot Bear,暴走ベア,폭주 베어
 unit.croc,unit.croc,沼鳄,Marsh Croc,沼鰐クロック,늪 악어
-指揮中心 - AI 挑戰賽,指揮中心 - AI 挑戰賽,指挥中心 - AI 挑战赛,Command Center - AI Challenge,司令部 - AIチャレンジ,지휘 본부 - AI 도전
+指揮中心 - AI 試煉塔,指揮中心 - AI 試煉塔,指挥中心 - AI 试炼塔,Command Center - AI Trial Tower,司令部 - AI試練塔,지휘 본부 - AI 시련탑
 指揮中心 - 線上 PVP,指揮中心 - 線上 PVP,指挥中心 - 线上 PVP,Command Center - Online PVP,司令部 - オンラインPVP,지휘 본부 - 온라인 PVP
 在這裡管理獸魂機體、準備戰役，並探索未來的對戰模式。所有入口都會保留清楚的功能邊界，現階段的線上內容不會被誤標為已完成。,在這裡管理獸魂機體、準備戰役，並探索未來的對戰模式。所有入口都會保留清楚的功能邊界，現階段的線上內容不會被誤標為已完成。,在这里管理兽魂机体、准备战役，并探索未来的对战模式。所有入口都会保留清楚的功能边界，现阶段的线上内容不会被误标为已完成。,"Manage beast mechs, prepare missions, and explore future modes. Online features are not live yet.",獣機を整備し、戦役に備え、未来の対戦モードを探れ。オンライン機能は未開放だ。,수혼 기체를 관리하고 작전을 준비하세요. 온라인 기능은 아직 열리지 않았습니다.
-目前可用：戰役、編成、合成爐、圖鑑與關卡獎勵。未來可擴充：AI 挑戰規則、每日 / 特殊關卡、道具商店、PVP 房間與賽季；這些入口目前只呈現規劃狀態，不會建立虛假的網路連線。,目前可用：戰役、編成、合成爐、圖鑑與關卡獎勵。未來可擴充：AI 挑戰規則、每日 / 特殊關卡、道具商店、PVP 房間與賽季；這些入口目前只呈現規劃狀態，不會建立虛假的網路連線。,目前可用：战役、编成、合成炉、图鉴与关卡奖励。未来可扩充：AI 挑战规则、每日 / 特殊关卡、道具商店、PVP 房间与赛季；这些入口目前只呈现规划状态，不会建立虚假的网络连线。,"Available: campaign, loadout, forge, codex and rewards. Future AI trials, events, shops and PVP are planning placeholders only.",利用可能：戦役、編成、合成炉、図鑑、報酬。AI試練、イベント、ショップ、PVPは計画中だ。,"이용 가능: 캠페인, 편성, 합성로, 도감, 보상. AI 도전과 PVP는 계획 단계입니다."
+目前可用：戰役、編成、合成爐、圖鑑與關卡獎勵。未來可擴充：AI 試煉塔、每日 / 特殊關卡、道具商店、PVP 房間與賽季；這些入口目前只呈現規劃狀態，不會建立虛假的網路連線。,目前可用：戰役、編成、合成爐、圖鑑與關卡獎勵。未來可擴充：AI 試煉塔、每日 / 特殊關卡、道具商店、PVP 房間與賽季；這些入口目前只呈現規劃狀態，不會建立虛假的網路連線。,目前可用：战役、编成、合成炉、图鉴与关卡奖励。未来可扩充：AI 试炼塔、每日 / 特殊关卡、道具商店、PVP 房间与赛季；这些入口目前只呈现规划状态，不会建立虚假的网络连线。,"Available: campaign, loadout, forge, codex and rewards. Future AI Trial Tower, events, shops and PVP are planning placeholders only.",利用可能：戦役、編成、合成炉、図鑑、報酬。AI試練塔、イベント、ショップ、PVPは計画中だ。,"이용 가능: 캠페인, 편성, 합성로, 도감, 보상. AI 시련탑과 PVP는 계획 단계입니다."
 進入既有的關卡選擇、編成與戰鬥流程。,進入既有的關卡選擇、編成與戰鬥流程。,进入既有的关卡选择、编成与战斗流程。,"Choose missions, build your squad, and enter battle.",ステージを選び、編成して戦場へ。,스테이지를 선택하고 편성해 전투에 나섭니다.
 調整出擊機體、裝備與魂石，查看目前資源。,調整出擊機體、裝備與魂石，查看目前資源。,调整出击机体、装备与魂石，查看目前资源。,"Tune deployed mechs, gear and soul stones.",出撃機、装備、魂石を整えろ。,"출격 기체와 장비, 혼석을 관리합니다."
 把素材、裝備與魂石合成更高階的戰力。,把素材、裝備與魂石合成更高階的戰力。,把素材、装备与魂石合成更高阶的战力。,"Forge materials, gear and soul stones into stronger arms.",素材、装備、魂石を合成して戦力を高める。,"소재와 장비, 혼석을 합성해 전력을 강화합니다."
-單機特殊規則與 AI 試煉的預留入口。,單機特殊規則與 AI 試煉的預留入口。,单机特殊规则与 AI 试炼的预留入口。,Reserved entry for solo AI trials and special rules.,特殊ルールとAI試練の準備中。,싱글 AI 도전과 특수 규칙을 위한 준비 중인 입구입니다.
+百層浮空巨塔的無限挑戰與 CAS 外掛獎勵的預留入口。,百層浮空巨塔的無限挑戰與 CAS 外掛獎勵的預留入口。,百层浮空巨塔的无限挑战与 CAS 外挂奖励的预留入口。,Reserved entry for the hundred-floor tower's endless challenge and CAS armor rewards.,百層浮遊巨塔の無限挑戦とCAS外装報酬の準備中。,백 층 부유 거탑의 무한 도전과 CAS 외장 보상을 위한 준비 중인 입구입니다.
 房間、配對與賽季功能尚未開放。,房間、配對與賽季功能尚未開放。,房间、配对与赛季功能尚未开放。,"Rooms, matchmaking and seasons are coming soon.",ルーム、マッチング、シーズンは準備中。,"방, 매칭, 시즌 기능은 준비 중입니다."
 在戰役準備中查看合體、反應與地形知識。,在戰役準備中查看合體、反應與地形知識。,在战役准备中查看合体、反应与地形知识。,"Review fusion, reactions and terrain intel in the campaign prep.",戦役準備で合体、反応、地形情報を確認。,"작전 준비에서 합체, 반응, 지형 정보를 확인하세요."
 點擊或按空白鍵繼續,點擊或按空白鍵繼續,点击或按空格键继续,Click or press Space to continue,クリックまたはスペースで続行,클릭 또는 스페이스로 계속
@@ -571,24 +571,24 @@ ui.card_icon.research,RESEARCH,RESEARCH,◆,RESEARCH,RESEARCH
 set.flare,烈焰,烈焰,Flame,烈火,화염
 set.storm,雷霆,雷霆,Storm,雷霆,뇌정
 set.dragon,龍皇,龙皇,Dragon Emperor,龍皇,용황
-set.flare.bonus,"全裝合體【烈焰共鳴】:攻擊力 +15%,攻擊使敵人灼燒。","全装合体【烈焰共鸣】:攻击力 +15%,攻击使敌人灼烧。","Full-Set Fusion [Flame Resonance]: ATK +15%, attacks burn foes.","全装合体【烈火共鳴】：攻撃力+15%、攻撃で敵を炎上させる。","풀세트 합체【화염 공명】: 공격력 +15%, 공격 시 적에게 화상."
-set.storm.bonus,"全裝合體【雷霆共鳴】:移動力 +1,攻擊使敵人減速。","全装合体【雷霆共鸣】:移动力 +1,攻击使敌人减速。","Full-Set Fusion [Storm Resonance]: Move +1, attacks slow foes.","全装合体【雷霆共鳴】：移動力+1、攻撃で敵を減速させる。","풀세트 합체【뇌정 공명】: 이동력 +1, 공격 시 적 감속."
-set.dragon.bonus,"全裝合體【龍皇共鳴】:全能力 +12%,合體持續 +1 回合。","全装合体【龙皇共鸣】:全能力 +12%,合体持续 +1 回合。","Full-Set Fusion [Dragon Resonance]: all stats +12%, fusion lasts +1 turn.","全装合体【龍皇共鳴】：全能力+12%、合体持続+1ターン。","풀세트 합체【용황 공명】: 전 능력 +12%, 합체 지속 +1턴."
-AI 挑戰賽,AI 挑戰賽,AI 挑战赛,AI Challenge,AIチャレンジ,AI 도전
+set.flare.bonus,"全裝合體【烈焰共鳴】:攻擊力 +15%,攻擊使敵人灼燒。","全装合体【烈焰共鸣】:攻击力 +15%,攻击使敌人灼烧。","Full-Set Fusion [Flame Resonance]: ATK +15%, attacks burn foes.",全装合体【烈火共鳴】：攻撃力+15%、攻撃で敵を炎上させる。,"풀세트 합체【화염 공명】: 공격력 +15%, 공격 시 적에게 화상."
+set.storm.bonus,"全裝合體【雷霆共鳴】:移動力 +1,攻擊使敵人減速。","全装合体【雷霆共鸣】:移动力 +1,攻击使敌人减速。","Full-Set Fusion [Storm Resonance]: Move +1, attacks slow foes.",全装合体【雷霆共鳴】：移動力+1、攻撃で敵を減速させる。,"풀세트 합체【뇌정 공명】: 이동력 +1, 공격 시 적 감속."
+set.dragon.bonus,"全裝合體【龍皇共鳴】:全能力 +12%,合體持續 +1 回合。","全装合体【龙皇共鸣】:全能力 +12%,合体持续 +1 回合。","Full-Set Fusion [Dragon Resonance]: all stats +12%, fusion lasts +1 turn.",全装合体【龍皇共鳴】：全能力+12%、合体持続+1ターン。,"풀세트 합체【용황 공명】: 전 능력 +12%, 합체 지속 +1턴."
+AI 試煉塔,AI 試煉塔,AI 试炼塔,AI Trial Tower,AI試練塔,AI 시련탑
 線上 PVP 對戰,線上 PVP 對戰,线上 PVP 对战,Online PVP,オンラインPVP,온라인 PVP
-單機對戰模式的擴充入口,單機對戰模式的擴充入口,单机对战模式的扩充入口,Expansion entry for solo battle modes,ソロ対戦モードの拡張入口,싱글 대전 모드 확장 입구
+百層浮空巨塔無限挑戰的預留入口,百層浮空巨塔無限挑戰的預留入口,百层浮空巨塔无限挑战的预留入口,Reserved entry for the hundred-floor tower's endless challenge,百層浮遊巨塔・無限挑戦の準備中,백 층 부유 거탑 무한 도전을 위한 준비 중인 입구
 房間、配對與賽季系統預留入口,房間、配對與賽季系統預留入口,房间、配对与赛季系统预留入口,"Reserved entry for rooms, matchmaking and seasons",ルーム・マッチング・シーズンの準備中入口,방·매칭·시즌 시스템 준비 중 입구
 回到指揮中心,回到指揮中心,回到指挥中心,Return to Command Center,司令部へ戻る,지휘 본부로
-"未來可在此挑戰獨立 AI 編隊、特殊規則與排行榜外的本機試煉。第一階段先保留模式邊界，尚未加入獨立 AI 關卡資料。","未來可在此挑戰獨立 AI 編隊、特殊規則與排行榜外的本機試煉。第一階段先保留模式邊界，尚未加入獨立 AI 關卡資料。","未来可在此挑战独立 AI 编队、特殊规则与排行榜外的本机试炼。第一阶段先保留模式边界，尚未加入独立 AI 关卡资料。","Challenge standalone AI squads and special-rule trials here in the future. This phase only reserves the mode boundary; no AI stages yet.","ここでは将来、独立AI編隊や特殊ルールの試練に挑める。現段階ではモードの枠だけを確保し、AIステージは未実装だ。","앞으로 이곳에서 독립 AI 편대와 특수 규칙 시련에 도전할 수 있습니다. 현재 단계에서는 모드 경계만 마련했고 AI 스테이지는 아직 없습니다."
-"線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。","線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。","线上连线功能尚未开放。目前游戏仍是单机本地存档，不会在此假装建立连线或配对。未来可接入房间、配对、重播与赛季服务。","Online play is not open yet. The game is still single-player with local saves; no fake connections or matchmaking here. Rooms, replays and seasons may come later.","オンライン機能は未開放だ。現在はシングルプレイのローカルセーブのみで、接続やマッチングのふりはしない。将来ルームやリプレイ、シーズンに対応予定。","온라인 기능은 아직 열리지 않았습니다. 현재 게임은 싱글 플레이 로컬 저장이며, 연결이나 매칭을 흉내 내지 않습니다. 향후 방, 리플레이, 시즌이 추가될 수 있습니다."
+未來可在此挑戰百層浮空巨塔的無限試煉與獨立 AI 編隊，CAS 外掛武裝的解鎖也統一綁定本模式。現階段先保留模式邊界，尚未加入爬塔關卡資料。,未來可在此挑戰百層浮空巨塔的無限試煉與獨立 AI 編隊，CAS 外掛武裝的解鎖也統一綁定本模式。現階段先保留模式邊界，尚未加入爬塔關卡資料。,未来可在此挑战百层浮空巨塔的无限试炼与独立 AI 编队，CAS 外挂武装的解锁也统一绑定本模式。现阶段先保留模式边界，尚未加入爬塔关卡数据。,Challenge the hundred-floor tower's endless trials and standalone AI squads here in the future; CAS armor unlocks are bound to this mode. For now only the mode boundary is reserved—no tower stages yet.,ここでは将来、百層浮遊巨塔の無限試練と独立AI編隊に挑める。CAS外装の解放もこのモードに統一される。現段階ではモードの枠だけを確保し、塔ステージは未実装だ。,"앞으로 이곳에서 백 층 부유 거탑의 무한 시련과 독립 AI 편대에 도전할 수 있으며, CAS 외장 해금도 이 모드에 통일됩니다. 현재 단계에서는 모드 경계만 마련했고 탑 스테이지는 아직 없습니다."
+線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。,線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。,线上连线功能尚未开放。目前游戏仍是单机本地存档，不会在此假装建立连线或配对。未来可接入房间、配对、重播与赛季服务。,"Online play is not open yet. The game is still single-player with local saves; no fake connections or matchmaking here. Rooms, replays and seasons may come later.",オンライン機能は未開放だ。現在はシングルプレイのローカルセーブのみで、接続やマッチングのふりはしない。将来ルームやリプレイ、シーズンに対応予定。,"온라인 기능은 아직 열리지 않았습니다. 현재 게임은 싱글 플레이 로컬 저장이며, 연결이나 매칭을 흉내 내지 않습니다. 향후 방, 리플레이, 시즌이 추가될 수 있습니다."
 ui.fusion_cooldown,合體冷卻：{turns} 回合,合体冷却：{turns} 回合,Fusion CD: {turns},合体クールダウン：{turns}ターン,합체 쿨다운: {turns}턴
 ui.fusion_cooldown.desc,合體系統冷卻中，{turns} 回合後可再次合體。,合体系统冷却中，{turns} 回合后可再次合体。,Fusion system cooling down. Ready again in {turns} turn(s).,合体システム冷却中。あと{turns}ターンで再合体可能。,합체 시스템 쿨다운 중. {turns}턴 후 다시 합체할 수 있습니다.
 skill.fusion_core_burst,雙核爆裂,双核爆裂,Twin-Core Burst,双核爆裂,쌍핵 폭발
 skill.fusion_core_burst.desc,雙機合體專屬技，雙核心同時爆發並在目標格留下元素。,双机合体专属技，双核心同时爆发并在目标格留下元素。,"A twin-fusion exclusive: both cores detonate at once, leaving an element on the target tile.",双機合体専用技。双コアが同時に爆発し、対象マスに元素を残す。,2기 합체 전용기. 두 코어가 동시에 폭발하며 대상 칸에 원소를 남긴다.
 skill.colossus_slam,巨像崩擊,巨像崩击,Colossus Slam,巨像崩撃,거상 붕격
-skill.colossus_slam.desc,三機巨像專屬技，以壓倒性質量崩擊目標並使其暈眩。,三机巨像专属技，以压倒性质量崩击目标并使其眩晕。,"A triple-colossus exclusive: overwhelming mass slams the target and stuns it.",三機巨像専用技。圧倒的質量で対象を叩き潰し、気絶させる。,3기 거상 전용기. 압도적인 질량으로 대상을 붕격해 기절시킨다.
+skill.colossus_slam.desc,三機巨像專屬技，以壓倒性質量崩擊目標並使其暈眩。,三机巨像专属技，以压倒性质量崩击目标并使其眩晕。,A triple-colossus exclusive: overwhelming mass slams the target and stuns it.,三機巨像専用技。圧倒的質量で対象を叩き潰し、気絶させる。,3기 거상 전용기. 압도적인 질량으로 대상을 붕격해 기절시킨다.
 skill.beast_god_judgment,獸神裁決,兽神裁决,Beast God Judgment,獣神裁決,수신 재결
-skill.beast_god_judgment.desc,四機獸神專屬技，四象之力匯聚的裁決一擊。,四机兽神专属技，四象之力汇聚的裁决一击。,"A quad Beast God exclusive: the four symbols converge into one judgment strike.",四機獣神専用技。四象の力を束ねた裁きの一撃。,4기 수신 전용기. 사상의 힘이 모인 재결의 일격.
+skill.beast_god_judgment.desc,四機獸神專屬技，四象之力匯聚的裁決一擊。,四机兽神专属技，四象之力汇聚的裁决一击。,A quad Beast God exclusive: the four symbols converge into one judgment strike.,四機獣神専用技。四象の力を束ねた裁きの一撃。,4기 수신 전용기. 사상의 힘이 모인 재결의 일격.
 fx.fusion_transform,合體變身・{name},合体变身・{name},FUSION TRANSFORM: {name},合体変身・{name},합체 변신 · {name}
 fusion.tiger+wolf+turtle,霧牙獵王,雾牙猎王,Mistfang Rex,霧牙猟王,안개송곳니 헌터 킹
 fusion.tiger+eagle+turtle,天雷炎壘,天雷炎垒,Skyforge Bastion,天雷炎塁,천뢰 염루
@@ -670,25 +670,25 @@ skill.celestial_judgment,蒼穹裁決,苍穹裁决,Celestial Judgment,蒼穹裁�
 skill.celestial_judgment.desc,蒼穹獸神專屬技，蒼穹之力裁決目標並使其暈眩，留下光元素。,苍穹兽神专属技，苍穹之力裁决目标并使其晕眩，留下光元素。,Celestial Beast God exclusive: heaven's judgment stuns the target.,蒼穹獣神専用技。蒼穹の裁きで気絶させる。,창궁 수신 전용기. 창궁의 재결로 기절시킨다.
 skill.twinfang_overdrive.desc,雙牙獵王的專屬必殺，以雙核心撕裂目標並使其暈眩。,双牙猎王的专属必杀，以双核心撕裂目标并使其晕眩。,Twinfang Rex exclusive finisher: twin cores rend the target and stun it.,双牙猟王専用必殺。双コアで対象を裂き、気絶させる。,쌍아 헌터 킹 전용 필살기. 쌍코어로 대상을 가르고 기절시킨다.
 series.general.name,通用,通用,General,汎用,범용
-series.general.desc,"基礎通用武裝,不屬於任何套裝系列。","基础通用武装,不属于任何套装系列。","Standard general-purpose gear; not part of any set.","汎用の基礎武装。どのセットにも属さない。","범용 기본 장비. 어떤 세트에도 속하지 않는다."
+series.general.desc,"基礎通用武裝,不屬於任何套裝系列。","基础通用武装,不属于任何套装系列。",Standard general-purpose gear; not part of any set.,汎用の基礎武装。どのセットにも属さない。,범용 기본 장비. 어떤 세트에도 속하지 않는다.
 series.flare.name,烈焰,烈焰,Flame,烈火,화염
-series.flare.desc,"全裝合體【烈焰共鳴】:攻擊力 +15%,攻擊使敵人灼燒。","全装合体【烈焰共鸣】:攻击力 +15%,攻击使敌人灼烧。","Full-Set Fusion [Flame Resonance]: ATK +15%, attacks burn foes.","全装合体【烈火共鳴】：攻撃力+15%、攻撃で敵を炎上させる。","풀세트 합체【화염 공명】: 공격력 +15%, 공격 시 적에게 화상."
+series.flare.desc,"全裝合體【烈焰共鳴】:攻擊力 +15%,攻擊使敵人灼燒。","全装合体【烈焰共鸣】:攻击力 +15%,攻击使敌人灼烧。","Full-Set Fusion [Flame Resonance]: ATK +15%, attacks burn foes.",全装合体【烈火共鳴】：攻撃力+15%、攻撃で敵を炎上させる。,"풀세트 합체【화염 공명】: 공격력 +15%, 공격 시 적에게 화상."
 series.storm.name,雷霆,雷霆,Storm,雷霆,뇌정
-series.storm.desc,"全裝合體【雷霆共鳴】:移動力 +1,攻擊使敵人減速。","全装合体【雷霆共鸣】:移动力 +1,攻击使敌人减速。","Full-Set Fusion [Storm Resonance]: Move +1, attacks slow foes.","全装合体【雷霆共鳴】：移動力+1、攻撃で敵を減速させる。","풀세트 합체【뇌정 공명】: 이동력 +1, 공격 시 적 감속."
+series.storm.desc,"全裝合體【雷霆共鳴】:移動力 +1,攻擊使敵人減速。","全装合体【雷霆共鸣】:移动力 +1,攻击使敌人减速。","Full-Set Fusion [Storm Resonance]: Move +1, attacks slow foes.",全装合体【雷霆共鳴】：移動力+1、攻撃で敵を減速させる。,"풀세트 합체【뇌정 공명】: 이동력 +1, 공격 시 적 감속."
 series.dragon.name,龍皇,龙皇,Dragon Emperor,龍皇,용황
-series.dragon.desc,"全裝合體【龍皇共鳴】:全能力 +12%,合體持續 +1 回合。","全装合体【龙皇共鸣】:全能力 +12%,合体持续 +1 回合。","Full-Set Fusion [Dragon Resonance]: all stats +12%, fusion lasts +1 turn.","全装合体【龍皇共鳴】：全能力+12%、合体持続+1ターン。","풀세트 합체【용황 공명】: 전 능력 +12%, 합체 지속 +1턴."
+series.dragon.desc,"全裝合體【龍皇共鳴】:全能力 +12%,合體持續 +1 回合。","全装合体【龙皇共鸣】:全能力 +12%,合体持续 +1 回合。","Full-Set Fusion [Dragon Resonance]: all stats +12%, fusion lasts +1 turn.",全装合体【龍皇共鳴】：全能力+12%、合体持続+1ターン。,"풀세트 합체【용황 공명】: 전 능력 +12%, 합체 지속 +1턴."
 ui.series_all,全部系列,全部系列,All Series,全シリーズ,전체 시리즈
 series.cas.name,CAS外掛武裝,CAS外挂武装,CAS Armaments,CAS換装武装,CAS 외장 무장
-series.cas.desc,外掛換裝武裝系列:每件賦予專屬戰術效果或技能。,外挂换装武装系列:每件赋予专属战术效果或技能。,"Swappable external armaments; each grants a unique tactical effect or skill.",換装式外装武装シリーズ。各々に固有の戦術効果やスキルを持つ。,교체형 외장 무장 시리즈. 각각 고유 전술 효과나 스킬을 부여한다.
+series.cas.desc,外掛換裝武裝系列:每件賦予專屬戰術效果或技能。,外挂换装武装系列:每件赋予专属战术效果或技能。,Swappable external armaments; each grants a unique tactical effect or skill.,換装式外装武装シリーズ。各々に固有の戦術効果やスキルを持つ。,교체형 외장 무장 시리즈. 각각 고유 전술 효과나 스킬을 부여한다.
 item.cas_falcon_wing,獵鷹高機動翼,猎鹰高机动翼,Falcon High-Mobility Wing,ファルコン高機動翼,팔콘 고기동 윙
 item.cas_falcon_wing.style,高機動空中突襲,高机动空中突袭,High-mobility aerial assault,高機動空中強襲,고기동 공중 강습
-item.cas_falcon_wing.desc,"飛行適性(無視深水與障礙),移動力 +2","飞行适性(无视深水与障碍),移动力 +2","Flight (ignores deep water and obstacles), Move +2","飛行適性（深水・障害無視）、移動力+2","비행 적성(심수·장애 무시), 이동력 +2"
+item.cas_falcon_wing.desc,"飛行適性(無視深水與障礙),移動力 +2","飞行适性(无视深水与障碍),移动力 +2","Flight (ignores deep water and obstacles), Move +2",飛行適性（深水・障害無視）、移動力+2,"비행 적성(심수·장애 무시), 이동력 +2"
 item.cas_twin_cannon,邦聯雙管重炮,邦联双管重炮,Confederation Twin Cannon,コンフェデレーション双連重砲,연합 쌍열 중포
 item.cas_twin_cannon.style,遠程火力壓制,远程火力压制,Long-range fire suppression,遠距離火力制圧,원거리 화력 제압
-item.cas_twin_cannon.desc,"攻擊力 +10,射程 +2,移動力 -1,解鎖【扇形掃射】","攻击力 +10,射程 +2,移动力 -1,解锁【扇形扫射】","ATK +10, Range +2, Move -1, unlocks Fan Sweep","攻撃力+10、射程+2、移動力-1、【扇形掃射】解放","공격력 +10, 사거리 +2, 이동력 -1, 【부채꼴 사격】 해금"
+item.cas_twin_cannon.desc,"攻擊力 +10,射程 +2,移動力 -1,解鎖【扇形掃射】","攻击力 +10,射程 +2,移动力 -1,解锁【扇形扫射】","ATK +10, Range +2, Move -1, unlocks Fan Sweep",攻撃力+10、射程+2、移動力-1、【扇形掃射】解放,"공격력 +10, 사거리 +2, 이동력 -1, 【부채꼴 사격】 해금"
 item.cas_shadow_cloak,暗影光學披風,暗影光学披风,Shadow Optical Cloak,シャドウ光学マント,섀도 광학 망토
 item.cas_shadow_cloak.style,隱形暗殺刺客,隐形暗杀刺客,Stealth assassin,隠形暗殺者,은신 암살자
-item.cas_shadow_cloak.desc,"森林/山地/廢墟閃避 +35%,首擊必定暴擊","森林/山地/废墟闪避 +35%,首击必定暴击","35% evasion in forest/mountain/ruins, first strike always crits","森林・山地・廃墟で回避+35%、初撃は必ずクリティカル","숲/산지/폐허 회피 +35%, 첫 공격 확정 치명타"
+item.cas_shadow_cloak.desc,"森林/山地/廢墟閃避 +35%,首擊必定暴擊","森林/山地/废墟闪避 +35%,首击必定暴击","35% evasion in forest/mountain/ruins, first strike always crits",森林・山地・廃墟で回避+35%、初撃は必ずクリティカル,"숲/산지/폐허 회피 +35%, 첫 공격 확정 치명타"
 item.cas_particle_cannon,猩紅荷電粒子炮,猩红荷电粒子炮,Crimson Charged Particle Cannon,クリムゾン荷電粒子砲,크림슨 하전 입자포
 item.cas_particle_cannon.style,毀滅級貫穿砲擊,毁灭级贯穿炮击,Devastating piercing barrage,壊滅級貫通砲撃,파멸급 관통 포격
 item.cas_particle_cannon.desc,"攻擊力 +14,解鎖【荷電粒子炮】:未移動且滿EN施放,全圖直線貫穿,下回合過熱定身","攻击力 +14,解锁【荷电粒子炮】:未移动且满EN施放,全图直线贯穿,下回合过热定身","ATK +14, unlocks Charged Particle Cannon: unmoved + full EN, map-wide pierce, overheats next turn",攻撃力+14、【荷電粒子砲】解放：未移動＋EN全開で全マップ直線貫通、次ターン過熱,"공격력 +14, 【하전 입자포】 해금: 미이동+EN 가득 시 전맵 직선 관통, 다음 턴 과열"
@@ -697,15 +697,15 @@ item.cas_titan_launcher.style,重武裝移動堡壘,重武装移动堡垒,Heavy 
 item.cas_titan_launcher.desc,"防禦 +25%,耐久 +20%,移動力 -1,解鎖必中【全彈齊射】(每場限用1次)","防御 +25%,耐久 +20%,移动力 -1,解锁必中【全弹齐射】(每场限用1次)","DEF +25%, HP +20%, Move -1, unlocks sure-hit Full Salvo (once per battle)",防御+25%、耐久+20%、移動力-1、必中【全弾斉射】解放（1戦闘1回）,"방어 +25%, 내구 +20%, 이동력 -1, 필중 【전탄 일제사격】 해금(전투당 1회)"
 item.cas_nano_matrix,原核奈米修復矩陣,原核纳米修复矩阵,Protocore Nano-Repair Matrix,プロトコア・ナノ修復マトリクス,프로토코어 나노 수리 매트릭스
 item.cas_nano_matrix.style,戰術醫療支援,战术医疗支援,Tactical medical support,戦術医療支援,전술 의료 지원
-item.cas_nano_matrix.desc,"周圍友軍每回合回復 15% 耐久,解鎖【戰術超頻】","周围友军每回合回复 15% 耐久,解锁【战术超频】","Adjacent allies heal 15% HP each turn, unlocks Tactical Overclock","周囲の味方は毎ターン耐久15%回復、【戦術オーバークロック】解放","주변 아군 매 턴 내구 15% 회복, 【전술 오버클록】 해금"
+item.cas_nano_matrix.desc,"周圍友軍每回合回復 15% 耐久,解鎖【戰術超頻】","周围友军每回合回复 15% 耐久,解锁【战术超频】","Adjacent allies heal 15% HP each turn, unlocks Tactical Overclock",周囲の味方は毎ターン耐久15%回復、【戦術オーバークロック】解放,"주변 아군 매 턴 내구 15% 회복, 【전술 오버클록】 해금"
 skill.fan_sweep,扇形掃射,扇形扫射,Fan Sweep,扇形掃射,부채꼴 사격
-skill.fan_sweep.desc,"CAS邦聯雙管重炮專屬技,扇形火力掃射目標與周圍敵軍。","CAS邦联双管重炮专属技,扇形火力扫射目标与周围敌军。","CAS Twin Cannon skill: fan fire hits the target and nearby foes.","CAS双連重砲専用技。扇形火力で対象と周囲を掃射。","CAS 쌍열 중포 전용기. 부채꼴 화력으로 대상과 주변을 사격."
+skill.fan_sweep.desc,"CAS邦聯雙管重炮專屬技,扇形火力掃射目標與周圍敵軍。","CAS邦联双管重炮专属技,扇形火力扫射目标与周围敌军。",CAS Twin Cannon skill: fan fire hits the target and nearby foes.,CAS双連重砲専用技。扇形火力で対象と周囲を掃射。,CAS 쌍열 중포 전용기. 부채꼴 화력으로 대상과 주변을 사격.
 skill.charged_particle_cannon,荷電粒子炮,荷电粒子炮,Charged Particle Cannon,荷電粒子砲,하전 입자포
 skill.charged_particle_cannon.desc,"CAS猩紅荷電粒子炮專屬技:本回合未移動且EN全滿才可施放,消耗全部EN,直線貫穿全圖敵軍;下回合過熱定身且閃避-50%。","CAS猩红荷电粒子炮专属技:本回合未移动且EN全满才可施放,消耗全部EN,直线贯穿全图敌军;下回合过热定身且闪避-50%。","CAS Particle Cannon: requires unmoved + full EN, spends all EN, pierces a map-wide line; overheated next turn (evasion -50%).",CAS荷電粒子砲専用技。未移動＋EN全開で全EN消費、全マップ直線貫通。次ターンは過熱で行動不能・回避-50%。,"CAS 하전 입자포 전용기: 미이동+EN 가득 시 전 EN 소모, 전맵 직선 관통. 다음 턴 과열 정지·회피 -50%."
 skill.full_salvo,全彈齊射,全弹齐射,Full Salvo,全弾斉射,전탄 일제사격
 skill.full_salvo.desc,"CAS泰坦全彈發射倉專屬技,必中範圍齊射目標與周圍敵軍;每場戰鬥限用1次。","CAS泰坦全弹发射仓专属技,必中范围齐射目标与周围敌军;每场战斗限用1次。",CAS Titan Launcher skill: sure-hit salvo on the target and nearby foes; once per battle.,CASタイタン専用技。必中の範囲斉射。1戦闘に1回まで。,CAS 타이탄 전용기. 필중 범위 일제사격. 전투당 1회.
 skill.tactical_overclock,戰術超頻,战术超频,Tactical Overclock,戦術オーバークロック,전술 오버클록
-skill.tactical_overclock.desc,"CAS原核奈米修復矩陣專屬技,友軍攻擊力提升30%,持續兩回合。","CAS原核纳米修复矩阵专属技,友军攻击力提升30%,持续两回合。","CAS Nano Matrix skill: ally ATK +30% for 2 turns.","CASナノ修復専用技。味方攻撃力+30%、2ターン。","CAS 나노 매트릭스 전용기. 아군 공격력 +30%, 2턴."
+skill.tactical_overclock.desc,"CAS原核奈米修復矩陣專屬技,友軍攻擊力提升30%,持續兩回合。","CAS原核纳米修复矩阵专属技,友军攻击力提升30%,持续两回合。",CAS Nano Matrix skill: ally ATK +30% for 2 turns.,CASナノ修復専用技。味方攻撃力+30%、2ターン。,"CAS 나노 매트릭스 전용기. 아군 공격력 +30%, 2턴."
 battle.evaded,{name} 閃避了攻擊!,{name} 闪避了攻击!,{name} evaded the attack!,{name} は攻撃を回避した！,{name}이(가) 공격을 회피했다!
 status.overheat,過熱,过热,Overheat,過熱,과열
 status.overheat.short,熱,热,Hot,熱,열
@@ -780,9 +780,6 @@ unit.defense_turret.role,敵・固定砲台,敌・固定炮台,Enemy · Fixed Tu
 unit.aegis_guard.role,敵・重裝防線,敌・重装防线,Enemy · Heavy Defense,敵・重装防衛,적 · 중장 방어
 unit.shadow_panther.role,敵・暗殺伏擊,敌・暗杀伏击,Enemy · Assassin Ambusher,敵・暗殺伏撃,적 · 암살 매복
 unit.boss_swordsman.role,守層領主,守层领主,Floor Guardian,階層守護者,층 수호자
-ui.trial_tower,Zi 無限試煉塔（敬請期待）,Zi 无限试炼塔（敬请期待）,Zi Infinite Trial Tower (Coming Soon),Zi 無限試練塔（近日公開）,Zi 무한 시련탑 (출시 예정)
-ui.trial_tower_desc,"百層浮空巨塔的無限挑戰模式,敬請期待。","百层浮空巨塔的无限挑战模式,敬请期待。",Endless challenge mode in the hundred-floor tower. Coming soon.,百層浮遊巨塔の無限挑戦モード、近日公開。,"백 층 부유 거탑의 무한 도전 모드, 출시 예정."
-ui.trial_tower_icon,塔,塔,TOWER,塔,탑
 ui.trial_tower_locked,完成第二季全戰役後開放,完成第二季全战役后开放,Unlocks after completing the full Season 2 campaign.,第二季全戦役クリア後に開放,시즌 2 전체 캠페인 완료 후 개방
 ui.armor_reward,首通解鎖 CAS外掛【{name}】,首通解锁 CAS外挂【{name}】,First clear unlocks CAS armor [{name}],初回クリアでCAS外装【{name}】解放,첫 클리어 시 CAS 외장 【{name}】 해금
 ui.codex_reward,首通解鎖三機合體進階圖鑑權限,首通解锁三机合体进阶图鉴权限,First clear unlocks advanced triple-fusion codex access,初回クリアで三機合体進階図鑑権限を解放,첫 클리어 시 3기 합체 고급 도감 권한 해금

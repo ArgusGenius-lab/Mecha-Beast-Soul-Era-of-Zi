@@ -16,7 +16,6 @@ var _content: Control
 var _title: Label
 var _resource_label: Label
 var _language_button: Button
-var _tower_notice: Control
 
 func setup(c: Campaign, mode: String = "home") -> void:
 	campaign = c
@@ -88,8 +87,11 @@ func _refresh() -> void:
 		_title.text = UiKit.T("指揮中心 - Zi基地")
 		_build_home()
 	elif panel_mode == "ai":
-		_title.text = UiKit.T("指揮中心 - AI 挑戰賽")
-		_build_reserved(UiKit.T("AI 挑戰賽"), UiKit.T("單機對戰模式的擴充入口"), UiKit.T("未來可在此挑戰獨立 AI 編隊、特殊規則與排行榜外的本機試煉。第一階段先保留模式邊界，尚未加入獨立 AI 關卡資料。"), UiKit.CYAN)
+		_title.text = UiKit.T("指揮中心 - AI 試煉塔")
+		# AI 試煉塔 is the single reserved entry for the future infinite tower:
+		# CAS armor unlocks bind to this mode (stages 7-9 already grant CAS 1-3;
+		# the remaining three stay locked until this mode ships).
+		_build_reserved(UiKit.T("AI 試煉塔"), UiKit.T("百層浮空巨塔無限挑戰的預留入口"), UiKit.T("未來可在此挑戰百層浮空巨塔的無限試煉與獨立 AI 編隊，CAS 外掛武裝的解鎖也統一綁定本模式。現階段先保留模式邊界，尚未加入爬塔關卡資料。") + "\n" + UiKit.T("ui.trial_tower_locked"), UiKit.CYAN)
 	else:
 		_title.text = UiKit.T("指揮中心 - 線上 PVP")
 		_build_reserved(UiKit.T("線上 PVP 對戰"), UiKit.T("房間、配對與賽季系統預留入口"), UiKit.T("線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。"), UiKit.ORANGE_HI)
@@ -141,10 +143,9 @@ func _build_home() -> void:
 	grid.add_child(_card(UiKit.T("戰役出擊"), UiKit.T("進入既有的關卡選擇、編成與戰鬥流程。"), "primary", UiKit.T("ui.card_icon.campaign"), func() -> void: open_campaign.emit()))
 	grid.add_child(_card(UiKit.T("編制 / 倉庫"), UiKit.T("調整出擊機體、裝備與魂石，查看目前資源。"), "normal", UiKit.T("ui.card_icon.loadout"), func() -> void: open_loadout.emit()))
 	grid.add_child(_card(UiKit.T("合成爐"), UiKit.T("把素材、裝備與魂石合成更高階的戰力。"), "normal", UiKit.T("ui.card_icon.forge"), func() -> void: open_forge.emit()))
-	grid.add_child(_card(UiKit.T("AI 挑戰賽 (預留)"), UiKit.T("單機特殊規則與 AI 試煉的預留入口。"), "normal", "AI", func() -> void: open_ai_challenge.emit()))
+	grid.add_child(_card(UiKit.T("AI 試煉塔 (預留)"), UiKit.T("百層浮空巨塔的無限挑戰與 CAS 外掛獎勵的預留入口。"), "normal", "AI", func() -> void: open_ai_challenge.emit()))
 	grid.add_child(_card(UiKit.T("線上 PVP (尚未開放)"), UiKit.T("房間、配對與賽季功能尚未開放。"), "ghost", "PVP", func() -> void: open_pvp.emit()))
 	grid.add_child(_card(UiKit.T("圖鑑與合體研究"), UiKit.T("在戰役準備中查看合體、反應與地形知識。"), "normal", UiKit.T("ui.card_icon.research"), func() -> void: open_campaign.emit()))
-	grid.add_child(_card(UiKit.T("ui.trial_tower"), UiKit.T("ui.trial_tower_desc"), "ghost", UiKit.T("ui.trial_tower_icon"), func() -> void: _show_tower_notice()))
 
 	var note := UiKit.panel(Color(0.04, 0.07, 0.12, 0.92), UiKit.BORDER, 8)
 	UiKit.at(note, 0, 506, 1232, 92)
@@ -154,27 +155,7 @@ func _build_home() -> void:
 	nv.add_theme_constant_override("separation", 4)
 	note.add_child(nv)
 	nv.add_child(UiKit.label(UiKit.T("指揮中心藍圖"), 17, UiKit.CYAN))
-	nv.add_child(UiKit.wrap_label(UiKit.T("目前可用：戰役、編成、合成爐、圖鑑與關卡獎勵。未來可擴充：AI 挑戰規則、每日 / 特殊關卡、道具商店、PVP 房間與賽季；這些入口目前只呈現規劃狀態，不會建立虛假的網路連線。"), 14, UiKit.MUTED))
-
-func _show_tower_notice() -> void:
-	if is_instance_valid(_tower_notice):
-		_tower_notice.queue_free()
-	_tower_notice = UiKit.panel(Color(0.05, 0.03, 0.12, 0.98), Color(1.0, 0.25, 0.65), 12)
-	UiKit.at(_tower_notice, 340, 190, 600, 250)
-	add_child(_tower_notice)
-	var v := VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 14)
-	_tower_notice.add_child(v)
-	var title := UiKit.label(UiKit.T("ui.trial_tower"), 30, Color(1.0, 0.55, 0.85))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(title)
-	var body := UiKit.wrap_label(UiKit.T("ui.trial_tower_locked"), 19, UiKit.TEXT)
-	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(body)
-	var close := UiKit.button(UiKit.T("關閉"), "primary", Vector2(0, 50), 18)
-	close.pressed.connect(func() -> void: _tower_notice.queue_free())
-	v.add_child(close)
+	nv.add_child(UiKit.wrap_label(UiKit.T("目前可用：戰役、編成、合成爐、圖鑑與關卡獎勵。未來可擴充：AI 試煉塔、每日 / 特殊關卡、道具商店、PVP 房間與賽季；這些入口目前只呈現規劃狀態，不會建立虛假的網路連線。"), 14, UiKit.MUTED))
 
 func _build_reserved(name: String, subtitle: String, desc: String, accent: Color) -> void:
 	var p := UiKit.panel(Color(0.05, 0.09, 0.16, 0.96), accent, 12)

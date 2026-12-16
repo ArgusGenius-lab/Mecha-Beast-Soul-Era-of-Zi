@@ -987,5 +987,7 @@ func _test_season2() -> void:
 	ally.hp = 0
 	ally.alive = false
 	_check(b10.check_outcome() and b10.outcome == "defeat", "protected ally death defeats")
-	# Trial tower entry keys exist in all locales via catalog presence.
-	_check(I18n.has_key("ui.trial_tower") and I18n.has_key("ui.trial_tower_locked"), "trial tower keys")
+	# AI Trial Tower is the single reserved tower entry (no duplicate card):
+	# its name and locked notice keys exist in all locales via catalog presence.
+	_check(I18n.has_key("AI 試煉塔") and I18n.has_key("AI 試煉塔 (預留)") and I18n.has_key("ui.trial_tower_locked"), "ai trial tower keys")
+	_check(not I18n.has_key("ui.trial_tower"), "duplicate trial tower card removed")
