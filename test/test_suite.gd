@@ -129,6 +129,58 @@ func _test_data() -> void:
 			_check(GameData.PAIR_NAMES.has(GameData.fusion_key([ids[i], ids[j]])), "pair name %s %s" % [ids[i], ids[j]])
 	_check(GameData.fusion_name(["tiger", "wolf", "eagle"]) == "天翔獸王", "triple name")
 	_check(GameData.fusion_name(["wolf", "tiger"]) == I18n.t("fusion.tiger+wolf"), "pair name order independent")
+	# equipment series: data-driven, fallback never null
+	var series_ids := GameData.series_list()
+	_check(series_ids == ["general", "flare", "storm", "dragon", "cas"], "series list dynamic order")
+	var series_counts := {}
+	for eid: String in GameData.EQUIP:
+		var sid := GameData.equip_series_id(eid)
+		_check(GameData.SERIES.has(sid), "equip series exists " + eid)
+		_check(GameData.series_name(sid) != "" and GameData.series_name(sid).to_lower() != "null", "series name not null " + eid)
+		series_counts[sid] = int(series_counts.get(sid, 0)) + 1
+	_check(int(series_counts.get("general", 0)) == 7, "general series 7 pieces")
+	_check(int(series_counts.get("cas", 0)) == 6, "cas series 6 pieces")
+	_check(GameData.series_name("") == "通用", "empty series fallback general")
+	_check(GameData.series_name("no_such_series") == "通用", "unknown series fallback general")
+	_check(GameData.equip_series_id("no_such_item") == "general", "unknown item fallback general")
+	for sid2: String in series_ids:
+		_check(I18n.has_key("series." + sid2 + ".name"), "series i18n name " + sid2)
+		_check(I18n.has_key("series." + sid2 + ".desc"), "series i18n desc " + sid2)
+	# CAS effects wired into BattleUnit
+	var falcon := BattleUnit.build("tiger", "player", {"armor_set": "cas_falcon_wing"})
+	_check(falcon.flying and falcon.terrain_access.has("all"), "cas falcon flying")
+	var tiger_plain := BattleUnit.build("tiger", "player")
+	_check(falcon.mov == tiger_plain.mov + 2, "cas falcon mov +2")
+	var twin := BattleUnit.build("tiger", "player", {"armor_set": "cas_twin_cannon"})
+	_check(twin.rng == tiger_plain.rng + 2 and twin.skills.has("fan_sweep"), "cas twin rng+skill")
+	var cloak := BattleUnit.build("tiger", "player", {"armor_set": "cas_shadow_cloak"})
+	_check(cloak.evade == 0.35 and cloak.first_crit, "cas cloak evade+crit")
+	var titan := BattleUnit.build("tiger", "player", {"armor_set": "cas_titan_launcher"})
+	_check(titan.max_hp > tiger_plain.max_hp and titan.def > tiger_plain.def and titan.skills.has("full_salvo"), "cas titan stats+skill")
+	var nano := BattleUnit.build("tiger", "player", {"armor_set": "cas_nano_matrix"})
+	_check(nano.aura_heal == 15 and nano.skills.has("tactical_overclock"), "cas nano aura+skill")
+	var particle := BattleUnit.build("tiger", "player", {"armor_set": "cas_particle_cannon"})
+	_check(particle.skills.has("charged_particle_cannon"), "cas particle skill")
+	# CAS locked: not craftable, not equippable/listed until unlock_armor()
+	for r: Dictionary in GameData.RECIPES:
+		_check(not GameData.equip_locked(str(r.out)), "locked armor not in forge " + str(r.out))
+	var camp := Campaign.new()
+	camp.new_game()
+	camp.add_item("cas_falcon_wing", 1)
+	_check(not camp.equip("tiger", "cas_falcon_wing"), "locked armor cannot equip")
+	_check(not camp.items_of_kind("equip").has("cas_falcon_wing"), "locked armor hidden from lists")
+	_check(camp.unlock_armor("cas_falcon_wing"), "unlock_armor api")
+	_check(not camp.unlock_armor("cas_falcon_wing"), "unlock_armor idempotent")
+	_check(camp.items_of_kind("equip").has("cas_falcon_wing"), "unlocked armor listed")
+	_check(camp.equip("tiger", "cas_falcon_wing"), "unlocked armor equips in armor_set slot")
+	var camp2 := Campaign.new()
+	_check(camp2.from_dict(camp.to_dict()) and camp2.is_armor_unlocked("cas_falcon_wing"), "unlock persists in save")
+	# set resonance threshold is data-driven
+	_check(GameData.series_resonance_pieces("flare") == 3, "resonance threshold from data")
+	var two_piece := BattleUnit.build("tiger", "player", {"weapon": "flame_fang", "armor": "lava_armor"})
+	_check(two_piece.set_id == "", "resonance not triggered at 2 pieces")
+	var three_piece := BattleUnit.build("tiger", "player", {"weapon": "flame_fang", "armor": "lava_armor", "module": "blast_core"})
+	_check(three_piece.set_id == "flare", "resonance triggered at threshold")
 
 func _test_battle_basics() -> void:
 	var b := _battle(["combo"], ["tiger"], [["hyena", 4, 1]])
@@ -659,7 +711,7 @@ func _test_localization() -> void:
 	var texts: Array = []
 	for k: String in keys:
 		texts.append(I18n.t(k))
-	for table: Dictionary in [GameData.UNITS, GameData.SKILLS, GameData.EQUIP, GameData.MATERIALS, GameData.SOULS, GameData.SETS, GameData.REACTIONS, GameData.ZONES, GameData.TERRAIN]:
+	for table: Dictionary in [GameData.UNITS, GameData.SKILLS, GameData.EQUIP, GameData.MATERIALS, GameData.SOULS, GameData.SERIES, GameData.REACTIONS, GameData.ZONES, GameData.TERRAIN]:
 		for id: String in table:
 			for v: Variant in (table[id] as Dictionary).values():
 				if v is String:
@@ -711,7 +763,7 @@ func _test_assets() -> void:
 	for id: String in GameData.MATERIALS:
 		_check(ResourceLoader.exists("res://assets/icons/mat_%s.png" % id), "material icon " + id)
 	for id: String in GameData.EQUIP:
-		_check(ResourceLoader.exists("res://assets/icons/eq_%s.png" % id), "equip icon " + id)
+		_check(UiKit.item_tex(id) != null, "equip icon " + id)
 	for id: String in GameData.SOULS:
 		_check(ResourceLoader.exists("res://assets/icons/soul_%s.png" % id), "soul icon " + id)
 

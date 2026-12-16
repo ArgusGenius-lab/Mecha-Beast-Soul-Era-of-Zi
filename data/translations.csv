@@ -669,3 +669,45 @@ skill.stormtide_howl.desc,嵐潮天狼專屬技，嵐潮天嚎使目標減速，
 skill.celestial_judgment,蒼穹裁決,苍穹裁决,Celestial Judgment,蒼穹裁決,창궁 재결
 skill.celestial_judgment.desc,蒼穹獸神專屬技，蒼穹之力裁決目標並使其暈眩，留下光元素。,苍穹兽神专属技，苍穹之力裁决目标并使其晕眩，留下光元素。,Celestial Beast God exclusive: heaven's judgment stuns the target.,蒼穹獣神専用技。蒼穹の裁きで気絶させる。,창궁 수신 전용기. 창궁의 재결로 기절시킨다.
 skill.twinfang_overdrive.desc,雙牙獵王的專屬必殺，以雙核心撕裂目標並使其暈眩。,双牙猎王的专属必杀，以双核心撕裂目标并使其晕眩。,Twinfang Rex exclusive finisher: twin cores rend the target and stun it.,双牙猟王専用必殺。双コアで対象を裂き、気絶させる。,쌍아 헌터 킹 전용 필살기. 쌍코어로 대상을 가르고 기절시킨다.
+series.general.name,通用,通用,General,汎用,범용
+series.general.desc,"基礎通用武裝,不屬於任何套裝系列。","基础通用武装,不属于任何套装系列。","Standard general-purpose gear; not part of any set.","汎用の基礎武装。どのセットにも属さない。","범용 기본 장비. 어떤 세트에도 속하지 않는다."
+series.flare.name,烈焰,烈焰,Flame,烈火,화염
+series.flare.desc,"全裝合體【烈焰共鳴】:攻擊力 +15%,攻擊使敵人灼燒。","全装合体【烈焰共鸣】:攻击力 +15%,攻击使敌人灼烧。","Full-Set Fusion [Flame Resonance]: ATK +15%, attacks burn foes.","全装合体【烈火共鳴】：攻撃力+15%、攻撃で敵を炎上させる。","풀세트 합체【화염 공명】: 공격력 +15%, 공격 시 적에게 화상."
+series.storm.name,雷霆,雷霆,Storm,雷霆,뇌정
+series.storm.desc,"全裝合體【雷霆共鳴】:移動力 +1,攻擊使敵人減速。","全装合体【雷霆共鸣】:移动力 +1,攻击使敌人减速。","Full-Set Fusion [Storm Resonance]: Move +1, attacks slow foes.","全装合体【雷霆共鳴】：移動力+1、攻撃で敵を減速させる。","풀세트 합체【뇌정 공명】: 이동력 +1, 공격 시 적 감속."
+series.dragon.name,龍皇,龙皇,Dragon Emperor,龍皇,용황
+series.dragon.desc,"全裝合體【龍皇共鳴】:全能力 +12%,合體持續 +1 回合。","全装合体【龙皇共鸣】:全能力 +12%,合体持续 +1 回合。","Full-Set Fusion [Dragon Resonance]: all stats +12%, fusion lasts +1 turn.","全装合体【龍皇共鳴】：全能力+12%、合体持続+1ターン。","풀세트 합체【용황 공명】: 전 능력 +12%, 합체 지속 +1턴."
+ui.series_all,全部系列,全部系列,All Series,全シリーズ,전체 시리즈
+series.cas.name,CAS外掛武裝,CAS外挂武装,CAS Armaments,CAS換装武装,CAS 외장 무장
+series.cas.desc,外掛換裝武裝系列:每件賦予專屬戰術效果或技能。,外挂换装武装系列:每件赋予专属战术效果或技能。,"Swappable external armaments; each grants a unique tactical effect or skill.",換装式外装武装シリーズ。各々に固有の戦術効果やスキルを持つ。,교체형 외장 무장 시리즈. 각각 고유 전술 효과나 스킬을 부여한다.
+item.cas_falcon_wing,獵鷹高機動翼,猎鹰高机动翼,Falcon High-Mobility Wing,ファルコン高機動翼,팔콘 고기동 윙
+item.cas_falcon_wing.style,高機動空中突襲,高机动空中突袭,High-mobility aerial assault,高機動空中強襲,고기동 공중 강습
+item.cas_falcon_wing.desc,"飛行適性(無視深水與障礙),移動力 +2","飞行适性(无视深水与障碍),移动力 +2","Flight (ignores deep water and obstacles), Move +2","飛行適性（深水・障害無視）、移動力+2","비행 적성(심수·장애 무시), 이동력 +2"
+item.cas_twin_cannon,邦聯雙管重炮,邦联双管重炮,Confederation Twin Cannon,コンフェデレーション双連重砲,연합 쌍열 중포
+item.cas_twin_cannon.style,遠程火力壓制,远程火力压制,Long-range fire suppression,遠距離火力制圧,원거리 화력 제압
+item.cas_twin_cannon.desc,"攻擊力 +10,射程 +2,移動力 -1,解鎖【扇形掃射】","攻击力 +10,射程 +2,移动力 -1,解锁【扇形扫射】","ATK +10, Range +2, Move -1, unlocks Fan Sweep","攻撃力+10、射程+2、移動力-1、【扇形掃射】解放","공격력 +10, 사거리 +2, 이동력 -1, 【부채꼴 사격】 해금"
+item.cas_shadow_cloak,暗影光學披風,暗影光学披风,Shadow Optical Cloak,シャドウ光学マント,섀도 광학 망토
+item.cas_shadow_cloak.style,隱形暗殺刺客,隐形暗杀刺客,Stealth assassin,隠形暗殺者,은신 암살자
+item.cas_shadow_cloak.desc,"森林/山地/廢墟閃避 +35%,首擊必定暴擊","森林/山地/废墟闪避 +35%,首击必定暴击","35% evasion in forest/mountain/ruins, first strike always crits","森林・山地・廃墟で回避+35%、初撃は必ずクリティカル","숲/산지/폐허 회피 +35%, 첫 공격 확정 치명타"
+item.cas_particle_cannon,猩紅荷電粒子炮,猩红荷电粒子炮,Crimson Charged Particle Cannon,クリムゾン荷電粒子砲,크림슨 하전 입자포
+item.cas_particle_cannon.style,毀滅級貫穿砲擊,毁灭级贯穿炮击,Devastating piercing barrage,壊滅級貫通砲撃,파멸급 관통 포격
+item.cas_particle_cannon.desc,"攻擊力 +14,解鎖【荷電粒子炮】全圖直線貫穿,施放後過熱定身","攻击力 +14,解锁【荷电粒子炮】全图直线贯穿,施放后过热定身","ATK +14, unlocks map-wide piercing Charged Particle Cannon; overheats next turn","攻撃力+14、【荷電粒子砲】全マップ直線貫通、発射後オーバーヒート","공격력 +14, 【하전 입자포】 전맵 직선 관통, 발사 후 과열 정지"
+item.cas_titan_launcher,泰坦全彈發射倉,泰坦全弹发射仓,Titan Full-Salvo Launcher,タイタン全弾発射倉,타이탄 전탄 발사창
+item.cas_titan_launcher.style,重武裝移動堡壘,重武装移动堡垒,Heavy mobile fortress,重武装移動要塞,중무장 이동 요새
+item.cas_titan_launcher.desc,"防禦 +25%,耐久 +20%,移動力 -1,解鎖必中【全彈齊射】","防御 +25%,耐久 +20%,移动力 -1,解锁必中【全弹齐射】","DEF +25%, HP +20%, Move -1, unlocks sure-hit Full Salvo","防御+25%、耐久+20%、移動力-1、必中【全弾斉射】解放","방어 +25%, 내구 +20%, 이동력 -1, 필중 【전탄 일제사격】 해금"
+item.cas_nano_matrix,原核奈米修復矩陣,原核纳米修复矩阵,Protocore Nano-Repair Matrix,プロトコア・ナノ修復マトリクス,프로토코어 나노 수리 매트릭스
+item.cas_nano_matrix.style,戰術醫療支援,战术医疗支援,Tactical medical support,戦術医療支援,전술 의료 지원
+item.cas_nano_matrix.desc,"周圍友軍每回合回復 15% 耐久,解鎖【戰術超頻】","周围友军每回合回复 15% 耐久,解锁【战术超频】","Adjacent allies heal 15% HP each turn, unlocks Tactical Overclock","周囲の味方は毎ターン耐久15%回復、【戦術オーバークロック】解放","주변 아군 매 턴 내구 15% 회복, 【전술 오버클록】 해금"
+skill.fan_sweep,扇形掃射,扇形扫射,Fan Sweep,扇形掃射,부채꼴 사격
+skill.fan_sweep.desc,"CAS邦聯雙管重炮專屬技,扇形火力掃射目標與周圍敵軍。","CAS邦联双管重炮专属技,扇形火力扫射目标与周围敌军。","CAS Twin Cannon skill: fan fire hits the target and nearby foes.","CAS双連重砲専用技。扇形火力で対象と周囲を掃射。","CAS 쌍열 중포 전용기. 부채꼴 화력으로 대상과 주변을 사격."
+skill.charged_particle_cannon,荷電粒子炮,荷电粒子炮,Charged Particle Cannon,荷電粒子砲,하전 입자포
+skill.charged_particle_cannon.desc,"CAS猩紅荷電粒子炮專屬技,直線貫穿全圖敵軍,施放後下回合過熱定身。","CAS猩红荷电粒子炮专属技,直线贯穿全图敌军,施放后下回合过热定身。","CAS Particle Cannon skill: pierces foes in a line across the map; overheats next turn.","CAS荷電粒子砲専用技。全マップ直線貫通、次ターン過熱で行動不能。","CAS 하전 입자포 전용기. 전맵 직선 관통, 다음 턴 과열 정지."
+skill.full_salvo,全彈齊射,全弹齐射,Full Salvo,全弾斉射,전탄 일제사격
+skill.full_salvo.desc,"CAS泰坦全彈發射倉專屬技,必中範圍齊射目標與周圍敵軍。","CAS泰坦全弹发射仓专属技,必中范围齐射目标与周围敌军。","CAS Titan Launcher skill: sure-hit salvo on the target and nearby foes.","CASタイタン専用技。必中の範囲斉射。","CAS 타이탄 전용기. 필중 범위 일제사격."
+skill.tactical_overclock,戰術超頻,战术超频,Tactical Overclock,戦術オーバークロック,전술 오버클록
+skill.tactical_overclock.desc,"CAS原核奈米修復矩陣專屬技,友軍攻擊力提升30%,持續兩回合。","CAS原核纳米修复矩阵专属技,友军攻击力提升30%,持续两回合。","CAS Nano Matrix skill: ally ATK +30% for 2 turns.","CASナノ修復専用技。味方攻撃力+30%、2ターン。","CAS 나노 매트릭스 전용기. 아군 공격력 +30%, 2턴."
+battle.evaded,{name} 閃避了攻擊!,{name} 闪避了攻击!,{name} evaded the attack!,{name} は攻撃を回避した！,{name}이(가) 공격을 회피했다!
+status.overheat,過熱,过热,Overheat,過熱,과열
+status.overheat.short,熱,热,Hot,熱,열
+slot.armor_set,外掛武裝,外挂武装,Armor Set,換装武装,외장 무장
+ui.armor_locked,未解鎖,未解锁,Locked,未解放,잠김

@@ -290,6 +290,24 @@ func silenced(u: BattleUnit) -> bool:
 # ----------------------------------------------------------------------------
 # Damage and status
 # ----------------------------------------------------------------------------
+func _evaded(att: BattleUnit, target: BattleUnit, sure_hit: bool = false) -> bool:
+	if sure_hit or target.evade <= 0.0:
+		return false
+	if not target.evade_terrain.is_empty() and not target.evade_terrain.has(str(terrain(target.pos).id)):
+		return false
+	if rngen.randf() < target.evade:
+		event.emit("evade", {"uid": target.uid, "pos": target.pos})
+		say(I18n.t("battle.evaded", {"name": target.display_name}))
+		return true
+	return false
+
+func _crit_mult(att: BattleUnit) -> float:
+	if att.first_crit and not att.first_strike_used:
+		att.first_strike_used = true
+		event.emit("crit", {"uid": att.uid, "pos": att.pos})
+		return 1.5
+	return 1.0
+
 func calc_damage(att: BattleUnit, target: BattleUnit, power: float, element: String, skill: bool = false) -> int:
 	var raw := eff_atk(att) * power * GameData.element_mult(element, target.element)
 	if skill:
@@ -406,6 +424,10 @@ func begin_turn(side: String) -> void:
 			u.en = mini(u.max_en, u.en + 1 + int(_tune("gameplay.energy.regen_bonus", 0.0)))
 		if u.regen > 0:
 			heal(u, int(ceil(float(u.max_hp) * float(u.regen) / 100.0)))
+		if u.aura_heal > 0:
+			for ally: BattleUnit in side_units(side):
+				if ally.alive and ally != u and dist(u.pos, ally.pos) <= 1:
+					heal(ally, int(ceil(float(ally.max_hp) * float(u.aura_heal) / 100.0)))
 		var z: Variant = zones.get(u.pos)
 		if z != null:
 			var zd: Dictionary = GameData.ZONES.get(str((z as Dictionary).type), {})
@@ -422,7 +444,7 @@ func begin_turn(side: String) -> void:
 			apply_damage(null, u, 6)
 		if not u.alive:
 			continue
-		if u.has_status("stun"):
+		if u.has_status("stun") or u.has_status("overheat"):
 			u.acted = true
 			u.moved = true
 		if u.is_fused() and side == "player":
@@ -616,7 +638,8 @@ func act_attack(u: BattleUnit, target: BattleUnit) -> bool:
 		return false
 	event.emit("attack", {"uid": u.uid, "from": u.pos, "to": target.pos})
 	var pos := target.pos
-	apply_damage(u, target, calc_damage(u, target, 1.0, u.element))
+	if not _evaded(u, target):
+		apply_damage(u, target, int(round(float(calc_damage(u, target, 1.0, u.element)) * _crit_mult(u))))
 	if u.aoe > 0:
 		_splash(u, pos, u.aoe, 0.65, u.element, target)
 	_attack_effects(u, target)
@@ -685,9 +708,25 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 		_:
 			var pos := target.pos
 			var hits := int(s.get("hits", 1))
-			for i in range(hits):
-				if target.alive:
-					apply_damage(u, target, calc_damage(u, target, float(s.pow), str(s.element), true))
+			var crit := _crit_mult(u)
+			if bool(s.get("pierce", false)):
+				var dir := Vector2i(signi(target.pos.x - u.pos.x), signi(target.pos.y - u.pos.y))
+				if dir == Vector2i.ZERO:
+					dir = Vector2i.RIGHT
+				var p := u.pos + dir
+				while p.x >= 0 and p.y >= 0 and p.x < cols and p.y < rows.size():
+					var t := unit_at(p)
+					if t != null and t.side != u.side and not _evaded(u, t, bool(s.get("sure_hit", false))):
+						apply_damage(u, t, int(round(float(calc_damage(u, t, float(s.pow), str(s.element), true)) * crit)))
+					p += dir
+			elif not _evaded(u, target, bool(s.get("sure_hit", false))):
+				for i in range(hits):
+					if target.alive:
+						apply_damage(u, target, int(round(float(calc_damage(u, target, float(s.pow), str(s.element), true)) * crit)))
+				if int(s.get("splash", 0)) > 0:
+					_splash(u, pos, int(s.splash), float(s.pow) * 0.65, str(s.element), target)
+			if bool(s.get("overheat", false)):
+				add_status(u, "overheat", 1)
 			if target.alive and bool(s.get("stun", false)):
 				add_status(target, "stun", 1)
 			if target.alive and s.has("status"):

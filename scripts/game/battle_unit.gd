@@ -31,6 +31,11 @@ var set_id := ""
 var skill_pow := 0
 var regen := 0
 var fuse_bonus := 0
+var evade := 0.0
+var evade_terrain: Array = []
+var first_crit := false
+var first_strike_used := false
+var aura_heal := 0
 var fusion_key := ""
 var fusion_art := ""
 var is_fusion_unit := false
@@ -113,8 +118,8 @@ static func build(id: String, side_name: String, equip_map: Dictionary = {}, sou
 		var item: Dictionary = GameData.EQUIP[item_id]
 		for k: String in (item.get("stats", {}) as Dictionary):
 			bonus[k] = float(bonus.get(k, 0.0)) + float((item.stats as Dictionary)[k])
-		var set_name: String = str(item.get("set", ""))
-		if set_name != "":
+		var set_name: String = GameData.equip_series_id(item_id)
+		if GameData.series_has_bonus(set_name):
 			set_counts[set_name] = int(set_counts.get(set_name, 0)) + 1
 	if soul_id != "" and GameData.SOULS.has(soul_id):
 		var soul_def: Dictionary = GameData.SOULS[soul_id]
@@ -126,22 +131,38 @@ static func build(id: String, side_name: String, equip_map: Dictionary = {}, sou
 	mov_v += float(bonus.get("mov", 0.0))
 	rng_v += float(bonus.get("rng", 0.0))
 	en_v += float(bonus.get("en", 0.0))
+	for slot2: String in GameData.SLOTS:
+		var iid: String = str(equip_map.get(slot2, ""))
+		if iid == "" or not GameData.EQUIP.has(iid):
+			continue
+		var ed: Dictionary = GameData.EQUIP[iid]
+		if bool(ed.get("flying", false)):
+			u.flying = true
+			if not u.terrain_access.has("all"):
+				u.terrain_access.append("all")
+		u.evade = maxf(u.evade, float(ed.get("evade", 0.0)))
+		for tg: Variant in (ed.get("evade_terrain", []) as Array):
+			if not u.evade_terrain.has(str(tg)):
+				u.evade_terrain.append(str(tg))
+		u.first_crit = u.first_crit or bool(ed.get("first_crit", false))
+		u.aura_heal = maxi(u.aura_heal, int(ed.get("aura_heal", 0)))
+		var gs := str(ed.get("grants_skill", ""))
+		if gs != "" and not u.skills.has(gs):
+			u.skills.append(gs)
+	hp_v *= float(bonus.get("hp_mult", 1.0)) if bonus.has("hp_mult") else 1.0
+	def_v *= float(bonus.get("def_mult", 1.0)) if bonus.has("def_mult") else 1.0
 	u.regen = int(bonus.get("regen", 0.0))
 	u.skill_pow = int(bonus.get("skill_pow", 0.0))
 	u.fuse_bonus = int(bonus.get("fuse_bonus", 0.0))
 	for set_name: String in set_counts:
-		if int(set_counts[set_name]) >= 3:
+		if int(set_counts[set_name]) >= GameData.series_resonance_pieces(set_name):
 			u.set_id = set_name
-	match u.set_id:
-		"flare":
-			atk_v *= 1.15
-		"storm":
-			mov_v += 1.0
-		"dragon":
-			hp_v *= 1.12
-			atk_v *= 1.12
-			def_v *= 1.12
-			u.fuse_bonus += 1
+	var fx: Dictionary = GameData.series_resonance(u.set_id).get("effects", {}) if u.set_id != "" else {}
+	hp_v *= float(fx.get("hp_mult", 1.0))
+	atk_v *= float(fx.get("atk_mult", 1.0))
+	def_v *= float(fx.get("def_mult", 1.0))
+	mov_v += float(fx.get("mov_add", 0))
+	u.fuse_bonus += int(fx.get("fuse_bonus_add", 0))
 	u.max_hp = int(round(hp_v))
 	u.hp = u.max_hp
 	u.atk = int(round(atk_v))
