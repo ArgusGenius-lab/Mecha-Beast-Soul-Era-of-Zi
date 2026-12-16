@@ -266,10 +266,10 @@ const SKILLS := {
 		"desc": "造成傷害並使目標攻擊力下降兩回合。"},
 	"fan_sweep": {"name": "扇形掃射", "element": "thunder", "cost": 3, "rng": 3, "pow": 1.1, "kind": "attack", "splash": 1, "zone": true,
 		"desc": "CAS邦聯雙管重炮專屬技,扇形火力掃射目標與周圍敵軍。"},
-	"charged_particle_cannon": {"name": "荷電粒子炮", "element": "light", "cost": 4, "rng": 99, "pow": 1.9, "kind": "attack", "pierce": true, "overheat": true, "zone": true,
-		"desc": "CAS猩紅荷電粒子炮專屬技,直線貫穿全圖敵軍,施放後下回合過熱定身。"},
-	"full_salvo": {"name": "全彈齊射", "element": "fire", "cost": 4, "rng": 3, "pow": 1.25, "kind": "attack", "splash": 1, "sure_hit": true, "zone": true,
-		"desc": "CAS泰坦全彈發射倉專屬技,必中範圍齊射目標與周圍敵軍。"},
+	"charged_particle_cannon": {"name": "荷電粒子炮", "element": "light", "cost": 0, "full_en": true, "requires_unmoved": true, "rng": 99, "pow": 1.9, "kind": "attack", "pierce": true, "overheat": true, "zone": true,
+		"desc": "CAS猩紅荷電粒子炮專屬技:本回合未移動且EN全滿才可施放,消耗全部EN,直線貫穿全圖敵軍;下回合過熱定身且閃避-50%。"},
+	"full_salvo": {"name": "全彈齊射", "element": "fire", "cost": 4, "battle_limit": 1, "rng": 3, "pow": 1.25, "kind": "attack", "splash": 1, "sure_hit": true, "zone": true,
+		"desc": "CAS泰坦全彈發射倉專屬技,必中範圍齊射目標與周圍敵軍;每場戰鬥限用1次。"},
 	"tactical_overclock": {"name": "戰術超頻", "element": "light", "cost": 2, "rng": 3, "pow": 0.0, "kind": "buff", "status": "power", "turns": 2,
 		"desc": "CAS原核奈米修復矩陣專屬技,友軍攻擊力提升30%,持續兩回合。"},
 	"blessing": {"name": "光之加護", "element": "light", "cost": 2, "rng": 3, "pow": 0.0, "kind": "buff", "status": "power", "turns": 2,
@@ -323,8 +323,8 @@ const EQUIP := {
 	"cas_falcon_wing": {"locked": true, "art_path": "res://assets/ai/armor/cas_falcon_wing.png", "name": "獵鷹高機動翼", "slot": "armor_set", "tier": 4, "stats": {"mov": 2}, "series": "cas", "glyph": "thruster", "color": Color("66ccff"), "flying": true, "style": "高機動空中突襲", "desc": "飛行適性(無視深水與障礙),移動力 +2"},
 	"cas_twin_cannon": {"locked": true, "art_path": "res://assets/ai/armor/cas_twin_cannon.png", "name": "邦聯雙管重炮", "slot": "armor_set", "tier": 4, "stats": {"atk": 10, "rng": 2, "mov": -1}, "series": "cas", "glyph": "cannon", "color": Color("8fb7ff"), "grants_skill": "fan_sweep", "style": "遠程火力壓制", "desc": "攻擊力 +10,射程 +2,移動力 -1,解鎖【扇形掃射】"},
 	"cas_shadow_cloak": {"locked": true, "art_path": "res://assets/ai/armor/cas_shadow_cloak.png", "name": "暗影光學披風", "slot": "armor_set", "tier": 4, "stats": {"def": 6, "hp": 15}, "series": "cas", "glyph": "shield", "color": Color("7a5cff"), "evade": 0.35, "evade_terrain": ["forest", "mountain", "ruin"], "first_crit": true, "style": "隱形暗殺刺客", "desc": "森林/山地/廢墟閃避 +35%,首擊必定暴擊"},
-	"cas_particle_cannon": {"locked": true, "art_path": "res://assets/ai/armor/cas_particle_cannon.png", "name": "猩紅荷電粒子炮", "slot": "armor_set", "tier": 4, "stats": {"atk": 14}, "series": "cas", "glyph": "cannon", "color": Color("ff3355"), "grants_skill": "charged_particle_cannon", "style": "毀滅級貫穿砲擊", "desc": "攻擊力 +14,解鎖【荷電粒子炮】全圖直線貫穿,施放後過熱定身"},
-	"cas_titan_launcher": {"locked": true, "art_path": "res://assets/ai/armor/cas_titan_launcher.png", "name": "泰坦全彈發射倉", "slot": "armor_set", "tier": 4, "stats": {"def_mult": 1.25, "hp_mult": 1.2, "mov": -1}, "series": "cas", "glyph": "plate", "color": Color("ffb03b"), "grants_skill": "full_salvo", "style": "重武裝移動堡壘", "desc": "防禦 +25%,耐久 +20%,移動力 -1,解鎖必中【全彈齊射】"},
+	"cas_particle_cannon": {"locked": true, "art_path": "res://assets/ai/armor/cas_particle_cannon.png", "name": "猩紅荷電粒子炮", "slot": "armor_set", "tier": 4, "stats": {"atk": 14}, "series": "cas", "glyph": "cannon", "color": Color("ff3355"), "grants_skill": "charged_particle_cannon", "style": "毀滅級貫穿砲擊", "desc": "攻擊力 +14,解鎖【荷電粒子炮】:未移動且滿EN施放,全圖直線貫穿,下回合過熱定身"},
+	"cas_titan_launcher": {"locked": true, "art_path": "res://assets/ai/armor/cas_titan_launcher.png", "name": "泰坦全彈發射倉", "slot": "armor_set", "tier": 4, "stats": {"def_mult": 1.25, "hp_mult": 1.2, "mov": -1}, "series": "cas", "glyph": "plate", "color": Color("ffb03b"), "grants_skill": "full_salvo", "style": "重武裝移動堡壘", "desc": "防禦 +25%,耐久 +20%,移動力 -1,解鎖必中【全彈齊射】(每場限用1次)"},
 	"cas_nano_matrix": {"locked": true, "art_path": "res://assets/ai/armor/cas_nano_matrix.png", "name": "原核奈米修復矩陣", "slot": "armor_set", "tier": 4, "stats": {"en": 2}, "series": "cas", "glyph": "core", "color": Color("4dffb8"), "aura_heal": 15, "grants_skill": "tactical_overclock", "style": "戰術醫療支援", "desc": "周圍友軍每回合回復 15% 耐久,解鎖【戰術超頻】"},
 }
 
@@ -394,6 +394,10 @@ static func series_has_bonus(id: String) -> bool:
 
 static func series_resonance_pieces(id: String) -> int:
 	return int(series_resonance(id).get("pieces", 3))
+
+static func is_cas_item(item_id: String) -> bool:
+	var d: Dictionary = EQUIP.get(item_id, {})
+	return str(d.get("slot", "")) == "armor_set" and equip_series_id(item_id) == "cas"
 
 static func equip_locked(item_id: String) -> bool:
 	return bool((EQUIP.get(item_id, {}) as Dictionary).get("locked", false))

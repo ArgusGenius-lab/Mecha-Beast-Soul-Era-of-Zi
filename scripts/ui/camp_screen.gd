@@ -306,6 +306,8 @@ func _item_chooser(box: VBoxContainer) -> void:
 	var entry: Dictionary = campaign.roster[id]
 	var slot_name := UiKit.T("魂石") if sel_slot == "soul" else GameData.slot_name(sel_slot)
 	box.add_child(UiKit.label("%s:%s" % [UiKit.T("選擇"), slot_name], 18, UiKit.CYAN))
+	if sel_slot == "armor_set":
+		box.add_child(UiKit.wrap_label(UiKit.T("battle.cas_single_only"), 12, UiKit.ORANGE_HI))
 	var current := str(entry.soul) if sel_slot == "soul" else str((entry.equip as Dictionary).get(sel_slot, ""))
 	if current != "":
 		var rm := UiKit.button("%s:%s" % [UiKit.T("卸下"), GameData.item_name(current)], "danger", Vector2(0, 38))

@@ -10,6 +10,8 @@ const FUSE_ATK := {2: 0.72, 3: 0.62, 4: 0.55}
 const FUSE_DEF := {2: 0.65, 3: 0.6, 4: 0.55}
 const FUSE_TURNS := {2: 3, 3: 3, 4: 2}
 const FUSION_COOLDOWN_TURNS := 2
+const OVERHEAT_EVADE_PENALTY := 0.50
+const OVERHEAT_DAMAGE_MULT := 1.25
 
 var stage: Dictionary = {}
 var rows: Array = []
@@ -32,6 +34,7 @@ var discovered := {"fusion": {}, "reaction": {}}
 ## Player-side fusion cooldown: set to FUSION_COOLDOWN_TURNS after fusing or
 ## splitting, decremented at the start of each player turn. Enemy fusion is exempt.
 var fusion_cooldown := 0
+var detached_cas: Array = []  # [{unit_id, item_id}] returned to inventory on fusion
 var _undo: Dictionary = {}
 
 # ----------------------------------------------------------------------------
@@ -53,6 +56,7 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7) -> void:
 	outcome = ""
 	hold_turns = 0
 	fusion_cooldown = 0
+	detached_cas.clear()
 	var spawns: Array = stage_data.get("spawns", [])
 	for i in range(mini(roster.size(), spawns.size())):
 		var entry: Dictionary = roster[i]
@@ -290,12 +294,18 @@ func silenced(u: BattleUnit) -> bool:
 # ----------------------------------------------------------------------------
 # Damage and status
 # ----------------------------------------------------------------------------
+func evade_chance(target: BattleUnit) -> float:
+	var chance := target.evade
+	if target.has_status("overheat"):
+		chance -= OVERHEAT_EVADE_PENALTY
+	return maxf(0.0, chance)
+
 func _evaded(att: BattleUnit, target: BattleUnit, sure_hit: bool = false) -> bool:
-	if sure_hit or target.evade <= 0.0:
+	if sure_hit or evade_chance(target) <= 0.0:
 		return false
 	if not target.evade_terrain.is_empty() and not target.evade_terrain.has(str(terrain(target.pos).id)):
 		return false
-	if rngen.randf() < target.evade:
+	if rngen.randf() < evade_chance(target):
 		event.emit("evade", {"uid": target.uid, "pos": target.pos})
 		say(I18n.t("battle.evaded", {"name": target.display_name}))
 		return true
@@ -312,6 +322,8 @@ func calc_damage(att: BattleUnit, target: BattleUnit, power: float, element: Str
 	var raw := eff_atk(att) * power * GameData.element_mult(element, target.element)
 	if skill:
 		raw *= 1.0 + float(att.skill_pow) / 100.0
+	if target.has_status("overheat"):
+		raw *= OVERHEAT_DAMAGE_MULT  # anchored: evasion -50pp and +25% damage taken
 	var factor := 100.0 / (100.0 + eff_def(target) * 3.0)
 	var dmg := maxi(1, int(round(raw * factor)))
 	if att.side == "enemy":
@@ -444,6 +456,8 @@ func begin_turn(side: String) -> void:
 			apply_damage(null, u, 6)
 		if not u.alive:
 			continue
+		if u.has_status("overheat"):
+			say(I18n.t("battle.overheat_active", {"name": u.display_name}))
 		if u.has_status("stun") or u.has_status("overheat"):
 			u.acted = true
 			u.moved = true
@@ -659,13 +673,35 @@ func skill_info(u: BattleUnit, id: String) -> Dictionary:
 	var def_data := GameData.skill_def(id).duplicate()
 	if id in ["fusion_core_burst", "colossus_slam", "beast_god_judgment", "twinfang_overdrive"]:
 		def_data["element"] = u.element
+	if bool(def_data.get("full_en", false)):
+		def_data["cost"] = maxi(1, u.max_en)
 	return def_data
 
-func can_use_skill(u: BattleUnit, id: String) -> bool:
-	if not can_act(u) or silenced(u):
-		return false
+## Localized reason a skill is unavailable ("" when usable). UI shows this
+## next to the disabled button so restrictions are never silent.
+func skill_block_reason(u: BattleUnit, id: String) -> String:
 	var s := skill_info(u, id)
-	return not s.is_empty() and u.en >= int(s.cost)
+	if s.is_empty() or not u.skills.has(id):
+		return I18n.t("battle.skill_unavailable")
+	if u.has_status("overheat"):
+		return I18n.t("battle.overheat_active", {"name": u.display_name})
+	if silenced(u):
+		return I18n.t("battle.skill_silenced")
+	var limit := int(s.get("battle_limit", 0))
+	if limit > 0 and int(u.skill_uses.get(id, 0)) >= limit:
+		return I18n.t("battle.ammo_exhausted")
+	if bool(s.get("requires_unmoved", false)) and u.moved:
+		return I18n.t("battle.skill_requires_unmoved")
+	if bool(s.get("full_en", false)) and (u.max_en <= 0 or u.en < u.max_en):
+		return I18n.t("battle.skill_requires_full_en", {"en": u.en, "max_en": u.max_en})
+	if u.en < int(s.get("cost", 0)):
+		return I18n.t("battle.skill_not_enough_en", {"cost": int(s.get("cost", 0)), "en": u.en})
+	if not can_act(u):
+		return I18n.t("battle.skill_unavailable")
+	return ""
+
+func can_use_skill(u: BattleUnit, id: String) -> bool:
+	return skill_block_reason(u, id) == ""
 
 func skill_range(u: BattleUnit, id: String) -> int:
 	var s := skill_info(u, id)
@@ -693,6 +729,8 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 	var s := skill_info(u, id)
 	var kind := str(s.get("kind", "attack"))
 	u.en -= int(s.cost)
+	if int(s.get("battle_limit", 0)) > 0:
+		u.skill_uses[id] = int(u.skill_uses.get(id, 0)) + 1
 	event.emit("skill", {"uid": u.uid, "name": GameData.skill_name(id), "from": u.pos, "to": target.pos, "element": s.element, "kind": kind})
 	match kind:
 		"heal":
@@ -726,7 +764,10 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 				if int(s.get("splash", 0)) > 0:
 					_splash(u, pos, int(s.splash), float(s.pow) * 0.65, str(s.element), target)
 			if bool(s.get("overheat", false)):
-				add_status(u, "overheat", 1)
+				# 2 ticks: survives this side's end-of-turn decrement, so it
+				# covers the enemy phase and the unit's whole next turn.
+				add_status(u, "overheat", 2)
+				say(I18n.t("battle.overheat_started", {"name": u.display_name}))
 			if target.alive and bool(s.get("stun", false)):
 				add_status(target, "stun", 1)
 			if target.alive and s.has("status"):
@@ -874,7 +915,54 @@ func _connected(u: BattleUnit, others: Array) -> bool:
 				stack.append(g)
 	return seen.size() == group.size()
 
+## CAS armor sets only fit a single (unfused) unit. Fusion auto-detaches
+## every source unit's CAS set and returns it to inventory; the fused unit
+## inherits no CAS stats, skills or effects, and splitting does not re-equip.
+func can_equip_cas(u: BattleUnit, item_id: String) -> bool:
+	return u != null and not u.is_fused() and GameData.is_cas_item(item_id)
+
+func cas_equip_block_reason(u: BattleUnit) -> String:
+	return I18n.t("battle.cas_fusion_forbidden") if u != null and u.is_fused() else ""
+
+func _detach_cas_from_leaf(leaf: BattleUnit) -> void:
+	var item_id := leaf.cas_item()
+	if item_id == "":
+		return
+	var hp_ratio := leaf.hp_ratio()
+	var en_ratio := clampf(float(leaf.en) / float(maxi(1, leaf.max_en)), 0.0, 1.0) if leaf.max_en > 0 else 0.0
+	var equip := leaf.equip.duplicate()
+	equip.erase("armor_set")
+	var plain := BattleUnit.build(leaf.base_id, leaf.side, equip, leaf.soul)
+	leaf.equip = equip
+	leaf.skills = plain.skills.duplicate()
+	leaf.flying = plain.flying
+	leaf.terrain_access = plain.terrain_access.duplicate()
+	leaf.evade = plain.evade
+	leaf.evade_terrain = plain.evade_terrain.duplicate()
+	leaf.first_crit = plain.first_crit
+	leaf.aura_heal = plain.aura_heal
+	leaf.set_id = plain.set_id
+	leaf.skill_pow = plain.skill_pow
+	leaf.regen = plain.regen
+	leaf.fuse_bonus = plain.fuse_bonus
+	leaf.atk = plain.atk
+	leaf.def = plain.def
+	leaf.mov = plain.mov
+	leaf.rng = plain.rng
+	leaf.max_hp = plain.max_hp
+	leaf.hp = clampi(int(round(float(leaf.max_hp) * hp_ratio)), 1, leaf.max_hp)
+	leaf.max_en = plain.max_en
+	leaf.en = clampi(int(round(float(leaf.max_en) * en_ratio)), 0, leaf.max_en)
+	detached_cas.append({"unit_id": leaf.base_id, "item_id": item_id, "side": leaf.side})
+	event.emit("cas_detached", {"unit_id": leaf.base_id, "item_id": item_id, "side": leaf.side, "pos": leaf.pos})
+	say(I18n.t("battle.cas_auto_detached", {"name": leaf.display_name, "item": GameData.item_name(item_id)}))
+
+func _detach_cas_for_fusion(leaves: Array) -> void:
+	for leaf: BattleUnit in leaves:
+		_detach_cas_from_leaf(leaf)
+
 func make_fused(leaves: Array, leader: BattleUnit, enemy: bool) -> BattleUnit:
+	_detach_cas_for_fusion(leaves)
 	var n := leaves.size()
 	var f := BattleUnit.new()
 	var ids: Array = leaves.map(func(x: BattleUnit) -> String: return x.base_id)

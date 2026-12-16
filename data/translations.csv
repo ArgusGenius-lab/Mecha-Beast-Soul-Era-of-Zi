@@ -691,19 +691,19 @@ item.cas_shadow_cloak.style,隱形暗殺刺客,隐形暗杀刺客,Stealth assass
 item.cas_shadow_cloak.desc,"森林/山地/廢墟閃避 +35%,首擊必定暴擊","森林/山地/废墟闪避 +35%,首击必定暴击","35% evasion in forest/mountain/ruins, first strike always crits","森林・山地・廃墟で回避+35%、初撃は必ずクリティカル","숲/산지/폐허 회피 +35%, 첫 공격 확정 치명타"
 item.cas_particle_cannon,猩紅荷電粒子炮,猩红荷电粒子炮,Crimson Charged Particle Cannon,クリムゾン荷電粒子砲,크림슨 하전 입자포
 item.cas_particle_cannon.style,毀滅級貫穿砲擊,毁灭级贯穿炮击,Devastating piercing barrage,壊滅級貫通砲撃,파멸급 관통 포격
-item.cas_particle_cannon.desc,"攻擊力 +14,解鎖【荷電粒子炮】全圖直線貫穿,施放後過熱定身","攻击力 +14,解锁【荷电粒子炮】全图直线贯穿,施放后过热定身","ATK +14, unlocks map-wide piercing Charged Particle Cannon; overheats next turn","攻撃力+14、【荷電粒子砲】全マップ直線貫通、発射後オーバーヒート","공격력 +14, 【하전 입자포】 전맵 직선 관통, 발사 후 과열 정지"
+item.cas_particle_cannon.desc,"攻擊力 +14,解鎖【荷電粒子炮】:未移動且滿EN施放,全圖直線貫穿,下回合過熱定身","攻击力 +14,解锁【荷电粒子炮】:未移动且满EN施放,全图直线贯穿,下回合过热定身","ATK +14, unlocks Charged Particle Cannon: unmoved + full EN, map-wide pierce, overheats next turn",攻撃力+14、【荷電粒子砲】解放：未移動＋EN全開で全マップ直線貫通、次ターン過熱,"공격력 +14, 【하전 입자포】 해금: 미이동+EN 가득 시 전맵 직선 관통, 다음 턴 과열"
 item.cas_titan_launcher,泰坦全彈發射倉,泰坦全弹发射仓,Titan Full-Salvo Launcher,タイタン全弾発射倉,타이탄 전탄 발사창
 item.cas_titan_launcher.style,重武裝移動堡壘,重武装移动堡垒,Heavy mobile fortress,重武装移動要塞,중무장 이동 요새
-item.cas_titan_launcher.desc,"防禦 +25%,耐久 +20%,移動力 -1,解鎖必中【全彈齊射】","防御 +25%,耐久 +20%,移动力 -1,解锁必中【全弹齐射】","DEF +25%, HP +20%, Move -1, unlocks sure-hit Full Salvo","防御+25%、耐久+20%、移動力-1、必中【全弾斉射】解放","방어 +25%, 내구 +20%, 이동력 -1, 필중 【전탄 일제사격】 해금"
+item.cas_titan_launcher.desc,"防禦 +25%,耐久 +20%,移動力 -1,解鎖必中【全彈齊射】(每場限用1次)","防御 +25%,耐久 +20%,移动力 -1,解锁必中【全弹齐射】(每场限用1次)","DEF +25%, HP +20%, Move -1, unlocks sure-hit Full Salvo (once per battle)",防御+25%、耐久+20%、移動力-1、必中【全弾斉射】解放（1戦闘1回）,"방어 +25%, 내구 +20%, 이동력 -1, 필중 【전탄 일제사격】 해금(전투당 1회)"
 item.cas_nano_matrix,原核奈米修復矩陣,原核纳米修复矩阵,Protocore Nano-Repair Matrix,プロトコア・ナノ修復マトリクス,프로토코어 나노 수리 매트릭스
 item.cas_nano_matrix.style,戰術醫療支援,战术医疗支援,Tactical medical support,戦術医療支援,전술 의료 지원
 item.cas_nano_matrix.desc,"周圍友軍每回合回復 15% 耐久,解鎖【戰術超頻】","周围友军每回合回复 15% 耐久,解锁【战术超频】","Adjacent allies heal 15% HP each turn, unlocks Tactical Overclock","周囲の味方は毎ターン耐久15%回復、【戦術オーバークロック】解放","주변 아군 매 턴 내구 15% 회복, 【전술 오버클록】 해금"
 skill.fan_sweep,扇形掃射,扇形扫射,Fan Sweep,扇形掃射,부채꼴 사격
 skill.fan_sweep.desc,"CAS邦聯雙管重炮專屬技,扇形火力掃射目標與周圍敵軍。","CAS邦联双管重炮专属技,扇形火力扫射目标与周围敌军。","CAS Twin Cannon skill: fan fire hits the target and nearby foes.","CAS双連重砲専用技。扇形火力で対象と周囲を掃射。","CAS 쌍열 중포 전용기. 부채꼴 화력으로 대상과 주변을 사격."
 skill.charged_particle_cannon,荷電粒子炮,荷电粒子炮,Charged Particle Cannon,荷電粒子砲,하전 입자포
-skill.charged_particle_cannon.desc,"CAS猩紅荷電粒子炮專屬技,直線貫穿全圖敵軍,施放後下回合過熱定身。","CAS猩红荷电粒子炮专属技,直线贯穿全图敌军,施放后下回合过热定身。","CAS Particle Cannon skill: pierces foes in a line across the map; overheats next turn.","CAS荷電粒子砲専用技。全マップ直線貫通、次ターン過熱で行動不能。","CAS 하전 입자포 전용기. 전맵 직선 관통, 다음 턴 과열 정지."
+skill.charged_particle_cannon.desc,"CAS猩紅荷電粒子炮專屬技:本回合未移動且EN全滿才可施放,消耗全部EN,直線貫穿全圖敵軍;下回合過熱定身且閃避-50%。","CAS猩红荷电粒子炮专属技:本回合未移动且EN全满才可施放,消耗全部EN,直线贯穿全图敌军;下回合过热定身且闪避-50%。","CAS Particle Cannon: requires unmoved + full EN, spends all EN, pierces a map-wide line; overheated next turn (evasion -50%).",CAS荷電粒子砲専用技。未移動＋EN全開で全EN消費、全マップ直線貫通。次ターンは過熱で行動不能・回避-50%。,"CAS 하전 입자포 전용기: 미이동+EN 가득 시 전 EN 소모, 전맵 직선 관통. 다음 턴 과열 정지·회피 -50%."
 skill.full_salvo,全彈齊射,全弹齐射,Full Salvo,全弾斉射,전탄 일제사격
-skill.full_salvo.desc,"CAS泰坦全彈發射倉專屬技,必中範圍齊射目標與周圍敵軍。","CAS泰坦全弹发射仓专属技,必中范围齐射目标与周围敌军。","CAS Titan Launcher skill: sure-hit salvo on the target and nearby foes.","CASタイタン専用技。必中の範囲斉射。","CAS 타이탄 전용기. 필중 범위 일제사격."
+skill.full_salvo.desc,"CAS泰坦全彈發射倉專屬技,必中範圍齊射目標與周圍敵軍;每場戰鬥限用1次。","CAS泰坦全弹发射仓专属技,必中范围齐射目标与周围敌军;每场战斗限用1次。",CAS Titan Launcher skill: sure-hit salvo on the target and nearby foes; once per battle.,CASタイタン専用技。必中の範囲斉射。1戦闘に1回まで。,CAS 타이탄 전용기. 필중 범위 일제사격. 전투당 1회.
 skill.tactical_overclock,戰術超頻,战术超频,Tactical Overclock,戦術オーバークロック,전술 오버클록
 skill.tactical_overclock.desc,"CAS原核奈米修復矩陣專屬技,友軍攻擊力提升30%,持續兩回合。","CAS原核纳米修复矩阵专属技,友军攻击力提升30%,持续两回合。","CAS Nano Matrix skill: ally ATK +30% for 2 turns.","CASナノ修復専用技。味方攻撃力+30%、2ターン。","CAS 나노 매트릭스 전용기. 아군 공격력 +30%, 2턴."
 battle.evaded,{name} 閃避了攻擊!,{name} 闪避了攻击!,{name} evaded the attack!,{name} は攻撃を回避した！,{name}이(가) 공격을 회피했다!
@@ -711,3 +711,14 @@ status.overheat,過熱,过热,Overheat,過熱,과열
 status.overheat.short,熱,热,Hot,熱,열
 slot.armor_set,外掛武裝,外挂武装,Armor Set,換装武装,외장 무장
 ui.armor_locked,未解鎖,未解锁,Locked,未解放,잠김
+battle.cas_fusion_forbidden,合體機體無法裝備 CAS 外掛武裝。,合体机体无法装备 CAS 外挂武装。,Fused units cannot equip CAS armor sets.,合体機はCAS換装武装を装備できない。,합체 기체는 CAS 외장 무장을 장착할 수 없습니다.
+battle.cas_single_only,CAS 外掛僅限未合體的單體機甲獸裝備；合體時會自動卸除並退回裝備庫。,CAS 外挂仅限未合体的单体机甲兽装备；合体时会自动卸除并退回装备库。,CAS armor fits single unfused units only; fusion auto-detaches it back to inventory.,CAS換装は単体のみ装備可能。合体時に自動解除され装備庫へ戻る。,"CAS 외장은 합체하지 않은 단일 기체만 장착 가능하며, 합체 시 자동 해제되어 장비고로 돌아갑니다."
+battle.cas_auto_detached,{name} 合體變身，CAS 外掛【{item}】已自動卸除並退回裝備庫。,{name} 合体变身，CAS 外挂【{item}】已自动卸除并退回装备库。,{name} fused: CAS armor [{item}] auto-detached and returned to inventory.,{name}合体変身。CAS換装【{item}】は自動解除され装備庫へ戻った。,{name} 합체 변신: CAS 외장 【{item}】이 자동 해제되어 장비고로 돌아갔습니다.
+battle.skill_requires_unmoved,錨定未完成：本回合已移動，無法施放。,锚定未完成：本回合已移动，无法施放。,Not anchored: already moved this turn.,固定未完了：このターンは移動済みのため発射できない。,고정 미완료: 이번 턴에 이미 이동하여 사용할 수 없습니다.
+battle.skill_requires_full_en,需要滿 EN 才能施放（目前 {en}/{max_en}）。,需要满 EN 才能施放（目前 {en}/{max_en}）。,Requires full EN ({en}/{max_en}).,EN全開が必要（現在 {en}/{max_en}）。,EN이 가득 차야 사용 가능 ({en}/{max_en}).
+battle.skill_not_enough_en,EN 不足（需要 {cost}，目前 {en}）。,EN 不足（需要 {cost}，目前 {en}）。,"Not enough EN (needs {cost}, has {en}).",EN不足（必要 {cost}、現在 {en}）。,"EN 부족 (필요 {cost}, 현재 {en})."
+battle.skill_silenced,被封技中，無法使用技能。,被封技中，无法使用技能。,Silenced: skills unavailable.,封技中。スキル使用不可。,봉인 상태: 스킬을 사용할 수 없습니다.
+battle.skill_unavailable,目前無法使用此技能。,目前无法使用此技能。,This skill is currently unavailable.,現在このスキルは使用できない。,현재 이 스킬을 사용할 수 없습니다.
+battle.overheat_started,{name} 進入過熱狀態：下回合無法移動或攻擊，閃避 -50%。,{name} 进入过热状态：下回合无法移动或攻击，闪避 -50%。,"{name} overheated: cannot move or attack next turn, evasion -50%.",{name}過熱。次ターンは移動・攻撃不可、回避-50%。,"{name} 과열: 다음 턴 이동·공격 불가, 회피 -50%."
+battle.overheat_active,{name} 過熱中：無法移動或攻擊，閃避 -50%。,{name} 过热中：无法移动或攻击，闪避 -50%。,"{name} is overheated: cannot move or attack, evasion -50%.",{name}過熱中。移動・攻撃不可、回避-50%。,"{name} 과열 중: 이동·공격 불가, 회피 -50%."
+battle.ammo_exhausted,彈藥耗盡：每場戰鬥限用 1 次。,弹药耗尽：每场战斗限用 1 次。,Ammo exhausted: once per battle.,弾薬切れ：1戦闘に1回まで。,탄약 소진: 전투당 1회만 사용 가능.
