@@ -15,9 +15,6 @@ const MOVE_SECONDS_PER_TILE := 0.09
 const CAMERA_PUNCH_ZOOM := 1.10
 const FUSION_ZOOM := 1.15
 const FUSION_SECONDS := 1.35
-const FUSION_ART := {
-	"tiger+wolf": "fusion_twinfang_king",
-}
 
 var state: BattleState
 var tile_size := float(GameData.TILE)
@@ -400,7 +397,12 @@ func _add_fx(e: Dictionary) -> void:
 	fx.append(e)
 
 func _fusion_art(ids: Array) -> String:
-	return str(FUSION_ART.get(GameData.fusion_key(ids), ""))
+	# Dedicated portrait stem from the form's standard art_path
+	# (res://assets/ai/fusion_<name>.png). UiKit.tex() returns null when the
+	# file has not been uploaded yet, and drawing falls back to the
+	# composite presentation without errors.
+	var spec: Dictionary = GameData.FUSIONS.get(GameData.fusion_key(ids), {})
+	return str(spec.get("art", ""))
 
 # ---- update -----------------------------------------------------------------
 func _process(delta: float) -> void:

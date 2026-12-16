@@ -597,14 +597,18 @@ func _build_codex() -> void:
 func _fusion_total() -> int:
 	return GameData.FUSIONS.size()
 
-func _codex_row(lst: VBoxContainer, title: String, sub: String, color: Color, known: bool, ids: Array = []) -> void:
+func _codex_row(lst: VBoxContainer, title: String, sub: String, color: Color, known: bool, ids: Array = [], art_path: String = "") -> void:
 	var p := UiKit.panel(Color("0c1424"), UiKit.BORDER if not known else color.darkened(0.3), 6)
 	lst.add_child(p)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	p.add_child(row)
-	for id: Variant in ids:
-		row.add_child(UiKit.icon_rect(UiKit.unit_tex(str(id)) if known else null, Vector2(40, 40)))
+	var portrait: Texture2D = UiKit.tex(art_path) if known and art_path != "" else null
+	if portrait != null:
+		row.add_child(UiKit.icon_rect(portrait, Vector2(56, 56)))
+	else:
+		for id: Variant in ids:
+			row.add_child(UiKit.icon_rect(UiKit.unit_tex(str(id)) if known else null, Vector2(40, 40)))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -627,7 +631,7 @@ func _codex_fusions(lst: VBoxContainer) -> void:
 			if not spec.is_empty():
 				var skill_id := str((spec.get("skills", [""]) as Array)[0])
 				sub += "　" + GameData.fusion_role(ids) + "　" + GameData.skill_name(skill_id)
-			_codex_row(lst, GameData.fusion_name(ids), sub, spec.get("color", UiKit.ORANGE_HI), known, ids)
+			_codex_row(lst, GameData.fusion_name(ids), sub, spec.get("color", UiKit.ORANGE_HI), known, ids, str(spec.get("art_path", "")))
 	lst.add_child(UiKit.wrap_label(UiKit.T("提示:任意三機以上的組合也能合體,沒有專屬名稱的會顯示為「獸王巨像」。"), 12, UiKit.DIM))
 
 func _codex_reactions(lst: VBoxContainer) -> void:
