@@ -27,6 +27,13 @@ static func tex(path: String) -> Texture2D:
 	_tex_cache[path] = t
 	return t
 
+static func fusion_tex(stem: String) -> Texture2D:
+	# Portraits may live in assets/ai/ (twinfang) or assets/ (uploaded set).
+	var t := tex("res://assets/ai/%s.png" % stem)
+	if t == null:
+		t = tex("res://assets/%s.png" % stem)
+	return t
+
 static func unit_tex(id: String) -> Texture2D:
 	var d: Dictionary = GameData.unit_def(id)
 	return tex("res://assets/units/%s.png" % str(d.get("tex", "")))

@@ -371,7 +371,7 @@ func _refresh_info() -> void:
 		var tx := u.tex
 		var t := UiKit.tex("res://assets/units/%s.png" % tx)
 		if u.fusion_art != "":
-			t = UiKit.tex("res://assets/ai/%s.png" % u.fusion_art)
+			t = UiKit.fusion_tex(u.fusion_art)
 		if t != null:
 			portrait.draw_texture_rect(t, Rect2(Vector2(2, 2), Vector2(80, 80)), false, u.tint if u.boss else Color.WHITE))
 	var names := VBoxContainer.new()
