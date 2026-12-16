@@ -890,9 +890,12 @@ func make_fused(leaves: Array, leader: BattleUnit, enemy: bool) -> BattleUnit:
 		f.display_name = str(spec.get("name", f.display_name))
 		f.fusion_name = f.display_name
 	f.element = str(spec.get("element", f.element))
-	if str(spec.get("tex", "")) != "" and GameData.FUSIONS.has(GameData.fusion_key(ids)) and not enemy:
-		f.tex = str(spec.tex)
+	if str(spec.get("art", "")) not in ["", "fusion_emblem"] and not enemy:
+		f.tex = str(spec.get("tex", f.tex))
 	f.fusion_art = str(spec.get("art", ""))
+	f.fusion_color = spec.get("color", Color("ffd24a"))
+	f.fusion_ring = str(spec.get("ring", "double"))
+	f.fusion_emblem = str(spec.get("emblem", ""))
 	var spec_fp: Array = spec.get("footprint", [1, 1])
 	f.footprint = Vector2i(maxi(1, int(spec_fp[0])), maxi(1, int(spec_fp[1])))
 	f.scale = float(spec.get("scale", 1.22))

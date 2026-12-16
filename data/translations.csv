@@ -590,3 +590,82 @@ skill.colossus_slam.desc,三機巨像專屬技，以壓倒性質量崩擊目標�
 skill.beast_god_judgment,獸神裁決,兽神裁决,Beast God Judgment,獣神裁決,수신 재결
 skill.beast_god_judgment.desc,四機獸神專屬技，四象之力匯聚的裁決一擊。,四机兽神专属技，四象之力汇聚的裁决一击。,"A quad Beast God exclusive: the four symbols converge into one judgment strike.",四機獣神専用技。四象の力を束ねた裁きの一撃。,4기 수신 전용기. 사상의 힘이 모인 재결의 일격.
 fx.fusion_transform,合體變身・{name},合体变身・{name},FUSION TRANSFORM: {name},合体変身・{name},합체 변신 · {name}
+fusion.tiger+wolf+turtle,霧牙獵王,雾牙猎王,Mistfang Rex,霧牙猟王,안개송곳니 헌터 킹
+fusion.tiger+eagle+turtle,天雷炎壘,天雷炎垒,Skyforge Bastion,天雷炎塁,천뢰 염루
+fusion.wolf+eagle+turtle,嵐潮天狼,岚潮天狼,Stormtide Skywolf,嵐潮天狼,람조 천랑
+fusion.tiger+wolf+eagle+turtle,蒼穹獸神,苍穹兽神,Celestial Beast God,蒼穹獣神,창궁 수신
+fusion.tiger+wolf.role,突擊爆發型,突击爆发型,Assault Burst,突撃バースト型,돌격 폭발형
+fusion.tiger+eagle.role,空戰爆發型,空战爆发型,Aerial Burst,空戦バースト型,공중 폭발형
+fusion.tiger+rhino.role,熔岩重裝型,熔岩重装型,Magma Heavy,溶岩重装型,용암 중장형
+fusion.tiger+turtle.role,蒸汽坦克型,蒸汽坦克型,Steam Tank,蒸気タンク型,증기 탱크형
+fusion.tiger+fox.role,幻炎干擾型,幻炎干扰型,Phantom Flame,幻炎ジャマー型,환염 교란형
+fusion.wolf+eagle.role,嵐翼機動型,岚翼机动型,Stormwing Mobile,嵐翼モバイル型,폭풍날개 기동형
+fusion.wolf+rhino.role,沙暴突擊型,沙暴突击型,Sandstorm Assault,砂嵐アサルト型,모래폭풍 돌격형
+fusion.wolf+turtle.role,冰霜控場型,冰霜控场型,Frost Control,氷霜コントロール型,서리 제어형
+fusion.wolf+fox.role,幻影機動型,幻影机动型,Phantom Mobile,幻影モバイル型,환영 기동형
+fusion.eagle+rhino.role,磁暴重砲型,磁暴重炮型,Magnetic Siege,磁嵐シージ型,자기폭풍 중포형
+fusion.eagle+turtle.role,雷潮狙擊型,雷潮狙击型,Thundertide Sniper,雷潮スナイパー型,뇌조 저격형
+fusion.eagle+fox.role,聖雷狙擊型,圣雷狙击型,Holy Thunder Sniper,聖雷スナイパー型,성뢰 저격형
+fusion.rhino+turtle.role,玄武要塞型,玄武要塞型,Basalt Fortress,玄武フォートレス型,현무 요새형
+fusion.rhino+fox.role,光岩守護型,光岩守护型,Lightrock Guardian,光岩ガーディアン型,광암 수호형
+fusion.turtle+fox.role,月潮支援型,月潮支援型,Moontide Support,月潮サポート型,월조 지원형
+fusion.tiger+wolf+eagle.role,天翔突擊型,天翔突击型,Skysoaring Assault,天翔アサルト型,천상 돌격형
+fusion.tiger+rhino+turtle.role,玄炎要塞型,玄炎要塞型,Obsidian Fortress,玄炎フォートレス型,현염 요새형
+fusion.wolf+eagle+fox.role,嵐光幻舞型,岚光幻舞型,Stormlight Mirage,嵐光ミラージュ型,람광 환무형
+fusion.wolf+rhino+turtle.role,蒼嶽重裝型,苍岳重装型,Azure Peak Heavy,蒼嶽ヘビー型,창악 중장형
+fusion.eagle+turtle+fox.role,聖潮支援型,圣潮支援型,Sacred Tide Support,聖潮サポート型,성조 지원형
+fusion.tiger+eagle+fox.role,紅蓮空戰型,红莲空战型,Crimson Lotus Aerial,紅蓮エアリアル型,홍련 공중형
+fusion.tiger+wolf+turtle.role,霧牙機動坦克型,雾牙机动坦克型,Mistfang Mobile Tank,霧牙モバイルタンク型,안개송곳니 기동 탱크형
+fusion.tiger+eagle+turtle.role,天雷要塞型,天雷要塞型,Skyforge Fortress,天雷フォートレス型,천뢰 요새형
+fusion.wolf+eagle+turtle.role,嵐潮控場型,岚潮控场型,Stormtide Control,嵐潮コントロール型,람조 제어형
+fusion.tiger+wolf+eagle+rhino.role,四象獸神型,四象兽神型,Four Symbols Beast God,四象獣神型,사상 수신형
+fusion.tiger+wolf+eagle+turtle.role,蒼穹獸神型,苍穹兽神型,Celestial Beast God,蒼穹獣神型,창궁 수신형
+skill.flamewing_dive,炎翼天翔,炎翼天翔,Flamewing Dive,炎翼天翔,염익 천상
+skill.flamewing_dive.desc,炎翼天虎專屬技，自高空俯衝並使目標暈眩，留下火焰。,炎翼天虎专属技，自高空俯冲并使目标晕眩，留下火焰。,Flamewing Tiger exclusive: a blazing dive that stuns and leaves fire.,炎翼天虎専用技。高空から急降下して気絶させ、炎を残す。,염익 호랑이 전용기. 고공에서 급강하해 기절시키고 화염을 남긴다.
+skill.magma_siege,熔岩攻城,熔岩攻城,Magma Siege,溶岩攻城,용암 공성
+skill.magma_siege.desc,熔岩重獸專屬技，以熔岩重擊灼燒目標並留下熔岩地帶。,熔岩重兽专属技，以熔岩重击灼烧目标并留下熔岩地带。,Lava Behemoth exclusive: a magma slam that burns and leaves lava.,溶岩重獣専用技。溶岩の重撃で焼き、溶岩地帯を残す。,용암 중수 전용기. 용암 중격으로 태우고 용암 지대를 남긴다.
+skill.steam_blast,蒸汽爆鳴,蒸汽爆鸣,Steam Blast,蒸気爆鳴,증기 폭명
+skill.steam_blast.desc,蒸汽鐵獸專屬技，高壓蒸汽爆發使目標弱化，留下水元素。,蒸汽铁兽专属技，高压蒸汽爆发使目标弱化，留下水元素。,Steam Iron Beast exclusive: pressurized steam weakens the target and leaves water.,蒸気鉄獣専用技。高圧蒸気が対象を弱化させ、水を残す。,증기 철수 전용기. 고압 증기가 대상을 약화시키고 물을 남긴다.
+skill.nine_tail_inferno,九尾炎舞,九尾炎舞,Nine-Tail Inferno Dance,九尾炎舞,구미 염무
+skill.nine_tail_inferno.desc,九尾炎虎專屬技，九條炎尾連續三擊並留下火焰。,九尾炎虎专属技，九条炎尾连续三击并留下火焰。,"Nine-Tail Inferno exclusive: three strikes of flaming tails, leaving fire.",九尾炎虎専用技。九本の炎尾で三連撃し、炎を残す。,구미 화호 전용기. 아홉 화염 꼬리로 3연격하고 화염을 남긴다.
+skill.stormwing_rend,嵐翼裂空,岚翼裂空,Stormwing Rend,嵐翼裂空,폭풍날개 열공
+skill.stormwing_rend.desc,嵐翼雷狼專屬技，雷翼雙斬撕裂天空並留下雷元素。,岚翼雷狼专属技，雷翼双斩撕裂天空并留下雷元素。,Stormwing Thunder Wolf exclusive: twin thunder-wing slashes leaving thunder.,嵐翼雷狼専用技。雷翼の双斬が空を裂き、雷を残す。,폭풍날개 뇌랑 전용기. 번개 날개 쌍참이 하늘을 가르고 번개를 남긴다.
+skill.sandstorm_charge,沙暴衝鋒,沙暴冲锋,Sandstorm Charge,砂嵐突撃,모래폭풍 돌격
+skill.sandstorm_charge.desc,沙暴戰狼專屬技，捲起沙暴衝鋒使目標減速，留下地元素。,沙暴战狼专属技，卷起沙暴冲锋使目标减速，留下地元素。,Sandstorm War Wolf exclusive: a sandstorm charge that slows and leaves earth.,砂嵐戦狼専用技。砂嵐を纏う突撃で減速させ、地を残す。,모래폭풍 전랑 전용기. 모래폭풍 돌격으로 감속시키고 대지를 남긴다.
+skill.frostwave_howl,冰霜狼嚎,冰霜狼嚎,Frostwave Howl,氷霜狼嚎,서리 파도 울음
+skill.frostwave_howl.desc,冰霜浪狼專屬技，凍結的狼嚎使目標暈眩，留下水元素。,冰霜浪狼专属技，冻结的狼嚎使目标晕眩，留下水元素。,Frostwave Wolf exclusive: a freezing howl that stuns and leaves water.,氷霜浪狼専用技。凍てつく咆哮で気絶させ、水を残す。,서리 파도 늑대 전용기. 얼어붙는 울음으로 기절시키고 물을 남긴다.
+skill.phantom_fang,幻影牙,幻影牙,Phantom Fang,幻影牙,환영 송곳니
+skill.phantom_fang.desc,幻影疾狼專屬技，殘影雙牙連擊並使目標弱化。,幻影疾狼专属技，残影双牙连击并使目标弱化。,Phantom Gale Wolf exclusive: afterimage twin fangs that weaken the target.,幻影疾狼専用技。残像の双牙で連撃し、対象を弱化させる。,환영 질풍 늑대 전용기. 잔상 쌍송곳니 연격으로 대상을 약화시킨다.
+skill.magnetic_siege,磁暴鎮壓,磁暴镇压,Magnetic Siege,磁嵐鎮圧,자기폭풍 진압
+skill.magnetic_siege.desc,磁暴雷犀專屬技，磁場鎮壓封鎖目標技能，留下雷元素。,磁暴雷犀专属技，磁场镇压封锁目标技能，留下雷元素。,Magnetic Storm Rhino exclusive: a magnetic field silences the target and leaves thunder.,磁嵐雷犀専用技。磁場が対象の技を封じ、雷を残す。,자기폭풍 뇌서 전용기. 자기장이 대상의 기술을 봉인하고 번개를 남긴다.
+skill.thundertide_lance,雷潮貫槍,雷潮贯枪,Thundertide Lance,雷潮貫槍,뇌조 관통창
+skill.thundertide_lance.desc,雷潮鷹龜專屬技，超遠距離雷潮貫槍，留下雷元素。,雷潮鹰龟专属技，超远距离雷潮贯枪，留下雷元素。,Thundertide exclusive: an ultra-long-range lance of thunder and tide.,雷潮鷹亀専用技。超長距離の雷潮貫槍で雷を残す。,뇌조 응귀 전용기. 초장거리 뇌조 관통창으로 번개를 남긴다.
+skill.holy_thunder_fall,聖雷天罰,圣雷天罚,Holy Thunderfall,聖雷天罰,성뢰 천벌
+skill.holy_thunder_fall.desc,聖雷天鷹專屬技，聖雷自天而降使目標視障，留下光元素。,圣雷天鹰专属技，圣雷自天而降使目标视障，留下光元素。,Holy Thunder Sky Eagle exclusive: sacred lightning blinds the target.,聖雷天鷹専用技。聖なる雷が対象の視界を奪う。,성뢰 천응 전용기. 성스러운 번개가 대상의 시야를 빼앗는다.
+skill.basalt_bastion,玄武鎮壘,玄武镇垒,Basalt Bastion,玄武鎮塁,현무 진루
+skill.basalt_bastion.desc,玄武岩壘專屬技，以岩壘重壓使目標暈眩，留下水元素。,玄武岩垒专属技，以岩垒重压使目标晕眩，留下水元素。,Basalt Fortress exclusive: crushing basalt pressure stuns and leaves water.,玄武岩塁専用技。岩塁の重圧で気絶させ、水を残す。,현무암 요새 전용기. 암루의 중압으로 기절시키고 물을 남긴다.
+skill.radiant_ram,光岩衝角,光岩冲角,Radiant Ram,光岩衝角,광암 충각
+skill.radiant_ram.desc,光岩守護者專屬技，光岩衝角撞擊目標並留下光元素。,光岩守护者专属技，光岩冲角撞击目标并留下光元素。,Lightrock Guardian exclusive: a radiant rock ram leaving light.,光岩の守護者専用技。光岩の衝角で突き、光を残す。,광암 수호자 전용기. 광암 충각으로 들이받고 빛을 남긴다.
+skill.moontide_mist,月潮幻霧,月潮幻雾,Moontide Mist,月潮幻霧,월조 환무
+skill.moontide_mist.desc,月潮靈狐專屬技，月潮幻霧使目標視障並弱化。,月潮灵狐专属技，月潮幻雾使目标视障并弱化。,Moontide Spirit Fox exclusive: moonlit mist blinds and weakens.,月潮霊狐専用技。月潮の幻霧が視界を奪い弱化させる。,월조 영호 전용기. 월조의 환무가 시야를 빼앗고 약화시킨다.
+skill.skysoaring_rend,天翔裂界,天翔裂界,Skysoaring Rend,天翔裂界,천상 열계
+skill.skysoaring_rend.desc,天翔獸王專屬技，自蒼穹裂界一擊使目標暈眩，留下火焰。,天翔兽王专属技，自苍穹裂界一击使目标晕眩，留下火焰。,Skysoaring Beast King exclusive: a sky-rending strike that stuns.,天翔獣王専用技。蒼穹から裂界の一撃で気絶させる。,천상 수왕 전용기. 창궁에서 열계의 일격으로 기절시킨다.
+skill.obsidian_eruption,玄炎噴發,玄炎喷发,Obsidian Eruption,玄炎噴火,현염 분화
+skill.obsidian_eruption.desc,玄炎山嶽專屬技，山嶽噴發灼燒目標並留下熔岩。,玄炎山岳专属技，山岳喷发灼烧目标并留下熔岩。,Obsidian Flame Mountain exclusive: a volcanic eruption that burns.,玄炎山嶽専用技。山嶽の噴火が対象を焼く。,현염 산악 전용기. 산악 분화가 대상을 태운다.
+skill.stormlight_mirage,嵐光幻舞,岚光幻舞,Stormlight Mirage Dance,嵐光幻舞,람광 환무
+skill.stormlight_mirage.desc,嵐光神獸專屬技，嵐光三連幻舞並使目標弱化。,岚光神兽专属技，岚光三连幻舞并使目标弱化。,Stormlight Divine Beast exclusive: a triple mirage dance that weakens.,嵐光神獣専用技。嵐光の三連幻舞で弱化させる。,람광 신수 전용기. 람광 3연 환무로 약화시킨다.
+skill.azure_peak_crush,蒼嶽崩擊,苍岳崩击,Azure Peak Crush,蒼嶽崩撃,창악 붕격
+skill.azure_peak_crush.desc,蒼嶽狼王專屬技，蒼嶽之重崩擊目標並使其暈眩。,苍岳狼王专属技，苍岳之重崩击目标并使其晕眩。,Azure Peak Wolf King exclusive: mountain-weight crush that stuns.,蒼嶽狼王専用技。蒼嶽の重みで崩撃し気絶させる。,창악 늑대왕 전용기. 창악의 무게로 붕격해 기절시킨다.
+skill.sacred_tide_rain,聖潮天雨,圣潮天雨,Sacred Tide Rain,聖潮天雨,성조 천우
+skill.sacred_tide_rain.desc,聖潮天翼專屬技，聖潮之雨使目標視障，留下水元素。,圣潮天翼专属技，圣潮之雨使目标视障，留下水元素。,Sacred Tide Skywing exclusive: sacred rain blinds the target.,聖潮天翼専用技。聖潮の雨が視界を奪う。,성조 천익 전용기. 성조의 비가 시야를 빼앗는다.
+skill.crimson_lotus_bloom,紅蓮綻放,红莲绽放,Crimson Lotus Bloom,紅蓮開花,홍련 개화
+skill.crimson_lotus_bloom.desc,紅蓮聖雀專屬技，紅蓮綻放的爆炎灼燒目標，留下火焰。,红莲圣雀专属技，红莲绽放的爆炎灼烧目标，留下火焰。,Crimson Lotus Phoenix exclusive: a blooming inferno that burns.,紅蓮聖雀専用技。紅蓮の爆炎が対象を焼く。,홍련 성작 전용기. 홍련의 폭염이 대상을 태운다.
+skill.mistfang_rend,霧牙裂潮,雾牙裂潮,Mistfang Tide Rend,霧牙裂潮,안개송곳니 열조
+skill.mistfang_rend.desc,霧牙獵王專屬技，霧中雙牙裂潮並使目標弱化，留下水元素。,雾牙猎王专属技，雾中双牙裂潮并使目标弱化，留下水元素。,Mistfang Rex exclusive: twin fangs rend the tide and weaken.,霧牙猟王専用技。霧中の双牙が潮を裂き弱化させる。,안개송곳니 헌터 킹 전용기. 안개 속 쌍송곳니가 조수를 가르고 약화시킨다.
+skill.skyforge_barrage,天雷齊射,天雷齐射,Skyforge Barrage,天雷斉射,천뢰 일제사격
+skill.skyforge_barrage.desc,天雷炎壘專屬技，天雷齊射使目標暈眩，留下雷元素。,天雷炎垒专属技，天雷齐射使目标晕眩，留下雷元素。,Skyforge Bastion exclusive: a thunder barrage that stuns.,天雷炎塁専用技。天雷の斉射で気絶させる。,천뢰 염루 전용기. 천뢰 일제사격으로 기절시킨다.
+skill.stormtide_howl,嵐潮天嚎,岚潮天嚎,Stormtide Howl,嵐潮天嚎,람조 천효
+skill.stormtide_howl.desc,嵐潮天狼專屬技，嵐潮天嚎使目標減速，留下水元素。,岚潮天狼专属技，岚潮天嚎使目标减速，留下水元素。,Stormtide Skywolf exclusive: a stormtide howl that slows.,嵐潮天狼専用技。嵐潮の天嚎で減速させる。,람조 천랑 전용기. 람조의 울음으로 감속시킨다.
+skill.celestial_judgment,蒼穹裁決,苍穹裁决,Celestial Judgment,蒼穹裁決,창궁 재결
+skill.celestial_judgment.desc,蒼穹獸神專屬技，蒼穹之力裁決目標並使其暈眩，留下光元素。,苍穹兽神专属技，苍穹之力裁决目标并使其晕眩，留下光元素。,Celestial Beast God exclusive: heaven's judgment stuns the target.,蒼穹獣神専用技。蒼穹の裁きで気絶させる。,창궁 수신 전용기. 창궁의 재결로 기절시킨다.
+skill.twinfang_overdrive.desc,雙牙獵王的專屬必殺，以雙核心撕裂目標並使其暈眩。,双牙猎王的专属必杀，以双核心撕裂目标并使其晕眩。,Twinfang Rex exclusive finisher: twin cores rend the target and stun it.,双牙猟王専用必殺。双コアで対象を裂き、気絶させる。,쌍아 헌터 킹 전용 필살기. 쌍코어로 대상을 가르고 기절시킨다.
