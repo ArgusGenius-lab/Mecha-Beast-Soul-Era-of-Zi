@@ -688,7 +688,7 @@ func _draw_ghosts() -> void:
 		var tint: Color = g.tint
 		mod = Color(mod.r * tint.r, mod.g * tint.g, mod.b * tint.b, a)
 		if str(g.get("art", "")) != "":
-			var art_tex := UiKit.tex("res://assets/ai/%s.png" % str(g.art))
+			var art_tex := UiKit.fusion_tex(str(g.art))
 			if art_tex != null:
 				draw_texture_rect(art_tex, Rect2(g.pos - Vector2.ONE * sz * 0.5, Vector2.ONE * sz), false, mod)
 		else:
@@ -701,7 +701,7 @@ func _draw_fusion_unit(u: BattleUnit, c: Vector2, sz: float, mod: Color, reveal:
 		alpha = smoothstep(0.58, 0.82, clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0))
 	var m := Color(mod.r, mod.g, mod.b, mod.a * alpha)
 	if art != "" and art != "fusion_emblem":
-		var tex := UiKit.tex("res://assets/ai/%s.png" % art)
+		var tex := UiKit.fusion_tex(art)
 		if tex != null:
 			draw_texture_rect(tex, Rect2(c - Vector2.ONE * sz * 0.5, Vector2.ONE * sz), false, m)
 			return
@@ -813,7 +813,7 @@ func _draw_fusion_parts(u: BattleUnit, c: Vector2, part_size: float, mod: Color,
 		var alpha_mod := Color(mod.r, mod.g, mod.b, mod.a * part_alpha)
 		_draw_sprite(part.tex, c + Vector2(_px(part_offset.x * (1.0 - converge)), _px(part_offset.y * (1.0 - converge))), part_size * (1.0 - 0.12 * converge), alpha_mod)
 	var art := str(reveal.get("tex", ""))
-	var tex := UiKit.tex("res://assets/ai/%s.png" % art) if art != "" else null
+	var tex := UiKit.fusion_tex(art) if art != "" else null
 	if tex != null and k > 0.56:
 		var art_k := smoothstep(0.56, 0.88, k)
 		var art_size := _px(92.0) * (0.72 + 0.28 * art_k)
