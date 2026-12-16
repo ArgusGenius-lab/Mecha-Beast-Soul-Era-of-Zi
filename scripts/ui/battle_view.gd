@@ -715,11 +715,36 @@ func _draw_fusion_unit(u: BattleUnit, c: Vector2, sz: float, mod: Color, reveal:
 		var off := Vector2(side * sz * 0.34, sz * (0.10 + 0.16 * float(i - 1)))
 		_draw_sprite(part.tex, c + off, sz * 0.62, Color(m.r, m.g, m.b, m.a * 0.92))
 	_draw_sprite(u.tex, c, sz, m)
-	draw_arc(c, sz * 0.56, 0, TAU, 48, Color(UiKit.GOLD, 0.75 * alpha), _px(2.5))
-	var emblem := UiKit.tex("res://assets/ai/fusion_emblem.png")
-	if emblem != null:
-		var es := sz * 0.34
-		draw_texture_rect(emblem, Rect2(c + Vector2(-es * 0.5, -sz * 0.72), Vector2.ONE * es), false, m)
+	# Each dedicated form has its own energy-ring color and style.
+	var ring_col := Color(u.fusion_color, 0.85 * alpha)
+	match u.fusion_ring:
+		"spiked":
+			draw_arc(c, sz * 0.54, 0, TAU, 48, ring_col, _px(2.5))
+			for i in range(8):
+				var a := TAU * float(i) / 8.0 + _time * 0.8
+				draw_line(c + Vector2(cos(a), sin(a)) * sz * 0.54, c + Vector2(cos(a), sin(a)) * sz * 0.66, ring_col, _px(2.5))
+		"orbit":
+			draw_arc(c, sz * 0.52, 0, TAU, 48, Color(ring_col, 0.45 * alpha), _px(1.8))
+			for i in range(3):
+				var a := TAU * float(i) / 3.0 + _time * 1.6
+				draw_circle(c + Vector2(cos(a), sin(a) * 0.82) * sz * 0.58, _px(4.0), ring_col)
+		"wave":
+			for i in range(3):
+				var a0 := TAU * float(i) / 3.0 + _time * 0.6
+				draw_arc(c, sz * 0.56, a0, a0 + TAU * 0.22, 20, ring_col, _px(3.0))
+		_:
+			draw_arc(c, sz * 0.56, 0, TAU, 48, ring_col, _px(2.5))
+			draw_arc(c, sz * 0.47, 0, TAU, 48, Color(ring_col, 0.5 * alpha), _px(1.8))
+	if u.fusion_emblem != "":
+		var ec := c + Vector2(0, -sz * 0.62)
+		draw_circle(ec, sz * 0.17, Color(0.04, 0.07, 0.14, 0.9 * alpha))
+		draw_arc(ec, sz * 0.17, 0, TAU, 28, ring_col, _px(2.0))
+		draw_string(get_theme_default_font(), ec + Vector2(-sz * 0.17, sz * 0.085), u.fusion_emblem, HORIZONTAL_ALIGNMENT_CENTER, sz * 0.34, int(sz * 0.24), Color(u.fusion_color, alpha))
+	else:
+		var emblem := UiKit.tex("res://assets/ai/fusion_emblem.png")
+		if emblem != null:
+			var es := sz * 0.34
+			draw_texture_rect(emblem, Rect2(c + Vector2(-es * 0.5, -sz * 0.72), Vector2.ONE * es), false, m)
 
 func _draw_fusion_transform(u: BattleUnit, c: Vector2, sz: float, mod: Color, reveal: Dictionary) -> void:
 	## 1.35s staged transformation: partners leap in, energy pillar and

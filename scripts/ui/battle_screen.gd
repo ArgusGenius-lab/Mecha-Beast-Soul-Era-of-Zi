@@ -388,7 +388,9 @@ func _refresh_info() -> void:
 		el_row.add_child(UiKit.icon_rect(et, Vector2(20, 20)))
 	var role := GameData.unit_role(u.base_id)
 	if u.is_fused():
-		role = UiKit.T("ui.fusion_role", {"n": u.part_count()})
+		role = GameData.fusion_role(u.leaf_ids())
+		if role == "":
+			role = UiKit.T("ui.fusion_role", {"n": u.part_count()})
 	el_row.add_child(UiKit.label("%s　%s" % [GameData.element_name(u.element), role], 14, UiKit.MUTED))
 	names.add_child(UiKit.label(UiKit.T("耐久 %d / %d") % [u.hp, u.max_hp], 14, UiKit.TEXT))
 	var hp_bar := UiKit.bar(u.hp, u.max_hp, UiKit.GOOD if u.hp_ratio() > 0.5 else UiKit.GOLD if u.hp_ratio() > 0.25 else UiKit.BAD, Vector2(0, 10))

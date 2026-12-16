@@ -42,6 +42,9 @@ var fuse_turns := 0
 var fusing_with := 0       # enemy telegraph: uid of the partner
 var fusing_turns := 0
 var fusion_name := ""
+var fusion_color := Color("ffd24a")
+var fusion_ring := "double"
+var fusion_emblem := ""
 var alive := true
 
 func is_fused() -> bool:

@@ -371,7 +371,7 @@ func _test_fusion_transform() -> void:
 			f = u
 	_check(f != null and f.base_id == "fusion:eagle+turtle", "new fusion identity")
 	_check(f.display_name == "雷潮鷹龜", "fusion unit name")
-	_check(f.skills.has("fusion_core_burst") and f.skills.has("fusion_strike"), "exclusive fusion skill set")
+	_check(f.skills.has("thundertide_lance") and f.skills.has("fusion_strike"), "exclusive fusion skill set")
 	_check(not f.skills.has("thunder_dive") and not f.skills.has("tide_cannon"), "old skills replaced")
 	_check(f.mov >= 4 and f.rng >= 3, "fresh mobility and range")
 	_check(f.flying and f.terrain_access.has("all"), "fusion terrain access")
@@ -382,11 +382,32 @@ func _test_fusion_transform() -> void:
 	_check(_by_id(b, "eagle") != null and _by_id(b, "turtle") != null, "sources restored after split")
 	# triple and quad get their own exclusive skills
 	var spec3 := GameData.fusion_spec(["tiger", "wolf", "eagle"])
-	_check((spec3.skills as Array).has("colossus_slam"), "triple exclusive skill")
+	_check((spec3.skills as Array).has("skysoaring_rend"), "triple exclusive skill")
 	var spec4 := GameData.fusion_spec(["tiger", "wolf", "eagle", "rhino"])
 	_check((spec4.skills as Array).has("beast_god_judgment") and int(spec4.mov) == 4, "quad exclusive skill and mobility")
 	var espec := GameData.fusion_spec(["bear", "croc"], true)
 	_check((espec.skills as Array).size() >= 2, "enemy fusion spec skills")
+	# all 26 dedicated fusion forms: complete, localized, mutually distinct
+	_check(GameData.FUSIONS.size() == 26, "26 dedicated fusion forms")
+	var seen_skills := {}
+	var seen_stats := {}
+	for key: String in GameData.FUSIONS:
+		var ids: Array = key.split("+")
+		var spec := GameData.fusion_spec(ids)
+		_check(I18n.has_key("fusion." + key), "fusion name key " + key)
+		_check(I18n.has_key("fusion." + key + ".role"), "fusion role key " + key)
+		_check(str(spec.get("role", "")) != "", "fusion role " + key)
+		var sk: Array = spec.get("skills", [])
+		_check(sk.size() >= 2 and sk.has("fusion_strike"), "fusion skills " + key)
+		_check(not seen_skills.has(str(sk[0])), "unique exclusive skill " + key)
+		seen_skills[str(sk[0])] = true
+		_check(not GameData.skill_def(str(sk[0])).is_empty(), "skill def " + key)
+		_check(I18n.has_key("skill." + str(sk[0])) and I18n.has_key("skill." + str(sk[0]) + ".desc"), "skill i18n " + key)
+		_check(int(spec.mov) >= 3 and int(spec.rng) >= 1, "fusion mobility " + key)
+		_check(str(spec.get("ring", "")) != "" and str(spec.get("emblem", "")) != "", "fusion visual " + key)
+		var stat_key := "%s|%s|%s|%d|%d" % [spec.hp_mult, spec.atk_mult, spec.def_mult, int(spec.mov), int(spec.rng)]
+		_check(not seen_stats.has(stat_key), "distinct stats " + key)
+		seen_stats[stat_key] = true
 	# fusion camera: 1.15x close-up, exact return to identity
 	_check(is_equal_approx(BattleView.FUSION_ZOOM, 1.15), "fusion zoom 1.15x")
 	_check(BattleView.FUSION_SECONDS >= 1.2 and BattleView.FUSION_SECONDS <= 1.5, "fusion演出 1.2-1.5s")

@@ -595,7 +595,7 @@ func _build_codex() -> void:
 			_codex_sets(lst)
 
 func _fusion_total() -> int:
-	return GameData.PAIR_NAMES.size() + GameData.TRIPLE_NAMES.size() + GameData.QUAD_NAMES.size()
+	return GameData.FUSIONS.size()
 
 func _codex_row(lst: VBoxContainer, title: String, sub: String, color: Color, known: bool, ids: Array = []) -> void:
 	var p := UiKit.panel(Color("0c1424"), UiKit.BORDER if not known else color.darkened(0.3), 6)
@@ -622,7 +622,12 @@ func _codex_fusions(lst: VBoxContainer) -> void:
 			for id: Variant in ids:
 				names.append(GameData.unit_name(str(id)))
 			var known := campaign.codex_fusions.has(key)
-			_codex_row(lst, str(table[key]), "+".join(PackedStringArray(names)), UiKit.ORANGE_HI, known, ids)
+			var spec: Dictionary = GameData.FUSIONS.get(key, {})
+			var sub := "+".join(PackedStringArray(names))
+			if not spec.is_empty():
+				var skill_id := str((spec.get("skills", [""]) as Array)[0])
+				sub += "　" + GameData.fusion_role(ids) + "　" + GameData.skill_name(skill_id)
+			_codex_row(lst, GameData.fusion_name(ids), sub, spec.get("color", UiKit.ORANGE_HI), known, ids)
 	lst.add_child(UiKit.wrap_label(UiKit.T("提示:任意三機以上的組合也能合體,沒有專屬名稱的會顯示為「獸王巨像」。"), 12, UiKit.DIM))
 
 func _codex_reactions(lst: VBoxContainer) -> void:

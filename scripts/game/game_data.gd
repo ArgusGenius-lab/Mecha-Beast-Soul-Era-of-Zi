@@ -78,8 +78,33 @@ const UNITS := {
 
 # Fusion units are independent units; source units are retained only for restoration.
 const FUSIONS := {
-		"tiger+wolf": {"name": "雙牙獵王", "element": "fire", "tex": "fusion_twinfang_king", "art": "fusion_twinfang_king", "footprint": [1, 1], "scale": 1.25, "hp_mult": 1.32, "atk_mult": 1.28, "def_mult": 1.22, "mov": 5, "rng": 2, "terrain_access": ["land", "water"], "skills": ["twinfang_overdrive", "fusion_strike"], "aoe": 1},
-	}
+	"tiger+wolf": {"name": "雙牙獵王", "role": "突擊爆發型", "element": "fire", "tex": "u_tiger", "art": "fusion_twinfang_king", "art_path": "", "footprint": [1, 1], "scale": 1.25, "hp_mult": 1.32, "atk_mult": 1.28, "def_mult": 1.22, "mov": 5, "rng": 2, "terrain_access": ["land", "water"], "flying": false, "skills": ["twinfang_overdrive", "fusion_strike"], "aoe": 1, "color": Color("ff7a33"), "ring": "double", "emblem": "牙"},
+	"tiger+eagle": {"name": "炎翼天虎", "role": "空戰爆發型", "element": "fire", "tex": "u_tiger", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.28, "hp_mult": 1.22, "atk_mult": 0.84, "def_mult": 0.66, "mov": 6, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["flamewing_dive", "fusion_strike"], "aoe": 0, "color": Color("ff9a3b"), "ring": "spiked", "emblem": "翼"},
+	"tiger+rhino": {"name": "熔岩重獸", "role": "熔岩重裝型", "element": "fire", "tex": "u_tiger", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.34, "hp_mult": 1.42, "atk_mult": 0.82, "def_mult": 0.88, "mov": 3, "rng": 2, "terrain_access": ["land"], "flying": false, "skills": ["magma_siege", "fusion_strike"], "aoe": 1, "color": Color("ff4a1c"), "ring": "double", "emblem": "岩"},
+	"tiger+turtle": {"name": "蒸汽鐵獸", "role": "蒸汽坦克型", "element": "water", "tex": "u_tiger", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.3, "hp_mult": 1.38, "atk_mult": 0.78, "def_mult": 0.84, "mov": 4, "rng": 3, "terrain_access": ["land", "water"], "flying": false, "skills": ["steam_blast", "fusion_strike"], "aoe": 0, "color": Color("9fd8e8"), "ring": "wave", "emblem": "汽"},
+	"tiger+fox": {"name": "九尾炎虎", "role": "幻炎干擾型", "element": "light", "tex": "u_tiger", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.24, "hp_mult": 1.2, "atk_mult": 0.86, "def_mult": 0.64, "mov": 5, "rng": 2, "terrain_access": ["land"], "flying": false, "skills": ["nine_tail_inferno", "fusion_strike"], "aoe": 0, "color": Color("ff5a8a"), "ring": "orbit", "emblem": "尾"},
+	"wolf+eagle": {"name": "嵐翼雷狼", "role": "嵐翼機動型", "element": "thunder", "tex": "u_wolf", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.26, "hp_mult": 1.18, "atk_mult": 0.8, "def_mult": 0.62, "mov": 7, "rng": 2, "terrain_access": ["all"], "flying": true, "skills": ["stormwing_rend", "fusion_strike"], "aoe": 0, "color": Color("57e0a0"), "ring": "spiked", "emblem": "嵐"},
+	"wolf+rhino": {"name": "沙暴戰狼", "role": "沙暴突擊型", "element": "earth", "tex": "u_wolf", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.3, "hp_mult": 1.34, "atk_mult": 0.8, "def_mult": 0.82, "mov": 5, "rng": 1, "terrain_access": ["land"], "flying": false, "skills": ["sandstorm_charge", "fusion_strike"], "aoe": 0, "color": Color("d9b878"), "ring": "wave", "emblem": "砂"},
+	"wolf+turtle": {"name": "冰霜浪狼", "role": "冰霜控場型", "element": "water", "tex": "u_wolf", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.27, "hp_mult": 1.3, "atk_mult": 0.74, "def_mult": 0.78, "mov": 5, "rng": 3, "terrain_access": ["land", "water"], "flying": false, "skills": ["frostwave_howl", "heal_wave", "fusion_strike"], "aoe": 0, "color": Color("a8f0ff"), "ring": "wave", "emblem": "霜"},
+	"wolf+fox": {"name": "幻影疾狼", "role": "幻影機動型", "element": "light", "tex": "u_wolf", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.22, "hp_mult": 1.16, "atk_mult": 0.82, "def_mult": 0.6, "mov": 7, "rng": 2, "terrain_access": ["land"], "flying": false, "skills": ["phantom_fang", "fusion_strike"], "aoe": 0, "color": Color("c9a0ff"), "ring": "orbit", "emblem": "幻"},
+	"eagle+rhino": {"name": "磁暴雷犀", "role": "磁暴重砲型", "element": "thunder", "tex": "u_eagle", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.34, "hp_mult": 1.36, "atk_mult": 0.8, "def_mult": 0.86, "mov": 4, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["magnetic_siege", "fusion_strike"], "aoe": 1, "color": Color("b48cff"), "ring": "double", "emblem": "磁"},
+	"eagle+turtle": {"name": "雷潮鷹龜", "role": "雷潮狙擊型", "element": "thunder", "tex": "u_eagle", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.28, "hp_mult": 1.24, "atk_mult": 0.86, "def_mult": 0.7, "mov": 5, "rng": 4, "terrain_access": ["all"], "flying": true, "skills": ["thundertide_lance", "fusion_strike"], "aoe": 0, "color": Color("62d0ff"), "ring": "spiked", "emblem": "潮"},
+	"eagle+fox": {"name": "聖雷天鷹", "role": "聖雷狙擊型", "element": "light", "tex": "u_eagle", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.26, "hp_mult": 1.18, "atk_mult": 0.84, "def_mult": 0.62, "mov": 6, "rng": 4, "terrain_access": ["all"], "flying": true, "skills": ["holy_thunder_fall", "fusion_strike"], "aoe": 0, "color": Color("ffe45c"), "ring": "orbit", "emblem": "聖"},
+	"rhino+turtle": {"name": "玄武岩壘", "role": "玄武要塞型", "element": "water", "tex": "u_rhino", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.36, "hp_mult": 1.48, "atk_mult": 0.72, "def_mult": 0.95, "mov": 3, "rng": 3, "terrain_access": ["land", "water"], "flying": false, "skills": ["basalt_bastion", "heal_wave", "fusion_strike"], "aoe": 1, "color": Color("4aa8ff"), "ring": "double", "emblem": "壘"},
+	"rhino+fox": {"name": "光岩守護者", "role": "光岩守護型", "element": "light", "tex": "u_rhino", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.32, "hp_mult": 1.4, "atk_mult": 0.76, "def_mult": 0.9, "mov": 4, "rng": 2, "terrain_access": ["land"], "flying": false, "skills": ["radiant_ram", "blessing", "fusion_strike"], "aoe": 0, "color": Color("e6e0a8"), "ring": "orbit", "emblem": "守"},
+	"turtle+fox": {"name": "月潮靈狐", "role": "月潮支援型", "element": "water", "tex": "u_turtle", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.25, "hp_mult": 1.26, "atk_mult": 0.7, "def_mult": 0.76, "mov": 5, "rng": 3, "terrain_access": ["land", "water"], "flying": false, "skills": ["moontide_mist", "heal_wave", "blessing", "fusion_strike"], "aoe": 0, "color": Color("8ad8ff"), "ring": "wave", "emblem": "月"},
+	"tiger+wolf+eagle": {"name": "天翔獸王", "role": "天翔突擊型", "element": "fire", "tex": "u_tiger", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.42, "hp_mult": 1.38, "atk_mult": 0.76, "def_mult": 0.68, "mov": 6, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["skysoaring_rend", "fusion_strike"], "aoe": 1, "color": Color("ffb43b"), "ring": "spiked", "emblem": "翔"},
+	"tiger+rhino+turtle": {"name": "玄炎山嶽", "role": "玄炎要塞型", "element": "earth", "tex": "u_tiger", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.48, "hp_mult": 1.55, "atk_mult": 0.74, "def_mult": 0.92, "mov": 3, "rng": 3, "terrain_access": ["land", "water"], "flying": false, "skills": ["obsidian_eruption", "fusion_strike"], "aoe": 1, "color": Color("c4421c"), "ring": "double", "emblem": "嶽"},
+	"wolf+eagle+fox": {"name": "嵐光神獸", "role": "嵐光幻舞型", "element": "light", "tex": "u_wolf", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.4, "hp_mult": 1.3, "atk_mult": 0.78, "def_mult": 0.64, "mov": 7, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["stormlight_mirage", "fusion_strike"], "aoe": 0, "color": Color("a8ffc8"), "ring": "orbit", "emblem": "光"},
+	"wolf+rhino+turtle": {"name": "蒼嶽狼王", "role": "蒼嶽重裝型", "element": "earth", "tex": "u_wolf", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.46, "hp_mult": 1.52, "atk_mult": 0.76, "def_mult": 0.9, "mov": 4, "rng": 2, "terrain_access": ["land", "water"], "flying": false, "skills": ["azure_peak_crush", "fusion_strike"], "aoe": 1, "color": Color("7ab8d8"), "ring": "double", "emblem": "蒼"},
+	"eagle+turtle+fox": {"name": "聖潮天翼", "role": "聖潮支援型", "element": "water", "tex": "u_eagle", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.42, "hp_mult": 1.36, "atk_mult": 0.72, "def_mult": 0.74, "mov": 5, "rng": 4, "terrain_access": ["all"], "flying": true, "skills": ["sacred_tide_rain", "heal_wave", "fusion_strike"], "aoe": 0, "color": Color("9fffe0"), "ring": "wave", "emblem": "翼"},
+	"tiger+eagle+fox": {"name": "紅蓮聖雀", "role": "紅蓮空戰型", "element": "fire", "tex": "u_tiger", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.44, "hp_mult": 1.34, "atk_mult": 0.82, "def_mult": 0.66, "mov": 6, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["crimson_lotus_bloom", "fusion_strike"], "aoe": 1, "color": Color("ff4a6a"), "ring": "spiked", "emblem": "雀"},
+	"tiger+wolf+turtle": {"name": "霧牙獵王", "role": "霧牙機動坦克型", "element": "water", "tex": "u_tiger", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.42, "hp_mult": 1.44, "atk_mult": 0.78, "def_mult": 0.82, "mov": 5, "rng": 2, "terrain_access": ["land", "water"], "flying": false, "skills": ["mistfang_rend", "fusion_strike"], "aoe": 0, "color": Color("b8e6f2"), "ring": "wave", "emblem": "霧"},
+	"tiger+eagle+turtle": {"name": "天雷炎壘", "role": "天雷要塞型", "element": "thunder", "tex": "u_tiger", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.46, "hp_mult": 1.46, "atk_mult": 0.78, "def_mult": 0.84, "mov": 4, "rng": 4, "terrain_access": ["all"], "flying": true, "skills": ["skyforge_barrage", "fusion_strike"], "aoe": 1, "color": Color("ffd93b"), "ring": "double", "emblem": "雷"},
+	"wolf+eagle+turtle": {"name": "嵐潮天狼", "role": "嵐潮控場型", "element": "water", "tex": "u_wolf", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.42, "hp_mult": 1.38, "atk_mult": 0.74, "def_mult": 0.72, "mov": 6, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["stormtide_howl", "fusion_strike"], "aoe": 0, "color": Color("57c8e0"), "ring": "wave", "emblem": "狼"},
+	"tiger+wolf+eagle+rhino": {"name": "四象獸神", "role": "四象獸神型", "element": "light", "tex": "u_tiger", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.58, "hp_mult": 1.6, "atk_mult": 0.66, "def_mult": 0.72, "mov": 4, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["beast_god_judgment", "fusion_strike"], "aoe": 1, "color": Color("ffd24a"), "ring": "double", "emblem": "神"},
+	"tiger+wolf+eagle+turtle": {"name": "蒼穹獸神", "role": "蒼穹獸神型", "element": "light", "tex": "u_tiger", "art": "fusion_emblem", "art_path": "", "footprint": [1, 1], "scale": 1.56, "hp_mult": 1.52, "atk_mult": 0.7, "def_mult": 0.68, "mov": 5, "rng": 4, "terrain_access": ["all"], "flying": true, "skills": ["celestial_judgment", "fusion_strike"], "aoe": 1, "color": Color("c8e6ff"), "ring": "orbit", "emblem": "穹"},
+}
 
 static func fusion_def(ids: Array) -> Dictionary:
 	return FUSIONS.get(fusion_key(ids), {})
@@ -91,7 +116,10 @@ static func fusion_def(ids: Array) -> Dictionary:
 static func fusion_spec(ids: Array, enemy: bool = false) -> Dictionary:
 	var key := fusion_key(ids)
 	if not enemy and FUSIONS.has(key):
-		return (FUSIONS[key] as Dictionary).duplicate()
+		var spec: Dictionary = (FUSIONS[key] as Dictionary).duplicate()
+		spec["name"] = fusion_name(ids)
+		spec["role"] = fusion_role(ids)
+		return spec
 	var n := clampi(ids.size(), 2, 4)
 	var canon := canon_sort(ids)
 	var first: Dictionary = unit_def(str(canon[0]))
@@ -132,7 +160,18 @@ static func fusion_spec(ids: Array, enemy: bool = false) -> Dictionary:
 		"flying": flying,
 		"skills": [skill_id, "fusion_strike"],
 		"aoe": 0 if n == 2 else 1,
+		"color": Color("ffd24a"),
+		"ring": "double",
+		"emblem": "",
+		"role": "",
+		"art_path": "",
 	}
+
+static func fusion_role(ids: Array) -> String:
+	var key := "fusion." + fusion_key(ids) + ".role"
+	if I18n.has_key(key):
+		return I18n.t(key)
+	return str((FUSIONS.get(fusion_key(ids), {}) as Dictionary).get("role", ""))
 
 static func unit_def(id: String) -> Dictionary:
 	return UNITS.get(id, {})
@@ -161,6 +200,54 @@ const SKILLS := {
 		"desc": "三機巨像專屬技,以壓倒性質量崩擊目標並使其暈眩。"},
 	"beast_god_judgment": {"name": "獸神裁決", "element": "light", "cost": 4, "rng": 3, "pow": 2.0, "kind": "attack", "stun": true, "zone": true,
 		"desc": "四機獸神專屬技,四象之力匯聚的裁決一擊。"},
+	"flamewing_dive": {"name": "炎翼天翔", "element": "fire", "cost": 3, "rng": 3, "pow": 1.75, "kind": "attack", "stun": true, "zone": true,
+		"desc": "炎翼天虎專屬技，自高空俯衝並使目標暈眩，留下火焰。"},
+	"magma_siege": {"name": "熔岩攻城", "element": "fire", "cost": 3, "rng": 1, "pow": 1.55, "kind": "attack", "status": "burn", "turns": 2, "zone": true,
+		"desc": "熔岩重獸專屬技，以熔岩重擊灼燒目標並留下熔岩地帶。"},
+	"steam_blast": {"name": "蒸汽爆鳴", "element": "water", "cost": 3, "rng": 3, "pow": 1.45, "kind": "attack", "status": "weak", "turns": 2, "zone": true,
+		"desc": "蒸汽鐵獸專屬技，高壓蒸汽爆發使目標弱化，留下水元素。"},
+	"nine_tail_inferno": {"name": "九尾炎舞", "element": "fire", "cost": 3, "rng": 2, "pow": 0.65, "kind": "attack", "hits": 3, "zone": true,
+		"desc": "九尾炎虎專屬技，九條炎尾連續三擊並留下火焰。"},
+	"stormwing_rend": {"name": "嵐翼裂空", "element": "thunder", "cost": 3, "rng": 2, "pow": 0.8, "kind": "attack", "hits": 2, "zone": true,
+		"desc": "嵐翼雷狼專屬技，雷翼雙斬撕裂天空並留下雷元素。"},
+	"sandstorm_charge": {"name": "沙暴衝鋒", "element": "earth", "cost": 2, "rng": 1, "pow": 1.5, "kind": "attack", "status": "slow", "turns": 2, "zone": true,
+		"desc": "沙暴戰狼專屬技，捲起沙暴衝鋒使目標減速，留下地元素。"},
+	"frostwave_howl": {"name": "冰霜狼嚎", "element": "water", "cost": 3, "rng": 3, "pow": 1.2, "kind": "attack", "stun": true, "zone": true,
+		"desc": "冰霜浪狼專屬技，凍結的狼嚎使目標暈眩，留下水元素。"},
+	"phantom_fang": {"name": "幻影牙", "element": "light", "cost": 3, "rng": 2, "pow": 0.7, "kind": "attack", "hits": 2, "status": "weak", "turns": 2,
+		"desc": "幻影疾狼專屬技，殘影雙牙連擊並使目標弱化。"},
+	"magnetic_siege": {"name": "磁暴鎮壓", "element": "thunder", "cost": 3, "rng": 3, "pow": 1.35, "kind": "attack", "status": "silence", "turns": 1, "zone": true,
+		"desc": "磁暴雷犀專屬技，磁場鎮壓封鎖目標技能，留下雷元素。"},
+	"thundertide_lance": {"name": "雷潮貫槍", "element": "thunder", "cost": 4, "rng": 4, "pow": 1.8, "kind": "attack", "zone": true,
+		"desc": "雷潮鷹龜專屬技，超遠距離雷潮貫槍，留下雷元素。"},
+	"holy_thunder_fall": {"name": "聖雷天罰", "element": "light", "cost": 3, "rng": 4, "pow": 1.6, "kind": "attack", "status": "blind", "turns": 2, "zone": true,
+		"desc": "聖雷天鷹專屬技，聖雷自天而降使目標視障，留下光元素。"},
+	"basalt_bastion": {"name": "玄武鎮壘", "element": "water", "cost": 3, "rng": 2, "pow": 1.3, "kind": "attack", "stun": true, "zone": true,
+		"desc": "玄武岩壘專屬技，以岩壘重壓使目標暈眩，留下水元素。"},
+	"radiant_ram": {"name": "光岩衝角", "element": "light", "cost": 2, "rng": 1, "pow": 1.4, "kind": "attack", "zone": true,
+		"desc": "光岩守護者專屬技，光岩衝角撞擊目標並留下光元素。"},
+	"moontide_mist": {"name": "月潮幻霧", "element": "water", "cost": 2, "rng": 3, "pow": 0.9, "kind": "attack", "status": "blind", "turns": 2, "zone": true,
+		"desc": "月潮靈狐專屬技，月潮幻霧使目標視障並弱化。"},
+	"skysoaring_rend": {"name": "天翔裂界", "element": "fire", "cost": 4, "rng": 3, "pow": 1.9, "kind": "attack", "stun": true, "zone": true,
+		"desc": "天翔獸王專屬技，自蒼穹裂界一擊使目標暈眩，留下火焰。"},
+	"obsidian_eruption": {"name": "玄炎噴發", "element": "earth", "cost": 4, "rng": 2, "pow": 1.7, "kind": "attack", "status": "burn", "turns": 2, "zone": true,
+		"desc": "玄炎山嶽專屬技，山嶽噴發灼燒目標並留下熔岩。"},
+	"stormlight_mirage": {"name": "嵐光幻舞", "element": "light", "cost": 4, "rng": 3, "pow": 0.75, "kind": "attack", "hits": 3, "status": "weak", "turns": 2,
+		"desc": "嵐光神獸專屬技，嵐光三連幻舞並使目標弱化。"},
+	"azure_peak_crush": {"name": "蒼嶽崩擊", "element": "earth", "cost": 4, "rng": 2, "pow": 1.85, "kind": "attack", "stun": true, "zone": true,
+		"desc": "蒼嶽狼王專屬技，蒼嶽之重崩擊目標並使其暈眩。"},
+	"sacred_tide_rain": {"name": "聖潮天雨", "element": "water", "cost": 3, "rng": 4, "pow": 1.4, "kind": "attack", "status": "blind", "turns": 2, "zone": true,
+		"desc": "聖潮天翼專屬技，聖潮之雨使目標視障，留下水元素。"},
+	"crimson_lotus_bloom": {"name": "紅蓮綻放", "element": "fire", "cost": 4, "rng": 3, "pow": 2.0, "kind": "attack", "status": "burn", "turns": 2, "zone": true,
+		"desc": "紅蓮聖雀專屬技，紅蓮綻放的爆炎灼燒目標，留下火焰。"},
+	"mistfang_rend": {"name": "霧牙裂潮", "element": "water", "cost": 3, "rng": 2, "pow": 1.7, "kind": "attack", "status": "weak", "turns": 2, "zone": true,
+		"desc": "霧牙獵王專屬技，霧中雙牙裂潮並使目標弱化，留下水元素。"},
+	"skyforge_barrage": {"name": "天雷齊射", "element": "thunder", "cost": 4, "rng": 4, "pow": 1.65, "kind": "attack", "stun": true, "zone": true,
+		"desc": "天雷炎壘專屬技，天雷齊射使目標暈眩，留下雷元素。"},
+	"stormtide_howl": {"name": "嵐潮天嚎", "element": "water", "cost": 3, "rng": 3, "pow": 1.5, "kind": "attack", "status": "slow", "turns": 2, "zone": true,
+		"desc": "嵐潮天狼專屬技，嵐潮天嚎使目標減速，留下水元素。"},
+	"celestial_judgment": {"name": "蒼穹裁決", "element": "light", "cost": 4, "rng": 4, "pow": 2.1, "kind": "attack", "stun": true, "zone": true,
+		"desc": "蒼穹獸神專屬技，蒼穹之力裁決目標並使其暈眩，留下光元素。"},
 	"twinfang_overdrive": {"name": "雙牙裂界", "element": "fire", "cost": 3, "rng": 2, "pow": 1.85, "kind": "attack", "stun": true, "zone": true,
 		"desc": "雙牙獵王的專屬必殺,以雙核心撕裂目標並使其暈眩。"},
 	"flame_claw": {"name": "烈焰爪擊", "element": "fire", "cost": 2, "rng": 1, "pow": 1.5, "kind": "attack", "zone": true,
@@ -349,8 +436,9 @@ const PAIR_NAMES := {
 const TRIPLE_NAMES := {
 	"tiger+wolf+eagle": "天翔獸王", "tiger+rhino+turtle": "玄炎山嶽", "wolf+eagle+fox": "嵐光神獸",
 	"wolf+rhino+turtle": "蒼嶽狼王", "eagle+turtle+fox": "聖潮天翼", "tiger+eagle+fox": "紅蓮聖雀",
+	"tiger+wolf+turtle": "霧牙獵王", "tiger+eagle+turtle": "天雷炎壘", "wolf+eagle+turtle": "嵐潮天狼",
 }
-const QUAD_NAMES := {"tiger+wolf+eagle+rhino": "四象獸神"}
+const QUAD_NAMES := {"tiger+wolf+eagle+rhino": "四象獸神", "tiger+wolf+eagle+turtle": "蒼穹獸神"}
 const ENEMY_PAIR_NAMES := {
 	"hyena+hyena": "雙頭暗影犬", "hyena+scorpion": "毒牙鬣蠍", "bear+hyena": "狂暴鬣熊", "scorpion+scorpion": "雙尾毒蠍王",
 	"bear+scorpion": "重砲熊蠍", "croc+hyena": "沼澤獵犬", "croc+scorpion": "劇毒鱷蠍", "bear+bear": "雙熊巨獸", "bear+croc": "鋼鐵熊鱷", "croc+croc": "雙顎鱷王",
