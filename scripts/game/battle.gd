@@ -633,7 +633,10 @@ func skill_info(u: BattleUnit, id: String) -> Dictionary:
 		var n := u.part_count()
 		return {"name": I18n.t("skill.fusion_strike"), "element": u.element, "cost": 2, "rng": eff_rng(u), "pow": 1.5 if n == 2 else 1.4, "kind": "fusion",
 			"desc": I18n.t("skill.fusion_strike.desc")}
-	return GameData.skill_def(id)
+	var def_data := GameData.skill_def(id).duplicate()
+	if id in ["fusion_core_burst", "colossus_slam", "beast_god_judgment", "twinfang_overdrive"]:
+		def_data["element"] = u.element
+	return def_data
 
 func can_use_skill(u: BattleUnit, id: String) -> bool:
 	if not can_act(u) or silenced(u):
@@ -871,57 +874,55 @@ func make_fused(leaves: Array, leader: BattleUnit, enemy: bool) -> BattleUnit:
 		fb += l.fuse_bonus
 		f.skill_pow = maxi(f.skill_pow, l.skill_pow)
 		f.regen = maxi(f.regen, l.regen)
-	f.max_hp = int(round(float(sum_max) * 1.15))
-	f.hp = mini(f.max_hp, sum_hp + int(round(float(sum_max) * 0.15)))
-	f.atk = int(round(float(sum_atk) * float(FUSE_ATK[mini(n, 4)])))
-	f.def = int(round(float(sum_def) * float(FUSE_DEF[mini(n, 4)])))
-	f.mov = maxi(3, min_mov)
-	f.rng = max_rng + (1 if n >= 3 else 0)
-	f.en = sum_en
-	f.max_en = sum_max_en
-	f.flying = all_fly
-	f.skills = ["fusion_strike"]
-	f.aoe = 0 if n == 2 else 1
-	f.scale = 1.0 + 0.18 * float(n - 1)
-	var spec := GameData.fusion_def(ids)
-	if not spec.is_empty() and not enemy:
+	# HP/EN inheritance: average of the source units' current ratios,
+	# applied to the new unit's own maxima.
+	var hp_ratio_sum := 0.0
+	var en_ratio_sum := 0.0
+	for l: BattleUnit in leaves:
+		hp_ratio_sum += clampf(float(l.hp) / float(maxi(1, l.max_hp)), 0.0, 1.0)
+		en_ratio_sum += clampf(float(l.en) / float(maxi(1, l.max_en)), 0.0, 1.0) if l.max_en > 0 else 0.0
+	var avg_hp_ratio := hp_ratio_sum / float(maxi(1, n))
+	var avg_en_ratio := en_ratio_sum / float(maxi(1, n))
+	# Transform into a brand-new unit defined by its fusion spec (dedicated
+	# art/name/icon, exclusive skill set, fresh stats and mobility).
+	var spec := GameData.fusion_spec(ids, enemy)
+	if not enemy and GameData.FUSIONS.has(GameData.fusion_key(ids)):
 		f.display_name = str(spec.get("name", f.display_name))
 		f.fusion_name = f.display_name
-		f.element = str(spec.get("element", f.element))
-		f.tex = str(spec.get("tex", f.tex))
-		f.fusion_art = str(spec.get("art", ""))
-		var spec_fp: Array = spec.get("footprint", [1, 1])
-		f.footprint = Vector2i(maxi(1, int(spec_fp[0])), maxi(1, int(spec_fp[1])))
-		f.scale = float(spec.get("scale", f.scale))
-		f.skills = (spec.get("skills", f.skills) as Array).duplicate()
-		f.aoe = int(spec.get("aoe", f.aoe))
-		f.mov = int(spec.get("mov", f.mov))
-		f.rng = int(spec.get("rng", f.rng))
-		f.terrain_access.clear()
-		for tag: Variant in (spec.get("terrain_access", ["land"]) as Array):
-			f.terrain_access.append(str(tag))
-		f.flying = bool(spec.get("flying", f.flying))
-		f.max_hp = int(round(float(sum_max) * float(spec.get("hp_mult", 1.15))))
-		f.hp = mini(f.max_hp, sum_hp + int(round(float(sum_max) * 0.15)))
-		f.atk = int(round(float(sum_atk) * float(spec.get("atk_mult", 1.2))))
-		f.def = int(round(float(sum_def) * float(spec.get("def_mult", 1.15))))
+	f.element = str(spec.get("element", f.element))
+	if str(spec.get("tex", "")) != "" and GameData.FUSIONS.has(GameData.fusion_key(ids)) and not enemy:
+		f.tex = str(spec.tex)
+	f.fusion_art = str(spec.get("art", ""))
+	var spec_fp: Array = spec.get("footprint", [1, 1])
+	f.footprint = Vector2i(maxi(1, int(spec_fp[0])), maxi(1, int(spec_fp[1])))
+	f.scale = float(spec.get("scale", 1.22))
+	f.skills = (spec.get("skills", ["fusion_strike"]) as Array).duplicate()
+	f.aoe = int(spec.get("aoe", 0))
+	f.mov = int(spec.get("mov", 4))
+	f.rng = int(spec.get("rng", max_rng))
+	f.terrain_access.clear()
+	for tag: Variant in (spec.get("terrain_access", ["land"]) as Array):
+		f.terrain_access.append(str(tag))
+	f.flying = bool(spec.get("flying", all_fly))
+	f.max_hp = int(round(float(sum_max) * float(spec.get("hp_mult", 1.25))))
+	f.hp = maxi(1, int(round(float(f.max_hp) * avg_hp_ratio)))
+	f.atk = int(round(float(sum_atk) * float(spec.get("atk_mult", 0.78))))
+	f.def = int(round(float(sum_def) * float(spec.get("def_mult", 0.70))))
+	f.max_en = sum_max_en
+	f.en = clampi(int(round(float(f.max_en) * avg_en_ratio)), 0, f.max_en)
 	if enemy:
-		f.skills = []
-		f.scale = 1.25
 		f.fuse_turns = 0
-		var strongest: BattleUnit = leaves[0]
-		for l: BattleUnit in leaves:
-			if l.max_hp > strongest.max_hp:
-				strongest = l
-		f.tex = strongest.tex
-		f.element = strongest.element
-		f.atk = int(round(float(sum_atk) * 0.75))
-		f.def = int(round(float(sum_def) * 0.7))
-		f.rng = max_rng
-		f.mov = maxi(3, min_mov)
 	else:
 		f.fuse_turns = int(FUSE_TURNS[mini(n, 4)]) + fb + int(_tune("gameplay.fusion.duration_bonus", 0.0))
 	return f
+
+func _fusion_event_data(f: BattleUnit, leaves: Array, enemy: bool) -> Dictionary:
+	var parts: Array = []
+	for l: BattleUnit in leaves:
+		parts.append({"tex": l.tex, "pos": l.pos, "base_id": l.base_id, "element": l.element})
+	return {"uid": f.uid, "pos": f.pos, "name": f.display_name, "count": leaves.size(),
+		"ids": leaves.map(func(x: BattleUnit) -> String: return x.base_id),
+		"parts": parts, "enemy": enemy, "fusion_art": f.fusion_art, "footprint": f.footprint}
 
 func act_fuse(u: BattleUnit, partners: Array) -> bool:
 	if not can_act(u):
@@ -952,7 +953,7 @@ func act_fuse(u: BattleUnit, partners: Array) -> bool:
 	fusion_cooldown = FUSION_COOLDOWN_TURNS
 	var key := GameData.fusion_key(leaves.map(func(x: BattleUnit) -> String: return x.base_id))
 	discovered.fusion[key] = true
-	event.emit("fuse", {"uid": f.uid, "pos": f.pos, "name": f.display_name, "count": leaves.size(), "ids": leaves.map(func(x: BattleUnit) -> String: return x.base_id), "fusion_art": f.fusion_art, "footprint": f.footprint})
+	event.emit("fuse", _fusion_event_data(f, leaves, false))
 	say(I18n.t("battle.fusion_success", {"name": f.display_name}))
 	_on_arrive(f)
 	check_outcome()
@@ -1091,7 +1092,7 @@ func resolve_enemy_fusions() -> void:
 		units.erase(u)
 		units.erase(p)
 		units.append(f)
-		event.emit("fuse", {"uid": f.uid, "pos": f.pos, "name": f.display_name, "count": 2, "ids": [u.base_id, p.base_id], "enemy": true, "fusion_art": f.fusion_art, "footprint": f.footprint})
+		event.emit("fuse", _fusion_event_data(f, [u, p], true))
 		say(I18n.t("battle.enemy_fusion_done", {"name": f.display_name}))
 
 # ----------------------------------------------------------------------------

@@ -12,6 +12,7 @@ const CUES := {
 	"ui.confirm": {"path": "", "bus": "UI"},
 	"ui.cancel": {"path": "", "bus": "UI"},
 	"player.action": {"path": "", "bus": "SFX"},
+	"fusion.transform": {"path": "", "bus": "SFX"},
 	"enemy.impact": {"path": "", "bus": "SFX"},
 	"score.reward": {"path": "", "bus": "SFX"},
 	"game.pause": {"path": "", "bus": "UI"},
@@ -233,6 +234,35 @@ func _claim_voice(players: Array) -> AudioStreamPlayer:
 func _load_streams() -> void:
 	for cue_id: String in CUES:
 		register_cue(cue_id, str(CUES[cue_id].path))
+	# Fusion transform sound is synthesized in code so it ships with the
+	# source even when no audio asset is present.
+	if not _streams.has("fusion.transform"):
+		register_stream("fusion.transform", _make_fusion_stream())
+
+func _make_fusion_stream() -> AudioStreamWAV:
+	var rate := 22050
+	var duration := 1.35
+	var data := PackedByteArray()
+	data.resize(int(rate * duration) * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in range(int(rate * duration)):
+		var t := float(i) / float(rate)
+		var v := 0.0
+		if t < 0.8:
+			var f := 180.0 * pow(880.0 / 180.0, t / 0.8)
+			var ph := TAU * f * t
+			v = (0.45 * sin(ph) + 0.2 * sin(2.0 * ph)) * (t / 0.8)
+		else:
+			var k := t - 0.8
+			var env := exp(-k * 6.0)
+			v = env * (0.7 * sin(TAU * 70.0 * t) + 0.35 * sin(TAU * 1320.0 * t) + 0.25 * rng.randf_range(-1.0, 1.0) * exp(-k * 14.0))
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 30000.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = rate
+	stream.data = data
+	return stream
 
 
 func _ensure_buses() -> void:
