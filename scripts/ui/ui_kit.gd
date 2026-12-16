@@ -43,7 +43,17 @@ static func item_tex(id: String) -> Texture2D:
 		"material":
 			return tex("res://assets/icons/mat_%s.png" % id)
 		"equip":
-			return tex("res://assets/icons/eq_%s.png" % id)
+			var t := tex("res://assets/icons/eq_%s.png" % id)
+			if t != null:
+				return t
+			# New equipment without dedicated art falls back to a same-glyph icon.
+			var glyph := str((GameData.EQUIP.get(id, {}) as Dictionary).get("glyph", ""))
+			for other: String in GameData.EQUIP:
+				if str((GameData.EQUIP[other] as Dictionary).get("glyph", "")) == glyph:
+					t = tex("res://assets/icons/eq_%s.png" % other)
+					if t != null:
+						return t
+			return null
 		"soul":
 			return tex("res://assets/icons/soul_%s.png" % id)
 	return null

@@ -130,8 +130,8 @@ func set_bonus_of(unit_id: String) -> String:
 	for slot: String in GameData.SLOTS:
 		var item_id := str(((roster[unit_id] as Dictionary).equip as Dictionary).get(slot, ""))
 		if item_id != "" and GameData.EQUIP.has(item_id):
-			var s := str((GameData.EQUIP[item_id] as Dictionary).get("set", ""))
-			if s != "":
+			var s := GameData.equip_series_id(item_id)
+			if GameData.series_has_bonus(s):
 				counts[s] = int(counts.get(s, 0)) + 1
 	for s: String in counts:
 		if int(counts[s]) >= 3:

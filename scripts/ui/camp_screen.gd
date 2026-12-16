@@ -18,6 +18,7 @@ var forge_b := ""
 var forge_msg := ""
 var forge_msg_color := UiKit.MUTED
 var codex_page := "合體"
+var codex_series_filter := ""  # "" = all series; ids come from GameData.SERIES
 
 var _content: Control
 var _tab_buttons: Dictionary = {}
@@ -357,9 +358,9 @@ func _item_chooser(box: VBoxContainer) -> void:
 			var e: Dictionary = GameData.EQUIP[item_id]
 			tier_text = "★".repeat(int(e.tier))
 			desc = GameData.item_desc(item_id)
-			if str(e.get("set", "")) != "":
-				desc += UiKit.T("　[{n}系列]", {"n": GameData.set_name(str(e.set))})
-				name_color = (GameData.SETS[str(e.set)] as Dictionary).color
+			var sid := GameData.equip_series_id(item_id)
+			desc += UiKit.T("　[{n}系列]", {"n": GameData.series_name(sid)})
+			name_color = GameData.series_color(sid)
 		else:
 			desc = GameData.item_desc(item_id)
 		col.add_child(UiKit.label("%s %s　x%d" % [GameData.item_name(item_id), tier_text, campaign.count(item_id)], 16, name_color))
@@ -666,15 +667,35 @@ func _codex_elements(lst: VBoxContainer) -> void:
 	lst.add_child(UiKit.wrap_label(UiKit.T("暈眩:無法行動。減速:移動 -2。弱化:攻擊 ×0.7。視障:射程 -1。封技:無法使用技能。灼燒:每回合受 6 點傷害。強化:攻擊 ×1.3。"), 13, UiKit.TEXT))
 
 func _codex_sets(lst: VBoxContainer) -> void:
-	for sid: String in GameData.SETS:
-		var s: Dictionary = GameData.SETS[sid]
-		lst.add_child(UiKit.label(UiKit.T("{n}系列", {"n": GameData.set_name(sid)}), 18, s.color))
-		lst.add_child(UiKit.wrap_label(GameData.set_bonus(sid, str(s.bonus)), 13, UiKit.TEXT))
+	# Filter tabs are generated from the series data table: adding a series
+	# entry in GameData.SERIES automatically adds its tab here.
+	var filters := HBoxContainer.new()
+	filters.add_theme_constant_override("separation", 8)
+	lst.add_child(filters)
+	var all_btn := UiKit.button(UiKit.T("ui.series_all"), "normal", Vector2(110, 38), 14)
+	UiKit.set_selected(all_btn, codex_series_filter == "")
+	all_btn.pressed.connect(func() -> void:
+		codex_series_filter = ""
+		_refresh())
+	filters.add_child(all_btn)
+	for sid: String in GameData.series_list():
+		var b := UiKit.button(UiKit.T("{n}系列", {"n": GameData.series_name(sid)}), "normal", Vector2(150, 38), 14)
+		UiKit.set_selected(b, codex_series_filter == sid)
+		b.pressed.connect(func() -> void:
+			codex_series_filter = sid
+			_refresh())
+		filters.add_child(b)
+	for sid: String in GameData.series_list():
+		if codex_series_filter != "" and codex_series_filter != sid:
+			continue
+		var s: Dictionary = GameData.series_def(sid)
+		lst.add_child(UiKit.label(UiKit.T("{n}系列", {"n": GameData.series_name(sid)}), 18, s.color))
+		lst.add_child(UiKit.wrap_label(GameData.series_desc(sid), 13, UiKit.TEXT))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		lst.add_child(row)
 		for id: String in GameData.EQUIP:
-			if str((GameData.EQUIP[id] as Dictionary).get("set", "")) == sid:
+			if GameData.equip_series_id(id) == sid:
 				var col := VBoxContainer.new()
 				col.add_theme_constant_override("separation", 0)
 				row.add_child(col)
@@ -682,6 +703,11 @@ func _codex_sets(lst: VBoxContainer) -> void:
 				var nm := UiKit.label(GameData.item_name(id), 12, UiKit.TEXT)
 				nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				col.add_child(nm)
+				var style := GameData.item_style(id)
+				if style != "":
+					var sl := UiKit.label(style, 11, GameData.series_color(sid))
+					sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+					col.add_child(sl)
 		lst.add_child(HSeparator.new())
 
 # ======================================================================================
