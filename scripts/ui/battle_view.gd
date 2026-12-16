@@ -112,6 +112,13 @@ func play_victory_beams(player_units: Array) -> void:
 	_special_fx.clear()
 	queue_redraw()
 
+func play_sky_tower() -> void:
+	var tw := create_tween()
+	tw.tween_method(_set_special_fx.bind("sky_tower", []), 0.0, 1.0, 2.2 / speed())
+	await tw.finished
+	_special_fx.clear()
+	queue_redraw()
+
 func _vis(u: BattleUnit) -> Dictionary:
 	if not vis.has(u.uid):
 		vis[u.uid] = {"p": center_of(u.pos), "lunge": Vector2.ZERO, "lunge_t": 0.0, "flash": 0.0, "shake": 0.0, "pop": 0.0, "moving": false, "path": []}
@@ -881,6 +888,32 @@ func _draw_special_fx(font: Font) -> void:
 		var pos := Vector2((size.x - tw) * 0.5, size.y * 0.5 - 54.0 * k)
 		draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 5, Color(0, 0, 0, 0.9))
 		draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(UiKit.ORANGE_HI, 1.0 - k * 0.55))
+	elif kind == "sky_tower":
+		var center := Vector2(size.x * 0.5, size.y * 0.42)
+		var open_k := smoothstep(0.0, 0.35, k)
+		for ring in range(4):
+			var rr := (46.0 + float(ring) * 34.0) * open_k
+			draw_arc(center, rr, 0.0, TAU, 72, Color(1.0, 0.18, 0.55, 0.75 - float(ring) * 0.14), 7.0 - float(ring))
+			draw_arc(center, rr * 0.72, _time * (1.2 + float(ring) * 0.3), _time * (1.2 + float(ring) * 0.3) + PI * 1.35, 48, Color(0.72, 0.25, 1.0, 0.8), 4.0)
+		var descend := smoothstep(0.25, 0.9, k)
+		var tower_w := 150.0
+		var tower_h := 360.0
+		var top := lerpf(-tower_h, center.y - tower_h * 0.55, descend)
+		var body := PackedVector2Array([center + Vector2(-tower_w * 0.32, top - center.y), center + Vector2(tower_w * 0.32, top - center.y), center + Vector2(tower_w * 0.5, top - center.y + tower_h), center + Vector2(-tower_w * 0.5, top - center.y + tower_h)])
+		draw_colored_polygon(body, Color(0.08, 0.06, 0.18, 0.94))
+		draw_polyline(PackedVector2Array([body[0], body[1], body[2], body[3], body[0]]), Color(1.0, 0.25, 0.65, 0.95), 3.0)
+		for floor_i in range(12):
+			var fy := top + 24.0 + float(floor_i) * 28.0
+			var fw := lerpf(tower_w * 0.34, tower_w * 0.48, float(floor_i) / 11.0)
+			draw_line(Vector2(center.x - fw, fy), Vector2(center.x + fw, fy), Color(0.72, 0.3, 1.0, 0.55), 2.0)
+			for win in range(-2, 3):
+				if (floor_i + win) % 2 == 0:
+					draw_circle(Vector2(center.x + float(win) * 24.0, fy + 12.0), 3.0, Color(1.0, 0.45, 0.8, 0.95))
+		draw_circle(center + Vector2(0, top - center.y + 8.0), 13.0, Color(1.0, 0.2, 0.6, 0.95))
+		var txt := UiKit.T("fx.sky_tower")
+		var tw2 := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+		draw_string_outline(font, Vector2((size.x - tw2) * 0.5, size.y - 34.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, Color(0, 0, 0, 0.9))
+		draw_string(font, Vector2((size.x - tw2) * 0.5, size.y - 34.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color(1.0, 0.55, 0.85))
 	elif kind == "victory":
 		for i in range(points.size()):
 			var p: Vector2 = points[i]

@@ -32,6 +32,7 @@ func _run() -> void:
 	_test_enemy_fusion()
 	_test_victory()
 	_test_campaign()
+	_test_season2()
 	_test_localization()
 	_test_tuning()
 	_test_assets()
@@ -935,3 +936,56 @@ func _test_scenes() -> void:
 		await get_tree().process_frame
 	main.queue_free()
 	await get_tree().process_frame
+
+func _test_season2() -> void:
+	_check(GameData.stage_count() == 10, "season2 stage count 10")
+	var dims := [[15, 9], [15, 9], [18, 9], [15, 9], [15, 9]]
+	for i in range(5, 10):
+		var st := GameData.stage(i)
+		_check(GameData.stage_width(st) == dims[i - 5][0] and GameData.stage_height(st) == dims[i - 5][1], "season2 dims s%d" % (i + 1))
+		_check(not (st.enemies as Array).is_empty(), "season2 enemies s%d" % (i + 1))
+		_check(StoryDialogue.load_lines(i, "start").size() >= 2, "season2 start story s%d" % (i + 1))
+		_check(StoryDialogue.load_lines(i, "end").size() >= 2, "season2 end story s%d" % (i + 1))
+		var b := BattleState.new()
+		b.setup(st, _roster(GameData.PLAYER_ORDER))
+		_check(b.side_units("enemy").size() == (st.enemies as Array).size(), "season2 battle loads s%d" % (i + 1))
+	_check(StoryDialogue.load_lines(4, "end").size() >= 9, "stage5 egg dialogue appended")
+	_check(int(GameData.stage(7).get("turn_limit", 0)) == 12, "stage8 turn limit")
+	# Unlock chain + CAS rewards + codex reward.
+	var c := Campaign.new()
+	c.new_game()
+	for i in range(10):
+		c.apply_victory(i, 8, {})
+		_check(c.unlocked == mini(i + 1, 9), "unlock chain %d" % i)
+	_check(c.is_armor_unlocked("cas_falcon_wing") and c.count("cas_falcon_wing") >= 1, "stage7 CAS1 reward")
+	_check(c.is_armor_unlocked("cas_twin_cannon"), "stage8 CAS2 reward")
+	_check(c.is_armor_unlocked("cas_shadow_cloak"), "stage9 CAS3 reward")
+	_check(not c.is_armor_unlocked("cas_particle_cannon"), "CAS4 still locked")
+	_check(c.codex_triple_advanced, "stage10 codex reward")
+	# Old save migration: cleared s5 only, unlocked capped at 4.
+	var old := Campaign.new()
+	old.new_game()
+	var d := old.to_dict()
+	d["cleared"] = {"s5": {"turns": 9, "rank": "A"}}
+	d["unlocked"] = 4
+	d.erase("codex_triple_advanced")
+	var migrated := Campaign.new()
+	_check(migrated.from_dict(d), "old save loads")
+	_check(migrated.unlocked >= 5, "old save unlocks stage6")
+	# Protected ally defeat + boss chase.
+	var b10 := BattleState.new()
+	b10.setup(GameData.stage(9), _roster(GameData.PLAYER_ORDER))
+	var ally: BattleUnit = null
+	var boss: BattleUnit = null
+	for u: BattleUnit in b10.units:
+		if u.protected_ally:
+			ally = u
+		if u.boss:
+			boss = u
+	_check(ally != null and not b10.can_act(ally), "protected ally present and not controllable")
+	_check(boss != null and boss.chase_strikes == 2, "boss chase strikes")
+	ally.hp = 0
+	ally.alive = false
+	_check(b10.check_outcome() and b10.outcome == "defeat", "protected ally death defeats")
+	# Trial tower entry keys exist in all locales via catalog presence.
+	_check(I18n.has_key("ui.trial_tower") and I18n.has_key("ui.trial_tower_locked"), "trial tower keys")

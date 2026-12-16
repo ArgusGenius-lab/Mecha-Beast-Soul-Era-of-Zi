@@ -14,6 +14,7 @@ var codex_fusions: Dictionary = {}
 var codex_reactions: Dictionary = {}
 var seen_tips: Dictionary = {}
 var unlocked_armors: Dictionary = {}  # CAS armor id -> true (tower rewards)
+var codex_triple_advanced := false  # stage-10 reward: advanced triple-fusion codex
 
 func new_game() -> void:
 	roster.clear()
@@ -24,6 +25,7 @@ func new_game() -> void:
 	codex_reactions.clear()
 	seen_tips.clear()
 	unlocked_armors.clear()
+	codex_triple_advanced = false
 	unlocked = 0
 	for id: String in ["tiger", "wolf", "eagle"]:
 		roster[id] = {"equip": {}, "soul": ""}
@@ -222,6 +224,14 @@ func apply_victory(stage_index: int, turns: int, discovered: Dictionary) -> Dict
 		# Replays pay out a small amount of materials.
 		add_item("alloy", 1)
 		gained.append(["alloy", 1])
+	var armor_reward := str(stage.get("armor_reward", ""))
+	var armor_unlocked := ""
+	if first and armor_reward != "" and unlock_armor(armor_reward):
+		armor_unlocked = armor_reward
+	var codex_unlocked := ""
+	if first and str(stage.get("codex_reward", "")) == "triple_advanced" and not codex_triple_advanced:
+		codex_triple_advanced = true
+		codex_unlocked = "triple_advanced"
 	var recruit := str(stage.get("recruit", ""))
 	var recruited := ""
 	if first and recruit != "" and not roster.has(recruit):
@@ -243,7 +253,7 @@ func apply_victory(stage_index: int, turns: int, discovered: Dictionary) -> Dict
 		codex_fusions[k] = true
 	for k: String in (discovered.get("reaction", {}) as Dictionary):
 		codex_reactions[k] = true
-	return {"gained": gained, "recruited": recruited, "rank": rank, "first": first}
+	return {"gained": gained, "recruited": recruited, "rank": rank, "first": first, "armor_unlocked": armor_unlocked, "codex_unlocked": codex_unlocked}
 
 func note_discoveries(discovered: Dictionary) -> void:
 	for k: String in (discovered.get("fusion", {}) as Dictionary):
@@ -260,7 +270,7 @@ func to_dict() -> Dictionary:
 		"known_recipes": known_recipes.duplicate(true), "cleared": cleared.duplicate(true),
 		"unlocked": unlocked, "squad": squad.duplicate(),
 		"codex_fusions": codex_fusions.duplicate(true), "codex_reactions": codex_reactions.duplicate(true),
-		"seen_tips": seen_tips.duplicate(true), "unlocked_armors": unlocked_armors.duplicate(true),
+		"seen_tips": seen_tips.duplicate(true), "unlocked_armors": unlocked_armors.duplicate(true), "codex_triple_advanced": codex_triple_advanced,
 	}
 
 func from_dict(d: Dictionary) -> bool:
@@ -298,7 +308,17 @@ func from_dict(d: Dictionary) -> bool:
 		var v: Variant = d.get(key, {})
 		if v is Dictionary:
 			set(key, (v as Dictionary).duplicate(true))
+	codex_triple_advanced = bool(d.get("codex_triple_advanced", false))
 	unlocked = clampi(int(d.get("unlocked", 0)), 0, GameData.stage_count() - 1)
+	# Season-2 migration: old saves that cleared stage 5 (or later reward
+	# stages) gain the newly added unlocks without replaying.
+	if cleared.has("s5"):
+		unlocked = maxi(unlocked, mini(5, GameData.stage_count() - 1))
+	for pair: Array in [["s7", "cas_falcon_wing"], ["s8", "cas_twin_cannon"], ["s9", "cas_shadow_cloak"]]:
+		if cleared.has(str(pair[0])) and not bool(unlocked_armors.get(str(pair[1]), false)):
+			unlock_armor(str(pair[1]))
+	if cleared.has("s10"):
+		codex_triple_advanced = true
 	var sq: Variant = d.get("squad", [])
 	squad = []
 	if sq is Array:
