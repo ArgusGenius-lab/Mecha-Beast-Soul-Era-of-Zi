@@ -15,6 +15,39 @@ const MOVE_SECONDS_PER_TILE := 0.09
 const CAMERA_PUNCH_ZOOM := 1.10
 const FUSION_ZOOM := 1.15
 const FUSION_SECONDS := 1.35
+# --- battlefield visual polish (pure drawing layer; no logic/coordinate change)
+const RAISED_TERRAIN: Array[String] = ["mountain", "ruin", "crystal"]
+const SUNKEN_TERRAIN: Array[String] = ["water", "lava"]
+const FLIGHT_LIFT_PX := 10.0        # flying sprite lift over flat terrain
+const FLIGHT_LIFT_RAISED_PX := 20.0 # flying sprite lift over raised terrain
+const HOVER_BOB_PX := 3.0
+const HOVER_PERIOD := 1.8
+const RAISED_WALL_PX := 12.0
+const SUNKEN_BANK_PX := 8.0
+const PLAYER_RING := Color("35e0ff")
+const ENEMY_RING := Color("ff2e3e")
+
+static func terrain_elevation(terrain_id: String) -> int:
+	## 1 = raised (mountain/ruin/crystal), -1 = sunken (water/lava), 0 = flat.
+	if RAISED_TERRAIN.has(terrain_id):
+		return 1
+	if SUNKEN_TERRAIN.has(terrain_id):
+		return -1
+	return 0
+
+static func flight_lift_px(terrain_id: String) -> float:
+	return FLIGHT_LIFT_RAISED_PX if terrain_elevation(terrain_id) > 0 else FLIGHT_LIFT_PX
+
+static func flight_shadow_scale(terrain_id: String) -> float:
+	return 0.8 if terrain_elevation(terrain_id) > 0 else 1.0
+
+static func flight_shadow_alpha(terrain_id: String) -> float:
+	return 0.62 if terrain_elevation(terrain_id) > 0 else 1.0
+
+static func hover_bob_px(time: float, phase: float, reduced_motion: bool) -> float:
+	if reduced_motion:
+		return 0.0
+	return sin(TAU * time / HOVER_PERIOD + phase) * HOVER_BOB_PX
 
 var state: BattleState
 var tile_size := float(GameData.TILE)
@@ -121,7 +154,9 @@ func play_sky_tower() -> void:
 
 func _vis(u: BattleUnit) -> Dictionary:
 	if not vis.has(u.uid):
-		vis[u.uid] = {"p": center_of(u.pos), "lunge": Vector2.ZERO, "lunge_t": 0.0, "flash": 0.0, "shake": 0.0, "pop": 0.0, "moving": false, "path": []}
+		vis[u.uid] = {"p": center_of(u.pos), "lunge": Vector2.ZERO, "lunge_t": 0.0, "flash": 0.0, "shake": 0.0, "pop": 0.0, "moving": false, "path": [],
+			"lift": flight_lift_px(str(state.terrain(u.pos).id)) if u.flying else 0.0,
+			"shadow_k": flight_shadow_scale(str(state.terrain(u.pos).id)) if u.flying else 1.0}
 	return vis[u.uid]
 
 func clear_marks() -> void:
@@ -462,6 +497,14 @@ func _process(delta: float) -> void:
 		else:
 			v.p = target
 			v.moving = false
+		# Flight height follows the terrain under the *visual* position and
+		# eases between 10px / 20px so crossing a peak never snaps.
+		if u.flying:
+			var under := tile_at(v.p)
+			var tid := str(state.terrain(under).id) if state.in_bounds(under) else "plain"
+			var ease_k := clampf(delta * 7.0, 0.0, 1.0)
+			v.lift = lerpf(float(v.get("lift", FLIGHT_LIFT_PX)), flight_lift_px(tid), ease_k)
+			v.shadow_k = lerpf(float(v.get("shadow_k", 1.0)), flight_shadow_scale(tid), ease_k)
 		if float(v.lunge_t) > 0.0:
 			v.lunge_t = maxf(0.0, float(v.lunge_t) - delta)
 		v.flash = maxf(0.0, float(v.flash) - delta)
@@ -530,20 +573,161 @@ func _draw() -> void:
 	_draw_fx(font)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+func _terrain_id(tile: Vector2i) -> String:
+	return str(state.terrain(tile).id) if state.in_bounds(tile) else ""
+
+func _tile_rect(tile: Vector2i) -> Rect2:
+	return Rect2(center_of(tile) - Vector2(tile_size, tile_size) * 0.5, Vector2(tile_size, tile_size))
+
+func _ellipse_points(c: Vector2, rx: float, ry: float, segments: int = 40) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in range(segments):
+		var a := TAU * float(i) / float(segments)
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	return pts
+
 func _draw_terrain() -> void:
+	# Pass 1: base tiles. Same-terrain neighbours share no internal grid
+	# line, so a forest/water/plain region reads as one continuous surface;
+	# a faint parity tint keeps individual cells readable for movement.
 	for y in range(state.rows.size()):
 		for x in range(state.cols):
 			var tile := Vector2i(x, y)
 			var terr := state.terrain(tile)
-			var r := Rect2(center_of(tile) - Vector2(tile_size, tile_size) * 0.5, Vector2(tile_size, tile_size))
-			var t := UiKit.tex("res://assets/tiles/t_%s.png" % str(terr.id))
+			var tid := str(terr.id)
+			var r := _tile_rect(tile)
+			var t := UiKit.tex("res://assets/tiles/t_%s.png" % tid)
 			if t != null:
-				draw_texture_rect(t, r, false)
+				# Crop the tile art's baked-in border so same-terrain regions
+				# merge into one surface instead of a grid of framed squares.
+				var ts := t.get_size()
+				var inset := ts * 0.07
+				draw_texture_rect_region(t, r, Rect2(inset, ts - inset * 2.0), Color.WHITE)
 			else:
 				draw_colored_polygon(cell_polygon(tile), terr.color)
-			if str(terr.id) == "crystal" and state.picked.has(tile):
+			if (x + y) % 2 == 0:
+				draw_rect(r, Color(1, 1, 1, 0.035))
+			else:
+				draw_rect(r, Color(0, 0, 0, 0.035))
+			if tid == "crystal" and state.picked.has(tile):
 				draw_colored_polygon(cell_polygon(tile, 2.0), Color(0.02, 0.04, 0.08, 0.6))
-			draw_polyline(cell_polygon(tile, 1.0), Color(0, 0, 0, 0.35), 1.0, true)
+	# Pass 2: elevation faces + natural transitions only where terrain changes.
+	for y in range(state.rows.size()):
+		for x in range(state.cols):
+			_draw_terrain_edges(Vector2i(x, y))
+	# Pass 3: procedural environment animation (no new art assets).
+	for y in range(state.rows.size()):
+		for x in range(state.cols):
+			_draw_terrain_fx(Vector2i(x, y))
+
+func _draw_terrain_edges(tile: Vector2i) -> void:
+	var tid := _terrain_id(tile)
+	var elev := terrain_elevation(tid)
+	var r := _tile_rect(tile)
+	var dirs: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	for dir: Vector2i in dirs:
+		var n_id := _terrain_id(tile + dir)
+		if n_id == tid:
+			continue # merged with same terrain: no internal seam
+		# Edge segment of this tile facing the neighbour.
+		var a: Vector2
+		var b: Vector2
+		if dir == Vector2i(1, 0):
+			a = Vector2(r.end.x, r.position.y); b = r.end
+		elif dir == Vector2i(-1, 0):
+			a = r.position; b = Vector2(r.position.x, r.end.y)
+		elif dir == Vector2i(0, 1):
+			a = Vector2(r.position.x, r.end.y); b = r.end
+		else:
+			a = r.position; b = Vector2(r.end.x, r.position.y)
+		var inward := -Vector2(dir) # into this tile
+		if elev < 0 and terrain_elevation(n_id) >= 0:
+			# Sunken shore: ~8px dark inner bank with a soft inner shadow,
+			# so water/lava sit below the surrounding land.
+			var bank := _px(SUNKEN_BANK_PX)
+			draw_colored_polygon(PackedVector2Array([a, b, b + inward * bank, a + inward * bank]),
+				Color(0.01, 0.03, 0.06, 0.42))
+			draw_colored_polygon(PackedVector2Array([a + inward * bank * 0.45, b + inward * bank * 0.45,
+				b + inward * bank, a + inward * bank]), Color(0.01, 0.03, 0.06, 0.35))
+			draw_line(a, b, Color(0, 0, 0, 0.45), _px(1.6))
+		elif elev > 0 and terrain_elevation(n_id) <= 0:
+			if dir == Vector2i(0, 1):
+				# Raised front face: ~12px dark rock wall below the top
+				# surface plus a diagonal drop shadow to the lower right.
+				var wall := _px(RAISED_WALL_PX)
+				var shadow := PackedVector2Array([a + Vector2(_px(3.0), wall * 0.55), b + Vector2(_px(3.0), wall * 0.55),
+					b + Vector2(_px(13.0), wall + _px(7.0)), a + Vector2(_px(13.0), wall + _px(7.0))])
+				draw_colored_polygon(shadow, Color(0, 0, 0, 0.30))
+				draw_colored_polygon(PackedVector2Array([a, b, b + Vector2(0, wall), a + Vector2(0, wall)]),
+					Color(0.10, 0.09, 0.10, 0.88))
+				draw_line(a + Vector2(0, wall * 0.45), b + Vector2(0, wall * 0.45), Color(0, 0, 0, 0.35), _px(1.4))
+				draw_line(a, b, Color(1, 1, 1, 0.20), _px(1.4))
+			elif dir == Vector2i(1, 0):
+				# East side face, narrower and darker.
+				var side := _px(6.0)
+				draw_colored_polygon(PackedVector2Array([a, b, b + Vector2(side, _px(5.0)), a + Vector2(side, _px(5.0))]),
+					Color(0.08, 0.08, 0.09, 0.55))
+			else:
+				# Rim highlight where the raised top meets lower ground.
+				draw_line(a, b, Color(1, 1, 1, 0.16), _px(1.6))
+				draw_line(a + inward * _px(2.0), b + inward * _px(2.0), Color(0, 0, 0, 0.22), _px(1.2))
+		else:
+			# Flat-to-flat (or same-elevation) change: one soft natural
+			# transition line instead of a hard grid border.
+			draw_line(a, b, Color(0, 0, 0, 0.20), _px(1.6))
+			draw_line(a + inward * _px(1.8), b + inward * _px(1.8), Color(1, 1, 1, 0.07), _px(1.2))
+
+func _draw_terrain_fx(tile: Vector2i) -> void:
+	var tid := _terrain_id(tile)
+	var r := _tile_rect(tile)
+	var c := center_of(tile)
+	var phase := float(tile.x * 7 + tile.y * 13)
+	var t := 0.0 if reduced() else _time
+	match tid:
+		"water":
+			# Drifting ripple highlights: two sine wave lines sliding slowly.
+			for row in range(2):
+				var base_y := r.position.y + tile_size * (0.32 + 0.34 * float(row))
+				var pts := PackedVector2Array()
+				for i in range(9):
+					var fx := float(i) / 8.0
+					var wave := sin(fx * TAU * 1.4 + t * 1.5 + phase + float(row) * 1.7) * _px(2.2)
+					pts.append(Vector2(r.position.x + fx * tile_size, base_y + wave))
+				draw_polyline(pts, Color(0.75, 0.95, 1.0, 0.34), _px(1.7), true)
+			var glint := 0.5 + 0.5 * sin(t * 2.0 + phase * 2.0)
+			draw_circle(c + Vector2(sin(phase) * tile_size * 0.22, -tile_size * 0.12), _px(2.4),
+				Color(1, 1, 1, 0.20 + 0.30 * glint))
+		"lava":
+			# Breathing molten glow plus a few capped rising sparks.
+			var pulse := 0.5 + 0.5 * sin(t * 1.9 + phase)
+			draw_rect(r, Color(1.0, 0.38, 0.08, 0.07 + 0.09 * pulse))
+			draw_circle(c, tile_size * 0.30, Color(1.0, 0.55, 0.12, 0.10 + 0.12 * pulse))
+			if not reduced():
+				for i in range(3):
+					var seed := phase * 0.37 + float(i) * 0.31
+					var rise := fmod(t * 0.22 + seed, 1.0)
+					var sx := c.x + sin(seed * 21.0) * tile_size * 0.30 + sin(t * 3.0 + seed * 9.0) * _px(2.0)
+					var sy := r.end.y - rise * tile_size * 0.85
+					draw_circle(Vector2(sx, sy), _px(1.8) * (1.0 - rise * 0.5),
+						Color(1.0, 0.72, 0.25, 0.75 * (1.0 - rise)))
+		"bridge", "crystal":
+			var pulse2 := 0.5 + 0.5 * sin(t * 2.4 + phase)
+			draw_circle(c, tile_size * (0.22 + 0.05 * pulse2), Color(0.30, 0.85, 1.0, 0.07 + 0.07 * pulse2))
+			draw_polyline(_ellipse_points(c, tile_size * 0.30, tile_size * 0.30, 36),
+				Color(0.55, 0.95, 1.0, 0.16 + 0.22 * pulse2), _px(1.8), true)
+		"base":
+			var pulse3 := 0.5 + 0.5 * sin(t * 2.0 + phase)
+			draw_circle(c, tile_size * (0.24 + 0.05 * pulse3), Color(1.0, 0.82, 0.30, 0.07 + 0.07 * pulse3))
+			draw_polyline(_ellipse_points(c, tile_size * 0.32, tile_size * 0.32, 36),
+				Color(1.0, 0.85, 0.40, 0.15 + 0.22 * pulse3), _px(1.8), true)
+		"forest":
+			# Canopy sway: soft foliage blobs drifting a couple of pixels.
+			var sway := sin(t * 1.3 + phase) * _px(2.4)
+			for i in range(3):
+				var off := Vector2((float(i) - 1.0) * tile_size * 0.26 + sway * (1.0 - float(i) * 0.22),
+					(float(i % 2) - 0.5) * tile_size * 0.30)
+				draw_circle(c + off, tile_size * 0.20, Color(0.25, 0.65, 0.32, 0.13))
+				draw_circle(c + off + Vector2(-_px(3.0), -_px(3.0)), tile_size * 0.11, Color(0.55, 0.90, 0.50, 0.10))
 
 func _draw_zones(font: Font) -> void:
 	for p: Vector2i in state.zones:
@@ -595,7 +779,6 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	var anchor_c := _unit_pos(u)
 	var footprint_offset := Vector2((u.footprint.x - 1) * tile_size * 0.5, (u.footprint.y - 1) * tile_size * 0.5)
 	var c := anchor_c + footprint_offset
-	var side_col := PLAYER_COLOR if u.side == "player" else ENEMY_COLOR
 	var dim := u.side == "player" and u.acted and state.phase == "player"
 	var mod := Color(0.55, 0.55, 0.6, 1.0) if dim else Color.WHITE
 	mod = mod * u.tint if u.boss else mod
@@ -604,35 +787,32 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	var pop := 1.0 + 0.25 * float(v.pop) / 0.4
 	var fused := u.is_fused()
 	var footprint_scale := float(maxi(u.footprint.x, u.footprint.y))
-	# 45度立體平台：棋盤仍是正面方格，機甲以菱形頂面與側面陰影呈現抬升感。
-	var platform_c := c + Vector2(0, _px(22.0))
-	var platform_hw := _px(29.0 * footprint_scale + (5.0 * (u.scale - 1.0)))
-	var platform_hh := _px(13.0 * footprint_scale + (2.0 * (u.scale - 1.0)))
-	var platform_depth := _px(9.0 * footprint_scale)
-	var platform_top := PackedVector2Array([
-		platform_c + Vector2(0, -platform_hh),
-		platform_c + Vector2(platform_hw, 0),
-		platform_c + Vector2(0, platform_hh),
-		platform_c + Vector2(-platform_hw, 0),
-	])
-	var platform_front := PackedVector2Array([
-		platform_top[3], platform_top[2], platform_top[2] + Vector2(0, platform_depth), platform_top[3] + Vector2(0, platform_depth),
-	])
-	var platform_right := PackedVector2Array([
-		platform_top[1], platform_top[2], platform_top[2] + Vector2(0, platform_depth), platform_top[1] + Vector2(0, platform_depth),
-	])
-	draw_colored_polygon(PackedVector2Array([
-		platform_c + Vector2(0, platform_depth + _px(7.0)),
-		platform_c + Vector2(platform_hw + _px(6.0), platform_depth + _px(7.0)),
-		platform_c + Vector2(0, platform_hh + platform_depth + _px(10.0)),
-		platform_c + Vector2(-platform_hw - _px(6.0), platform_depth + _px(7.0)),
-	]), Color(0, 0, 0, 0.34))
-	draw_colored_polygon(platform_front, Color(side_col.lerp(UiKit.PANEL, 0.62), 0.96))
-	draw_colored_polygon(platform_right, Color(side_col.lerp(UiKit.PANEL, 0.45), 0.98))
-	draw_colored_polygon(platform_top, Color("162840"))
-	draw_polyline(platform_top, Color(side_col, 0.92), 2.5, true)
-	draw_line(platform_top[3], platform_top[1], Color(UiKit.CYAN, 0.38), 1.0)
+	# No solid platform/base under units: a soft elliptical ground shadow
+	# hugging the tile surface plus a thin faction ring (bright cyan for
+	# the player, vivid red for enemies). Flying units separate from their
+	# shadow: the sprite lifts (10px, 20px over raised terrain, eased in
+	# _process) with a gentle hover bob, while the shadow stays on the
+	# ground, shrinking to ~0.8x and fading over raised terrain.
+	var ground_c := c + Vector2(0, _px(22.0))
+	var shadow_k := float(v.get("shadow_k", 1.0)) if u.flying else 1.0
+	var shadow_alpha := 1.0
+	if u.flying:
+		shadow_alpha = lerpf(flight_shadow_alpha("mountain"), 1.0, clampf((shadow_k - 0.8) / 0.2, 0.0, 1.0))
+	var shadow_rx := _px((27.0 * footprint_scale + 5.0 * (u.scale - 1.0)) * shadow_k)
+	var shadow_ry := _px((9.5 * footprint_scale + 2.0 * (u.scale - 1.0)) * shadow_k)
+	for layer in range(3):
+		var grow := 1.0 + float(layer) * 0.16
+		draw_colored_polygon(_ellipse_points(ground_c, shadow_rx * grow, shadow_ry * grow),
+			Color(0, 0, 0, (0.30 - float(layer) * 0.09) * shadow_alpha))
+	var ring_col := PLAYER_RING if u.side == "player" else ENEMY_RING
+	var ring_pts := _ellipse_points(ground_c, shadow_rx * 1.04, shadow_ry * 1.30)
+	ring_pts.append(ring_pts[0])
+	draw_polyline(ring_pts, Color(ring_col, 0.85), _px(2.0), true)
 	var mech_c := c + Vector2(0, -_px(9.0 + 4.0 * (footprint_scale - 1.0)))
+	if u.flying:
+		var lift := float(v.get("lift", FLIGHT_LIFT_PX))
+		var bob := hover_bob_px(_time, float(u.uid) * 1.37, reduced())
+		mech_c.y -= _px(lift + bob)
 	if fused:
 		var pulse := 0.5 + 0.5 * sin(_time * 4.0)
 		draw_circle(mech_c, _px(40.0 + 6.0 * pulse), Color(UiKit.ORANGE, 0.16))
