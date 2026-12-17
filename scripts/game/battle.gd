@@ -663,7 +663,7 @@ func act_attack(u: BattleUnit, target: BattleUnit) -> bool:
 	var d := unit_dist(u, target)
 	if d < 1 or d > eff_rng(u):
 		return false
-	event.emit("attack", {"uid": u.uid, "from": u.pos, "to": target.pos})
+	event.emit("attack", {"uid": u.uid, "from": u.pos, "to": target.pos, "unit_id": u.base_id, "element": u.element, "side": u.side, "fused": u.is_fused()})
 	var pos := target.pos
 	if not _evaded(u, target):
 		apply_damage(u, target, int(round(float(calc_damage(u, target, 1.0, u.element)) * _crit_mult(u))))
@@ -744,7 +744,7 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 	u.en -= int(s.cost)
 	if int(s.get("battle_limit", 0)) > 0:
 		u.skill_uses[id] = int(u.skill_uses.get(id, 0)) + 1
-	event.emit("skill", {"uid": u.uid, "name": GameData.skill_name(id), "from": u.pos, "to": target.pos, "element": s.element, "kind": kind})
+	event.emit("skill", {"uid": u.uid, "name": GameData.skill_name(id), "skill_id": id, "unit_name": u.display_name, "side": u.side, "from": u.pos, "to": target.pos, "element": s.element, "kind": kind})
 	match kind:
 		"heal":
 			heal(target, int(ceil(float(target.max_hp) * float(s.heal))))
@@ -1306,7 +1306,7 @@ func _ai_act(u: BattleUnit) -> void:
 	if best_target != null:
 		if best_tile != u.pos:
 			_move_unit(u, best_tile)
-		event.emit("attack", {"uid": u.uid, "from": u.pos, "to": best_target.pos})
+		event.emit("attack", {"uid": u.uid, "from": u.pos, "to": best_target.pos, "unit_id": u.base_id, "element": u.element, "side": u.side, "fused": u.is_fused()})
 		var pos := best_target.pos
 		apply_damage(u, best_target, calc_damage(u, best_target, 1.0, u.element))
 		if u.aoe > 0:
@@ -1316,7 +1316,7 @@ func _ai_act(u: BattleUnit) -> void:
 		for _i in range(maxi(0, u.chase_strikes - 1)):
 			if best_target.alive and outcome == "":
 				say(I18n.t("battle.chase_strike", {"name": u.display_name}))
-				event.emit("attack", {"uid": u.uid, "from": u.pos, "to": best_target.pos})
+				event.emit("attack", {"uid": u.uid, "from": u.pos, "to": best_target.pos, "unit_id": u.base_id, "element": u.element, "side": u.side, "fused": u.is_fused()})
 				apply_damage(u, best_target, int(round(float(calc_damage(u, best_target, 0.65, u.element)))))
 		u.acted = true
 		u.moved = true

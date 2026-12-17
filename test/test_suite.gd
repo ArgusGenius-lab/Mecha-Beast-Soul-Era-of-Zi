@@ -515,6 +515,45 @@ func _test_battle_feel() -> void:
 	_check(absf(BattleView.hover_bob_px(1.35, 0.0, false) + 3.0) < 0.01, "hover bob amplitude -3px at three-quarter period")
 	_check(BattleView.hover_bob_px(0.45, 0.0, true) == 0.0, "hover bob disabled in reduced motion")
 	_check(BattleView.PLAYER_RING == Color("35e0ff") and BattleView.ENEMY_RING == Color("ff2e3e"), "faction ground ring colors")
+	# terrain harmony grading: muted/warm palette pulled toward the plain
+	_check(BattleView.terrain_grade("water").b < 1.0 and BattleView.terrain_grade("water").r < BattleView.terrain_grade("water").g, "river graded deeper teal, less saturated")
+	_check(BattleView.terrain_grade("forest").g < 1.0 and BattleView.terrain_grade("forest").r < BattleView.terrain_grade("forest").g, "forest graded muted green")
+	_check(BattleView.terrain_grade("mountain").r > BattleView.terrain_grade("mountain").b, "mountain graded warm rock")
+	_check(BattleView.terrain_grade("bridge").r < 1.0, "energy bridge muted")
+	_check(BattleView.terrain_grade("unknown_terrain") == Color.WHITE, "unknown terrain ungraded")
+	# attack effects: data-driven strike classification + ultimate banner set
+	_check(BattleView.strike_fx_for_unit("tiger") == "claw", "tiger normal attack is claw marks")
+	_check(BattleView.strike_fx_for_unit("eagle") == "peck", "eagle normal attack is peck point")
+	_check(BattleView.strike_fx_for_unit("storm_raptor") == "peck", "raptor normal attack is peck point")
+	_check(BattleView.strike_fx_for_unit("defense_turret") == "cannon", "turret normal attack is cannon shell")
+	_check(BattleView.strike_fx_for_unit("boss_swordsman") == "slash", "swordsman normal attack is slash arcs")
+	_check(BattleView.strike_fx_for_unit("unknown_unit") == "flash", "unknown unit falls back to flash")
+	_check(BattleView.strike_fx_for_unit("", true) == "slash", "fused normal attack is slash")
+	_check(BattleView.strike_fx_for_skill("flame_claw") == "claw", "flame claw fx")
+	_check(BattleView.strike_fx_for_skill("tide_cannon") == "cannon", "tide cannon fx")
+	_check(BattleView.strike_fx_for_skill("heal_wave") == "heal", "heal wave fx")
+	_check(BattleView.strike_fx_for_skill("charged_particle_cannon") == "pierce", "particle cannon fx")
+	_check(BattleView.strike_fx_for_skill("no_such_skill") == "flash", "unknown skill falls back to flash")
+	var all_skills_classified := true
+	for sid: String in GameData.SKILLS:
+		if not BattleView.SKILL_STRIKE_FX.has(sid):
+			all_skills_classified = false
+	_check(all_skills_classified, "every skill has a strike fx style")
+	var all_units_classified := true
+	for uid: String in GameData.UNITS:
+		if not BattleView.UNIT_STRIKE_FX.has(uid):
+			all_units_classified = false
+	_check(all_units_classified, "every unit has a normal-attack fx style")
+	_check(BattleView.is_ultimate_skill("fusion_strike"), "fusion strike is ultimate")
+	_check(BattleView.is_ultimate_skill("twinfang_overdrive"), "fusion exclusive skill is ultimate")
+	_check(BattleView.is_ultimate_skill("charged_particle_cannon"), "particle cannon is ultimate")
+	_check(not BattleView.is_ultimate_skill("flame_claw"), "basic skill is not ultimate")
+	_check(not BattleView.is_ultimate_skill("heal_wave"), "heal is not ultimate")
+	var ults_exist := true
+	for usid: String in BattleView.ULTIMATE_SKILLS:
+		if usid != "fusion_strike" and not GameData.SKILLS.has(usid):
+			ults_exist = false
+	_check(ults_exist, "every ultimate id exists in skill data")
 	# fusion cooldown: fuse -> 2, split -> 2, ticks down on player turns only
 	var wolf := _by_id(b, "wolf")
 	_check(b.fusion_cooldown == 0, "cooldown starts clear")
