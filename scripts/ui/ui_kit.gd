@@ -214,5 +214,31 @@ static func hex(c: Color) -> String:
 static func T(key: String, repl: Dictionary = {}) -> String:
 	return I18n.t(key, repl)
 
+## Fullscreen toggle (mobile / itch web play). On web this must run from a
+## user gesture (button press); the itch embed also needs its fullscreen
+## button enabled so the iframe carries allowfullscreen.
+static func is_fullscreen() -> bool:
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		var js: Object = Engine.get_singleton("JavaScriptBridge")
+		return bool(js.eval("!!document.fullscreenElement"))
+	var mode := DisplayServer.window_get_mode()
+	return mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+static func set_fullscreen(on: bool) -> void:
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		var js: Object = Engine.get_singleton("JavaScriptBridge")
+		if on:
+			# Enter fullscreen, then try to lock landscape on phones.
+			# Orientation lock is best-effort: unsupported browsers just
+			# keep the rotate hint, never an error.
+			js.eval("(function(){var el=document.documentElement;var lock=function(){try{if(screen.orientation&&screen.orientation.lock){var q=screen.orientation.lock('landscape');if(q&&q.catch)q.catch(function(){});}}catch(e){}};var p=el.requestFullscreen?el.requestFullscreen():null;if(p&&p.then){p.then(lock).catch(function(){});}else{lock();}})()")
+		else:
+			js.eval("(function(){try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();}catch(e){} if(document.exitFullscreen)document.exitFullscreen();})()")
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+
+static func fullscreen_label() -> String:
+	return T("全螢幕：開") if is_fullscreen() else T("全螢幕：關")
+
 static func stat_line(u: BattleUnit) -> String:
 	return T("攻 {a}  防 {d}  移 {m}  射 {r}", {"a": u.atk, "d": u.def, "m": u.mov, "r": u.rng})

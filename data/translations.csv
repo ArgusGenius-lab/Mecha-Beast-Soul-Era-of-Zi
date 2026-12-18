@@ -823,3 +823,6 @@ skill.genesis_paladin_blade,創世聖劍,创世圣剑,Genesis Paladin Blade,創�
 skill.genesis_paladin_blade.desc,Zi・創世聖騎士專屬技，創世聖劍裁決目標並使其暈眩，留下光元素。,Zi・创世圣骑士专属技，创世圣剑裁决目标并使其晕眩，留下光元素。,Zi Genesis Paladin exclusive: the genesis blade passes judgment and stuns the target.,Zi・創世聖騎士専用技。創世聖剣の裁きで目標を気絶させる。,Zi・창세 성기사 전용기. 창세 성검의 심판으로 대상을 기절시킨다.
 skill.abyss_dragoon_halberd,深淵龍戟,深渊龙戟,Abyss Dragoon Halberd,深淵龍戟,심연 용극
 skill.abyss_dragoon_halberd.desc,Zi・深淵龍騎戰神專屬技，深淵龍戟貫穿目標並使其減速，留下地元素。,Zi・深渊龙骑战神专属技，深渊龙戟贯穿目标并使其减速，留下地元素。,Zi Abyss Dragoon exclusive: the abyss halberd pierces the target and slows it.,Zi・深淵龍騎戦神専用技。深淵龍戟で目標を貫き、減速させる。,Zi・심연 용기 전신 전용기. 심연 용극으로 대상을 꿰뚫고 감속시킨다.
+全螢幕：開,全螢幕：開,全屏：开,Fullscreen: On,フルスクリーン：オン,전체화면: 켜짐
+全螢幕：關,全螢幕：關,全屏：关,Fullscreen: Off,フルスクリーン：オフ,전체화면: 꺼짐
+此瀏覽器無法開啟全螢幕，請使用 itch 頁面的全螢幕按鈕。,此瀏覽器無法開啟全螢幕，請使用 itch 頁面的全螢幕按鈕。,此浏览器无法开启全屏，请使用 itch 页面的全屏按钮。,"Fullscreen is unavailable in this browser. Please use the fullscreen button on the itch page.",このブラウザではフルスクリーンにできません。itchページのフルスクリーンボタンをご利用ください。,이 브라우저에서는 전체화면을 열 수 없습니다. itch 페이지의 전체화면 버튼을 사용해 주세요.

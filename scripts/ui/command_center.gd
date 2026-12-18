@@ -16,6 +16,7 @@ var _content: Control
 var _title: Label
 var _resource_label: Label
 var _language_button: Button
+var _fullscreen_button: Button
 
 func setup(c: Campaign, mode: String = "home") -> void:
 	campaign = c
@@ -51,6 +52,10 @@ func _ready() -> void:
 	hr.add_child(spacer)
 	_resource_label = UiKit.label(_resource_line(), 14, UiKit.TEXT)
 	hr.add_child(_resource_label)
+	_fullscreen_button = UiKit.button(UiKit.fullscreen_label(), "ghost", Vector2(140, 44), 15)
+	_fullscreen_button.pressed.connect(func() -> void:
+		UiKit.set_fullscreen(not UiKit.is_fullscreen()))
+	hr.add_child(_fullscreen_button)
 	var back := UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(128, 38), 14)
 	back.pressed.connect(func() -> void:
 		campaign.save()
@@ -67,6 +72,12 @@ func _ready() -> void:
 	UiKit.at(_content, 24, 84, 1232, 612)
 	add_child(_content)
 	_refresh()
+
+func _process(_delta: float) -> void:
+	if is_instance_valid(_fullscreen_button):
+		var label := UiKit.fullscreen_label()
+		if _fullscreen_button.text != label:
+			_fullscreen_button.text = label
 
 func _on_locale_changed(_locale: String) -> void:
 	if is_instance_valid(_language_button):
