@@ -21,18 +21,32 @@ var max_en := 0
 var flying := false
 var terrain_access: Array[String] = ["land"]
 var boss := false
+var protected_ally := false
+var chase_strikes := 0
 var aoe := 0
 var scale := 1.0
 var tint := Color.WHITE
 var skills: Array = []
+var skill_uses: Dictionary = {}  # skill id -> uses this battle (ammo limits)
 var equip: Dictionary = {}
+## CAS sets inherited by a Tier-2 pair fusion: [{"item_id", "owner_id"}],
+## at most 2 (one per source unit). Empty on single units (their CAS lives
+## in equip.armor_set) and on Tier-3/4 fusions (CAS auto-detaches there).
+var cas_loadout: Array = []
 var soul := ""
 var set_id := ""
 var skill_pow := 0
 var regen := 0
 var fuse_bonus := 0
+var evade := 0.0
+var evade_terrain: Array = []
+var first_crit := false
+var first_strike_used := false
+var aura_heal := 0
 var fusion_key := ""
 var fusion_art := ""
+var fusion_tier := 1  # 1 single, 2 pair (1x1), 3 triple / 4 quad colossus (2x2)
+var form := ""  # "" single, "beast_evolution" pair, "prehistoric" triple, "humanoid" quad
 var is_fusion_unit := false
 var acted := false
 var moved := false
@@ -42,7 +56,13 @@ var fuse_turns := 0
 var fusing_with := 0       # enemy telegraph: uid of the partner
 var fusing_turns := 0
 var fusion_name := ""
+var fusion_color := Color("ffd24a")
+var fusion_ring := "double"
+var fusion_emblem := ""
 var alive := true
+var shield_hp := 0  # absorb shield from apex ultimates
+var overdrive_used := false  # red-HP burst, once per battle (tier-4 apex)
+var overdrive_unlocked := false  # final skill unlocked after overdrive
 
 func is_fused() -> bool:
 	return is_fusion_unit and parts.size() >= 2
@@ -66,6 +86,83 @@ func leaf_elements() -> Array:
 		out.append(p.element)
 	return out
 
+## Primary CAS set: the inherited one on a pair fusion, else the equipped
+## armor_set slot of a single unit. "" when carrying no CAS.
+func cas_item() -> String:
+	if not cas_loadout.is_empty():
+		return str((cas_loadout[0] as Dictionary).get("item_id", ""))
+	var item_id := str(equip.get("armor_set", ""))
+	return item_id if GameData.is_cas_item(item_id) else ""
+
+## Every CAS set currently active on this unit (1 on a single unit,
+## up to 2 inherited on a pair fusion, none on Tier-3/4).
+func cas_items() -> Array:
+	var out: Array = []
+	for entry: Dictionary in cas_loadout:
+		var item_id := str(entry.get("item_id", ""))
+		if GameData.is_cas_item(item_id):
+			out.append(item_id)
+	if out.is_empty():
+		var single := str(equip.get("armor_set", ""))
+		if GameData.is_cas_item(single):
+			out.append(single)
+	return out
+
+func cas_count() -> int:
+	return cas_items().size()
+
+func has_cas(item_id: String) -> bool:
+	return cas_items().has(item_id)
+
+## Apply CAS effects on top of a unit's existing stats (pair-fusion
+## inheritance). Stacking follows the same conventions as build():
+## flat stats (atk/def/hp/mov/rng/en) add up across sets, while
+## percentage multipliers (hp_mult/def_mult), evasion and aura heal
+## take the strongest single set instead of compounding; flying,
+## evade terrain, first-crit and granted skills union. Current HP
+## keeps its ratio across the max-HP change; move/range floor at 1.
+static func apply_cas_effects(u: BattleUnit, item_ids: Array) -> void:
+	var flat: Dictionary = {}
+	var hp_mult := 1.0
+	var def_mult := 1.0
+	for raw_id: Variant in item_ids:
+		var item_id := str(raw_id)
+		if not GameData.is_cas_item(item_id):
+			continue
+		var item: Dictionary = GameData.EQUIP[item_id]
+		for k: String in (item.get("stats", {}) as Dictionary):
+			var v := float((item.stats as Dictionary)[k])
+			if k == "hp_mult":
+				hp_mult = maxf(hp_mult, v)
+			elif k == "def_mult":
+				def_mult = maxf(def_mult, v)
+			else:
+				flat[k] = float(flat.get(k, 0.0)) + v
+		if bool(item.get("flying", false)):
+			u.flying = true
+			if not u.terrain_access.has("all"):
+				u.terrain_access.append("all")
+		u.evade = maxf(u.evade, float(item.get("evade", 0.0)))
+		for tg: Variant in (item.get("evade_terrain", []) as Array):
+			if not u.evade_terrain.has(str(tg)):
+				u.evade_terrain.append(str(tg))
+		u.first_crit = u.first_crit or bool(item.get("first_crit", false))
+		u.aura_heal = maxi(u.aura_heal, int(item.get("aura_heal", 0)))
+		var gs := str(item.get("grants_skill", ""))
+		if gs != "" and not u.skills.has(gs):
+			u.skills.append(gs)
+	var ratio := u.hp_ratio()
+	u.atk += int(round(float(flat.get("atk", 0.0))))
+	u.mov = maxi(1, u.mov + int(round(float(flat.get("mov", 0.0)))))
+	u.rng = maxi(1, u.rng + int(round(float(flat.get("rng", 0.0)))))
+	u.max_en = maxi(0, u.max_en + int(round(float(flat.get("en", 0.0)))))
+	u.regen += int(round(float(flat.get("regen", 0.0))))
+	u.skill_pow += int(round(float(flat.get("skill_pow", 0.0))))
+	u.fuse_bonus += int(round(float(flat.get("fuse_bonus", 0.0))))
+	u.max_hp = maxi(1, int(round((float(u.max_hp) + float(flat.get("hp", 0.0))) * hp_mult)))
+	u.hp = clampi(int(round(float(u.max_hp) * ratio)), 1, u.max_hp)
+	u.def = int(round((float(u.def) + float(flat.get("def", 0.0))) * def_mult))
+
 func has_status(name: String) -> bool:
 	return int(status.get(name, 0)) > 0
 
@@ -88,7 +185,12 @@ static func build(id: String, side_name: String, equip_map: Dictionary = {}, sou
 	u.terrain_access.clear()
 	for tag: Variant in access:
 		u.terrain_access.append(str(tag))
+	u.fusion_tier = clampi(int(def_data.get("fusion_tier", 1)), 1, 4)
+	u.form = str(def_data.get("form", ""))
 	u.boss = bool(def_data.get("boss", false))
+	u.chase_strikes = int(def_data.get("chase_strikes", 0))
+	u.evade = float(def_data.get("evade", 0.0))
+	u.evade_terrain = (def_data.get("evade_terrain", []) as Array).duplicate()
 	u.aoe = int(def_data.get("aoe", 0))
 	u.scale = float(def_data.get("scale", 1.0))
 	u.tint = def_data.get("tint", Color.WHITE)
@@ -110,8 +212,8 @@ static func build(id: String, side_name: String, equip_map: Dictionary = {}, sou
 		var item: Dictionary = GameData.EQUIP[item_id]
 		for k: String in (item.get("stats", {}) as Dictionary):
 			bonus[k] = float(bonus.get(k, 0.0)) + float((item.stats as Dictionary)[k])
-		var set_name: String = str(item.get("set", ""))
-		if set_name != "":
+		var set_name: String = GameData.equip_series_id(item_id)
+		if GameData.series_has_bonus(set_name):
 			set_counts[set_name] = int(set_counts.get(set_name, 0)) + 1
 	if soul_id != "" and GameData.SOULS.has(soul_id):
 		var soul_def: Dictionary = GameData.SOULS[soul_id]
@@ -123,22 +225,38 @@ static func build(id: String, side_name: String, equip_map: Dictionary = {}, sou
 	mov_v += float(bonus.get("mov", 0.0))
 	rng_v += float(bonus.get("rng", 0.0))
 	en_v += float(bonus.get("en", 0.0))
+	for slot2: String in GameData.SLOTS:
+		var iid: String = str(equip_map.get(slot2, ""))
+		if iid == "" or not GameData.EQUIP.has(iid):
+			continue
+		var ed: Dictionary = GameData.EQUIP[iid]
+		if bool(ed.get("flying", false)):
+			u.flying = true
+			if not u.terrain_access.has("all"):
+				u.terrain_access.append("all")
+		u.evade = maxf(u.evade, float(ed.get("evade", 0.0)))
+		for tg: Variant in (ed.get("evade_terrain", []) as Array):
+			if not u.evade_terrain.has(str(tg)):
+				u.evade_terrain.append(str(tg))
+		u.first_crit = u.first_crit or bool(ed.get("first_crit", false))
+		u.aura_heal = maxi(u.aura_heal, int(ed.get("aura_heal", 0)))
+		var gs := str(ed.get("grants_skill", ""))
+		if gs != "" and not u.skills.has(gs):
+			u.skills.append(gs)
+	hp_v *= float(bonus.get("hp_mult", 1.0)) if bonus.has("hp_mult") else 1.0
+	def_v *= float(bonus.get("def_mult", 1.0)) if bonus.has("def_mult") else 1.0
 	u.regen = int(bonus.get("regen", 0.0))
 	u.skill_pow = int(bonus.get("skill_pow", 0.0))
 	u.fuse_bonus = int(bonus.get("fuse_bonus", 0.0))
 	for set_name: String in set_counts:
-		if int(set_counts[set_name]) >= 3:
+		if int(set_counts[set_name]) >= GameData.series_resonance_pieces(set_name):
 			u.set_id = set_name
-	match u.set_id:
-		"flare":
-			atk_v *= 1.15
-		"storm":
-			mov_v += 1.0
-		"dragon":
-			hp_v *= 1.12
-			atk_v *= 1.12
-			def_v *= 1.12
-			u.fuse_bonus += 1
+	var fx: Dictionary = GameData.series_resonance(u.set_id).get("effects", {}) if u.set_id != "" else {}
+	hp_v *= float(fx.get("hp_mult", 1.0))
+	atk_v *= float(fx.get("atk_mult", 1.0))
+	def_v *= float(fx.get("def_mult", 1.0))
+	mov_v += float(fx.get("mov_add", 0))
+	u.fuse_bonus += int(fx.get("fuse_bonus_add", 0))
 	u.max_hp = int(round(hp_v))
 	u.hp = u.max_hp
 	u.atk = int(round(atk_v))

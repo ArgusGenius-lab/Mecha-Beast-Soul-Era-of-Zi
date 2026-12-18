@@ -71,6 +71,19 @@ const UNITS := {
 	"boss_croc": {"name": "鋼牙鱷王", "element": "water", "role": "首領", "hp": 340, "atk": 34, "def": 22, "mov": 3, "rng": 1, "en": 0,
 		"flying": false, "terrain_access": ["land", "water"], "footprint": [2, 2], "tex": "e_croc", "skills": [], "boss": true, "aoe": 1, "scale": 1.35, "tint": Color("9fffe0"),
 		"desc": ""},
+	"orbital_lancer": {"name": "空降槍騎", "element": "thunder", "role": "敵・空降突擊", "hp": 125, "atk": 34, "def": 16, "mov": 5, "rng": 2, "en": 0,
+		"flying": true, "terrain_access": ["all"], "tex": "e_hyena", "skills": [], "tint": Color("b48cff"), "desc": ""},
+	"storm_raptor": {"name": "風暴機械鳥", "element": "wind", "role": "敵・飛行騷擾", "hp": 95, "atk": 32, "def": 12, "mov": 6, "rng": 3, "en": 0,
+		"flying": true, "terrain_access": ["all"], "tex": "e_hyena", "skills": [], "tint": Color("7ef0ff"), "desc": ""},
+	"defense_turret": {"name": "自動防禦砲塔", "element": "earth", "role": "敵・固定砲台", "hp": 170, "atk": 38, "def": 26, "mov": 0, "rng": 4, "en": 0,
+		"flying": false, "terrain_access": ["land"], "tex": "e_scorpion", "skills": [], "tint": Color("ffb03b"), "desc": ""},
+	"aegis_guard": {"name": "重裝盾衛", "element": "earth", "role": "敵・重裝防線", "hp": 240, "atk": 34, "def": 34, "mov": 3, "rng": 1, "en": 0,
+		"flying": false, "terrain_access": ["land"], "tex": "e_bear", "skills": [], "tint": Color("9fb7ff"), "desc": ""},
+	"shadow_panther": {"name": "光學迷彩機械豹", "element": "light", "role": "敵・暗殺伏擊", "hp": 130, "atk": 40, "def": 16, "mov": 6, "rng": 1, "en": 0,
+		"flying": false, "terrain_access": ["land"], "tex": "e_hyena", "skills": [], "evade": 0.35, "evade_terrain": ["forest", "ruin", "mountain"], "tint": Color("c9a0ff"), "desc": ""},
+	"boss_swordsman": {"name": "雙刀劍豪機神", "element": "light", "role": "守層領主", "hp": 780, "atk": 46, "def": 30, "mov": 5, "rng": 2, "en": 0,
+		"flying": false, "terrain_access": ["land"], "footprint": [2, 2], "tex": "e_hyena", "skills": [], "boss": true, "aoe": 1, "scale": 1.5, "chase_strikes": 2, "tint": Color("ffe45c"),
+		"desc": ""},
 	"boss_bear": {"name": "暴君熊皇", "element": "fire", "role": "首領", "hp": 520, "atk": 38, "def": 26, "mov": 3, "rng": 2, "en": 0,
 		"flying": false, "terrain_access": ["land"], "footprint": [2, 2], "tex": "e_bear", "skills": [], "boss": true, "aoe": 1, "scale": 1.45, "tint": Color("d9a0ff"),
 		"desc": ""},
@@ -78,11 +91,130 @@ const UNITS := {
 
 # Fusion units are independent units; source units are retained only for restoration.
 const FUSIONS := {
-		"tiger+wolf": {"name": "雙牙獵王", "element": "fire", "tex": "fusion_twinfang_king", "art": "fusion_twinfang_king", "footprint": [1, 1], "scale": 1.25, "hp_mult": 1.32, "atk_mult": 1.28, "def_mult": 1.22, "mov": 5, "rng": 2, "terrain_access": ["land", "water"], "skills": ["twinfang_overdrive", "fusion_strike"], "aoe": 1},
-	}
+	"tiger+wolf": {"name": "雙牙獵王", "role": "突擊爆發型", "form": "beast_evolution", "element": "fire", "tex": "u_tiger", "art": "fusion_twinfang_king", "art_path": "res://assets/ai/fusion_twinfang_king.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.25, "hp_mult": 1.32, "atk_mult": 1.28, "def_mult": 1.22, "mov": 5, "rng": 2, "terrain_access": ["land", "water"], "flying": false, "skills": ["twinfang_overdrive", "fusion_strike"], "aoe": 1, "color": Color("ff7a33"), "ring": "double", "emblem": "牙"},
+	"tiger+eagle": {"name": "炎翼天虎", "role": "空戰爆發型", "form": "beast_evolution", "element": "fire", "tex": "u_tiger", "art": "fusion_flamewing_tiger", "art_path": "res://assets/fusion_flamewing_tiger.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.28, "hp_mult": 1.22, "atk_mult": 0.84, "def_mult": 0.66, "mov": 6, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["flamewing_dive", "fusion_strike"], "aoe": 0, "color": Color("ff9a3b"), "ring": "spiked", "emblem": "翼"},
+	"tiger+rhino": {"name": "熔岩重獸", "role": "熔岩重裝型", "form": "beast_evolution", "element": "fire", "tex": "u_tiger", "art": "fusion_magma_beast", "art_path": "res://assets/fusion_magma_beast.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.34, "hp_mult": 1.42, "atk_mult": 0.82, "def_mult": 0.88, "mov": 3, "rng": 2, "terrain_access": ["land"], "flying": false, "skills": ["magma_siege", "fusion_strike"], "aoe": 1, "color": Color("ff4a1c"), "ring": "double", "emblem": "岩"},
+	"tiger+turtle": {"name": "蒸汽鐵獸", "role": "蒸汽坦克型", "form": "beast_evolution", "element": "water", "tex": "u_tiger", "art": "fusion_steam_iron_beast", "art_path": "res://assets/fusion_steam_iron_beast.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.3, "hp_mult": 1.38, "atk_mult": 0.78, "def_mult": 0.84, "mov": 4, "rng": 3, "terrain_access": ["land", "water"], "flying": false, "skills": ["steam_blast", "fusion_strike"], "aoe": 0, "color": Color("9fd8e8"), "ring": "wave", "emblem": "汽"},
+	"tiger+fox": {"name": "九尾炎虎", "role": "幻炎干擾型", "form": "beast_evolution", "element": "light", "tex": "u_tiger", "art": "fusion_nine_tail_flame_tiger", "art_path": "res://assets/fusion_nine_tail_flame_tiger.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.24, "hp_mult": 1.2, "atk_mult": 0.86, "def_mult": 0.64, "mov": 5, "rng": 2, "terrain_access": ["land"], "flying": false, "skills": ["nine_tail_inferno", "fusion_strike"], "aoe": 0, "color": Color("ff5a8a"), "ring": "orbit", "emblem": "尾"},
+	"wolf+eagle": {"name": "嵐翼雷狼", "role": "嵐翼機動型", "form": "beast_evolution", "element": "thunder", "tex": "u_wolf", "art": "fusion_stormwing_thunder_wolf", "art_path": "res://assets/fusion_stormwing_thunder_wolf.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.26, "hp_mult": 1.18, "atk_mult": 0.8, "def_mult": 0.62, "mov": 7, "rng": 2, "terrain_access": ["all"], "flying": true, "skills": ["stormwing_rend", "fusion_strike"], "aoe": 0, "color": Color("57e0a0"), "ring": "spiked", "emblem": "嵐"},
+	"wolf+rhino": {"name": "沙暴戰狼", "role": "沙暴突擊型", "form": "beast_evolution", "element": "earth", "tex": "u_wolf", "art": "fusion_sandstorm_war_wolf", "art_path": "res://assets/fusion_sandstorm_war_wolf.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.3, "hp_mult": 1.34, "atk_mult": 0.8, "def_mult": 0.82, "mov": 5, "rng": 1, "terrain_access": ["land"], "flying": false, "skills": ["sandstorm_charge", "fusion_strike"], "aoe": 0, "color": Color("d9b878"), "ring": "wave", "emblem": "砂"},
+	"wolf+turtle": {"name": "冰霜浪狼", "role": "冰霜控場型", "form": "beast_evolution", "element": "water", "tex": "u_wolf", "art": "fusion_frostwave_wolf", "art_path": "res://assets/fusion_frostwave_wolf.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.27, "hp_mult": 1.3, "atk_mult": 0.74, "def_mult": 0.78, "mov": 5, "rng": 3, "terrain_access": ["land", "water"], "flying": false, "skills": ["frostwave_howl", "heal_wave", "fusion_strike"], "aoe": 0, "color": Color("a8f0ff"), "ring": "wave", "emblem": "霜"},
+	"wolf+fox": {"name": "幻影疾狼", "role": "幻影機動型", "form": "beast_evolution", "element": "light", "tex": "u_wolf", "art": "fusion_phantom_swift_wolf", "art_path": "res://assets/fusion_phantom_swift_wolf.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.22, "hp_mult": 1.16, "atk_mult": 0.82, "def_mult": 0.6, "mov": 7, "rng": 2, "terrain_access": ["land"], "flying": false, "skills": ["phantom_fang", "fusion_strike"], "aoe": 0, "color": Color("c9a0ff"), "ring": "orbit", "emblem": "幻"},
+	"eagle+rhino": {"name": "磁暴雷犀", "role": "磁暴重砲型", "form": "beast_evolution", "element": "thunder", "tex": "u_eagle", "art": "fusion_magnetic_thunder_rhino", "art_path": "res://assets/fusion_magnetic_thunder_rhino.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.34, "hp_mult": 1.36, "atk_mult": 0.8, "def_mult": 0.86, "mov": 4, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["magnetic_siege", "fusion_strike"], "aoe": 1, "color": Color("b48cff"), "ring": "double", "emblem": "磁"},
+	"eagle+turtle": {"name": "雷潮鷹龜", "role": "雷潮狙擊型", "form": "beast_evolution", "element": "thunder", "tex": "u_eagle", "art": "fusion_thundertide_sky_turtle", "art_path": "res://assets/fusion_thundertide_sky_turtle.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.28, "hp_mult": 1.24, "atk_mult": 0.86, "def_mult": 0.7, "mov": 5, "rng": 4, "terrain_access": ["all"], "flying": true, "skills": ["thundertide_lance", "fusion_strike"], "aoe": 0, "color": Color("62d0ff"), "ring": "spiked", "emblem": "潮"},
+	"eagle+fox": {"name": "聖雷天鷹", "role": "聖雷狙擊型", "form": "beast_evolution", "element": "light", "tex": "u_eagle", "art": "fusion_holy_thunder_eagle", "art_path": "res://assets/fusion_holy_thunder_eagle.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.26, "hp_mult": 1.18, "atk_mult": 0.84, "def_mult": 0.62, "mov": 6, "rng": 4, "terrain_access": ["all"], "flying": true, "skills": ["holy_thunder_fall", "fusion_strike"], "aoe": 0, "color": Color("ffe45c"), "ring": "orbit", "emblem": "聖"},
+	"rhino+turtle": {"name": "玄武岩壘", "role": "玄武要塞型", "form": "beast_evolution", "element": "water", "tex": "u_rhino", "art": "fusion_basalt_bastion", "art_path": "res://assets/fusion_basalt_bastion.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.36, "hp_mult": 1.48, "atk_mult": 0.72, "def_mult": 0.95, "mov": 3, "rng": 3, "terrain_access": ["land", "water"], "flying": false, "skills": ["basalt_bastion", "heal_wave", "fusion_strike"], "aoe": 1, "color": Color("4aa8ff"), "ring": "double", "emblem": "壘"},
+	"rhino+fox": {"name": "光岩守護者", "role": "光岩守護型", "form": "beast_evolution", "element": "light", "tex": "u_rhino", "art": "fusion_radiant_rock_guardian", "art_path": "res://assets/fusion_radiant_rock_guardian.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.32, "hp_mult": 1.4, "atk_mult": 0.76, "def_mult": 0.9, "mov": 4, "rng": 2, "terrain_access": ["land"], "flying": false, "skills": ["radiant_ram", "blessing", "fusion_strike"], "aoe": 0, "color": Color("e6e0a8"), "ring": "orbit", "emblem": "守"},
+	"turtle+fox": {"name": "月潮靈狐", "role": "月潮支援型", "form": "beast_evolution", "element": "water", "tex": "u_turtle", "art": "fusion_moontide_spirit_fox", "art_path": "res://assets/fusion_moontide_spirit_fox.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.25, "hp_mult": 1.26, "atk_mult": 0.7, "def_mult": 0.76, "mov": 5, "rng": 3, "terrain_access": ["land", "water"], "flying": false, "skills": ["moontide_mist", "heal_wave", "blessing", "fusion_strike"], "aoe": 0, "color": Color("8ad8ff"), "ring": "wave", "emblem": "月"},
+	"tiger+wolf+eagle": {"name": "劍齒天翔虎皇", "role": "史前巨獸・天翔突擊型", "form": "prehistoric", "element": "fire", "tex": "u_tiger", "art": "fusion_skysoaring_beastking", "art_path": "res://assets/fusion_skysoaring_beastking.png", "fusion_tier": 3, "footprint": [2, 2], "scale": 1.42, "hp_mult": 1.38, "atk_mult": 0.76, "def_mult": 0.68, "mov": 6, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["skysoaring_rend", "fusion_strike"], "aoe": 1, "color": Color("ffb43b"), "ring": "spiked", "emblem": "劍"},
+	"tiger+rhino+turtle": {"name": "熔岩甲龍皇", "role": "史前巨獸・熔岩要塞型", "form": "prehistoric", "element": "earth", "tex": "u_tiger", "art": "fusion_obsidian_flame_mountain", "art_path": "res://assets/fusion_obsidian_flame_mountain.png", "fusion_tier": 3, "footprint": [2, 2], "scale": 1.48, "hp_mult": 1.55, "atk_mult": 0.74, "def_mult": 0.92, "mov": 3, "rng": 3, "terrain_access": ["land", "water"], "flying": false, "skills": ["obsidian_eruption", "fusion_strike"], "aoe": 1, "color": Color("c4421c"), "ring": "double", "emblem": "甲"},
+	"wolf+eagle+fox": {"name": "始祖光翼鳥皇", "role": "史前巨獸・光翼幻舞型", "form": "prehistoric", "element": "light", "tex": "u_wolf", "art": "fusion_stormlight_divine_beast", "art_path": "res://assets/fusion_stormlight_divine_beast.png", "fusion_tier": 3, "footprint": [2, 2], "scale": 1.4, "hp_mult": 1.3, "atk_mult": 0.78, "def_mult": 0.64, "mov": 7, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["stormlight_mirage", "fusion_strike"], "aoe": 0, "color": Color("a8ffc8"), "ring": "orbit", "emblem": "翼"},
+	"wolf+rhino+turtle": {"name": "太古恐狼皇", "role": "史前巨獸・恐狼重裝型", "form": "prehistoric", "element": "earth", "tex": "u_wolf", "art": "fusion_azure_peak_wolf_king", "art_path": "res://assets/fusion_azure_peak_wolf_king.png", "fusion_tier": 3, "footprint": [2, 2], "scale": 1.46, "hp_mult": 1.52, "atk_mult": 0.76, "def_mult": 0.9, "mov": 4, "rng": 2, "terrain_access": ["land", "water"], "flying": false, "skills": ["azure_peak_crush", "fusion_strike"], "aoe": 1, "color": Color("7ab8d8"), "ring": "double", "emblem": "狼"},
+	"eagle+turtle+fox": {"name": "海翼蛇頸龍皇", "role": "史前巨獸・海翼支援型", "form": "prehistoric", "element": "water", "tex": "u_eagle", "art": "fusion_sacred_tide_sky_wing", "art_path": "res://assets/fusion_sacred_tide_sky_wing.png", "fusion_tier": 3, "footprint": [2, 2], "scale": 1.42, "hp_mult": 1.36, "atk_mult": 0.72, "def_mult": 0.74, "mov": 5, "rng": 4, "terrain_access": ["all"], "flying": true, "skills": ["sacred_tide_rain", "heal_wave", "fusion_strike"], "aoe": 0, "color": Color("9fffe0"), "ring": "wave", "emblem": "海"},
+	"tiger+eagle+fox": {"name": "紅蓮小盜龍皇", "role": "史前巨獸・紅蓮空戰型", "form": "prehistoric", "element": "fire", "tex": "u_tiger", "art": "fusion_crimson_lotus_phoenix", "art_path": "res://assets/fusion_crimson_lotus_phoenix.png", "fusion_tier": 3, "footprint": [2, 2], "scale": 1.44, "hp_mult": 1.34, "atk_mult": 0.82, "def_mult": 0.66, "mov": 6, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["crimson_lotus_bloom", "fusion_strike"], "aoe": 1, "color": Color("ff4a6a"), "ring": "spiked", "emblem": "爪"},
+	"tiger+wolf+turtle": {"name": "霧牙巨鬣獸皇", "role": "史前巨獸・霧牙機動型", "form": "prehistoric", "element": "water", "tex": "u_tiger", "art": "fusion_mistfang_hunter_king", "art_path": "res://assets/fusion_mistfang_hunter_king.png", "fusion_tier": 3, "footprint": [2, 2], "scale": 1.42, "hp_mult": 1.44, "atk_mult": 0.78, "def_mult": 0.82, "mov": 5, "rng": 2, "terrain_access": ["land", "water"], "flying": false, "skills": ["mistfang_rend", "fusion_strike"], "aoe": 0, "color": Color("b8e6f2"), "ring": "wave", "emblem": "霧"},
+	"tiger+eagle+turtle": {"name": "天雷棘龍皇", "role": "史前巨獸・天雷要塞型", "form": "prehistoric", "element": "thunder", "tex": "u_tiger", "art": "fusion_sky_thunder_flame_bastion", "art_path": "res://assets/fusion_sky_thunder_flame_bastion.png", "fusion_tier": 3, "footprint": [2, 2], "scale": 1.46, "hp_mult": 1.46, "atk_mult": 0.78, "def_mult": 0.84, "mov": 4, "rng": 4, "terrain_access": ["all"], "flying": true, "skills": ["skyforge_barrage", "fusion_strike"], "aoe": 1, "color": Color("ffd93b"), "ring": "double", "emblem": "雷"},
+	"wolf+eagle+turtle": {"name": "嵐潮巨鯊皇", "role": "史前巨獸・嵐潮控場型", "form": "prehistoric", "element": "water", "tex": "u_wolf", "art": "fusion_stormtide_sky_wolf", "art_path": "res://assets/fusion_stormtide_sky_wolf.png", "fusion_tier": 3, "footprint": [2, 2], "scale": 1.42, "hp_mult": 1.38, "atk_mult": 0.74, "def_mult": 0.72, "mov": 6, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["stormtide_howl", "fusion_strike"], "aoe": 0, "color": Color("57c8e0"), "ring": "wave", "emblem": "鯊"},
+	"tiger+wolf+eagle+rhino": {"name": "Zi・四象聖騎士", "role": "人型騎士・四象聖騎型", "form": "humanoid", "element": "light", "tex": "u_tiger", "art": "fusion_four_beast_god", "art_path": "res://assets/fusion_four_beast_god.png", "fusion_tier": 4, "footprint": [2, 2], "scale": 1.58, "hp_mult": 1.6, "atk_mult": 0.66, "def_mult": 0.72, "mov": 4, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["beast_god_judgment", "fusion_strike"], "aoe": 1, "color": Color("ffd24a"), "ring": "double", "emblem": "騎"},
+	"tiger+wolf+eagle+turtle": {"name": "Zi・蒼穹天騎士", "role": "人型騎士・蒼穹天騎型", "form": "humanoid", "element": "light", "tex": "u_tiger", "art": "fusion_celestial_beast_god", "art_path": "res://assets/fusion_celestial_beast_god.png", "fusion_tier": 4, "footprint": [2, 2], "scale": 1.56, "hp_mult": 1.52, "atk_mult": 0.7, "def_mult": 0.68, "mov": 5, "rng": 4, "terrain_access": ["all"], "flying": true, "skills": ["celestial_judgment", "fusion_strike"], "aoe": 1, "color": Color("c8e6ff"), "ring": "orbit", "emblem": "穹"},
+	# --- top-tier apex forms (tier 3/4, 2x2 footprint) ---
+	"tiger+rhino+fox": {"name": "太古滅世暴龍皇", "role": "滅世重炮型", "form": "prehistoric", "element": "fire", "tex": "u_tiger", "art": "fusion_primordial_tyrant_king", "art_path": "res://assets/fusion_primordial_tyrant_king.png", "fusion_tier": 3, "footprint": [2, 2], "scale": 1.52, "hp_mult": 1.58, "atk_mult": 0.86, "def_mult": 0.88, "mov": 4, "rng": 3, "terrain_access": ["land"], "flying": false, "skills": ["primordial_tyrant_cannon", "fusion_strike"], "aoe": 1, "color": Color("ff2a1a"), "ring": "double", "emblem": "皇"},
+	"rhino+turtle+fox": {"name": "極地冰河猛獁神", "role": "冰河要塞型", "form": "prehistoric", "element": "water", "tex": "u_rhino", "art": "fusion_glacial_mammoth_god", "art_path": "res://assets/fusion_glacial_mammoth_god.png", "fusion_tier": 3, "footprint": [2, 2], "scale": 1.54, "hp_mult": 1.62, "atk_mult": 0.8, "def_mult": 0.95, "mov": 3, "rng": 2, "terrain_access": ["land", "water"], "flying": false, "skills": ["glacial_mammoth_rampart", "fusion_strike"], "aoe": 1, "color": Color("7ad8ff"), "ring": "wave", "emblem": "象"},
+	"tiger+wolf+rhino": {"name": "重裝三角戰車龍", "role": "攻城衝鋒型", "form": "prehistoric", "element": "earth", "tex": "u_tiger", "art": "fusion_triceratops_siege_dragon", "art_path": "res://assets/fusion_triceratops_siege_dragon.png", "fusion_tier": 3, "footprint": [2, 2], "scale": 1.5, "hp_mult": 1.56, "atk_mult": 0.84, "def_mult": 0.92, "mov": 4, "rng": 2, "terrain_access": ["land"], "flying": false, "skills": ["triceratops_siege_charge", "fusion_strike"], "aoe": 1, "color": Color("d98a3b"), "ring": "double", "emblem": "角"},
+	"eagle+rhino+fox": {"name": "蒼穹風神翼龍王", "role": "風神空戰型", "form": "prehistoric", "element": "wind", "tex": "u_eagle", "art": "fusion_sky_pterosaur_king", "art_path": "res://assets/fusion_sky_pterosaur_king.png", "fusion_tier": 3, "footprint": [2, 2], "scale": 1.5, "hp_mult": 1.48, "atk_mult": 0.88, "def_mult": 0.7, "mov": 7, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["sky_pterosaur_tempest", "fusion_strike"], "aoe": 1, "color": Color("57e0a0"), "ring": "spiked", "emblem": "風"},
+	"tiger+eagle+rhino+fox": {"name": "Zi・創世聖騎士", "role": "創世聖騎型", "form": "humanoid", "element": "light", "tex": "u_tiger", "art": "fusion_zi_genesis_paladin", "art_path": "res://assets/fusion_zi_genesis_paladin.png", "fusion_tier": 4, "footprint": [2, 2], "scale": 1.62, "hp_mult": 1.68, "atk_mult": 0.74, "def_mult": 0.82, "mov": 5, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["genesis_paladin_blade", "fusion_strike"], "aoe": 1, "color": Color("ffeeb0"), "ring": "orbit", "emblem": "騎"},
+	"wolf+rhino+turtle+fox": {"name": "Zi・深淵龍騎戰神", "role": "深淵龍騎型", "form": "humanoid", "element": "earth", "tex": "u_wolf", "art": "fusion_zi_abyss_dragoon", "art_path": "res://assets/fusion_zi_abyss_dragoon.png", "fusion_tier": 4, "footprint": [2, 2], "scale": 1.64, "hp_mult": 1.72, "atk_mult": 0.72, "def_mult": 0.86, "mov": 4, "rng": 3, "terrain_access": ["land", "water"], "flying": false, "skills": ["abyss_dragoon_halberd", "fusion_strike"], "aoe": 1, "color": Color("6a4aff"), "ring": "double", "emblem": "淵"},
+}
+
+## Battlefield size tier for a fusion of `count` source units:
+## 1 = single unit, 2 = pair (1x1), 3/4 = triple/quad colossus (2x2).
+static func fusion_tier_for_count(count: int) -> int:
+	return clampi(count, 1, 4)
+
+static func footprint_for_tier(tier: int) -> Vector2i:
+	return Vector2i(2, 2) if tier >= 3 else Vector2i.ONE
+
+static func form_for_count(count: int) -> String:
+	return "beast_evolution" if count <= 2 else ("prehistoric" if count == 3 else "humanoid")
+
+static func fusion_form(ids: Array) -> String:
+	return str((FUSIONS.get(fusion_key(ids), {}) as Dictionary).get("form", form_for_count(ids.size())))
 
 static func fusion_def(ids: Array) -> Dictionary:
 	return FUSIONS.get(fusion_key(ids), {})
+
+## Every fusion is a brand-new unit with its own spec: dedicated skill set,
+## fresh stats and mobility. Explicit FUSIONS entries win; all other
+## combinations (pair/triple/quad, player or enemy) get a generated spec
+## derived from the source units so no fusion is a mere stat buff.
+static func fusion_spec(ids: Array, enemy: bool = false) -> Dictionary:
+	var key := fusion_key(ids)
+	if not enemy and FUSIONS.has(key):
+		var spec: Dictionary = (FUSIONS[key] as Dictionary).duplicate()
+		spec["name"] = fusion_name(ids)
+		spec["role"] = fusion_role(ids)
+		if not spec.has("form"):
+			spec["form"] = form_for_count(ids.size())
+		if not spec.has("fusion_tier"):
+			spec["fusion_tier"] = fusion_tier_for_count(ids.size())
+		if not spec.has("footprint"):
+			var fp := footprint_for_tier(int(spec["fusion_tier"]))
+			spec["footprint"] = [fp.x, fp.y]
+		return spec
+	var n := clampi(ids.size(), 2, 4)
+	var canon := canon_sort(ids)
+	var first: Dictionary = unit_def(str(canon[0]))
+	var mov_sum := 0
+	var rng_max := 1
+	var access: Array = []
+	var flying := false
+	for id: Variant in ids:
+		var d := unit_def(str(id))
+		mov_sum += int(d.get("mov", 3))
+		rng_max = maxi(rng_max, int(d.get("rng", 1)))
+		flying = flying or bool(d.get("flying", false))
+		for tag: Variant in (d.get("terrain_access", ["land"]) as Array):
+			if not access.has(str(tag)):
+				access.append(str(tag))
+	if flying and not access.has("all"):
+		access.append("all")
+	var avg_mov := float(mov_sum) / float(maxi(1, ids.size()))
+	var mov := clampi(int(round(avg_mov)) + (1 if n == 2 else 0), 4, 6)
+	if n == 3:
+		mov = clampi(mov, 4, 5)
+	elif n >= 4:
+		mov = 4
+	var skill_id := "fusion_core_burst" if n == 2 else ("colossus_slam" if n == 3 else "beast_god_judgment")
+	return {
+		"name": fusion_name(ids, enemy),
+		"element": str(first.get("element", "fire")),
+		"tex": str(first.get("tex", "")),
+		"art": "fusion_emblem",
+		"fusion_tier": fusion_tier_for_count(n),
+		"form": form_for_count(n),
+		"footprint": [1, 1] if n == 2 else [2, 2],
+		"scale": 1.22 if n == 2 else (1.38 if n == 3 else 1.55),
+		"hp_mult": 1.25 if n == 2 else (1.35 if n == 3 else 1.45),
+		"atk_mult": (0.72 if enemy else 0.78) if n == 2 else (0.68 if n == 3 else 0.60),
+		"def_mult": (0.62 if enemy else 0.70) if n == 2 else (0.65 if n == 3 else 0.60),
+		"mov": mov,
+		"rng": rng_max + 1,
+		"terrain_access": access,
+		"flying": flying,
+		"skills": [skill_id, "fusion_strike"],
+		"aoe": 0 if n == 2 else 1,
+		"color": Color("ffd24a"),
+		"ring": "double",
+		"emblem": "",
+		"role": "",
+		"art_path": "",
+	}
+
+static func fusion_role(ids: Array) -> String:
+	var key := "fusion." + fusion_key(ids) + ".role"
+	if I18n.has_key(key):
+		return I18n.t(key)
+	return str((FUSIONS.get(fusion_key(ids), {}) as Dictionary).get("role", ""))
 
 static func unit_def(id: String) -> Dictionary:
 	return UNITS.get(id, {})
@@ -105,6 +237,78 @@ static func unit_desc(id: String) -> String:
 # Skills
 # --------------------------------------------------------------------------
 const SKILLS := {
+	"fusion_core_burst": {"name": "雙核爆裂", "element": "light", "cost": 3, "rng": 2, "pow": 1.7, "kind": "attack", "zone": true,
+		"desc": "雙機合體專屬技,雙核心同時爆發並在目標格留下元素。"},
+	"colossus_slam": {"name": "巨像崩擊", "element": "earth", "cost": 3, "rng": 2, "pow": 1.6, "kind": "attack", "stun": true, "zone": true,
+		"desc": "三機史前巨獸專屬技,以壓倒性質量崩擊目標並使其暈眩。"},
+	"beast_god_judgment": {"name": "獸神裁決", "element": "light", "cost": 4, "rng": 3, "pow": 2.0, "kind": "attack", "stun": true, "zone": true,
+		"desc": "四機人型騎士專屬技,四象之力匯聚的裁決一擊。"},
+	"flamewing_dive": {"name": "炎翼天翔", "element": "fire", "cost": 3, "rng": 3, "pow": 1.75, "kind": "attack", "stun": true, "zone": true,
+		"desc": "炎翼天虎專屬技，自高空俯衝並使目標暈眩，留下火焰。"},
+	"magma_siege": {"name": "熔岩攻城", "element": "fire", "cost": 3, "rng": 1, "pow": 1.55, "kind": "attack", "status": "burn", "turns": 2, "zone": true,
+		"desc": "熔岩重獸專屬技，以熔岩重擊灼燒目標並留下熔岩地帶。"},
+	"steam_blast": {"name": "蒸汽爆鳴", "element": "water", "cost": 3, "rng": 3, "pow": 1.45, "kind": "attack", "status": "weak", "turns": 2, "zone": true,
+		"desc": "蒸汽鐵獸專屬技，高壓蒸汽爆發使目標弱化，留下水元素。"},
+	"nine_tail_inferno": {"name": "九尾炎舞", "element": "fire", "cost": 3, "rng": 2, "pow": 0.65, "kind": "attack", "hits": 3, "zone": true,
+		"desc": "九尾炎虎專屬技，九條炎尾連續三擊並留下火焰。"},
+	"stormwing_rend": {"name": "嵐翼裂空", "element": "thunder", "cost": 3, "rng": 2, "pow": 0.8, "kind": "attack", "hits": 2, "zone": true,
+		"desc": "嵐翼雷狼專屬技，雷翼雙斬撕裂天空並留下雷元素。"},
+	"sandstorm_charge": {"name": "沙暴衝鋒", "element": "earth", "cost": 2, "rng": 1, "pow": 1.5, "kind": "attack", "status": "slow", "turns": 2, "zone": true,
+		"desc": "沙暴戰狼專屬技，捲起沙暴衝鋒使目標減速，留下地元素。"},
+	"frostwave_howl": {"name": "冰霜狼嚎", "element": "water", "cost": 3, "rng": 3, "pow": 1.2, "kind": "attack", "stun": true, "zone": true,
+		"desc": "冰霜浪狼專屬技，凍結的狼嚎使目標暈眩，留下水元素。"},
+	"phantom_fang": {"name": "幻影牙", "element": "light", "cost": 3, "rng": 2, "pow": 0.7, "kind": "attack", "hits": 2, "status": "weak", "turns": 2,
+		"desc": "幻影疾狼專屬技，殘影雙牙連擊並使目標弱化。"},
+	"magnetic_siege": {"name": "磁暴鎮壓", "element": "thunder", "cost": 3, "rng": 3, "pow": 1.35, "kind": "attack", "status": "silence", "turns": 1, "zone": true,
+		"desc": "磁暴雷犀專屬技，磁場鎮壓封鎖目標技能，留下雷元素。"},
+	"thundertide_lance": {"name": "雷潮貫槍", "element": "thunder", "cost": 4, "rng": 4, "pow": 1.8, "kind": "attack", "zone": true,
+		"desc": "雷潮鷹龜專屬技，超遠距離雷潮貫槍，留下雷元素。"},
+	"holy_thunder_fall": {"name": "聖雷天罰", "element": "light", "cost": 3, "rng": 4, "pow": 1.6, "kind": "attack", "status": "blind", "turns": 2, "zone": true,
+		"desc": "聖雷天鷹專屬技，聖雷自天而降使目標視障，留下光元素。"},
+	"basalt_bastion": {"name": "玄武鎮壘", "element": "water", "cost": 3, "rng": 2, "pow": 1.3, "kind": "attack", "stun": true, "zone": true,
+		"desc": "玄武岩壘專屬技，以岩壘重壓使目標暈眩，留下水元素。"},
+	"radiant_ram": {"name": "光岩衝角", "element": "light", "cost": 2, "rng": 1, "pow": 1.4, "kind": "attack", "zone": true,
+		"desc": "光岩守護者專屬技，光岩衝角撞擊目標並留下光元素。"},
+	"moontide_mist": {"name": "月潮幻霧", "element": "water", "cost": 2, "rng": 3, "pow": 0.9, "kind": "attack", "status": "blind", "turns": 2, "zone": true,
+		"desc": "月潮靈狐專屬技，月潮幻霧使目標視障並弱化。"},
+	"skysoaring_rend": {"name": "天翔裂界", "element": "fire", "cost": 4, "rng": 3, "pow": 1.9, "kind": "attack", "stun": true, "zone": true,
+		"desc": "劍齒天翔虎皇專屬技，自蒼穹裂界一擊使目標暈眩，留下火焰。"},
+	"obsidian_eruption": {"name": "玄炎噴發", "element": "earth", "cost": 4, "rng": 2, "pow": 1.7, "kind": "attack", "status": "burn", "turns": 2, "zone": true,
+		"desc": "熔岩甲龍皇專屬技，山嶽噴發灼燒目標並留下熔岩。"},
+	"stormlight_mirage": {"name": "嵐光幻舞", "element": "light", "cost": 4, "rng": 3, "pow": 0.75, "kind": "attack", "hits": 3, "status": "weak", "turns": 2,
+		"desc": "始祖光翼鳥皇專屬技，嵐光三連幻舞並使目標弱化。"},
+	"azure_peak_crush": {"name": "蒼嶽崩擊", "element": "earth", "cost": 4, "rng": 2, "pow": 1.85, "kind": "attack", "stun": true, "zone": true,
+		"desc": "太古恐狼皇專屬技，蒼嶽之重崩擊目標並使其暈眩。"},
+	"sacred_tide_rain": {"name": "聖潮天雨", "element": "water", "cost": 3, "rng": 4, "pow": 1.4, "kind": "attack", "status": "blind", "turns": 2, "zone": true,
+		"desc": "海翼蛇頸龍皇專屬技，聖潮之雨使目標視障，留下水元素。"},
+	"crimson_lotus_bloom": {"name": "紅蓮綻放", "element": "fire", "cost": 4, "rng": 3, "pow": 2.0, "kind": "attack", "status": "burn", "turns": 2, "zone": true,
+		"desc": "紅蓮小盜龍皇專屬技，紅蓮綻放的爆炎灼燒目標，留下火焰。"},
+	"mistfang_rend": {"name": "霧牙裂潮", "element": "water", "cost": 3, "rng": 2, "pow": 1.7, "kind": "attack", "status": "weak", "turns": 2, "zone": true,
+		"desc": "霧牙巨鬣獸皇專屬技，霧中雙牙裂潮並使目標弱化，留下水元素。"},
+	"skyforge_barrage": {"name": "天雷齊射", "element": "thunder", "cost": 4, "rng": 4, "pow": 1.65, "kind": "attack", "stun": true, "zone": true,
+		"desc": "天雷棘龍皇專屬技，天雷齊射使目標暈眩，留下雷元素。"},
+	"stormtide_howl": {"name": "嵐潮天嚎", "element": "water", "cost": 3, "rng": 3, "pow": 1.5, "kind": "attack", "status": "slow", "turns": 2, "zone": true,
+		"desc": "嵐潮巨鯊皇專屬技，嵐潮天嚎使目標減速，留下水元素。"},
+	"celestial_judgment": {"name": "蒼穹裁決", "element": "light", "cost": 4, "rng": 4, "pow": 2.1, "kind": "attack", "stun": true, "zone": true,
+		"desc": "Zi・蒼穹天騎士專屬技，蒼穹之力裁決目標並使其暈眩，留下光元素。"},
+	"primordial_tyrant_cannon": {"name": "太古・滅世荷電粒子炮", "element": "fire", "cost": 4, "rng": 6, "pow": 2.0, "kind": "attack", "shape": "line", "shape_len": 6, "def_ignore": 0.4, "status": "armor_break", "turns": 2, "zone": true,
+		"desc": "太古滅世暴龍皇大絕招，前方1×6格直線貫穿光柱，無視40%防禦並破甲2回合。"},
+	"glacial_mammoth_rampart": {"name": "極地・絕對零度大地震", "element": "water", "cost": 4, "rng": 2, "pow": 1.7, "kind": "attack", "shape": "radius", "shape_len": 2, "freeze_chance": 0.75, "ally_shield": 0.2, "zone": true,
+		"desc": "極地冰河猛獁神大絕招，周圍2格敵軍冰爆，高機率凍結定身1回合，友軍獲得護盾。"},
+	"triceratops_siege_charge": {"name": "太古・三犄角大地衝鋒", "element": "earth", "cost": 4, "rng": 4, "pow": 1.9, "kind": "attack", "shape": "line", "shape_len": 4, "knockback": 2, "stun_on_block": true, "zone": true,
+		"desc": "重裝三角戰車龍大絕招，直線突進4格貫穿並擊退敵軍2格，撞擊障礙追加暈眩。"},
+	"sky_pterosaur_tempest": {"name": "蒼穹・天罰雷暴轟炸", "element": "wind", "cost": 4, "rng": 5, "pow": 1.8, "kind": "attack", "shape": "cross", "sure_hit": true, "zone": true,
+		"desc": "蒼穹風神翼龍王大絕招，遠程十字5格空襲，無視地形遮蔽與閃避。"},
+	"genesis_paladin_blade": {"name": "聖裁・天穹創世光翼斬", "element": "light", "cost": 4, "rng": 4, "pow": 2.1, "kind": "attack", "shape": "box", "shape_len": 1, "stun": true, "zone": true,
+		"desc": "Zi・創世聖騎士大絕招，飛躍鎖定3×3九宮格聖光巨劍審判。"},
+	"abyss_dragoon_halberd": {"name": "深淵・魔龍終末全彈掃蕩", "element": "earth", "cost": 4, "rng": 3, "pow": 1.85, "kind": "attack", "shape": "fan", "shape_len": 3, "pull": true, "zone": true,
+		"desc": "Zi・深淵龍騎戰神大絕招，前方超廣角扇形全彈齊射並向中心牽引敵軍。"},
+	"genesis_final": {"name": "終焉・原核創世斬", "element": "light", "cost": 5, "rng": 5, "pow": 2.8, "kind": "attack", "shape": "box", "shape_len": 2, "def_ignore": 0.5, "stun": true, "zone": true,
+		"desc": "獸魂過載最終奧義，5×5原核創世斬審判全域，無視50%防禦。"},
+	"abyss_final": {"name": "終焉・深淵魔龍滅世戟", "element": "earth", "cost": 5, "rng": 4, "pow": 2.6, "kind": "attack", "shape": "fan", "shape_len": 4, "pull": true, "def_ignore": 0.3, "zone": true,
+		"desc": "獸魂過載最終奧義，超廣角滅世戟掃蕩並牽引敵軍至中心。"},
+	"quad_final": {"name": "終焉・四象原核爆發", "element": "light", "cost": 5, "rng": 5, "pow": 2.7, "kind": "attack", "shape": "box", "shape_len": 2, "def_ignore": 0.4, "stun": true, "zone": true,
+		"desc": "獸魂過載最終奧義，5×5原核爆發審判全域。"},
 	"twinfang_overdrive": {"name": "雙牙裂界", "element": "fire", "cost": 3, "rng": 2, "pow": 1.85, "kind": "attack", "stun": true, "zone": true,
 		"desc": "雙牙獵王的專屬必殺,以雙核心撕裂目標並使其暈眩。"},
 	"flame_claw": {"name": "烈焰爪擊", "element": "fire", "cost": 2, "rng": 1, "pow": 1.5, "kind": "attack", "zone": true,
@@ -121,6 +325,14 @@ const SKILLS := {
 		"desc": "回復友軍 35% 最大耐久並解除異常。"},
 	"dazzle": {"name": "幻光迷霧", "element": "light", "cost": 2, "rng": 3, "pow": 0.6, "kind": "attack", "status": "weak", "turns": 2,
 		"desc": "造成傷害並使目標攻擊力下降兩回合。"},
+	"fan_sweep": {"name": "扇形掃射", "element": "thunder", "cost": 3, "rng": 3, "pow": 1.1, "kind": "attack", "splash": 1, "zone": true,
+		"desc": "CAS邦聯雙管重炮專屬技,扇形火力掃射目標與周圍敵軍。"},
+	"charged_particle_cannon": {"name": "荷電粒子炮", "element": "light", "cost": 0, "full_en": true, "requires_unmoved": true, "rng": 99, "pow": 1.9, "kind": "attack", "pierce": true, "overheat": true, "zone": true,
+		"desc": "CAS猩紅荷電粒子炮專屬技:本回合未移動且EN全滿才可施放,消耗全部EN,直線貫穿全圖敵軍;下回合過熱定身且閃避-50%。"},
+	"full_salvo": {"name": "全彈齊射", "element": "fire", "cost": 4, "battle_limit": 1, "rng": 3, "pow": 1.25, "kind": "attack", "splash": 1, "sure_hit": true, "zone": true,
+		"desc": "CAS泰坦全彈發射倉專屬技,必中範圍齊射目標與周圍敵軍;每場戰鬥限用1次。"},
+	"tactical_overclock": {"name": "戰術超頻", "element": "light", "cost": 2, "rng": 3, "pow": 0.0, "kind": "buff", "status": "power", "turns": 2,
+		"desc": "CAS原核奈米修復矩陣專屬技,友軍攻擊力提升30%,持續兩回合。"},
 	"blessing": {"name": "光之加護", "element": "light", "cost": 2, "rng": 3, "pow": 0.0, "kind": "buff", "status": "power", "turns": 2,
 		"desc": "友軍攻擊力提升 30%,持續兩回合。"},
 }
@@ -153,41 +365,117 @@ const MATERIALS := {
 
 # slot: weapon / armor / module
 const EQUIP := {
-	"claw": {"name": "利爪刃", "slot": "weapon", "tier": 1, "stats": {"atk": 5}, "glyph": "claw", "color": Color("c8d4e8"), "desc": "攻擊力 +5"},
-	"cannon": {"name": "電磁炮", "slot": "weapon", "tier": 1, "stats": {"atk": 3, "rng": 1}, "glyph": "cannon", "color": Color("66b6ff"), "desc": "攻擊力 +3,射程 +1"},
-	"flame_fang": {"name": "烈焰牙", "slot": "weapon", "tier": 2, "stats": {"atk": 9}, "set": "flare", "glyph": "claw", "color": Color("ff7a33"), "desc": "攻擊力 +9"},
-	"thunder_cannon": {"name": "雷鳴炮", "slot": "weapon", "tier": 2, "stats": {"atk": 7, "rng": 1}, "set": "storm", "glyph": "cannon", "color": Color("ffd93b"), "desc": "攻擊力 +7,射程 +1"},
-	"dragon_fang": {"name": "破天龍牙", "slot": "weapon", "tier": 3, "stats": {"atk": 15}, "set": "dragon", "glyph": "fang", "color": Color("ffcc33"), "desc": "攻擊力 +15"},
-	"plate": {"name": "鋼甲", "slot": "armor", "tier": 1, "stats": {"def": 4, "hp": 12}, "glyph": "plate", "color": Color("9aa7bd"), "desc": "防禦 +4,耐久 +12"},
-	"crystal_shield": {"name": "晶盾", "slot": "armor", "tier": 1, "stats": {"def": 3, "hp": 8}, "glyph": "shield", "color": Color("52d6ff"), "desc": "防禦 +3,耐久 +8"},
-	"lava_armor": {"name": "熔岩甲", "slot": "armor", "tier": 2, "stats": {"def": 8, "hp": 20}, "set": "flare", "glyph": "plate", "color": Color("ff6a2b"), "desc": "防禦 +8,耐久 +20"},
-	"arrester": {"name": "避雷盾", "slot": "armor", "tier": 2, "stats": {"def": 8, "hp": 18}, "set": "storm", "glyph": "shield", "color": Color("ffe45c"), "desc": "防禦 +8,耐久 +18"},
-	"dragon_scale": {"name": "龍鱗甲", "slot": "armor", "tier": 3, "stats": {"def": 13, "hp": 40}, "set": "dragon", "glyph": "scale", "color": Color("3de08a"), "desc": "防禦 +13,耐久 +40"},
-	"thruster": {"name": "推進器", "slot": "module", "tier": 1, "stats": {"mov": 1}, "glyph": "thruster", "color": Color("ff9d3b"), "desc": "移動力 +1"},
-	"sensor": {"name": "感應器", "slot": "module", "tier": 1, "stats": {"en": 2}, "glyph": "sensor", "color": Color("46e0ff"), "desc": "最大能量 +2"},
-	"repair": {"name": "修復模組", "slot": "module", "tier": 1, "stats": {"regen": 8}, "glyph": "repair", "color": Color("5be38a"), "desc": "每回合回復 8% 耐久"},
-	"blast_core": {"name": "爆燃核心", "slot": "module", "tier": 2, "stats": {"skill_pow": 25}, "set": "flare", "glyph": "core", "color": Color("ff5a2b"), "desc": "技能威力 +25%"},
-	"arc_core": {"name": "電弧核心", "slot": "module", "tier": 2, "stats": {"skill_pow": 15, "mov": 1}, "set": "storm", "glyph": "core", "color": Color("ffe033"), "desc": "技能威力 +15%,移動力 +1"},
-	"reactor": {"name": "融合反應爐", "slot": "module", "tier": 3, "stats": {"fuse_bonus": 2, "atk": 4, "def": 3}, "set": "dragon", "glyph": "reactor", "color": Color("ff4fd8"), "desc": "合體持續 +2 回合,攻擊 +4,防禦 +3"},
+	"claw": {"name": "利爪刃", "slot": "weapon", "tier": 1, "stats": {"atk": 5}, "series": "general", "glyph": "claw", "color": Color("c8d4e8"), "desc": "攻擊力 +5"},
+	"cannon": {"name": "電磁炮", "slot": "weapon", "tier": 1, "stats": {"atk": 3, "rng": 1}, "series": "general", "glyph": "cannon", "color": Color("66b6ff"), "desc": "攻擊力 +3,射程 +1"},
+	"flame_fang": {"name": "烈焰牙", "slot": "weapon", "tier": 2, "stats": {"atk": 9}, "series": "flare", "glyph": "claw", "color": Color("ff7a33"), "desc": "攻擊力 +9"},
+	"thunder_cannon": {"name": "雷鳴炮", "slot": "weapon", "tier": 2, "stats": {"atk": 7, "rng": 1}, "series": "storm", "glyph": "cannon", "color": Color("ffd93b"), "desc": "攻擊力 +7,射程 +1"},
+	"dragon_fang": {"name": "破天龍牙", "slot": "weapon", "tier": 3, "stats": {"atk": 15}, "series": "dragon", "glyph": "fang", "color": Color("ffcc33"), "desc": "攻擊力 +15"},
+	"plate": {"name": "鋼甲", "slot": "armor", "tier": 1, "stats": {"def": 4, "hp": 12}, "series": "general", "glyph": "plate", "color": Color("9aa7bd"), "desc": "防禦 +4,耐久 +12"},
+	"crystal_shield": {"name": "晶盾", "slot": "armor", "tier": 1, "stats": {"def": 3, "hp": 8}, "series": "general", "glyph": "shield", "color": Color("52d6ff"), "desc": "防禦 +3,耐久 +8"},
+	"lava_armor": {"name": "熔岩甲", "slot": "armor", "tier": 2, "stats": {"def": 8, "hp": 20}, "series": "flare", "glyph": "plate", "color": Color("ff6a2b"), "desc": "防禦 +8,耐久 +20"},
+	"arrester": {"name": "避雷盾", "slot": "armor", "tier": 2, "stats": {"def": 8, "hp": 18}, "series": "storm", "glyph": "shield", "color": Color("ffe45c"), "desc": "防禦 +8,耐久 +18"},
+	"dragon_scale": {"name": "龍鱗甲", "slot": "armor", "tier": 3, "stats": {"def": 13, "hp": 40}, "series": "dragon", "glyph": "scale", "color": Color("3de08a"), "desc": "防禦 +13,耐久 +40"},
+	"thruster": {"name": "推進器", "slot": "module", "tier": 1, "stats": {"mov": 1}, "series": "general", "glyph": "thruster", "color": Color("ff9d3b"), "desc": "移動力 +1"},
+	"sensor": {"name": "感應器", "slot": "module", "tier": 1, "stats": {"en": 2}, "series": "general", "glyph": "sensor", "color": Color("46e0ff"), "desc": "最大能量 +2"},
+	"repair": {"name": "修復模組", "slot": "module", "tier": 1, "stats": {"regen": 8}, "series": "general", "glyph": "repair", "color": Color("5be38a"), "desc": "每回合回復 8% 耐久"},
+	"blast_core": {"name": "爆燃核心", "slot": "module", "tier": 2, "stats": {"skill_pow": 25}, "series": "flare", "glyph": "core", "color": Color("ff5a2b"), "desc": "技能威力 +25%"},
+	"arc_core": {"name": "電弧核心", "slot": "module", "tier": 2, "stats": {"skill_pow": 15, "mov": 1}, "series": "storm", "glyph": "core", "color": Color("ffe033"), "desc": "技能威力 +15%,移動力 +1"},
+	"reactor": {"name": "融合反應爐", "slot": "module", "tier": 3, "stats": {"fuse_bonus": 2, "atk": 4, "def": 3}, "series": "dragon", "glyph": "reactor", "color": Color("ff4fd8"), "desc": "合體持續 +2 回合,攻擊 +4,防禦 +3"},
+	"cas_falcon_wing": {"locked": true, "art_path": "res://assets/ai/armor/cas_falcon_wing.png", "name": "獵鷹高機動翼", "slot": "armor_set", "tier": 4, "stats": {"mov": 2}, "series": "cas", "glyph": "thruster", "color": Color("66ccff"), "flying": true, "style": "高機動空中突襲", "desc": "飛行適性(無視深水與障礙),移動力 +2"},
+	"cas_twin_cannon": {"locked": true, "art_path": "res://assets/ai/armor/cas_twin_cannon.png", "name": "邦聯雙管重炮", "slot": "armor_set", "tier": 4, "stats": {"atk": 10, "rng": 2, "mov": -1}, "series": "cas", "glyph": "cannon", "color": Color("8fb7ff"), "grants_skill": "fan_sweep", "style": "遠程火力壓制", "desc": "攻擊力 +10,射程 +2,移動力 -1,解鎖【扇形掃射】"},
+	"cas_shadow_cloak": {"locked": true, "art_path": "res://assets/ai/armor/cas_shadow_cloak.png", "name": "暗影光學披風", "slot": "armor_set", "tier": 4, "stats": {"def": 6, "hp": 15}, "series": "cas", "glyph": "shield", "color": Color("7a5cff"), "evade": 0.35, "evade_terrain": ["forest", "mountain", "ruin"], "first_crit": true, "style": "隱形暗殺刺客", "desc": "森林/山地/廢墟閃避 +35%,首擊必定暴擊"},
+	"cas_particle_cannon": {"locked": true, "art_path": "res://assets/ai/armor/cas_particle_cannon.png", "name": "猩紅荷電粒子炮", "slot": "armor_set", "tier": 4, "stats": {"atk": 14}, "series": "cas", "glyph": "cannon", "color": Color("ff3355"), "grants_skill": "charged_particle_cannon", "style": "毀滅級貫穿砲擊", "desc": "攻擊力 +14,解鎖【荷電粒子炮】:未移動且滿EN施放,全圖直線貫穿,下回合過熱定身"},
+	"cas_titan_launcher": {"locked": true, "art_path": "res://assets/ai/armor/cas_titan_launcher.png", "name": "泰坦全彈發射倉", "slot": "armor_set", "tier": 4, "stats": {"def_mult": 1.25, "hp_mult": 1.2, "mov": -1}, "series": "cas", "glyph": "plate", "color": Color("ffb03b"), "grants_skill": "full_salvo", "style": "重武裝移動堡壘", "desc": "防禦 +25%,耐久 +20%,移動力 -1,解鎖必中【全彈齊射】(每場限用1次)"},
+	"cas_nano_matrix": {"locked": true, "art_path": "res://assets/ai/armor/cas_nano_matrix.png", "name": "原核奈米修復矩陣", "slot": "armor_set", "tier": 4, "stats": {"en": 2}, "series": "cas", "glyph": "core", "color": Color("4dffb8"), "aura_heal": 15, "grants_skill": "tactical_overclock", "style": "戰術醫療支援", "desc": "周圍友軍每回合回復 15% 耐久,解鎖【戰術超頻】"},
 }
 
-const SETS := {
-	"flare": {"name": "烈焰", "bonus": "全裝合體【烈焰共鳴】:攻擊力 +15%,攻擊使敵人灼燒。", "color": Color("ff6a2b")},
-	"storm": {"name": "雷霆", "bonus": "全裝合體【雷霆共鳴】:移動力 +1,攻擊使敵人減速。", "color": Color("ffd93b")},
-	"dragon": {"name": "龍皇", "bonus": "全裝合體【龍皇共鳴】:全能力 +12%,合體持續 +1 回合。", "color": Color("3de08a")},
+# Equipment series are data-driven: add one entry here plus series.<id>.name /
+# series.<id>.desc rows in data/translations.csv and the codex + filter UI pick
+# it up automatically. "bonus" series grant Full-Set Fusion at 3 pieces;
+# "effects" are applied generically by BattleUnit. See docs/equipment-series.md.
+const SERIES := {
+	"general": {"name": "通用", "desc": "基礎通用武裝,不屬於任何套裝系列。", "color": Color("9fb4cc"), "glyph": "plate", "order": 0, "enabled": true, "bonus": false, "resonance": {}},
+	"flare": {"name": "烈焰", "desc": "全裝合體【烈焰共鳴】:攻擊力 +15%,攻擊使敵人灼燒。", "color": Color("ff6a2b"), "glyph": "claw", "order": 10, "enabled": true, "bonus": true, "resonance": {"pieces": 3, "effects": {"atk_mult": 1.15}}},
+	"storm": {"name": "雷霆", "desc": "全裝合體【雷霆共鳴】:移動力 +1,攻擊使敵人減速。", "color": Color("ffd93b"), "glyph": "cannon", "order": 20, "enabled": true, "bonus": true, "resonance": {"pieces": 3, "effects": {"mov_add": 1}}},
+	"dragon": {"name": "龍皇", "desc": "全裝合體【龍皇共鳴】:全能力 +12%,合體持續 +1 回合。", "color": Color("3de08a"), "glyph": "fang", "order": 30, "enabled": true, "bonus": true, "resonance": {"pieces": 3, "effects": {"hp_mult": 1.12, "atk_mult": 1.12, "def_mult": 1.12, "fuse_bonus_add": 1}}},
+	"cas": {"name": "CAS外掛武裝", "desc": "外掛換裝武裝系列:每件賦予專屬戰術效果或技能。", "color": Color("66ccff"), "glyph": "cannon", "order": 40, "enabled": true, "bonus": false, "resonance": {}},
 }
+const DEFAULT_SERIES := "general"
+# Back-compat alias for older callers/tests.
+const SETS := SERIES
+
+static func series_def(id: String) -> Dictionary:
+	var d: Dictionary = SERIES.get(id, {})
+	return d if not d.is_empty() and bool(d.get("enabled", true)) else SERIES[DEFAULT_SERIES]
+
+static func series_id(id: String) -> String:
+	# Unknown / empty / disabled ids fall back to the general series, never null.
+	var d: Dictionary = SERIES.get(id, {})
+	return id if not d.is_empty() and bool(d.get("enabled", true)) else DEFAULT_SERIES
+
+static func series_list() -> Array:
+	var ids: Array = []
+	for id: String in SERIES:
+		if bool((SERIES[id] as Dictionary).get("enabled", true)):
+			ids.append(id)
+	ids.sort_custom(func(a: String, b: String) -> bool: return int((SERIES[a] as Dictionary).get("order", 999)) < int((SERIES[b] as Dictionary).get("order", 999)))
+	return ids
+
+static func equip_series_id(item_id: String) -> String:
+	if not EQUIP.has(item_id):
+		return DEFAULT_SERIES
+	var e: Dictionary = EQUIP[item_id]
+	# "series" is canonical; legacy "set" still honoured for old data/saves.
+	return series_id(str(e.get("series", e.get("set", ""))))
+
+static func _series_text(id: String, suffix: String, fallback: String) -> String:
+	for key: String in ["series." + id + suffix, "set." + id + (".bonus" if suffix == ".desc" else "")]:
+		if I18n.has_key(key):
+			var value := I18n.t(key)
+			if value != "" and value != "<null>" and value.to_lower() != "null":
+				return value
+	return fallback
+
+static func series_name(id: String) -> String:
+	var sid := series_id(id)
+	return _series_text(sid, ".name", str(series_def(sid).get("name", "通用")))
+
+static func series_desc(id: String) -> String:
+	var sid := series_id(id)
+	return _series_text(sid, ".desc", str(series_def(sid).get("desc", "")))
+
+static func series_color(id: String) -> Color:
+	return series_def(id).get("color", Color("9fb4cc"))
+
+static func series_resonance(id: String) -> Dictionary:
+	return series_def(id).get("resonance", {}) if series_id(id) == id else {}
+
+static func series_has_bonus(id: String) -> bool:
+	return not series_resonance(id).is_empty()
+
+static func series_resonance_pieces(id: String) -> int:
+	return int(series_resonance(id).get("pieces", 3))
+
+static func is_cas_item(item_id: String) -> bool:
+	var d: Dictionary = EQUIP.get(item_id, {})
+	return str(d.get("slot", "")) == "armor_set" and equip_series_id(item_id) == "cas"
+
+static func equip_locked(item_id: String) -> bool:
+	return bool((EQUIP.get(item_id, {}) as Dictionary).get("locked", false))
+
+static func armor_art_path(item_id: String) -> String:
+	var d: Dictionary = EQUIP.get(item_id, {})
+	return str(d.get("art_path", "res://assets/ai/armor/" + item_id + ".png"))
 
 static func set_name(id: String) -> String:
-	var d: Dictionary = SETS.get(id, {})
-	var key := "set." + id
-	return I18n.t(key) if I18n.has_key(key) else str(d.get("name", id))
+	return series_name(id)
 
 static func set_bonus(id: String, fallback: String = "") -> String:
-	var key := "set." + id + ".bonus"
-	return I18n.t(key) if I18n.has_key(key) else (str(SETS.get(id, {}).get("bonus", fallback)))
+	var text := series_desc(id)
+	return text if text != "" else fallback
 
-const SLOT_NAMES := {"weapon": "武裝", "armor": "裝甲", "module": "模組"}
-const SLOTS: Array[String] = ["weapon", "armor", "module"]
+const SLOT_NAMES := {"weapon": "武裝", "armor": "裝甲", "module": "模組", "armor_set": "外掛武裝"}
+const SLOTS: Array[String] = ["weapon", "armor", "module", "armor_set"]  # armor_set = CAS外掛武裝槽;單體限1套,二機合體繼承最多2套,三/四機自動卸除
 
 static func slot_name(id: String) -> String:
 	var key := "slot." + id
@@ -253,6 +541,12 @@ static func item_name(id: String) -> String:
 		return str((SOULS[id] as Dictionary).name)
 	return id
 
+static func item_style(id: String) -> String:
+	var key := "item." + id + ".style"
+	if I18n.has_key(key):
+		return I18n.t(key)
+	return str((EQUIP.get(id, {}) as Dictionary).get("style", ""))
+
 static func item_desc(id: String) -> String:
 	var key := "item." + id + ".desc"
 	if I18n.has_key(key):
@@ -287,10 +581,16 @@ const PAIR_NAMES := {
 	"rhino+turtle": "玄武岩壘", "rhino+fox": "光岩守護者", "turtle+fox": "月潮靈狐",
 }
 const TRIPLE_NAMES := {
-	"tiger+wolf+eagle": "天翔獸王", "tiger+rhino+turtle": "玄炎山嶽", "wolf+eagle+fox": "嵐光神獸",
-	"wolf+rhino+turtle": "蒼嶽狼王", "eagle+turtle+fox": "聖潮天翼", "tiger+eagle+fox": "紅蓮聖雀",
+	"tiger+wolf+eagle": "劍齒天翔虎皇", "tiger+rhino+turtle": "熔岩甲龍皇", "wolf+eagle+fox": "始祖光翼鳥皇",
+	"wolf+rhino+turtle": "太古恐狼皇", "eagle+turtle+fox": "海翼蛇頸龍皇", "tiger+eagle+fox": "紅蓮小盜龍皇",
+	"tiger+wolf+turtle": "霧牙巨鬣獸皇", "tiger+eagle+turtle": "天雷棘龍皇", "wolf+eagle+turtle": "嵐潮巨鯊皇",
+	"tiger+rhino+fox": "太古滅世暴龍皇", "rhino+turtle+fox": "極地冰河猛獁神",
+	"tiger+wolf+rhino": "重裝三角戰車龍", "eagle+rhino+fox": "蒼穹風神翼龍王",
 }
-const QUAD_NAMES := {"tiger+wolf+eagle+rhino": "四象獸神"}
+const QUAD_NAMES := {
+	"tiger+wolf+eagle+rhino": "Zi・四象聖騎士", "tiger+wolf+eagle+turtle": "Zi・蒼穹天騎士",
+	"tiger+eagle+rhino+fox": "Zi・創世聖騎士", "wolf+rhino+turtle+fox": "Zi・深淵龍騎戰神",
+}
 const ENEMY_PAIR_NAMES := {
 	"hyena+hyena": "雙頭暗影犬", "hyena+scorpion": "毒牙鬣蠍", "bear+hyena": "狂暴鬣熊", "scorpion+scorpion": "雙尾毒蠍王",
 	"bear+scorpion": "重砲熊蠍", "croc+hyena": "沼澤獵犬", "croc+scorpion": "劇毒鱷蠍", "bear+bear": "雙熊巨獸", "bear+croc": "鋼鐵熊鱷", "croc+croc": "雙顎鱷王",
@@ -319,15 +619,15 @@ static func fusion_name(ids: Array, enemy: bool = false) -> String:
 		return I18n.t("fusion." + key)
 	if enemy:
 		if ids.size() == 2:
-			return str(ENEMY_PAIR_NAMES.get(key, "融合・%s" % unit_def(str(ids[0])).get("name", "?")))
-		return "融合怪獸"
+			return I18n.t("fusion.enemy." + key) if I18n.has_key("fusion.enemy." + key) else I18n.t("fusion.enemy_generic", {"name": unit_name(str(ids[0]))})
+		return I18n.t("fusion.enemy_unknown")
 	if ids.size() == 2:
-		return str(PAIR_NAMES.get(key, "雙機合體"))
+		return I18n.t("fusion." + key) if I18n.has_key("fusion." + key) else I18n.t("雙機合體")
 	if ids.size() == 3:
 		if TRIPLE_NAMES.has(key):
-			return str(TRIPLE_NAMES[key])
-		return "獸王巨像・%s" % element_name(str(unit_def(str(canon_sort(ids)[0])).get("element", "fire")))
-	return str(QUAD_NAMES.get(key, "究極獸神"))
+			return I18n.t("fusion." + key) if I18n.has_key("fusion." + key) else str(TRIPLE_NAMES[key])
+		return I18n.t("fusion.colossus", {"element": element_name(str(unit_def(str(canon_sort(ids)[0])).get("element", "fire")))})
+	return I18n.t("fusion." + key) if I18n.has_key("fusion." + key) else I18n.t("fusion.quad_generic")
 
 # --------------------------------------------------------------------------
 # Element reactions (zone synthesis + combo attacks share this table)
@@ -374,15 +674,28 @@ const ZONES := {
 	"magnet": {"name": "磁場", "color": Color("b48cff"), "status": "silence"},
 }
 
+static func status_name(id: String) -> String:
+	var fallback := str(STATUS_NAMES.get(id, id))
+	return I18n.t("status." + id) if I18n.has_key("status." + id) else fallback
+
+static func status_short(id: String) -> String:
+	var fallback := str(STATUS_SHORT.get(id, id))
+	return I18n.t("status." + id + ".short") if I18n.has_key("status." + id + ".short") else fallback
+
+static func zone_name(id: String) -> String:
+	var data: Dictionary = ZONES.get(id, {})
+	var fallback := str(data.get("name", id))
+	return I18n.t("zone." + id) if I18n.has_key("zone." + id) else fallback
+
 const STATUS_SHORT := {
 "stun": "暈", "slow": "緩", "weak": "弱", "blind": "盲", "silence": "封", "burn": "燒",
-"power": "強", "resonance": "共", "awake": "醒",
+"power": "強", "resonance": "共", "awake": "醒", "armor_break": "破", "freeze": "凍", "shield": "盾",
 }
 const STATUS_GOOD: Array[String] = ["power", "resonance", "awake"]
 
 const STATUS_NAMES := {
 	"stun": "暈眩", "slow": "減速", "weak": "弱化", "blind": "視障", "silence": "封技", "burn": "灼燒",
-	"power": "強化", "resonance": "地形共鳴", "awake": "魂石解放",
+	"power": "強化", "overheat": "過熱", "resonance": "地形共鳴", "awake": "魂石解放", "armor_break": "破甲", "freeze": "凍結", "shield": "護盾",
 }
 
 # --------------------------------------------------------------------------
@@ -491,11 +804,11 @@ const STAGES: Array = [
 		"spawns": [[0, 3], [0, 5], [1, 4], [0, 4], [1, 2], [1, 6]],
 		"enemies": [["boss_croc", 10, 4], ["hyena", 7, 2], ["hyena", 7, 6], ["scorpion", 8, 3], ["scorpion", 8, 5], ["bear", 9, 3], ["croc", 9, 5]],
 		"reward": {"alloy": 3, "crystal": 2, "cell": 2, "shard": 2, "tortoise_soul": 1},
-		"tips": ["敵人頭上出現【合體中】標記時,在下一回合前擊破或暈眩其中一台就能打斷。", "三台以上友軍相鄰即可組成巨像,攻擊會波及周圍。"],
+		"tips": ["敵人頭上出現【合體中】標記時,在下一回合前擊破或暈眩其中一台就能打斷。", "三台以上友軍相鄰即可組成史前巨獸,攻擊會波及周圍。"],
 	},
 	{
 		"id": "s5", "name": "暴君王座", "goal": "boss", "deploy": 6,
-		"summary": "最終決戰。全部合體系統解放,包含四機合體【究極獸神】。",
+		"summary": "最終決戰。全部合體系統解放,包含四機合體【究極騎士】。",
 		"goal_text": "擊破首領「暴君熊皇」",
 		"features": ["combo", "pair", "triple", "quad", "zones", "terrain", "awaken", "enemy_fusion"],
 		"map": [
@@ -512,7 +825,63 @@ const STAGES: Array = [
 		"spawns": [[0, 3], [0, 5], [1, 4], [0, 4], [1, 2], [1, 6]],
 		"enemies": [["boss_bear", 10, 4], ["bear", 8, 2], ["bear", 8, 6], ["croc", 7, 3], ["croc", 7, 5], ["scorpion", 9, 1], ["scorpion", 9, 7], ["hyena", 6, 4], ["hyena", 6, 2]],
 		"reward": {"alloy": 4, "crystal": 3, "cell": 3, "shard": 3},
-		"tips": ["四台機體相鄰可組成究極獸神。", "裝備整套同系列可啟動【全裝合體】,先在營地合成吧。"],
+		"tips": ["四台機體相鄰可組成究極騎士。", "裝備整套同系列可啟動【全裝合體】,先在營地合成吧。"],
+	},
+	{
+		"id": "s6", "name": "星際訊號與浮空巨塔", "goal": "annihilate", "deploy": 6, "par": 12,
+		"summary": "仰攻百層浮空要塞『艾恩核心塔』,擊退空降機械軍團。",
+		"goal_text": "擊退空降機械軍團",
+		"features": ["combo", "pair", "triple", "quad", "zones", "terrain", "awaken", "enemy_fusion"],
+		"map": ["c....m....#..c.","..f....m......f","....##....c....",".m......f...#..","....c..B....m..",".m......f...#..","....##....c....","..f....m......f","c....m....#..c."],
+		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
+		"enemies": [["orbital_lancer",10,1],["orbital_lancer",11,4],["orbital_lancer",10,7],["storm_raptor",12,2],["storm_raptor",12,6],["bear",13,4],["scorpion",13,1],["scorpion",13,7],["hyena",9,4]],
+		"reward": {"alloy":4,"crystal":3,"cell":3,"shard":2},
+		"tips": ["空降槍騎與風暴機械鳥皆為飛行單位,先以遠程與合體技削減數量。"],
+	},
+	{
+		"id": "s7", "name": "高空風暴與蒼穹突襲", "goal": "annihilate", "deploy": 6, "par": 12,
+		"summary": "穿越斷橋與深淵,奪下制空權,突破飛行機械鳥群的遠程騷擾。",
+		"goal_text": "殲滅飛行機械鳥群並突破深淵",
+		"features": ["combo", "pair", "triple", "quad", "zones", "terrain", "awaken", "enemy_fusion"],
+		"map": ["....www....f...","..f.www..m.....","....www....c...",".m..www..#.....","....ppp........",".m..www..#.....","....www....c...","..f.www..m.....","....www....f..."],
+		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
+		"enemies": [["storm_raptor",8,1],["storm_raptor",10,3],["storm_raptor",10,5],["storm_raptor",8,7],["storm_raptor",11,2],["storm_raptor",11,6],["orbital_lancer",12,4],["scorpion",13,4]],
+		"reward": {"alloy":4,"crystal":3,"cell":3,"shard":2}, "armor_reward": "cas_falcon_wing",
+		"tips": ["中央浮橋是陸行機體的命脈;飛行敵軍會隔著深淵遠程騷擾。"],
+	},
+	{
+		"id": "s8", "name": "鋼鐵防線的炮火洗禮", "goal": "annihilate", "deploy": 6, "par": 11, "turn_limit": 12,
+		"summary": "限時突破自動防禦砲塔與重裝盾衛組成的火力封鎖線。",
+		"goal_text": "12回合內殲滅防線守軍",
+		"features": ["combo", "pair", "triple", "quad", "zones", "terrain", "awaken", "enemy_fusion"],
+		"map": ["c....#.....#....c.","..f....m......f...","....##....c....#..",".m......f......m..","....c..B....c.....",".m......f......m..","....##....c....#..","..f....m......f...","c....#.....#....c."],
+		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
+		"enemies": [["defense_turret",11,1],["defense_turret",12,4],["defense_turret",11,7],["aegis_guard",10,3],["aegis_guard",10,5],["aegis_guard",13,4],["scorpion",14,2],["scorpion",14,6],["orbital_lancer",15,4]],
+		"reward": {"alloy":5,"crystal":3,"cell":3,"shard":3}, "armor_reward": "cas_twin_cannon",
+		"tips": ["砲塔射程長但無法移動;用盾衛擋線的空隙切入,或以合體必殺快速拆塔。"],
+	},
+	{
+		"id": "s9", "name": "迷霧迴廊的暗殺者", "goal": "annihilate", "deploy": 6, "par": 12,
+		"summary": "深入塔內暗影迷宮,提防高閃避光學迷彩機械豹的伏擊。",
+		"goal_text": "殲滅迷霧迴廊的暗殺者",
+		"features": ["combo", "pair", "triple", "quad", "zones", "terrain", "awaken", "enemy_fusion"],
+		"map": ["f..#..f...#..f.","..f...##...f...","f...f....#..f..","...##..f....#..","f.....B.....f..","...##..f....#..","f...f....#..f..","..f...##...f...","f..#..f...#..f."],
+		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
+		"enemies": [["shadow_panther",7,2],["shadow_panther",8,4],["shadow_panther",7,6],["shadow_panther",10,1],["shadow_panther",10,7],["shadow_panther",12,4],["scorpion",13,2],["scorpion",13,6]],
+		"reward": {"alloy":5,"crystal":4,"cell":3,"shard":3}, "armor_reward": "cas_shadow_cloak",
+		"tips": ["機械豹在森林、廢墟與山地閃避率大增;把它們逼到開闊地或用必中範圍技處理。"],
+	},
+	{
+		"id": "s10", "name": "雙劍流光與極限連擊", "goal": "boss", "deploy": 6, "par": 13,
+		"summary": "對決中層守護者『雙刀劍豪機神』,保護受困友軍並擊破領主。",
+		"goal_text": "擊破雙刀劍豪機神,且受困友軍必須存活",
+		"features": ["combo", "pair", "triple", "quad", "zones", "terrain", "awaken", "enemy_fusion"],
+		"map": ["c...#.....#...c","..m....c....m..","....f.....f....",".#.....B.....#.","......c.c......",".#.....B.....#.","....f.....f....","..m....c....m..","c...#.....#...c"],
+		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
+		"allies": [["fox",7,4]],
+		"enemies": [["boss_swordsman",11,3],["shadow_panther",9,1],["shadow_panther",9,7],["orbital_lancer",10,4],["storm_raptor",13,2],["storm_raptor",13,6],["aegis_guard",12,4]],
+		"reward": {"alloy":6,"crystal":4,"cell":4,"shard":4}, "codex_reward": "triple_advanced",
+		"tips": ["劍豪機神攻擊後會連續追擊;受困友軍倒下即作戰失敗,先派機體護衛中央。"],
 	},
 ]
 

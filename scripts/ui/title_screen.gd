@@ -9,6 +9,8 @@ signal language_changed
 
 var has_save := false
 var _confirm: Control = null
+var _fullscreen_button: Button = null
+var _fullscreen_notice: Label = null
 
 func _ready() -> void:
 	UiKit.full(self)
@@ -32,15 +34,25 @@ func _ready() -> void:
 		language.text = I18n.locale_label()
 		language_changed.emit())
 	add_child(language)
+	_fullscreen_button = UiKit.button(UiKit.fullscreen_label(), "ghost", Vector2(160, 44), 16)
+	UiKit.at(_fullscreen_button, 24, 18, 160, 44)
+	_fullscreen_button.pressed.connect(_toggle_fullscreen)
+	add_child(_fullscreen_button)
+	_fullscreen_notice = UiKit.wrap_label(UiKit.T("此瀏覽器無法開啟全螢幕，請使用 itch 頁面的全螢幕按鈕。"), 14, UiKit.ORANGE_HI)
+	UiKit.at(_fullscreen_notice, 24, 68, 340, 44)
+	_fullscreen_notice.visible = false
+	add_child(_fullscreen_notice)
 	var emblem := UiKit.icon_rect(UiKit.tex("res://assets/ui/emblem_fuse.png"), Vector2(112, 112))
 	UiKit.at(emblem, 584, 96, 112, 112)
 	add_child(emblem)
-	var title_size := 78 if I18n.current_locale() in ["en", "ko"] else 96
+	var title_size := 46 if I18n.current_locale() in ["en", "ko"] else 88
 	var title := UiKit.label(UiKit.T("鋼鐵獸魂：Zi紀元"), title_size, Color.WHITE)
+	title.clip_text = false
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title.add_theme_color_override("font_outline_color", Color("c85a10"))
 	title.add_theme_constant_override("outline_size", 14)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.at(title, 120, 200, 1040, 130)
+	UiKit.at(title, 40, 200, 1200, 130)
 	add_child(title)
 	var sub := UiKit.label(UiKit.T("獸型機甲 - 合成 - 合體 戰棋"), 24, UiKit.CYAN)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -69,6 +81,23 @@ func _ready() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.at(hint, 240, 680, 800, 24)
 	add_child(hint)
+
+func _process(_delta: float) -> void:
+	# Keep the toggle in sync when the player exits fullscreen with Esc.
+	if is_instance_valid(_fullscreen_button):
+		var label := UiKit.fullscreen_label()
+		if _fullscreen_button.text != label:
+			_fullscreen_button.text = label
+
+func _toggle_fullscreen() -> void:
+	var want := not UiKit.is_fullscreen()
+	UiKit.set_fullscreen(want)
+	_fullscreen_notice.visible = false
+	await get_tree().create_timer(0.5).timeout
+	if is_instance_valid(_fullscreen_button):
+		_fullscreen_button.text = UiKit.fullscreen_label()
+	if want and not UiKit.is_fullscreen() and is_instance_valid(_fullscreen_notice):
+		_fullscreen_notice.visible = true
 
 func _ask_new() -> void:
 	if _confirm != null:

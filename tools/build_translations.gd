@@ -24,9 +24,8 @@ func _init() -> void:
 		for i in LOCALES.size():
 			(tables[LOCALES[i]] as Translation).add_message(row[0], row[i + 1])
 	file.close()
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://data/translations"))
 	for locale in LOCALES:
-		var err := ResourceSaver.save(tables[locale], "res://data/translations/%s.translation" % locale)
+		var err := ResourceSaver.save(tables[locale], "res://data/translations.%s.translation" % locale)
 		if err != OK:
 			printerr("Failed to save %s: %s" % [locale, err])
 			quit(1)

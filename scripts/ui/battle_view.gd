@@ -9,9 +9,329 @@ signal cancelled
 const GRID_ORIGIN := Vector2.ZERO
 const PLAYER_COLOR := Color("35d0ff")
 const ENEMY_COLOR := Color("ff5d6c")
-const FUSION_ART := {
-	"tiger+wolf": "fusion_twinfang_king",
+const PLAYER_HP_COLOR := Color("2ee6a6")
+const ENEMY_HP_COLOR := Color("ff4d4d")
+const MOVE_SECONDS_PER_TILE := 0.09
+const CAMERA_PUNCH_ZOOM := 1.10
+const FUSION_ZOOM := 1.15
+const FUSION_SECONDS := 1.35
+# --- battlefield visual polish (pure drawing layer; no logic/coordinate change)
+const RAISED_TERRAIN: Array[String] = ["mountain", "ruin", "crystal"]
+const SUNKEN_TERRAIN: Array[String] = ["water", "lava"]
+const FLIGHT_LIFT_PX := 10.0        # flying sprite lift over flat terrain
+const FLIGHT_LIFT_RAISED_PX := 20.0 # flying sprite lift over raised terrain
+const HOVER_BOB_PX := 3.0
+const HOVER_PERIOD := 1.8
+const RAISED_WALL_PX := 12.0
+const SUNKEN_BANK_PX := 8.0
+const PLAYER_RING := Color("35e0ff")
+const ENEMY_RING := Color("ff2e3e")
+
+static func terrain_elevation(terrain_id: String) -> int:
+	## 1 = raised (mountain/ruin/crystal), -1 = sunken (water/lava), 0 = flat.
+	if RAISED_TERRAIN.has(terrain_id):
+		return 1
+	if SUNKEN_TERRAIN.has(terrain_id):
+		return -1
+	return 0
+
+static func flight_lift_px(terrain_id: String) -> float:
+	return FLIGHT_LIFT_RAISED_PX if terrain_elevation(terrain_id) > 0 else FLIGHT_LIFT_PX
+
+static func flight_shadow_scale(terrain_id: String) -> float:
+	return 0.8 if terrain_elevation(terrain_id) > 0 else 1.0
+
+static func flight_shadow_alpha(terrain_id: String) -> float:
+	return 0.62 if terrain_elevation(terrain_id) > 0 else 1.0
+
+static func hover_bob_px(time: float, phase: float, reduced_motion: bool) -> float:
+	if reduced_motion:
+		return 0.0
+	return sin(TAU * time / HOVER_PERIOD + phase) * HOVER_BOB_PX
+
+# --- battlefield size tiers -------------------------------------------------
+# Art size as a multiple of one tile, centered on the occupied footprint:
+# tier 1 single unit 0.82, tier 2 pair fusion 1.18 (overflows its 1x1 cell
+# on purpose), tier 3 triple colossus 1.85 and tier 4 quad 1.95 (both sit
+# inside their 2x2 body). Enemy singles use tier 1 like player singles.
+# 2x2 bosses are not fusions; they use BOSS_ART_SCALE (1.90, between tier
+# 3 and 4) instead of the old 58px * scale * footprint, which overflowed
+# the 2x2 body by up to a third.
+const TIER_ART_SCALE := {1: 0.82, 2: 1.18, 3: 1.85, 4: 1.95}
+const BOSS_ART_SCALE := 1.90
+
+static func tier_art_scale(tier: int) -> float:
+	return float(TIER_ART_SCALE.get(clampi(tier, 1, 4), 0.82))
+
+static func unit_art_size(tier: int, tile: float, boss: bool = false, footprint: Vector2i = Vector2i.ONE) -> float:
+	if boss and footprint.x >= 2 and footprint.y >= 2:
+		return BOSS_ART_SCALE * tile
+	return tier_art_scale(tier) * tile
+
+## HP bar width: 1.6 tiles for a 2x2 body, the classic 52/64 tile otherwise.
+static func hp_bar_width(tile: float, footprint: Vector2i = Vector2i.ONE) -> float:
+	return 1.6 * tile if footprint.x >= 2 else 52.0 * tile / 64.0
+
+## HP bar top offset above the art center: always clear of the portrait,
+## so tier 2+ bars (and the badges anchored to them) ride above the art.
+static func hp_bar_y_offset(tier: int, tile: float, boss: bool = false, footprint: Vector2i = Vector2i.ONE) -> float:
+	return unit_art_size(tier, tile, boss, footprint) * 0.5 + tile * 0.09
+
+# --- attack effects (pure drawing layer; classification is data-driven) ------
+# Normal attacks pick a strike style by unit; skills by skill id. Unknown ids
+# fall back to a generic element flash, so new content never breaks the view.
+const UNIT_STRIKE_FX := {
+	"tiger": "claw", "wolf": "bite", "eagle": "peck", "rhino": "ram",
+	"turtle": "cannon", "fox": "peck",
+	"hyena": "bite", "scorpion": "pierce", "bear": "claw", "croc": "bite",
+	"boss_croc": "bite", "orbital_lancer": "pierce", "storm_raptor": "peck",
+	"defense_turret": "cannon", "aegis_guard": "ram",
+	"shadow_panther": "claw", "boss_swordsman": "slash", "boss_bear": "claw",
 }
+const SKILL_STRIKE_FX := {
+	"flame_claw": "claw", "gale_slash": "slash", "thunder_dive": "dive",
+	"quake_ram": "ram", "tide_cannon": "cannon", "heal_wave": "heal",
+	"dazzle": "mist", "blessing": "buff", "fan_sweep": "cannon",
+	"charged_particle_cannon": "pierce", "full_salvo": "blast",
+	"tactical_overclock": "buff",
+	"twinfang_overdrive": "claw", "flamewing_dive": "dive",
+	"magma_siege": "blast", "steam_blast": "blast", "nine_tail_inferno": "claw",
+	"stormwing_rend": "slash", "sandstorm_charge": "ram",
+	"frostwave_howl": "howl", "phantom_fang": "bite", "magnetic_siege": "blast",
+	"thundertide_lance": "pierce", "holy_thunder_fall": "dive",
+	"basalt_bastion": "ram", "radiant_ram": "ram", "moontide_mist": "mist",
+	"skysoaring_rend": "slash", "obsidian_eruption": "blast",
+	"stormlight_mirage": "slash", "azure_peak_crush": "ram",
+	"sacred_tide_rain": "blast", "crimson_lotus_bloom": "blast",
+	"mistfang_rend": "claw", "skyforge_barrage": "cannon",
+	"stormtide_howl": "howl", "celestial_judgment": "blast",
+	"primordial_tyrant_cannon": "beam", "glacial_mammoth_rampart": "ice",
+	"triceratops_siege_charge": "ram", "sky_pterosaur_tempest": "storm",
+	"genesis_paladin_blade": "holyblade", "abyss_dragoon_halberd": "barrage",
+	"genesis_final": "holyblade", "abyss_final": "barrage", "quad_final": "blast",
+	"beast_god_judgment": "blast", "fusion_core_burst": "blast",
+	"colossus_slam": "ram", "fusion_strike": "blast",
+}
+# Ultimate moves get the slanted banner + grand effect: every fusion-exclusive
+# skill, the fusion strike itself, and the two heavy CAS weapons.
+const ULTIMATE_SKILLS: Array[String] = [
+	"fusion_strike", "twinfang_overdrive", "flamewing_dive", "magma_siege",
+	"steam_blast", "nine_tail_inferno", "stormwing_rend", "sandstorm_charge",
+	"frostwave_howl", "phantom_fang", "magnetic_siege", "thundertide_lance",
+	"holy_thunder_fall", "basalt_bastion", "radiant_ram", "moontide_mist",
+	"skysoaring_rend", "obsidian_eruption", "stormlight_mirage",
+	"azure_peak_crush", "sacred_tide_rain", "crimson_lotus_bloom",
+	"mistfang_rend", "skyforge_barrage", "stormtide_howl",
+	"celestial_judgment", "beast_god_judgment", "fusion_core_burst",
+	"primordial_tyrant_cannon", "glacial_mammoth_rampart",
+	"triceratops_siege_charge", "sky_pterosaur_tempest",
+	"genesis_paladin_blade", "abyss_dragoon_halberd", "genesis_final", "abyss_final", "quad_final",
+	"colossus_slam", "charged_particle_cannon", "full_salvo",
+]
+const ULT_BANNER_SECONDS := 1.8
+const ULT_HIT_DELAY := 1.08
+const ULT_REDUCED_SECONDS := 0.7
+const ULT_REDUCED_HIT_DELAY := 0.3
+const STRIKE_SECONDS := 0.45
+# Raised terrain sits *in* the map, not on it: warm rock/grass skirt tones
+# blend the foothill into the plain. No black drop-shadow blocks anywhere.
+const RAISED_WALL_COLOR := Color(0.48, 0.38, 0.27, 0.96)
+const RAISED_WALL_SHADE := Color(0.38, 0.30, 0.22, 0.96)
+const RAISED_SKIRT_COLOR := Color(0.62, 0.55, 0.36, 0.55)
+const RAISED_SKIRT_FADE := Color(0.66, 0.60, 0.38, 0.22)
+const FOREST_TREE_LAYERS := 3 # back / mid / front rows for the 2.5D canopy
+
+static func ult_cutin_seconds(reduced_motion: bool) -> float:
+	return ULT_REDUCED_SECONDS if reduced_motion else ULT_BANNER_SECONDS
+
+static func ult_hit_delay(reduced_motion: bool) -> float:
+	return ULT_REDUCED_HIT_DELAY if reduced_motion else ULT_HIT_DELAY
+
+static func cutin_phase(k: float) -> String:
+	## Cut-in timeline: portraits slide in, attacker charges, the strike
+	## crosses the screen and lands, then everything fades back to battle.
+	if k < 0.20:
+		return "enter"
+	if k < 0.50:
+		return "charge"
+	if k < 0.60:
+		return "strike"
+	if k < 0.85:
+		return "impact"
+	return "exit"
+
+# --- fusion transformation tiers (pure drawing layer) -----------------------
+# Tier 2 pair keeps the classic staged transform. Tier 3 colossus adds a
+# ground-shaking landing: radial cracks, dust shockwave, roar arcs, a wider
+# element pillar, stronger shake and a press-down squash/bounce. Tier 4 apex
+# takes over the whole board with a full-page cut-in (element gradient,
+# speed lines, star dust, energy wings/halo, giant portrait, name banner)
+# and then fades back to the battlefield. Enemy fusions render in red at
+# every tier. Reduced motion shortens every tier and swaps the apex cut-in
+# motion for a plain fade. Dispatch is by fusion_tier only, so player and
+# enemy fusions share the same staging.
+const FUSION_TIER3_SECONDS := 1.65
+const FUSION_TIER4_SECONDS := 2.0
+const FUSION_REDUCED_SECONDS := 0.35
+const FUSION_TIER3_REDUCED_SECONDS := 0.45
+const FUSION_TIER4_REDUCED_SECONDS := 0.7
+
+static func fusion_fx_style(tier: int) -> String:
+	if tier >= 4:
+		return "apex"
+	if tier == 3:
+		return "colossus"
+	return "pair"
+
+static func fusion_seconds(tier: int, reduced_motion: bool) -> float:
+	match fusion_fx_style(tier):
+		"apex":
+			return FUSION_TIER4_REDUCED_SECONDS if reduced_motion else FUSION_TIER4_SECONDS
+		"colossus":
+			return FUSION_TIER3_REDUCED_SECONDS if reduced_motion else FUSION_TIER3_SECONDS
+		_:
+			return FUSION_REDUCED_SECONDS if reduced_motion else FUSION_SECONDS
+
+static func fusion_shake_amp(tier: int) -> float:
+	match fusion_fx_style(tier):
+		"apex":
+			return 12.0
+		"colossus":
+			return 10.0
+		_:
+			return 5.0
+
+static func fusion_shake_seconds(tier: int) -> float:
+	match fusion_fx_style(tier):
+		"apex":
+			return 0.30
+		"colossus":
+			return 0.32
+		_:
+			return 0.18
+
+static func fusion_pillar_scale(tier: int) -> float:
+	match fusion_fx_style(tier):
+		"apex":
+			return 2.2
+		"colossus":
+			return 1.7
+		_:
+			return 1.0
+
+static func fusion_flash_k(tier: int) -> float:
+	## Reveal progress of the flash/shake beat: the apex wipe into the
+	## full-page cut-in lands earlier than the pair/colossus burst.
+	return 0.30 if fusion_fx_style(tier) == "apex" else 0.58
+
+static func fusion_blocks_input(tier: int) -> bool:
+	## Only the apex full-page cut-in swallows board input in the view
+	## itself (battle_screen's busy flag already gates every tier).
+	return fusion_fx_style(tier) == "apex"
+
+static func fusion_fx_color(enemy: bool, base: Color) -> Color:
+	return Color("ff2e3e").lerp(base, 0.22) if enemy else base
+
+static func fusion_landing_scale(wk: float, tier: int) -> float:
+	## Portrait scale after the burst (wk = burst progress 0..1). Pair/apex
+	## keep the classic pop; the colossus presses down from oversize into a
+	## squash, bounces once and settles at exactly 1.0.
+	var k := clampf(wk, 0.0, 1.0)
+	if fusion_fx_style(tier) == "colossus":
+		if k < 0.45:
+			return lerpf(1.55, 0.94, smoothstep(0.0, 0.45, k))
+		if k < 0.72:
+			return lerpf(0.94, 1.06, smoothstep(0.45, 0.72, k))
+		return lerpf(1.06, 1.0, smoothstep(0.72, 1.0, k))
+	return 1.32 - 0.32 * smoothstep(0.0, 0.8, k)
+
+static func fusion_cutin_phase(k: float) -> String:
+	## Apex cut-in timeline: parts gather on the battlefield, the page
+	## reveals, the portrait holds with wings unfolded, then it exits.
+	if k < 0.30:
+		return "gather"
+	if k < 0.62:
+		return "reveal"
+	if k < 0.88:
+		return "hold"
+	return "exit"
+
+static func fusion_cutin_alpha(k: float, reduced_motion: bool) -> float:
+	if reduced_motion:
+		return smoothstep(0.0, 0.20, k) * (1.0 - smoothstep(0.80, 1.0, k))
+	return smoothstep(0.22, 0.34, k) * (1.0 - smoothstep(0.88, 1.0, k))
+
+static func fusion_cutin_portrait_scale(k: float, reduced_motion: bool) -> float:
+	## Giant portrait presses in from oversize, dips just under 1.0 and
+	## settles at exactly 1.0 for the hold. Static under reduced motion.
+	if reduced_motion:
+		return 1.0
+	if k < 0.58:
+		return lerpf(1.22, 0.97, smoothstep(0.30, 0.58, k))
+	return lerpf(0.97, 1.0, smoothstep(0.58, 0.78, k))
+
+static func fusion_wing_unfold(k: float, reduced_motion: bool) -> float:
+	return 1.0 if reduced_motion else smoothstep(0.36, 0.66, k)
+
+static func strike_fx_for_unit(unit_id: String, fused: bool = false) -> String:
+	if UNIT_STRIKE_FX.has(unit_id):
+		return str(UNIT_STRIKE_FX[unit_id])
+	return "slash" if fused else "flash"
+
+static func strike_fx_for_skill(skill_id: String) -> String:
+	return str(SKILL_STRIKE_FX.get(skill_id, "flash"))
+
+static func is_ultimate_skill(skill_id: String) -> bool:
+	return ULTIMATE_SKILLS.has(skill_id)
+
+# Ultimate tier extras dispatch by fusion_tier/form only (never by name or
+# skill list), so every triple (prehistoric) and quad (humanoid) form --
+# including the 2026-12-18 redesigned 9+2 -- gets the same staging, and
+# pair ultimates stay distinct from both.
+static func ult_beam_width(tier: int) -> float:
+	return 2.5 if tier >= 3 else 1.0
+
+static func ult_has_energy_cracks(tier: int) -> bool:
+	return tier == 3
+
+static func ult_has_starfield(tier: int) -> bool:
+	return tier >= 4
+
+static func ult_has_impact_frame(tier: int) -> bool:
+	return tier >= 4
+
+static func ult_shape_fx_tiles(tier: int, target: Vector2i, aoe: int, cols: int, rows: int) -> Array:
+	## Visual-only battlefield shape for tier 3/4 ultimates whose skill has
+	## no gameplay "shape" (the redesigned triples/quads): the target tile,
+	## plus its cross neighbours when the form splashes (aoe >= 1). Skills
+	## with a real shape keep using their exact shape tiles instead.
+	if tier < 3:
+		return []
+	var tiles: Array = [target]
+	if aoe >= 1:
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var t := target + d
+			if t.x >= 0 and t.y >= 0 and t.x < cols and t.y < rows:
+				tiles.append(t)
+	return tiles
+
+# Terrain colour grading: tile art is pulled toward one warm, muted palette
+# so river/mountain/forest sit in the same scene as the plain instead of
+# reading as saturated stickers. Modulate multipliers only; art unchanged.
+const TERRAIN_GRADE := {
+	"plain": Color(1.0, 0.98, 0.90),
+	"water": Color(0.42, 0.66, 0.82),
+	"forest": Color(0.56, 0.79, 0.54),
+	"mountain": Color(1.04, 0.94, 0.80),
+	"ruin": Color(1.0, 0.91, 0.78),
+	"lava": Color(0.90, 0.80, 0.76),
+	"bridge": Color(0.60, 0.81, 0.94),
+	"crystal": Color(0.88, 0.94, 1.0),
+	"base": Color(1.0, 0.96, 0.86),
+}
+
+static func terrain_grade(terrain_id: String) -> Color:
+	return TERRAIN_GRADE.get(terrain_id, Color.WHITE)
 
 var state: BattleState
 var tile_size := float(GameData.TILE)
@@ -26,6 +346,16 @@ var fusion_reveals: Dictionary = {} # fused uid -> staged reveal data
 var _time := 0.0
 var _shake := 0.0
 var _special_fx: Dictionary = {}
+# Camera演出 on a pure-Control board: draw transform zoom about a focus point
+# plus a shake offset. Always returns exactly to zoom 1.0 / offset zero, and
+# tile_at() input math is never transformed, so clicks stay accurate.
+var _cam_zoom := 1.0
+var _cam_focus := Vector2.ZERO
+var _cam_shake_amp := 0.0
+var _cam_shake_t := 0.0
+var _cam_shake_dur := 0.0
+var _cam_tween: Tween = null
+var _hit_delay := 0.0  # ultimate banner: hold hit feedback until the strike lands
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(GameData.COLS * tile_size, GameData.ROWS * tile_size)
@@ -100,9 +430,18 @@ func play_victory_beams(player_units: Array) -> void:
 	_special_fx.clear()
 	queue_redraw()
 
+func play_sky_tower() -> void:
+	var tw := create_tween()
+	tw.tween_method(_set_special_fx.bind("sky_tower", []), 0.0, 1.0, 2.2 / speed())
+	await tw.finished
+	_special_fx.clear()
+	queue_redraw()
+
 func _vis(u: BattleUnit) -> Dictionary:
 	if not vis.has(u.uid):
-		vis[u.uid] = {"p": center_of(u.pos), "lunge": Vector2.ZERO, "lunge_t": 0.0, "flash": 0.0, "shake": 0.0, "pop": 0.0, "moving": false}
+		vis[u.uid] = {"p": center_of(u.pos), "lunge": Vector2.ZERO, "lunge_t": 0.0, "flash": 0.0, "shake": 0.0, "pop": 0.0, "moving": false, "path": [],
+			"lift": flight_lift_px(str(state.terrain(u.pos).id)) if u.flying else 0.0,
+			"shadow_k": flight_shadow_scale(str(state.terrain(u.pos).id)) if u.flying else 1.0}
 	return vis[u.uid]
 
 func clear_marks() -> void:
@@ -118,10 +457,157 @@ func is_animating() -> bool:
 	for e: Dictionary in fx:
 		if bool(e.get("block", false)):
 			return true
+	if _cam_zoom != 1.0 or _cam_shake_t > 0.0:
+		return true
 	for reveal: Dictionary in fusion_reveals.values():
 		if float(reveal.get("t", 0.0)) < float(reveal.get("dur", 0.0)):
 			return true
 	return false
+
+# ---- camera & particles -------------------------------------------------------
+func camera_zoom() -> float:
+	return _cam_zoom
+
+func camera_offset() -> Vector2:
+	if _cam_shake_t <= 0.0 or _cam_shake_dur <= 0.0:
+		return Vector2.ZERO
+	var k := _cam_shake_t / _cam_shake_dur
+	return Vector2(sin(_time * 90.0), cos(_time * 77.0)) * _cam_shake_amp * k
+
+func camera_shake(amp: float, dur: float) -> void:
+	if reduced():
+		return
+	# Never downgrade an active punch shake with a smaller hit shake.
+	if _cam_shake_t > 0.0 and _cam_shake_amp > amp:
+		return
+	_cam_shake_amp = amp
+	_cam_shake_dur = dur
+	_cam_shake_t = dur
+
+func camera_punch(focus: Vector2) -> void:
+	## Smooth zoom to 1.10x on the focus with a 5px / 0.18s shake, then return
+	## to exactly zoom = 1.0 and zero offset within 0.15s.
+	if reduced():
+		return
+	_cam_focus = focus
+	camera_shake(5.0, 0.18)
+	if _cam_tween != null and _cam_tween.is_valid():
+		_cam_tween.kill()
+	_cam_tween = create_tween()
+	_cam_tween.tween_property(self, "_cam_zoom", CAMERA_PUNCH_ZOOM, 0.12 / speed()).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_cam_tween.tween_interval(0.10 / speed())
+	_cam_tween.tween_property(self, "_cam_zoom", 1.0, 0.15 / speed()).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	_cam_tween.tween_callback(_camera_reset)
+
+func camera_fusion(focus: Vector2, tier: int = 2) -> void:
+	## Fusion close-up: zoom on the lead unit, hold through the flash, then
+	## smoothly return to exactly zoom = 1.0 / zero offset. The colossus
+	## pushes in harder and holds through its landing; the apex camera is
+	## already settled before the cut-in page fades back to the battlefield.
+	if reduced():
+		return
+	var zoom := FUSION_ZOOM
+	var hold := 0.55
+	var settle := 0.30
+	match fusion_fx_style(tier):
+		"colossus":
+			zoom = 1.22
+			hold = 0.80
+			settle = 0.35
+		"apex":
+			zoom = 1.18
+			hold = 0.45
+	_cam_focus = focus
+	if _cam_tween != null and _cam_tween.is_valid():
+		_cam_tween.kill()
+	_cam_tween = create_tween()
+	_cam_tween.tween_property(self, "_cam_zoom", zoom, 0.35 / speed()).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_cam_tween.tween_interval(hold / speed())
+	_cam_tween.tween_property(self, "_cam_zoom", 1.0, settle / speed()).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	_cam_tween.tween_callback(_camera_reset)
+
+func _spawn_converging(pos: Vector2) -> void:
+	## Gold/cyan energy particles pulled inward toward the fusion point.
+	for cfg: Array in [[Color("ffd24a"), 34], [Color("9ff3ff"), 22]]:
+		var particles := CPUParticles2D.new()
+		particles.position = pos
+		particles.amount = maxi(1, int(round(float(cfg[1]) * clampf(density() + 0.6, 0.4, 2.0))))
+		particles.lifetime = 0.55
+		particles.one_shot = true
+		particles.explosiveness = 0.85
+		particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+		particles.emission_sphere_radius = _px(95.0)
+		particles.direction = Vector2.ZERO
+		particles.spread = 180.0
+		particles.gravity = Vector2.ZERO
+		particles.initial_velocity_min = 0.0
+		particles.initial_velocity_max = 10.0
+		particles.radial_accel_min = -520.0
+		particles.radial_accel_max = -380.0
+		particles.scale_amount_min = 1.6
+		particles.scale_amount_max = 3.0
+		particles.color = cfg[0]
+		add_child(particles)
+		particles.emitting = true
+		particles.finished.connect(particles.queue_free)
+
+func _spawn_pillar(pos: Vector2) -> void:
+	var particles := CPUParticles2D.new()
+	particles.position = pos + Vector2(0, _px(26.0))
+	particles.amount = maxi(1, int(round(40.0 * clampf(density() + 0.6, 0.4, 2.0))))
+	particles.lifetime = 0.7
+	particles.one_shot = true
+	particles.explosiveness = 0.25
+	particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	particles.emission_rect_extents = Vector2(_px(16.0), _px(4.0))
+	particles.direction = Vector2(0, -1)
+	particles.spread = 7.0
+	particles.gravity = Vector2(0, -160)
+	particles.initial_velocity_min = 300.0
+	particles.initial_velocity_max = 460.0
+	particles.scale_amount_min = 2.0
+	particles.scale_amount_max = 3.6
+	particles.color = Color("c8f6ff")
+	add_child(particles)
+	particles.emitting = true
+	particles.finished.connect(particles.queue_free)
+
+func _camera_reset() -> void:
+	_cam_zoom = 1.0
+	_cam_shake_amp = 0.0
+	_cam_shake_t = 0.0
+	_cam_shake_dur = 0.0
+	queue_redraw()
+
+func _spawn_particles(pos: Vector2, amount: int, color: Color, explosiveness: float, velocity: float, lifetime: float, scale_amount: float) -> void:
+	var particles := CPUParticles2D.new()
+	particles.position = pos
+	particles.amount = maxi(1, int(round(float(amount) * clampf(density() + 0.6, 0.4, 2.0))))
+	particles.lifetime = lifetime
+	particles.one_shot = true
+	particles.explosiveness = explosiveness
+	particles.direction = Vector2(0, -1)
+	particles.spread = 180.0
+	particles.gravity = Vector2(0, 260)
+	particles.initial_velocity_min = velocity * 0.45
+	particles.initial_velocity_max = velocity
+	particles.damping_min = 60.0
+	particles.damping_max = 140.0
+	particles.scale_amount_min = scale_amount * 0.6
+	particles.scale_amount_max = scale_amount
+	particles.color = color
+	add_child(particles)
+	particles.emitting = true
+	particles.finished.connect(particles.queue_free)
+
+func _spawn_hit_sparks(pos: Vector2) -> void:
+	_spawn_particles(pos, 18, Color("ffb36b"), 0.92, 240.0, 0.38, 3.2)
+	_spawn_particles(pos, 8, Color(1, 1, 1, 0.95), 0.95, 320.0, 0.26, 2.2)
+
+func _spawn_explosion(pos: Vector2) -> void:
+	_spawn_particles(pos, 42, Color("ff8a3d"), 0.96, 380.0, 0.65, 4.6)
+	_spawn_particles(pos, 20, Color(1, 0.96, 0.85, 0.95), 0.98, 520.0, 0.45, 3.0)
+	_spawn_particles(pos, 16, Color("53d8ff"), 0.9, 300.0, 0.7, 2.6)
 
 # ---- events -----------------------------------------------------------------
 func on_event(kind: String, data: Dictionary) -> void:
@@ -131,7 +617,15 @@ func on_event(kind: String, data: Dictionary) -> void:
 			var u := state.get_unit(int(data.uid))
 			if u != null:
 				var v := _vis(u)
-				v.moving = true
+				var tiles: Array = data.get("path", [])
+				if tiles.size() < 2:
+					tiles = _orthogonal_tiles(data.from, data.to)
+				v.p = center_of(tiles[0])
+				var points: Array = []
+				for tile: Vector2i in tiles.slice(1):
+					points.append(center_of(tile))
+				v.path = points
+				v.moving = not points.is_empty()
 		"attack", "skill", "combo":
 			var u2 := state.get_unit(int(data.uid))
 			if u2 != null:
@@ -145,50 +639,143 @@ func on_event(kind: String, data: Dictionary) -> void:
 					var v3 := _vis(p)
 					v3.lunge = (center_of(data.to) - center_of(p.pos)).normalized() * 16.0
 					v3.lunge_t = 0.28 / sp
+			if kind == "skill" or kind == "combo":
+				camera_punch(center_of(data.to))
 			if kind == "skill":
 				var col := GameData.element_color(str(data.element))
-				_add_fx({"kind": "beam", "a": center_of(data.from), "b": center_of(data.to), "color": col, "dur": 0.3 / sp, "block": true})
-				_add_fx({"kind": "text", "pos": center_of(data.from) + Vector2(0, -40), "text": str(data.name), "color": col, "dur": 0.9 / sp, "size": 18})
+				var skill_id := str(data.get("skill_id", ""))
+				var style := strike_fx_for_skill(skill_id)
+				if is_ultimate_skill(skill_id):
+					# Cut-in first: attacker vs defender portraits + skill
+					# banner, then the strike lands on the defender portrait
+					# and the battlefield; damage feedback is held to the
+					# same beat via _hit_delay so nothing resolves twice.
+					var banner_dur := ult_cutin_seconds(reduced()) / sp
+					_hit_delay = ult_hit_delay(reduced()) / sp
+					_add_fx({"kind": "ult_banner", "text": str(data.name),
+						"unit": str(data.get("unit_name", "")), "color": col,
+						"enemy": str(data.get("side", "player")) == "enemy",
+						"attacker": _portrait_of(u2),
+						"defender": _portrait_of(_unit_at_tile(data.to)),
+						"style": style,
+						"tier": u2.fusion_tier if u2 != null else 1,
+						"dur": banner_dur, "block": true})
+					if u2 != null:
+						var shape_tiles: Array = []
+						if str(GameData.skill_def(skill_id).get("shape", "")) != "":
+							shape_tiles = state.skill_shape_tiles(u2, skill_id, data.to)
+						else:
+							shape_tiles = ult_shape_fx_tiles(u2.fusion_tier, data.to, u2.aoe, state.cols, state.rows.size())
+						if not shape_tiles.is_empty():
+							_add_fx({"kind": "shape_fx", "style": style, "color": col,
+								"tiles": shape_tiles,
+								"from": center_of(data.from), "to": center_of(data.to),
+								"delay": _hit_delay, "dur": 0.7 / sp})
+					_add_fx({"kind": "strike", "style": style, "a": center_of(data.from),
+						"b": center_of(data.to), "color": col, "grand": true,
+						"delay": _hit_delay, "dur": 0.65 / sp, "block": true})
+					var clear_tw := create_tween()
+					clear_tw.tween_interval(_hit_delay + 0.05)
+					clear_tw.tween_callback(func() -> void: _hit_delay = 0.0)
+					if not reduced():
+						var hit_pos := center_of(data.to)
+						var tw := create_tween()
+						tw.tween_interval(_hit_delay)
+						tw.tween_callback(func() -> void:
+							_spawn_particles(hit_pos, 34, col, 0.96, 420.0, 0.6, 4.0)
+							_spawn_particles(hit_pos, 16, Color.WHITE, 0.98, 520.0, 0.42, 2.8)
+							camera_shake(5.0, 0.18))
+				else:
+					_add_fx({"kind": "strike", "style": style, "a": center_of(data.from),
+						"b": center_of(data.to), "color": col,
+						"dur": STRIKE_SECONDS / sp, "block": true})
+					_add_fx({"kind": "text", "pos": center_of(data.from) + Vector2(0, -40), "text": str(data.name), "color": col, "dur": 0.9 / sp, "size": 18})
 			elif kind == "combo":
 				_add_fx({"kind": "text", "pos": center_of(data.from) + Vector2(0, -44), "text": UiKit.T("fx.combo", {"name": str(data.name)}), "color": UiKit.GOLD, "dur": 1.0 / sp, "size": 18})
-				_add_fx({"kind": "beam", "a": center_of(data.from), "b": center_of(data.to), "color": UiKit.GOLD, "dur": 0.3 / sp, "block": true})
+				_add_fx({"kind": "strike", "style": "slash", "a": center_of(data.from), "b": center_of(data.to), "color": UiKit.GOLD, "dur": STRIKE_SECONDS / sp, "block": true})
 			else:
-				_add_fx({"kind": "beam", "a": center_of(data.from), "b": center_of(data.to), "color": Color.WHITE, "dur": 0.16 / sp, "block": true, "width": 3.0})
+				var acol := GameData.element_color(str(data.get("element", "")))
+				_add_fx({"kind": "strike", "style": strike_fx_for_unit(str(data.get("unit_id", "")), bool(data.get("fused", false))),
+					"a": center_of(data.from), "b": center_of(data.to), "color": acol,
+					"dur": STRIKE_SECONDS / sp, "block": true})
 		"damage":
 			var tgt := state.get_unit(int(data.uid))
 			var pos: Vector2 = center_of(data.pos)
-			_add_fx({"kind": "text", "pos": pos + Vector2(randf_range(-8, 8), -26), "text": str(int(data.amount)), "color": Color("ffd0d0") if str(data.side) == "player" else Color.WHITE, "dur": 0.8 / sp, "size": 22})
-			_add_fx({"kind": "burst", "pos": pos, "color": Color("ffb36b"), "dur": 0.3 / sp, "count": int(round(8.0 * density() + 3.0))})
+			_add_fx({"kind": "text", "pos": pos + Vector2(randf_range(-8, 8), -26), "text": str(int(data.amount)), "color": Color("ffd0d0") if str(data.side) == "player" else Color.WHITE, "dur": 0.8 / sp, "size": 22, "delay": _hit_delay})
+			_add_fx({"kind": "burst", "pos": pos, "color": Color("ffb36b"), "dur": 0.3 / sp, "count": int(round(8.0 * density() + 3.0)), "delay": _hit_delay})
+			if _hit_delay > 0.0:
+				var tw2 := create_tween()
+				tw2.tween_interval(_hit_delay)
+				tw2.tween_callback(func() -> void:
+					_spawn_hit_sparks(pos)
+					camera_shake(3.0, 0.1))
+			else:
+				_spawn_hit_sparks(pos)
+				camera_shake(3.0, 0.1)
 			if tgt != null:
 				var vt := _vis(tgt)
 				vt.flash = 0.25
-				if not reduced():
-					_shake = 0.2
 		"heal":
 			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -26), "text": "+%d" % int(data.amount), "color": UiKit.GOOD, "dur": 0.9 / sp, "size": 20})
 			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.GOOD, "radius": 34.0, "dur": 0.5 / sp})
 		"defeat":
-			var ghost := {"tex": str(data.tex), "pos": center_of(data.pos), "scale": float(data.scale), "t": 0.0, "dur": 0.55 / sp, "tint": data.get("tint", Color.WHITE), "art": str(data.get("fusion_art", ""))}
+			var ghost := {"tex": str(data.tex), "pos": center_of(data.pos) + Vector2((int((data.get("footprint", Vector2i.ONE) as Vector2i).x) - 1) * tile_size * 0.5, (int((data.get("footprint", Vector2i.ONE) as Vector2i).y) - 1) * tile_size * 0.5), "scale": float(data.scale), "fusion_tier": int(data.get("fusion_tier", 1)), "footprint": data.get("footprint", Vector2i.ONE), "boss": bool(data.get("boss", false)), "t": 0.0, "dur": 0.55 / sp, "tint": data.get("tint", Color.WHITE), "art": str(data.get("fusion_art", ""))}
 			ghosts.append(ghost)
 			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": Color("ffb36b"), "radius": 56.0, "dur": 0.5 / sp, "block": true})
+			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": Color(1, 1, 1, 0.9), "radius": 92.0, "dur": 0.45 / sp})
 			_add_fx({"kind": "burst", "pos": center_of(data.pos), "color": Color("ffd24a"), "dur": 0.5 / sp, "count": int(round(14.0 * density() + 4.0))})
+			_spawn_explosion(center_of(data.pos))
+			camera_punch(center_of(data.pos))
 			vis.erase(int(data.uid))
 		"reaction":
 			var c: Color = data.color
 			_add_fx({"kind": "ring", "pos": center_of(data.center), "color": c, "radius": 64.0 + 56.0 * float(data.radius), "dur": 0.6 / sp, "block": true})
 			_add_fx({"kind": "burst", "pos": center_of(data.center), "color": c, "dur": 0.5 / sp, "count": int(round(18.0 * density() + 6.0))})
 			_add_fx({"kind": "text", "pos": center_of(data.center) + Vector2(0, -52), "text": str(data.name), "color": c, "dur": 1.3 / sp, "size": 24})
+		"overdrive":
+			var ou := state.get_unit(int(data.uid))
+			var opos := center_of(data.pos)
+			_add_fx({"kind": "text", "pos": opos + Vector2(0, -58), "text": UiKit.T("fx.overdrive"), "color": Color("ffcf4a"), "dur": 1.4 / sp, "size": 24})
+			_add_fx({"kind": "ring", "pos": opos, "color": Color("ff5a2a"), "radius": 84.0, "dur": 0.7 / sp})
+			if not reduced():
+				_spawn_particles(opos, 40, Color("ffb03a"), 0.96, 360.0, 0.8, 4.0)
+				_spawn_particles(opos, 24, Color("ff3a2a"), 0.96, 280.0, 0.9, 3.4)
 		"status":
-			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -34), "text": str(GameData.STATUS_NAMES.get(data.name, data.name)), "color": Color("c9a0ff"), "dur": 0.9 / sp, "size": 16})
+			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -34), "text": GameData.status_name(str(data.name)), "color": Color("c9a0ff"), "dur": 0.9 / sp, "size": 16})
 		"resist":
 			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -34), "text": UiKit.T("fx.resist"), "color": UiKit.MUTED, "dur": 0.8 / sp, "size": 16})
 		"fuse":
-			fusion_reveals[int(data.uid)] = {"pos": center_of(data.pos), "name": str(data.name), "ids": data.get("ids", []), "t": 0.0, "dur": 1.8 / sp, "tex": str(data.get("fusion_art", _fusion_art(data.get("ids", []))))}
-			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.ORANGE_HI, "radius": 104.0, "dur": 0.95 / sp, "block": true})
-			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.CYAN, "radius": 72.0, "dur": 0.7 / sp})
-			_add_fx({"kind": "burst", "pos": center_of(data.pos), "color": UiKit.ORANGE_HI, "dur": 0.8 / sp, "count": int(round(26.0 * density() + 8.0))})
-			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -56), "text": UiKit.T("fx.fusion_done", {"name": str(data.name)}), "color": UiKit.ORANGE_HI, "dur": 1.8 / sp, "size": 22})
+			# Tier dispatch is data-driven from the fused unit itself (the
+			# event count is only a fallback), so enemy fusions stage the
+			# same way in red. The reveal duration is what battle_screen
+			# waits on via is_animating(), so longer tiers extend the busy
+			# window with no logic-side timing to keep in sync.
 			var fu := state.get_unit(int(data.uid))
+			var tier := fu.fusion_tier if fu != null else clampi(int(data.get("count", 2)), 1, 4)
+			var enemy := bool(data.get("enemy", false)) or (fu != null and fu.side == "enemy")
+			var base_col := GameData.element_color(fu.element) if fu != null else UiKit.GOLD
+			var dur := fusion_seconds(tier, reduced()) / sp
+			var portrait := _portrait_of(fu)
+			if str(portrait.get("art", "")) == "":
+				portrait["art"] = str(data.get("fusion_art", _fusion_art(data.get("ids", []))))
+			var fp: Vector2i = data.get("footprint", Vector2i.ONE)
+			var reveal_pos := center_of(data.pos) + Vector2((fp.x - 1) * tile_size * 0.5, (fp.y - 1) * tile_size * 0.5)
+			fusion_reveals[int(data.uid)] = {"pos": reveal_pos, "name": str(data.name), "ids": data.get("ids", []),
+				"parts": data.get("parts", []), "t": 0.0, "dur": dur, "flashed": false, "landed": false,
+				"tier": tier, "enemy": enemy,
+				"color": fusion_fx_color(enemy, base_col),
+				"accent": fusion_fx_color(enemy, fu.fusion_color if fu != null else UiKit.GOLD),
+				"emblem": fu.fusion_emblem if fu != null else "",
+				"portrait": portrait,
+				"tex": str(data.get("fusion_art", _fusion_art(data.get("ids", []))))}
+			if fusion_fx_style(tier) != "apex":
+				# The apex name lives on the cut-in banner instead.
+				_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -64), "text": UiKit.T("fx.fusion_transform", {"name": str(data.name)}), "color": UiKit.GOLD, "dur": dur, "size": 24})
+			camera_fusion(reveal_pos, tier)
+			if not reduced():
+				_spawn_converging(reveal_pos)
+				_spawn_pillar(reveal_pos)
+			AudioDirector.play_cue("fusion.transform")
 			if fu != null:
 				var vf := _vis(fu)
 				vf.pop = 0.4
@@ -216,12 +803,50 @@ func on_event(kind: String, data: Dictionary) -> void:
 			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -44), "text": UiKit.T("fx.fusion_interrupted"), "color": UiKit.GOOD, "dur": 1.4 / sp, "size": 20})
 	queue_redraw()
 
+func _orthogonal_tiles(from: Vector2i, to: Vector2i) -> Array:
+	## L-shaped orthogonal fallback; never a diagonal shortcut.
+	var tiles: Array = [from]
+	var cur := from
+	while cur.x != to.x:
+		cur.x += signi(to.x - cur.x)
+		tiles.append(cur)
+	while cur.y != to.y:
+		cur.y += signi(to.y - cur.y)
+		tiles.append(cur)
+	return tiles
+
 func _add_fx(e: Dictionary) -> void:
-	e["t"] = 0.0
+	# Optional "delay" starts the clock negative; drawing skips t < 0 while
+	# is_animating() still blocks on it, so sequenced effects hold the turn.
+	e["t"] = -float(e.get("delay", 0.0))
 	fx.append(e)
 
 func _fusion_art(ids: Array) -> String:
-	return str(FUSION_ART.get(GameData.fusion_key(ids), ""))
+	# Dedicated portrait stem from the form's standard art_path
+	# (res://assets/ai/fusion_<name>.png). UiKit.tex() returns null when the
+	# file has not been uploaded yet, and drawing falls back to the
+	# composite presentation without errors.
+	var spec: Dictionary = GameData.FUSIONS.get(GameData.fusion_key(ids), {})
+	return str(spec.get("art", ""))
+
+func _unit_at_tile(tile: Vector2i) -> BattleUnit:
+	## Main target of a skill event (AoE cut-ins feature the primary target).
+	for u: BattleUnit in state.units:
+		if u.alive and state.occupied_cells(u).has(tile):
+			return u
+	return null
+
+func _portrait_of(u: BattleUnit) -> Dictionary:
+	## Snapshot everything the cut-in needs to draw a unit big, captured at
+	## cast time so the portrait survives the unit dying to the strike.
+	if u == null:
+		return {}
+	var part_tex: Array = []
+	for part: BattleUnit in u.parts:
+		part_tex.append(part.tex)
+	return {"tex": u.tex, "art": u.fusion_art, "name": u.display_name,
+		"side": u.side, "tint": u.tint if u.boss else Color.WHITE,
+		"parts": part_tex}
 
 # ---- update -----------------------------------------------------------------
 func _process(delta: float) -> void:
@@ -239,13 +864,49 @@ func _process(delta: float) -> void:
 		var v := _vis(u)
 		var target := center_of(u.pos)
 		var p: Vector2 = v.p
-		if p.distance_to(target) > 0.5:
-			p = p.move_toward(target, 560.0 * sp * delta)
+		var path: Array = v.get("path", [])
+		if not path.is_empty():
+			# Tile-by-tile orthogonal walk: ~0.09s per tile, right-angle turns.
+			var step := tile_size / MOVE_SECONDS_PER_TILE * sp * delta
+			while step > 0.0 and not path.is_empty():
+				var waypoint: Vector2 = path[0]
+				var dist := p.distance_to(waypoint)
+				if dist <= step:
+					p = waypoint
+					step -= dist
+					path.pop_front()
+				else:
+					p = p.move_toward(waypoint, step)
+					step = 0.0
+			v.path = path
 			v.p = p
-			v.moving = p.distance_to(target) > 0.5
+			v.moving = not path.is_empty()
+			if path.is_empty():
+				v.p = target
+		elif p.distance_to(target) > 0.5:
+			# Position changed without a move event (split/fuse): walk an
+			# orthogonal L-route instead of sliding diagonally.
+			var from_tile := Vector2i(roundi((p.x - tile_size * 0.5) / tile_size), roundi((p.y - tile_size * 0.5) / tile_size))
+			var points: Array = []
+			for tile: Vector2i in _orthogonal_tiles(from_tile, u.pos).slice(1):
+				points.append(center_of(tile))
+			if points.is_empty():
+				v.p = target
+				v.moving = false
+			else:
+				v.path = points
+				v.moving = true
 		else:
 			v.p = target
 			v.moving = false
+		# Flight height follows the terrain under the *visual* position and
+		# eases between 10px / 20px so crossing a peak never snaps.
+		if u.flying:
+			var under := tile_at(v.p)
+			var tid := str(state.terrain(under).id) if state.in_bounds(under) else "plain"
+			var ease_k := clampf(delta * 7.0, 0.0, 1.0)
+			v.lift = lerpf(float(v.get("lift", FLIGHT_LIFT_PX)), flight_lift_px(tid), ease_k)
+			v.shadow_k = lerpf(float(v.get("shadow_k", 1.0)), flight_shadow_scale(tid), ease_k)
 		if float(v.lunge_t) > 0.0:
 			v.lunge_t = maxf(0.0, float(v.lunge_t) - delta)
 		v.flash = maxf(0.0, float(v.flash) - delta)
@@ -256,13 +917,34 @@ func _process(delta: float) -> void:
 	for uid: Variant in fusion_reveals.keys():
 		var reveal: Dictionary = fusion_reveals[uid]
 		reveal.t = float(reveal.t) + delta
+		var rk := clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0)
+		var tier := int(reveal.get("tier", 2))
+		if rk >= fusion_flash_k(tier) and not bool(reveal.get("flashed", false)):
+			reveal.flashed = true
+			camera_shake(fusion_shake_amp(tier), fusion_shake_seconds(tier))
+			if not reduced() and fusion_fx_style(tier) != "apex":
+				var burst_n := 44 if fusion_fx_style(tier) == "colossus" else 30
+				_spawn_particles(reveal.pos, burst_n, reveal.get("accent", Color("ffd24a")), 0.96, 420.0, 0.55, 3.6)
+				_spawn_particles(reveal.pos, 16, Color(1, 1, 1, 0.95), 0.98, 520.0, 0.4, 2.6)
+		if fusion_fx_style(tier) == "colossus" and rk >= 0.78 and not bool(reveal.get("landed", false)):
+			# Squash bottom of the press-down landing: second, heavier thud.
+			reveal.landed = true
+			camera_shake(7.0, 0.25)
+			if not reduced():
+				_spawn_particles(reveal.pos + Vector2(0, _px(30.0)), 26, Color("c9a877"), 0.9, 300.0, 0.6, 3.4)
 		fusion_reveals[uid] = reveal
 		if float(reveal.t) >= float(reveal.dur):
 			fusion_reveals.erase(uid)
+			if fusion_fx_style(tier) == "apex" and not reduced():
+				# Cut-in page has faded: the colossus is simply standing
+				# there, ringed by the tail of its own shockwave.
+				_add_fx({"kind": "ring", "pos": reveal.pos, "color": reveal.get("color", UiKit.GOLD), "radius": 92.0, "dur": 0.5 / sp})
+				_spawn_particles(reveal.pos, 22, reveal.get("accent", UiKit.GOLD), 0.94, 360.0, 0.5, 3.2)
 	for g: Dictionary in ghosts:
 		g.t = float(g.t) + delta
 	ghosts = ghosts.filter(func(g: Dictionary) -> bool: return float(g.t) < float(g.dur))
 	_shake = maxf(0.0, _shake - delta)
+	_cam_shake_t = maxf(0.0, _cam_shake_t - delta)
 	queue_redraw()
 
 # ---- input ------------------------------------------------------------------
@@ -270,7 +952,18 @@ func tile_at(pos: Vector2) -> Vector2i:
 	var q := pos - GRID_ORIGIN
 	return Vector2i(floori(q.x / tile_size), floori(q.y / tile_size))
 
+func _fusion_cutin_active() -> bool:
+	for reveal: Dictionary in fusion_reveals.values():
+		if fusion_blocks_input(int(reveal.get("tier", 2))):
+			return true
+	return false
+
 func _gui_input(event: InputEvent) -> void:
+	# The apex full-page cut-in covers the board: swallow clicks and hover
+	# for its whole duration so nothing can be queued underneath it. Input
+	# resumes on the first event after the reveal ends, coordinates exact.
+	if _fusion_cutin_active():
+		return
 	if event is InputEventMouseMotion:
 		var t := tile_at((event as InputEventMouseMotion).position)
 		if t != hover:
@@ -294,32 +987,394 @@ func _draw() -> void:
 	if state == null:
 		return
 	var font := get_theme_default_font()
-	var off := Vector2.ZERO
-	if _shake > 0.0:
-		off = Vector2(sin(_time * 90.0), cos(_time * 77.0)) * 3.0 * (_shake / 0.2)
-	draw_set_transform(off, 0.0, Vector2.ONE)
+	# Zoom about the focus point (focus stays fixed), plus shake offset.
+	# At rest this is exactly identity: zoom Vector2.ONE, offset zero.
+	var off := camera_offset() + _cam_focus * (1.0 - _cam_zoom)
+	draw_set_transform(off, 0.0, Vector2.ONE * _cam_zoom)
 	_draw_terrain()
 	_draw_zones(font)
 	_draw_marks()
 	_draw_units(font)
 	_draw_ghosts()
 	_draw_fx(font)
+	_draw_overdrive_burning()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_ult_banners(font)
+	_draw_fusion_cutins(font)
+
+func _terrain_id(tile: Vector2i) -> String:
+	return str(state.terrain(tile).id) if state.in_bounds(tile) else ""
+
+func _tile_rect(tile: Vector2i) -> Rect2:
+	return Rect2(center_of(tile) - Vector2(tile_size, tile_size) * 0.5, Vector2(tile_size, tile_size))
+
+func _ellipse_points(c: Vector2, rx: float, ry: float, segments: int = 40) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in range(segments):
+		var a := TAU * float(i) / float(segments)
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	return pts
 
 func _draw_terrain() -> void:
+	# Pass 1: base tiles. Same-terrain neighbours share no internal grid
+	# line, so a forest/water/plain region reads as one continuous surface;
+	# a faint parity tint keeps individual cells readable for movement.
 	for y in range(state.rows.size()):
 		for x in range(state.cols):
 			var tile := Vector2i(x, y)
 			var terr := state.terrain(tile)
-			var r := Rect2(center_of(tile) - Vector2(tile_size, tile_size) * 0.5, Vector2(tile_size, tile_size))
-			var t := UiKit.tex("res://assets/tiles/t_%s.png" % str(terr.id))
+			var tid := str(terr.id)
+			var r := _tile_rect(tile)
+			var t := UiKit.tex("res://assets/tiles/t_%s.png" % tid)
 			if t != null:
-				draw_texture_rect(t, r, false)
+				# Crop the tile art's baked-in border so same-terrain regions
+				# merge into one surface instead of a grid of framed squares.
+				var ts := t.get_size()
+				var inset := ts * 0.07
+				draw_texture_rect_region(t, r, Rect2(inset, ts - inset * 2.0), terrain_grade(tid))
 			else:
 				draw_colored_polygon(cell_polygon(tile), terr.color)
-			if str(terr.id) == "crystal" and state.picked.has(tile):
+			if (x + y) % 2 == 0:
+				draw_rect(r, Color(1, 1, 1, 0.025))
+			else:
+				draw_rect(r, Color(0, 0, 0, 0.025))
+			if tid == "crystal" and state.picked.has(tile):
 				draw_colored_polygon(cell_polygon(tile, 2.0), Color(0.02, 0.04, 0.08, 0.6))
-			draw_polyline(cell_polygon(tile, 1.0), Color(0, 0, 0, 0.35), 1.0, true)
+	# Pass 1.5: harmony overlays (shore sand, canopy layers, warm rock faces)
+	# so neighbouring terrains blend instead of meeting as hard stickers.
+	for y in range(state.rows.size()):
+		for x in range(state.cols):
+			_draw_terrain_harmony(Vector2i(x, y))
+	# Pass 2: elevation faces + natural transitions only where terrain changes.
+	for y in range(state.rows.size()):
+		for x in range(state.cols):
+			_draw_terrain_edges(Vector2i(x, y))
+	# Pass 3: procedural environment animation (no new art assets).
+	for y in range(state.rows.size()):
+		for x in range(state.cols):
+			_draw_terrain_fx(Vector2i(x, y))
+
+func _tile_hash(tile: Vector2i, salt: float) -> float:
+	## Deterministic 0..1 scatter per tile (stable across frames/redraws).
+	var v := sin(float(tile.x) * 127.1 + float(tile.y) * 311.7 + salt * 74.7) * 43758.5453
+	return v - floorf(v)
+
+func _draw_terrain_harmony(tile: Vector2i) -> void:
+	var tid := _terrain_id(tile)
+	var r := _tile_rect(tile)
+	var c := center_of(tile)
+	var dirs: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	if tid in ["mountain", "forest", "ruin"]:
+		# Plain-tinted corner wedges break the square tile silhouette where
+		# the feature meets open ground (only toward non-matching neighbours).
+		var corner_dirs: Array = [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)]
+		var corners: Array = [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+		for ci in range(4):
+			var cd: Vector2i = corner_dirs[ci]
+			if _terrain_id(tile + Vector2i(cd.x, 0)) == tid and _terrain_id(tile + Vector2i(0, cd.y)) == tid:
+				continue
+			var corner: Vector2 = corners[ci]
+			var leg := tile_size * 0.34
+			draw_colored_polygon(PackedVector2Array([corner,
+				corner + Vector2(-cd.x * leg, 0), corner + Vector2(0, -cd.y * leg)]),
+				Color(0.64, 0.58, 0.38, 0.42))
+			draw_colored_polygon(PackedVector2Array([corner,
+				corner + Vector2(-cd.x * leg * 0.55, 0), corner + Vector2(0, -cd.y * leg * 0.55)]),
+				Color(0.64, 0.58, 0.38, 0.38))
+	match tid:
+		"water":
+			# Depth shading: interior water deeper, shore water shallower,
+			# with a sandy band + foam line where the river meets land.
+			var land_dirs: Array = []
+			for dir: Vector2i in dirs:
+				var nid := _terrain_id(tile + dir)
+				if nid != "" and nid != "water" and nid != "bridge":
+					land_dirs.append(dir)
+			var depth_a := 0.38 if land_dirs.is_empty() else 0.18
+			draw_rect(r, Color(0.02, 0.16, 0.28, depth_a))
+			draw_circle(c, tile_size * 0.34, Color(0.02, 0.20, 0.34, 0.16))
+			for dir: Vector2i in land_dirs:
+				var inward := -Vector2(dir)
+				var a: Vector2
+				var b: Vector2
+				if dir == Vector2i(1, 0):
+					a = Vector2(r.end.x, r.position.y); b = r.end
+				elif dir == Vector2i(-1, 0):
+					a = r.position; b = Vector2(r.position.x, r.end.y)
+				elif dir == Vector2i(0, 1):
+					a = Vector2(r.position.x, r.end.y); b = r.end
+				else:
+					a = r.position; b = Vector2(r.end.x, r.position.y)
+				var sand := _px(8.0)
+				draw_colored_polygon(PackedVector2Array([a, b, b + inward * sand, a + inward * sand]),
+					Color(0.82, 0.72, 0.50, 0.42))
+				draw_colored_polygon(PackedVector2Array([a + inward * sand * 0.55, b + inward * sand * 0.55,
+					b + inward * sand, a + inward * sand]), Color(0.88, 0.80, 0.58, 0.30))
+				# broken foam line just inside the shore
+				for i in range(4):
+					var t0 := float(i) / 4.0 + _tile_hash(tile, float(i)) * 0.08
+					var t1 := t0 + 0.13
+					draw_line(a.lerp(b, t0) + inward * (sand + _px(1.5)),
+						a.lerp(b, t1) + inward * (sand + _px(1.5)),
+						Color(0.85, 0.96, 0.98, 0.55), _px(1.8))
+		"mountain":
+			# 2.5D model feel: layered peaks (back ridge, main peak, front
+			# shoulder) with warm sunlit NW / shaded SE faces, snow caps and
+			# moss, standing on a rock-and-grass skirt that melts into the
+			# plain. No black shadow block under the mountain.
+			draw_rect(r, Color(0.85, 0.68, 0.45, 0.08))
+			# foothill skirt: concentric warm ellipses fading into the plain
+			for layer in range(3):
+				var grow := 1.0 + float(layer) * 0.14
+				draw_colored_polygon(_ellipse_points(c + Vector2(0, tile_size * 0.40),
+					tile_size * 0.54 * grow, tile_size * 0.17 * grow, 36),
+					Color(RAISED_SKIRT_COLOR, 0.34 - float(layer) * 0.10))
+			var jitter := (_tile_hash(tile, 1.0) - 0.5) * tile_size * 0.14
+			# back ridge (smaller, paler, higher), main peak, front shoulder
+			_draw_peak(c + Vector2(-tile_size * 0.26 + jitter, -tile_size * 0.10), tile_size * 0.34, tile_size * 0.52, 0.78)
+			_draw_peak(c + Vector2(tile_size * 0.24 - jitter, -tile_size * 0.06), tile_size * 0.30, tile_size * 0.46, 0.86)
+			_draw_peak(c + Vector2(jitter, tile_size * 0.04), tile_size * 0.52, tile_size * 0.86, 1.0)
+			for i in range(7):
+				var mp := r.position + Vector2(_tile_hash(tile, 10.0 + float(i)) * tile_size,
+					tile_size * (0.68 + 0.28 * _tile_hash(tile, 20.0 + float(i))))
+				var scree := Color(0.55, 0.48, 0.34, 0.5) if i % 2 == 0 else Color(0.42, 0.52, 0.28, 0.42)
+				draw_circle(mp, _px(2.2 + 2.0 * _tile_hash(tile, 30.0 + float(i))), scree)
+		"forest":
+			# 2.5D model forest: three depth rows of drawn trees (pale small
+			# back row, mid row, big front row) with trunks, layered crowns,
+			# NW highlights and soft same-hue ground shade. Front crowns
+			# spill past the tile so the edge reads organic, not a square.
+			draw_rect(r, Color(0.44, 0.52, 0.30, 0.38))
+			var sway := 0.0 if reduced() else sin(_time * 1.3 + float(tile.x * 7 + tile.y * 13)) * _px(1.6)
+			# row: [count, base_y, crown_r, lightness]
+			var rows: Array = [[3, 0.36, 0.19, 0.72], [3, 0.62, 0.25, 0.88], [2, 0.94, 0.32, 1.0]]
+			for row_i in range(FOREST_TREE_LAYERS):
+				var row: Array = rows[row_i]
+				for i in range(int(row[0])):
+					var seed := float(row_i * 10 + i)
+					var tx := r.position.x + (0.18 + 0.64 * _tile_hash(tile, 40.0 + seed)) * tile_size
+					var base := Vector2(tx, r.position.y + float(row[1]) * tile_size)
+					var cr := tile_size * float(row[2]) * (0.85 + 0.3 * _tile_hash(tile, 60.0 + seed))
+					_draw_tree(base, cr, float(row[3]), sway * (0.4 + 0.3 * float(row_i)))
+		"bridge":
+			draw_rect(r, Color(0.05, 0.18, 0.30, 0.16))
+		"ruin":
+			draw_rect(r, Color(0.80, 0.66, 0.46, 0.24))
+			for i in range(3):
+				var bx := r.position.x + (0.16 + 0.30 * float(i)) * tile_size
+				var by := r.position.y + tile_size * (0.62 + 0.10 * _tile_hash(tile, 98.0 + float(i)))
+				var bw2 := tile_size * 0.20
+				var bh2 := tile_size * (0.16 + 0.14 * _tile_hash(tile, 99.0 + float(i)))
+				draw_colored_polygon(PackedVector2Array([Vector2(bx, by), Vector2(bx + bw2, by),
+					Vector2(bx + bw2, by - bh2), Vector2(bx + bw2 * 0.3, by - bh2 * 1.25)]),
+					Color(0.58, 0.50, 0.40, 0.85))
+				draw_line(Vector2(bx, by - bh2), Vector2(bx + bw2, by - bh2), Color(0.82, 0.72, 0.55, 0.8), _px(1.6))
+			for i in range(4):
+				var mp2 := r.position + Vector2(_tile_hash(tile, 95.0 + float(i)) * tile_size,
+					_tile_hash(tile, 96.0 + float(i)) * tile_size)
+				draw_circle(mp2, _px(2.4 + 2.0 * _tile_hash(tile, 97.0 + float(i))), Color(0.42, 0.52, 0.28, 0.34))
+		"plain":
+			# Faint warm/olive patches break the uniform dotted texture.
+			for i in range(2):
+				var pp := r.position + Vector2(_tile_hash(tile, 70.0 + float(i)) * tile_size,
+					_tile_hash(tile, 80.0 + float(i)) * tile_size)
+				var warm := _tile_hash(tile, 90.0 + float(i)) > 0.5
+				draw_colored_polygon(_ellipse_points(pp, tile_size * 0.30, tile_size * 0.17, 28),
+					Color(0.85, 0.72, 0.42, 0.07) if warm else Color(0.45, 0.52, 0.28, 0.07))
+		"lava":
+			# Dark cooled crust at the edges so lava meets land less abruptly.
+			for dir: Vector2i in dirs:
+				var nid2 := _terrain_id(tile + dir)
+				if nid2 == "" or nid2 == "lava":
+					continue
+				var inward2 := -Vector2(dir)
+				var a2: Vector2
+				var b2: Vector2
+				if dir == Vector2i(1, 0):
+					a2 = Vector2(r.end.x, r.position.y); b2 = r.end
+				elif dir == Vector2i(-1, 0):
+					a2 = r.position; b2 = Vector2(r.position.x, r.end.y)
+				elif dir == Vector2i(0, 1):
+					a2 = Vector2(r.position.x, r.end.y); b2 = r.end
+				else:
+					a2 = r.position; b2 = Vector2(r.end.x, r.position.y)
+				draw_colored_polygon(PackedVector2Array([a2, b2, b2 + inward2 * _px(6.0), a2 + inward2 * _px(6.0)]),
+					Color(0.08, 0.05, 0.04, 0.45))
+
+func _draw_peak(base_c: Vector2, half_w: float, height: float, tone: float) -> void:
+	## One warm rock peak: sunlit NW face, shaded SE face (warm brown, never
+	## black), snow cap and a soft grass-rock foot blending into the ground.
+	var apex := base_c + Vector2(0, -height)
+	var foot_l := base_c + Vector2(-half_w, 0)
+	var foot_r := base_c + Vector2(half_w, 0)
+	var ridge := base_c + Vector2(half_w * 0.10, -height * 0.06)
+	var lit := Color(0.66, 0.55, 0.42).lerp(Color(0.80, 0.74, 0.62), 1.0 - tone)
+	var shade := Color(0.44, 0.35, 0.26).lerp(Color(0.62, 0.55, 0.45), 1.0 - tone)
+	draw_colored_polygon(_ellipse_points(base_c + Vector2(0, _px(2.0)), half_w * 1.12, half_w * 0.30, 32),
+		Color(RAISED_SKIRT_COLOR, 0.30 * tone))
+	draw_colored_polygon(PackedVector2Array([foot_l, apex, ridge]), Color(lit, 0.96))
+	draw_colored_polygon(PackedVector2Array([apex, foot_r, ridge]), Color(shade, 0.96))
+	# strata lines following the faces
+	for i in range(1, 4):
+		var f := float(i) / 4.0
+		draw_line(apex.lerp(foot_l, f), apex.lerp(ridge, f), Color(0.45, 0.36, 0.25, 0.28), _px(1.3))
+		draw_line(apex.lerp(ridge, f), apex.lerp(foot_r, f), Color(0.40, 0.32, 0.23, 0.30), _px(1.3))
+	# snow cap
+	var cap := height * 0.24
+	draw_colored_polygon(PackedVector2Array([
+		apex + Vector2(-half_w * 0.20, cap), apex + Vector2(half_w * 0.20, cap),
+		apex + Vector2(half_w * 0.08, cap * 1.35), apex + Vector2(0, cap * 1.05),
+		apex + Vector2(-half_w * 0.09, cap * 1.4)]), Color(0.97, 0.98, 0.99, 0.92 * tone))
+	draw_line(foot_l, apex, Color(1, 1, 1, 0.28 * tone), _px(1.4))
+
+func _draw_tree(base: Vector2, crown_r: float, tone: float, sway: float) -> void:
+	## One model tree: soft olive ground shade, tapered trunk with branch
+	## shadow, three overlapping crown blobs (deep -> light, NW highlight).
+	draw_colored_polygon(_ellipse_points(base + Vector2(crown_r * 0.16, _px(2.0)), crown_r * 0.95, crown_r * 0.30, 28),
+		Color(0.24, 0.34, 0.16, 0.30 * tone))
+	var trunk_h := crown_r * 1.18
+	var trunk_w := crown_r * 0.16
+	var trunk_col := Color(0.36, 0.26, 0.17).lerp(Color(0.48, 0.38, 0.27), 1.0 - tone)
+	draw_colored_polygon(PackedVector2Array([
+		base + Vector2(-trunk_w, 0), base + Vector2(trunk_w, 0),
+		base + Vector2(trunk_w * 0.45 + sway, -trunk_h), base + Vector2(-trunk_w * 0.45 + sway, -trunk_h)]),
+		Color(trunk_col, 0.95))
+	draw_line(base + Vector2(trunk_w * 0.3, -trunk_h * 0.45),
+		base + Vector2(crown_r * 0.42 + sway, -trunk_h * 0.95), Color(trunk_col, 0.8), _px(2.0))
+	var crown_c := base + Vector2(sway, -trunk_h - crown_r * 0.55)
+	var deep := Color(0.13, 0.34, 0.17).lerp(Color(0.30, 0.46, 0.30), 1.0 - tone)
+	var mid := Color(0.22, 0.50, 0.25).lerp(Color(0.40, 0.58, 0.38), 1.0 - tone)
+	var light := Color(0.40, 0.68, 0.34).lerp(Color(0.55, 0.72, 0.48), 1.0 - tone)
+	draw_circle(crown_c + Vector2(crown_r * 0.30, crown_r * 0.28), crown_r * 0.78, Color(deep, 0.95))
+	draw_circle(crown_c + Vector2(-crown_r * 0.34, crown_r * 0.20), crown_r * 0.72, Color(mid, 0.95))
+	draw_circle(crown_c + Vector2(0, -crown_r * 0.22), crown_r * 0.80, Color(mid, 0.97))
+	draw_circle(crown_c + Vector2(-crown_r * 0.30, -crown_r * 0.48), crown_r * 0.46, Color(light, 0.95))
+	draw_circle(crown_c + Vector2(-crown_r * 0.42, -crown_r * 0.60), crown_r * 0.20, Color(0.78, 0.92, 0.55, 0.85))
+
+func _draw_terrain_edges(tile: Vector2i) -> void:
+	var tid := _terrain_id(tile)
+	var elev := terrain_elevation(tid)
+	var r := _tile_rect(tile)
+	var dirs: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	for dir: Vector2i in dirs:
+		var n_id := _terrain_id(tile + dir)
+		if n_id == tid:
+			continue # merged with same terrain: no internal seam
+		# Edge segment of this tile facing the neighbour.
+		var a: Vector2
+		var b: Vector2
+		if dir == Vector2i(1, 0):
+			a = Vector2(r.end.x, r.position.y); b = r.end
+		elif dir == Vector2i(-1, 0):
+			a = r.position; b = Vector2(r.position.x, r.end.y)
+		elif dir == Vector2i(0, 1):
+			a = Vector2(r.position.x, r.end.y); b = r.end
+		else:
+			a = r.position; b = Vector2(r.end.x, r.position.y)
+		var inward := -Vector2(dir) # into this tile
+		if elev < 0 and terrain_elevation(n_id) >= 0:
+			# Sunken shore: ~8px dark inner bank with a soft inner shadow,
+			# so water/lava sit below the surrounding land.
+			var bank := _px(SUNKEN_BANK_PX)
+			var bank_col := Color(0.58, 0.50, 0.33, 0.62) if tid == "water" else Color(0.01, 0.03, 0.06, 0.42)
+			draw_colored_polygon(PackedVector2Array([a, b, b + inward * bank, a + inward * bank]), bank_col)
+			draw_colored_polygon(PackedVector2Array([a + inward * bank * 0.45, b + inward * bank * 0.45,
+				b + inward * bank, a + inward * bank]), Color(0.05, 0.22, 0.30, 0.30) if tid == "water" else Color(0.20, 0.08, 0.05, 0.35))
+			draw_line(a, b, Color(0.42, 0.36, 0.24, 0.40), _px(1.6))
+		elif elev > 0 and terrain_elevation(n_id) <= 0:
+			if dir == Vector2i(0, 1):
+				# Raised front face connected to the map: warm rock wall
+				# with strata bands, then a scree/grass skirt that fades
+				# into the plain below. No black drop shadow.
+				var wall := _px(RAISED_WALL_PX)
+				var skirt := _px(10.0)
+				draw_colored_polygon(PackedVector2Array([
+					a + Vector2(-_px(4.0), wall), b + Vector2(_px(4.0), wall),
+					b + Vector2(_px(9.0), wall + skirt), a + Vector2(-_px(9.0), wall + skirt)]),
+					RAISED_SKIRT_FADE)
+				draw_colored_polygon(PackedVector2Array([
+					a + Vector2(-_px(2.0), wall * 0.7), b + Vector2(_px(2.0), wall * 0.7),
+					b + Vector2(_px(6.0), wall + skirt * 0.6), a + Vector2(-_px(6.0), wall + skirt * 0.6)]),
+					RAISED_SKIRT_COLOR)
+				draw_colored_polygon(PackedVector2Array([a, b, b + Vector2(0, wall), a + Vector2(0, wall)]),
+					RAISED_WALL_COLOR)
+				draw_colored_polygon(PackedVector2Array([
+					a + Vector2(0, wall * 0.55), b + Vector2(0, wall * 0.55),
+					b + Vector2(0, wall), a + Vector2(0, wall)]), RAISED_WALL_SHADE)
+				draw_line(a + Vector2(0, wall * 0.32), b + Vector2(0, wall * 0.32), Color(0.78, 0.66, 0.48, 0.55), _px(1.3))
+				draw_line(a + Vector2(0, wall * 0.78), b + Vector2(0, wall * 0.78), Color(0.30, 0.23, 0.16, 0.45), _px(1.3))
+				for i in range(4):
+					var sx := lerpf(a.x, b.x, 0.14 + 0.24 * float(i) + _tile_hash(tile, 120.0 + float(i)) * 0.08)
+					draw_circle(Vector2(sx, a.y + wall + skirt * 0.35), _px(2.0), Color(0.55, 0.48, 0.34, 0.55))
+				draw_line(a, b, Color(1, 0.97, 0.90, 0.35), _px(1.6))
+			elif dir == Vector2i(1, 0):
+				# East side face: warm shaded rock tapering into a skirt.
+				var side := _px(6.0)
+				draw_colored_polygon(PackedVector2Array([a, b, b + Vector2(side + _px(5.0), _px(9.0)), a + Vector2(side + _px(5.0), _px(9.0))]),
+					RAISED_SKIRT_FADE)
+				draw_colored_polygon(PackedVector2Array([a, b, b + Vector2(side, _px(5.0)), a + Vector2(side, _px(5.0))]),
+					Color(RAISED_WALL_SHADE, 0.85))
+			else:
+				# Rim highlight where the raised top meets lower ground.
+				draw_line(a, b, Color(1, 0.97, 0.90, 0.28), _px(1.6))
+				draw_line(a + inward * _px(2.0), b + inward * _px(2.0), Color(0.45, 0.36, 0.25, 0.28), _px(1.2))
+		else:
+			# Flat-to-flat (or same-elevation) change: one soft natural
+			# transition line instead of a hard grid border.
+			draw_line(a, b, Color(0.42, 0.36, 0.24, 0.22), _px(1.6))
+			draw_line(a + inward * _px(1.8), b + inward * _px(1.8), Color(1, 1, 1, 0.07), _px(1.2))
+
+func _draw_terrain_fx(tile: Vector2i) -> void:
+	var tid := _terrain_id(tile)
+	var r := _tile_rect(tile)
+	var c := center_of(tile)
+	var phase := float(tile.x * 7 + tile.y * 13)
+	var t := 0.0 if reduced() else _time
+	match tid:
+		"water":
+			# Drifting ripple highlights: two sine wave lines sliding slowly.
+			for row in range(2):
+				var base_y := r.position.y + tile_size * (0.32 + 0.34 * float(row))
+				var pts := PackedVector2Array()
+				for i in range(9):
+					var fx := float(i) / 8.0
+					var wave := sin(fx * TAU * 1.4 + t * 1.5 + phase + float(row) * 1.7) * _px(2.2)
+					pts.append(Vector2(r.position.x + fx * tile_size, base_y + wave))
+				draw_polyline(pts, Color(0.75, 0.95, 1.0, 0.34), _px(1.7), true)
+			var glint := 0.5 + 0.5 * sin(t * 2.0 + phase * 2.0)
+			draw_circle(c + Vector2(sin(phase) * tile_size * 0.22, -tile_size * 0.12), _px(2.4),
+				Color(1, 1, 1, 0.20 + 0.30 * glint))
+		"lava":
+			# Breathing molten glow plus a few capped rising sparks.
+			var pulse := 0.5 + 0.5 * sin(t * 1.9 + phase)
+			draw_rect(r, Color(1.0, 0.38, 0.08, 0.07 + 0.09 * pulse))
+			draw_circle(c, tile_size * 0.30, Color(1.0, 0.55, 0.12, 0.10 + 0.12 * pulse))
+			if not reduced():
+				for i in range(3):
+					var seed := phase * 0.37 + float(i) * 0.31
+					var rise := fmod(t * 0.22 + seed, 1.0)
+					var sx := c.x + sin(seed * 21.0) * tile_size * 0.30 + sin(t * 3.0 + seed * 9.0) * _px(2.0)
+					var sy := r.end.y - rise * tile_size * 0.85
+					draw_circle(Vector2(sx, sy), _px(1.8) * (1.0 - rise * 0.5),
+						Color(1.0, 0.72, 0.25, 0.75 * (1.0 - rise)))
+		"bridge", "crystal":
+			var pulse2 := 0.5 + 0.5 * sin(t * 2.4 + phase)
+			draw_circle(c, tile_size * (0.22 + 0.05 * pulse2), Color(0.30, 0.85, 1.0, 0.07 + 0.07 * pulse2))
+			draw_polyline(_ellipse_points(c, tile_size * 0.30, tile_size * 0.30, 36),
+				Color(0.55, 0.95, 1.0, 0.16 + 0.22 * pulse2), _px(1.8), true)
+		"base":
+			var pulse3 := 0.5 + 0.5 * sin(t * 2.0 + phase)
+			draw_circle(c, tile_size * (0.24 + 0.05 * pulse3), Color(1.0, 0.82, 0.30, 0.07 + 0.07 * pulse3))
+			draw_polyline(_ellipse_points(c, tile_size * 0.32, tile_size * 0.32, 36),
+				Color(1.0, 0.85, 0.40, 0.15 + 0.22 * pulse3), _px(1.8), true)
+		"forest":
+			# Canopy sway: soft foliage blobs drifting a couple of pixels.
+			var sway := sin(t * 1.3 + phase) * _px(2.4)
+			for i in range(3):
+				var off := Vector2((float(i) - 1.0) * tile_size * 0.26 + sway * (1.0 - float(i) * 0.22),
+					(float(i % 2) - 0.5) * tile_size * 0.30)
+				draw_circle(c + off, tile_size * 0.20, Color(0.25, 0.65, 0.32, 0.13))
+				draw_circle(c + off + Vector2(-_px(3.0), -_px(3.0)), tile_size * 0.11, Color(0.55, 0.90, 0.50, 0.10))
 
 func _draw_zones(font: Font) -> void:
 	for p: Vector2i in state.zones:
@@ -330,7 +1385,7 @@ func _draw_zones(font: Font) -> void:
 		var pulse := 0.28 + 0.1 * sin(_time * 3.0 + float(p.x + p.y))
 		draw_colored_polygon(cell_polygon(p, 2.0), Color(c, pulse))
 		draw_polyline(cell_polygon(p, 2.0), Color(c, 0.9), 2.0, true)
-		draw_string(font, r.position + Vector2(4, 14), str(info.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.95))
+		draw_string(font, r.position + Vector2(4, 14), GameData.zone_name(str(z.type)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.95))
 		draw_string(font, r.position + Vector2(tile_size - 16, tile_size - 4), str(int(z.turns)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.8))
 
 func _draw_marks() -> void:
@@ -370,8 +1425,7 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	var v := _vis(u)
 	var anchor_c := _unit_pos(u)
 	var footprint_offset := Vector2((u.footprint.x - 1) * tile_size * 0.5, (u.footprint.y - 1) * tile_size * 0.5)
-	var c := anchor_c + footprint_offset
-	var side_col := PLAYER_COLOR if u.side == "player" else ENEMY_COLOR
+	var c := anchor_c + footprint_offset  # center of the occupied footprint
 	var dim := u.side == "player" and u.acted and state.phase == "player"
 	var mod := Color(0.55, 0.55, 0.6, 1.0) if dim else Color.WHITE
 	mod = mod * u.tint if u.boss else mod
@@ -379,42 +1433,45 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 		mod = mod.lerp(Color(2, 2, 2, 1), 0.7)
 	var pop := 1.0 + 0.25 * float(v.pop) / 0.4
 	var fused := u.is_fused()
-	var footprint_scale := float(maxi(u.footprint.x, u.footprint.y))
-	# 45度立體平台：棋盤仍是正面方格，機甲以菱形頂面與側面陰影呈現抬升感。
-	var platform_c := c + Vector2(0, _px(22.0))
-	var platform_hw := _px(29.0 * footprint_scale + (5.0 * (u.scale - 1.0)))
-	var platform_hh := _px(13.0 * footprint_scale + (2.0 * (u.scale - 1.0)))
-	var platform_depth := _px(9.0 * footprint_scale)
-	var platform_top := PackedVector2Array([
-		platform_c + Vector2(0, -platform_hh),
-		platform_c + Vector2(platform_hw, 0),
-		platform_c + Vector2(0, platform_hh),
-		platform_c + Vector2(-platform_hw, 0),
-	])
-	var platform_front := PackedVector2Array([
-		platform_top[3], platform_top[2], platform_top[2] + Vector2(0, platform_depth), platform_top[3] + Vector2(0, platform_depth),
-	])
-	var platform_right := PackedVector2Array([
-		platform_top[1], platform_top[2], platform_top[2] + Vector2(0, platform_depth), platform_top[1] + Vector2(0, platform_depth),
-	])
-	draw_colored_polygon(PackedVector2Array([
-		platform_c + Vector2(0, platform_depth + _px(7.0)),
-		platform_c + Vector2(platform_hw + _px(6.0), platform_depth + _px(7.0)),
-		platform_c + Vector2(0, platform_hh + platform_depth + _px(10.0)),
-		platform_c + Vector2(-platform_hw - _px(6.0), platform_depth + _px(7.0)),
-	]), Color(0, 0, 0, 0.34))
-	draw_colored_polygon(platform_front, Color(side_col.lerp(UiKit.PANEL, 0.62), 0.96))
-	draw_colored_polygon(platform_right, Color(side_col.lerp(UiKit.PANEL, 0.45), 0.98))
-	draw_colored_polygon(platform_top, Color("162840"))
-	draw_polyline(platform_top, Color(side_col, 0.92), 2.5, true)
-	draw_line(platform_top[3], platform_top[1], Color(UiKit.CYAN, 0.38), 1.0)
-	var mech_c := c + Vector2(0, -_px(9.0 + 4.0 * (footprint_scale - 1.0)))
+	# Size tiers: art is a fixed multiple of one tile (see TIER_ART_SCALE),
+	# centered on the footprint center. Tier 2 deliberately overflows its
+	# single cell; tier 3/4 colossi and 2x2 bosses fill their 2x2 body.
+	var art_sz := unit_art_size(u.fusion_tier, tile_size, u.boss, u.footprint)
+	var half_w := u.footprint.x * tile_size * 0.5
+	var half_h := u.footprint.y * tile_size * 0.5
+	# No solid platform/base under units: a soft elliptical ground shadow
+	# hugging the tile surface plus a thin faction ring (bright cyan for
+	# the player, vivid red for enemies). Shadow and ring scale with the
+	# art/footprint. Flying units separate from their shadow: the sprite
+	# lifts (10px, 20px over raised terrain, eased in _process) with a
+	# gentle hover bob, while the shadow stays on the ground, shrinking
+	# to ~0.8x and fading over raised terrain.
+	var ground_c := c + Vector2(0, half_h * 0.68)
+	var shadow_k := float(v.get("shadow_k", 1.0)) if u.flying else 1.0
+	var shadow_alpha := 1.0
+	if u.flying:
+		shadow_alpha = lerpf(flight_shadow_alpha("mountain"), 1.0, clampf((shadow_k - 0.8) / 0.2, 0.0, 1.0))
+	var shadow_rx := art_sz * 0.44 * shadow_k
+	var shadow_ry := art_sz * 0.155 * shadow_k
+	for layer in range(3):
+		var grow := 1.0 + float(layer) * 0.16
+		draw_colored_polygon(_ellipse_points(ground_c, shadow_rx * grow, shadow_ry * grow),
+			Color(0.18, 0.15, 0.09, (0.26 - float(layer) * 0.08) * shadow_alpha))
+	var ring_col := PLAYER_RING if u.side == "player" else ENEMY_RING
+	var ring_pts := _ellipse_points(ground_c, shadow_rx * 1.04, shadow_ry * 1.30)
+	ring_pts.append(ring_pts[0])
+	draw_polyline(ring_pts, Color(ring_col, 0.85), _px(2.0), true)
+	var mech_c := c
+	if u.flying:
+		var lift := float(v.get("lift", FLIGHT_LIFT_PX))
+		var bob := hover_bob_px(_time, float(u.uid) * 1.37, reduced())
+		mech_c.y -= _px(lift + bob)
 	if fused:
 		var pulse := 0.5 + 0.5 * sin(_time * 4.0)
-		draw_circle(mech_c, _px(40.0 + 6.0 * pulse), Color(UiKit.ORANGE, 0.16))
-		draw_arc(mech_c, _px(38.0 + 4.0 * pulse), 0, TAU, 48, Color(UiKit.ORANGE_HI, 0.85), _px(2.0))
+		draw_circle(mech_c, art_sz * (0.50 + 0.03 * pulse), Color(UiKit.ORANGE, 0.07))
+		draw_arc(mech_c, art_sz * (0.50 + 0.03 * pulse), 0, TAU, 48, Color(UiKit.ORANGE_HI, 0.45), _px(2.0))
 	if u.has_status("awake"):
-		draw_circle(mech_c, _px(44.0), Color(UiKit.GOLD, 0.2 + 0.1 * sin(_time * 5.0)))
+		draw_circle(mech_c, art_sz * 0.62, Color(UiKit.GOLD, 0.2 + 0.1 * sin(_time * 5.0)))
 	if u.uid == selected_uid:
 		var s := 0.5 + 0.5 * sin(_time * 6.0)
 		for cell: Vector2i in state.occupied_cells(u):
@@ -422,71 +1479,228 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	# sprites
 	var reveal: Dictionary = fusion_reveals.get(u.uid, {})
 	if fused and not reveal.is_empty():
-		_draw_fusion_unit(u, mech_c, _px(58.0) * u.scale * footprint_scale * pop, mod, reveal)
+		_draw_fusion_transform(u, mech_c, art_sz, mod, reveal)
 	else:
-		var sz := _px(58.0) * u.scale * footprint_scale * pop
+		var sz := art_sz * pop
 		_draw_fusion_unit(u, mech_c, sz, mod, {}) if fused else _draw_sprite(u.tex, mech_c, sz, mod)
-	# hp bar
-	var bw := _px(52.0)
+	# hp bar: rides above the portrait at every tier (tier 2+ included);
+	# a 2x2 body gets a 1.6-tile-wide bar above its art.
+	var bw := hp_bar_width(tile_size, u.footprint)
 	var bh := _px(7.0)
-	var bp := Vector2(mech_c.x - bw / 2.0, mech_c.y - _px(34.0 + 6.0 * (u.scale - 1.0)))
+	var bp := Vector2(mech_c.x - bw / 2.0, mech_c.y - hp_bar_y_offset(u.fusion_tier, tile_size, u.boss, u.footprint))
 	draw_rect(Rect2(bp, Vector2(bw, bh)), Color(0.02, 0.04, 0.08, 0.9))
 	var frac := u.hp_ratio()
-	var hc := UiKit.GOOD if frac > 0.5 else UiKit.GOLD if frac > 0.25 else UiKit.BAD
+	var hc := PLAYER_HP_COLOR if u.side == "player" else ENEMY_HP_COLOR
 	draw_rect(Rect2(bp + Vector2(_px(1.0), _px(1.0)), Vector2((bw - _px(2.0)) * frac, _px(5.0))), hc)
 	draw_rect(Rect2(bp, Vector2(bw, bh)), Color(0, 0, 0, 0.9), false, _px(1.0))
-	# element badge
+	# element badge at the footprint's bottom-left corner
 	var et := UiKit.element_tex(u.element)
 	if et != null:
-		draw_texture_rect(et, Rect2(Vector2(c.x - tile_size * 0.5 + 3, c.y + tile_size * 0.5 - 19), Vector2(16, 16)), false)
-	# fusion timer
+		draw_texture_rect(et, Rect2(Vector2(c.x - half_w + 3, c.y + half_h - 19), Vector2(16, 16)), false)
+	# fusion timer badge: above the hp bar so tier 2+ art never covers it
 	if fused and u.side == "player":
-		var br := Rect2(Vector2(c.x + tile_size * 0.5 - 22, c.y - tile_size * 0.5 + 2), Vector2(20, 16))
+		var br := Rect2(Vector2(bp.x + bw - 20, bp.y - 18), Vector2(20, 16))
 		draw_rect(br, Color(UiKit.ORANGE, 0.95))
 		draw_string(font, br.position + Vector2(0, 13), UiKit.T("fx.fuse_count", {"count": u.fuse_turns}), HORIZONTAL_ALIGNMENT_CENTER, br.size.x, 11, Color.WHITE)
-	# status chips
-	var sx := c.x + tile_size * 0.5 - 12.0
-	var sy := c.y + tile_size * 0.5 - 14.0
+	# status chips along the footprint's bottom-right corner
+	var sx := c.x + half_w - 12.0
+	var sy := c.y + half_h - 14.0
 	for k: String in u.status:
 		var good := GameData.STATUS_GOOD.has(k)
 		var rc := Rect2(Vector2(sx, sy), Vector2(11, 12))
 		draw_rect(rc, Color(0.1, 0.4, 0.2, 0.95) if good else Color(0.45, 0.1, 0.25, 0.95))
-		draw_string(font, rc.position + Vector2(0, 10), str(GameData.STATUS_SHORT.get(k, "?")), HORIZONTAL_ALIGNMENT_CENTER, 11, 10, Color.WHITE)
+		draw_string(font, rc.position + Vector2(0, 10), GameData.status_short(str(k)), HORIZONTAL_ALIGNMENT_CENTER, 11, 10, Color.WHITE)
 		sx -= 12.0
 	if u.fusing_with != 0:
 		var a := 0.6 + 0.4 * sin(_time * 8.0)
-		draw_string(font, Vector2(c.x - tile_size * 0.5 - 8, c.y - tile_size * 0.5 - 4), "合體中!", HORIZONTAL_ALIGNMENT_CENTER, tile_size + 16, 13, Color(1.0, 0.4, 0.45, a))
+		draw_string(font, Vector2(c.x - half_w - 8, bp.y - 4), I18n.t("合體中!"), HORIZONTAL_ALIGNMENT_CENTER, half_w * 2.0 + 16, 13, Color(1.0, 0.4, 0.45, a))
 		var partner := state.get_unit(u.fusing_with)
 		if partner != null:
-			draw_line(c, center_of(partner.pos), Color(1.0, 0.4, 0.45, a), 3.0)
+			var pc := center_of(partner.pos) + Vector2((partner.footprint.x - 1) * tile_size * 0.5, (partner.footprint.y - 1) * tile_size * 0.5)
+			draw_line(c, pc, Color(1.0, 0.4, 0.45, a), 3.0)
 	if u.boss:
-		draw_string(font, Vector2(c.x - tile_size * 0.5 - 8, c.y - tile_size * 0.5 + 4), "首領", HORIZONTAL_ALIGNMENT_CENTER, tile_size + 16, 12, Color(1, 0.85, 0.3))
+		draw_string(font, Vector2(c.x - half_w - 8, bp.y - 4), I18n.t("首領"), HORIZONTAL_ALIGNMENT_CENTER, half_w * 2.0 + 16, 12, Color(1, 0.85, 0.3))
 
 func _draw_ghosts() -> void:
 	for g: Dictionary in ghosts:
 		var k := float(g.t) / float(g.dur)
 		var a := 1.0 - k
-		var sz := 58.0 * float(g.scale) * (1.0 + 0.3 * k)
+		var sz := unit_art_size(int(g.get("fusion_tier", 1)), tile_size, bool(g.get("boss", false)), g.get("footprint", Vector2i.ONE)) * (1.0 + 0.3 * k)
 		var mod := Color(1, 1, 1, a)
 		var tint: Color = g.tint
 		mod = Color(mod.r * tint.r, mod.g * tint.g, mod.b * tint.b, a)
 		if str(g.get("art", "")) != "":
-			var art_tex := UiKit.tex("res://assets/ai/%s.png" % str(g.art))
+			var art_tex := UiKit.fusion_tex(str(g.art))
 			if art_tex != null:
 				draw_texture_rect(art_tex, Rect2(g.pos - Vector2.ONE * sz * 0.5, Vector2.ONE * sz), false, mod)
 		else:
 			_draw_sprite(str(g.tex), g.pos, sz, mod)
 
 func _draw_fusion_unit(u: BattleUnit, c: Vector2, sz: float, mod: Color, reveal: Dictionary) -> void:
-		var art := u.fusion_art if u.fusion_art != "" else str(reveal.get("tex", ""))
-		var tex := UiKit.tex("res://assets/ai/%s.png" % art) if art != "" else null
+	var art := u.fusion_art if u.fusion_art != "" else str(reveal.get("tex", ""))
+	var alpha := 1.0
+	if not reveal.is_empty():
+		alpha = smoothstep(0.58, 0.82, clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0))
+	var m := Color(mod.r, mod.g, mod.b, mod.a * alpha)
+	if art != "" and art != "fusion_emblem":
+		var tex := UiKit.fusion_tex(art)
 		if tex != null:
-			var alpha := 1.0
-			if not reveal.is_empty():
-				alpha = smoothstep(0.48, 0.88, clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0))
-			draw_texture_rect(tex, Rect2(c - Vector2.ONE * sz * 0.5, Vector2.ONE * sz), false, Color(mod.r, mod.g, mod.b, mod.a * alpha))
+			draw_texture_rect(tex, Rect2(c - Vector2.ONE * sz * 0.5, Vector2.ONE * sz), false, m)
+			return
+	# No dedicated portrait for this combination: draw the transformed unit as
+	# a composite — lead body enlarged at center, partner bodies fused onto
+	# its flanks, gold energy ring and the fusion emblem above.
+	var n := u.parts.size()
+	for i in range(n):
+		var part: BattleUnit = u.parts[i]
+		if i == 0:
+			continue
+		var side := -1.0 if i % 2 == 1 else 1.0
+		var off := Vector2(side * sz * 0.34, sz * (0.10 + 0.16 * float(i - 1)))
+		_draw_sprite(part.tex, c + off, sz * 0.62, Color(m.r, m.g, m.b, m.a * 0.92))
+	_draw_sprite(u.tex, c, sz, m)
+	# Each dedicated form has its own energy-ring color and style.
+	var ring_col := Color(u.fusion_color, 0.85 * alpha)
+	match u.fusion_ring:
+		"spiked":
+			draw_arc(c, sz * 0.54, 0, TAU, 48, ring_col, _px(2.5))
+			for i in range(8):
+				var a := TAU * float(i) / 8.0 + _time * 0.8
+				draw_line(c + Vector2(cos(a), sin(a)) * sz * 0.54, c + Vector2(cos(a), sin(a)) * sz * 0.66, ring_col, _px(2.5))
+		"orbit":
+			draw_arc(c, sz * 0.52, 0, TAU, 48, Color(ring_col, 0.45 * alpha), _px(1.8))
+			for i in range(3):
+				var a := TAU * float(i) / 3.0 + _time * 1.6
+				draw_circle(c + Vector2(cos(a), sin(a) * 0.82) * sz * 0.58, _px(4.0), ring_col)
+		"wave":
+			for i in range(3):
+				var a0 := TAU * float(i) / 3.0 + _time * 0.6
+				draw_arc(c, sz * 0.56, a0, a0 + TAU * 0.22, 20, ring_col, _px(3.0))
+		_:
+			draw_arc(c, sz * 0.56, 0, TAU, 48, ring_col, _px(2.5))
+			draw_arc(c, sz * 0.47, 0, TAU, 48, Color(ring_col, 0.5 * alpha), _px(1.8))
+	if u.fusion_emblem != "":
+		var ec := c + Vector2(0, -sz * 0.62)
+		draw_circle(ec, sz * 0.17, Color(0.04, 0.07, 0.14, 0.9 * alpha))
+		draw_arc(ec, sz * 0.17, 0, TAU, 28, ring_col, _px(2.0))
+		draw_string(get_theme_default_font(), ec + Vector2(-sz * 0.17, sz * 0.085), u.fusion_emblem, HORIZONTAL_ALIGNMENT_CENTER, sz * 0.34, int(sz * 0.24), Color(u.fusion_color, alpha))
+	else:
+		var emblem := UiKit.tex("res://assets/ai/fusion_emblem.png")
+		if emblem != null:
+			var es := sz * 0.34
+			draw_texture_rect(emblem, Rect2(c + Vector2(-es * 0.5, -sz * 0.72), Vector2.ONE * es), false, m)
+
+func _draw_fusion_transform(u: BattleUnit, c: Vector2, sz: float, mod: Color, reveal: Dictionary) -> void:
+	## Staged transformation: partners leap in, energy pillar and converging
+	## charge, white flash, then the new unit bursts out with a shockwave
+	## while the camera settles back to normal. Tier 3 lands like a falling
+	## colossus (cracks, dust, roar); tier 4 runs this only as the gather
+	## beat underneath its full-page cut-in.
+	var k := clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0)
+	var parts: Array = reveal.get("parts", [])
+	var tier := int(reveal.get("tier", 2))
+	var style := fusion_fx_style(tier)
+	var col: Color = reveal.get("color", UiKit.GOLD)
+	var accent: Color = reveal.get("accent", UiKit.GOLD)
+	# energy pillar (pair keeps the classic gold/cyan; colossus and apex
+	# burn in element color, red for the enemy, and far wider)
+	var pillar_a := smoothstep(0.28, 0.48, k) * (1.0 - smoothstep(0.74, 0.96, k))
+	if pillar_a > 0.01:
+		var pw := _px(34.0) * fusion_pillar_scale(tier) * (1.0 - 0.45 * k)
+		var top := c.y - _px(190.0)
+		var bottom := c.y + _px(34.0)
+		if style == "pair":
+			draw_rect(Rect2(c.x - pw, top, pw * 2.0, bottom - top), Color(1.0, 0.82, 0.35, 0.20 * pillar_a))
+			draw_rect(Rect2(c.x - pw * 0.55, top, pw * 1.1, bottom - top), Color(0.72, 0.96, 1.0, 0.34 * pillar_a))
 		else:
-			_draw_sprite(u.tex, c, sz, mod)
+			draw_rect(Rect2(c.x - pw, top, pw * 2.0, bottom - top), Color(col, 0.22 * pillar_a))
+			draw_rect(Rect2(c.x - pw * 0.55, top, pw * 1.1, bottom - top), Color(accent.lerp(Color.WHITE, 0.35), 0.36 * pillar_a))
+		draw_rect(Rect2(c.x - pw * 0.22, top, pw * 0.44, bottom - top), Color(1, 1, 1, 0.55 * pillar_a))
+	# converging charge dots
+	if k < 0.62:
+		var conv := smoothstep(0.0, 0.58, k)
+		for i in range(24):
+			var ang := TAU * float(i) / 24.0 + _time * 3.0
+			var r := _px(96.0) * (1.0 - conv) + _px(8.0)
+			var dot_col := Color("ffd24a") if i % 2 == 0 else Color("9ff3ff")
+			draw_circle(c + Vector2(cos(ang), sin(ang) * 0.72) * r, _px(2.6), Color(dot_col, 0.9 * (1.0 - k)))
+	# source units fly/slide into the lead position, then dissolve
+	var fly := smoothstep(0.0, 0.46, k)
+	var part_alpha := 1.0 - smoothstep(0.44, 0.62, k)
+	if part_alpha > 0.01:
+		for part_data: Dictionary in parts:
+			var from := center_of(part_data.pos) + Vector2(0, -_px(9.0))
+			var p := from.lerp(c, fly)
+			p.y -= sin(PI * fly) * _px(26.0)
+			var psz := unit_art_size(1, tile_size) * (1.0 - 0.18 * fly)
+			_draw_sprite(str(part_data.tex), p, psz, Color(mod.r, mod.g, mod.b, mod.a * part_alpha))
+	# white flash at the moment of overlap
+	var flash := smoothstep(0.56, 0.64, k) * (1.0 - smoothstep(0.64, 0.86, k))
+	if flash > 0.01:
+		draw_rect(Rect2(Vector2(-size.x, -size.y), size * 3.0), Color(1, 1, 1, 0.62 * flash))
+	# shockwave + the new unit bursts out
+	if k > 0.60:
+		var wk := clampf((k - 0.60) / 0.40, 0.0, 1.0)
+		var wave_a := accent if style != "pair" else UiKit.GOLD
+		var wave_b := col.lerp(Color.WHITE, 0.4) if style != "pair" else Color(0.72, 0.96, 1.0)
+		draw_arc(c, _px(30.0 + 110.0 * wk), 0, TAU, 56, Color(wave_a, 0.9 * (1.0 - wk)), _px(4.0 * (1.0 - wk) + 1.0))
+		draw_arc(c, _px(18.0 + 76.0 * wk), 0, TAU, 48, Color(wave_b, 0.8 * (1.0 - wk)), _px(3.0))
+		if style == "colossus" and not reduced():
+			_draw_colossus_ground(c, sz, wk, col)
+		var pop_scale := fusion_landing_scale(wk, tier)
+		# Colossus presses down from above: oversize rides high, the squash
+		# sits low, the bounce lifts it back to the resting center.
+		var y_off := -(pop_scale - 1.0) * sz * 0.16 if style == "colossus" else 0.0
+		_draw_fusion_unit(u, c + Vector2(0, y_off), sz * pop_scale, mod, reveal)
+		if style == "colossus" and not reduced():
+			_draw_colossus_roar(c, sz, wk, col, accent)
+
+func _draw_colossus_ground(c: Vector2, sz: float, wk: float, col: Color) -> void:
+	## The earth answers the landing: radial cracks split outward from the
+	## footprint while dust shockwave ellipses roll across the ground.
+	var ground := c + Vector2(0, sz * 0.40)
+	# dust shockwave rings, staggered so the wave reads as rolling outward
+	for i in range(3):
+		var rk := clampf(wk * 1.25 - float(i) * 0.16, 0.0, 1.0)
+		if rk <= 0.0:
+			continue
+		var rx := sz * (0.30 + 0.88 * rk)
+		var pts := _ellipse_points(ground, rx, rx * 0.30, 48)
+		pts.append(pts[0])
+		draw_polyline(pts, Color(0.72, 0.58, 0.40, 0.68 * (1.0 - rk)), _px(5.0 - float(i) * 1.2), true)
+		for j in range(10):
+			var ang := TAU * float(j) / 10.0 + float(i) * 0.31
+			var puff := ground + Vector2(cos(ang) * rx, sin(ang) * rx * 0.30)
+			draw_circle(puff, sz * (0.05 + 0.07 * rk), Color(0.78, 0.64, 0.45, 0.24 * (1.0 - rk)))
+	# radial ground cracks: deterministic jagged spokes, element glow under
+	# a dark split, growing with the impact and fading as the dust settles
+	var crack_k := smoothstep(0.05, 0.55, wk)
+	var crack_a := 0.92 * (1.0 - smoothstep(0.78, 1.0, wk))
+	if crack_k > 0.01 and crack_a > 0.01:
+		for i in range(11):
+			var ang2 := TAU * float(i) / 11.0 + 0.37 * sin(float(i) * 12.9898)
+			var dir := Vector2(cos(ang2), sin(ang2) * 0.42)
+			var perp := Vector2(-dir.y, dir.x)
+			var pts2 := PackedVector2Array([ground])
+			for s in range(1, 5):
+				var r := sz * (0.16 + 0.17 * float(s)) * crack_k
+				var jitter := sin(float(i) * 7.3 + float(s) * 3.1) * sz * 0.035
+				pts2.append(ground + dir * r + perp * jitter)
+			draw_polyline(pts2, Color(col, 0.45 * crack_a), _px(4.5), true)
+			draw_polyline(pts2, Color(0.16, 0.10, 0.06, crack_a), _px(2.2), true)
+
+func _draw_colossus_roar(c: Vector2, sz: float, wk: float, col: Color, accent: Color) -> void:
+	## Concentric roar arcs rolling off the colossus as it lands.
+	var head := c + Vector2(0, -sz * 0.10)
+	for i in range(3):
+		var rk := clampf(wk * 1.35 - float(i) * 0.20, 0.0, 1.0)
+		if rk <= 0.0:
+			continue
+		var r := sz * (0.44 + 0.42 * rk)
+		var arc_col := accent if i % 2 == 0 else col
+		draw_arc(head, r, -PI * 0.96, -PI * 0.04, 44, Color(arc_col, 0.75 * (1.0 - rk)), _px(3.6))
+		draw_arc(head, r, PI * 0.10, PI * 0.42, 20, Color(arc_col, 0.45 * (1.0 - rk)), _px(2.6))
+		draw_arc(head, r, PI * 0.58, PI * 0.90, 20, Color(arc_col, 0.45 * (1.0 - rk)), _px(2.6))
 
 func _draw_fusion_parts(u: BattleUnit, c: Vector2, part_size: float, mod: Color, reveal: Dictionary) -> void:
 	var k := clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0)
@@ -508,7 +1722,7 @@ func _draw_fusion_parts(u: BattleUnit, c: Vector2, part_size: float, mod: Color,
 		var alpha_mod := Color(mod.r, mod.g, mod.b, mod.a * part_alpha)
 		_draw_sprite(part.tex, c + Vector2(_px(part_offset.x * (1.0 - converge)), _px(part_offset.y * (1.0 - converge))), part_size * (1.0 - 0.12 * converge), alpha_mod)
 	var art := str(reveal.get("tex", ""))
-	var tex := UiKit.tex("res://assets/ai/%s.png" % art) if art != "" else null
+	var tex := UiKit.fusion_tex(art) if art != "" else null
 	if tex != null and k > 0.56:
 		var art_k := smoothstep(0.56, 0.88, k)
 		var art_size := _px(92.0) * (0.72 + 0.28 * art_k)
@@ -522,6 +1736,8 @@ func _draw_fx(font: Font) -> void:
 	if not _special_fx.is_empty():
 		_draw_special_fx(font)
 	for e: Dictionary in fx:
+		if float(e.t) < 0.0 or str(e.kind) == "ult_banner":
+			continue
 		var k: float = clampf(float(e.t) / float(e.dur), 0.0, 1.0)
 		match str(e.kind):
 			"ring":
@@ -546,6 +1762,10 @@ func _draw_fx(font: Font) -> void:
 				draw_line(tail, head, Color(col3, 0.35 * (1.0 - k)), w * 2.5)
 				draw_line(tail, head, Color(col3, 1.0 - k * 0.5), w)
 				draw_circle(head, w * 1.3, Color(1, 1, 1, 1.0 - k))
+			"strike":
+				_draw_strike(e, k)
+			"shape_fx":
+				_draw_shape_fx(e, k)
 			"text":
 				var pos: Vector2 = e.pos + Vector2(0, -26.0 * k)
 				var col4: Color = e.color
@@ -556,6 +1776,560 @@ func _draw_fx(font: Font) -> void:
 				var alpha := 1.0 if k < 0.7 else 1.0 - (k - 0.7) / 0.3
 				draw_string_outline(font, origin, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0, 0, alpha * 0.9))
 				draw_string(font, origin, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col4, alpha))
+
+func _strike_alpha(k: float) -> float:
+	return smoothstep(0.0, 0.12, k) * (1.0 - smoothstep(0.62, 1.0, k))
+
+func _draw_strike(e: Dictionary, k: float) -> void:
+	## One procedural strike effect at the target tile, styled by move type.
+	## Reveal in the first ~45%, then fade; grand (ultimate) versions scale up.
+	var a: Vector2 = e.a
+	var b: Vector2 = e.b
+	var col: Color = e.color
+	var grand := bool(e.get("grand", false))
+	var sc := 1.45 if grand else 1.0
+	var alpha := _strike_alpha(k)
+	if alpha <= 0.01:
+		return
+	var reveal := clampf(k / 0.45, 0.0, 1.0)
+	var glow := Color(col, 0.38 * alpha)
+	var core := Color(col.lerp(Color.WHITE, 0.55), alpha)
+	match str(e.style):
+		"claw":
+			# Three parallel claw marks slashing upper-right -> lower-left.
+			var dir := Vector2(-1, 1).normalized()
+			var perp := Vector2(1, 1).normalized()
+			for i in range(-1, 2):
+				var off := perp * float(i) * _px(13.0) * sc
+				var start := b - dir * _px(30.0) * sc + off
+				var end := start + dir * _px(60.0) * sc * reveal
+				draw_line(start, end, glow, _px(8.0) * sc)
+				draw_line(start, end, core, _px(3.0) * sc)
+				draw_circle(end, _px(3.2) * sc, Color(1, 1, 1, alpha))
+		"slash":
+			# Two curved blade arcs crossing the target.
+			for i in range(2):
+				var flip := 1.0 if i == 0 else -1.0
+				var pts := PackedVector2Array()
+				var steps := 14
+				for j in range(steps + 1):
+					var t := float(j) / float(steps) * reveal
+					var x := lerpf(_px(34.0), -_px(34.0), t) * sc
+					var y := (lerpf(-_px(30.0), _px(30.0), t) + sin(PI * t) * _px(14.0) * flip) * sc
+					pts.append(b + Vector2(x, y + float(i) * _px(9.0) * sc))
+				if pts.size() > 1:
+					draw_polyline(pts, glow, _px(9.0) * sc)
+					draw_polyline(pts, core, _px(3.4) * sc)
+		"peck":
+			# A big bright point bursts on the target with radial sparks.
+			var r := _px(lerpf(4.0, 17.0, reveal)) * sc * (1.0 - 0.35 * smoothstep(0.6, 1.0, k))
+			draw_circle(b, r * 1.9, Color(col, 0.30 * alpha))
+			draw_circle(b, r, Color(1, 1, 1, alpha))
+			draw_arc(b, r * 1.55, 0, TAU, 36, Color(col, alpha), _px(2.6) * sc)
+			for i in range(8):
+				var ang := TAU * float(i) / 8.0 + 0.4
+				var d0 := r * 1.7
+				var d1 := d0 + _px(13.0) * sc * reveal
+				draw_line(b + Vector2(cos(ang), sin(ang)) * d0, b + Vector2(cos(ang), sin(ang)) * d1, core, _px(2.4) * sc)
+		"dive":
+			# Diagonal streak from upper right spearing into a bright point.
+			var from := b + Vector2(_px(52.0), -_px(64.0)) * sc
+			var head := from.lerp(b, reveal)
+			draw_line(from, head, glow, _px(10.0) * sc)
+			draw_line(from, head, core, _px(3.6) * sc)
+			if reveal > 0.75:
+				var r2 := _px(15.0) * sc * (reveal - 0.75) * 4.0
+				draw_circle(b, r2, Color(1, 1, 1, alpha))
+				draw_arc(b, r2 * 1.8, 0, TAU, 36, Color(col, alpha), _px(2.6) * sc)
+		"pierce":
+			# Thin beam from attacker through the target, point burst on hit.
+			var dir2 := (b - a).normalized()
+			if dir2 == Vector2.ZERO:
+				dir2 = Vector2.RIGHT
+			var head2 := a.lerp(b + dir2 * _px(26.0) * sc, reveal)
+			draw_line(a, head2, glow, _px(9.0) * sc)
+			draw_line(a, head2, core, _px(3.2) * sc)
+			draw_circle(head2, _px(5.0) * sc, Color(1, 1, 1, alpha))
+			if reveal > 0.7:
+				draw_circle(b, _px(11.0) * sc, Color(col, 0.55 * alpha))
+		"cannon":
+			# Glowing shell with a trail, bursting at the target.
+			var travel := clampf(k / 0.55, 0.0, 1.0)
+			var shell := a.lerp(b, travel)
+			var tail := a.lerp(b, maxf(0.0, travel - 0.22))
+			draw_line(tail, shell, glow, _px(10.0) * sc)
+			draw_line(tail, shell, core, _px(4.0) * sc)
+			draw_circle(shell, _px(6.5) * sc, Color(1, 1, 1, alpha))
+			if travel >= 1.0:
+				var bk := clampf((k - 0.55) / 0.45, 0.0, 1.0)
+				draw_arc(b, _px(10.0 + 30.0 * bk) * sc, 0, TAU, 40, Color(col, alpha), _px(3.4) * sc)
+				draw_circle(b, _px(13.0) * sc * (1.0 - bk * 0.5), Color(col, 0.5 * alpha))
+		"bite":
+			# Upper and lower jaws snap shut around the target.
+			var gap := lerpf(_px(30.0), _px(9.0), reveal) * sc
+			for sgn: float in [-1.0, 1.0]:
+				var jaw_c := b + Vector2(0, sgn * gap)
+				var a0 := PI * 0.08 if sgn < 0.0 else PI * 1.08
+				draw_arc(jaw_c, _px(27.0) * sc, a0, a0 + PI * 0.84, 32, glow, _px(9.0) * sc)
+				draw_arc(jaw_c, _px(27.0) * sc, a0, a0 + PI * 0.84, 32, core, _px(3.4) * sc)
+				for i in range(-2, 3):
+					var tx := b.x + float(i) * _px(11.0) * sc
+					var ty := jaw_c.y + sgn * _px(24.0) * sc * cos(float(i) * 0.42)
+					var tooth := PackedVector2Array([
+						Vector2(tx - _px(3.6) * sc, ty),
+						Vector2(tx + _px(3.6) * sc, ty),
+						Vector2(tx, ty - sgn * _px(10.0) * sc * reveal)])
+					draw_colored_polygon(tooth, Color(1, 1, 1, alpha))
+		"ram":
+			# Shockwave ring plus speed lines along the charge direction.
+			var dir3 := (b - a).normalized()
+			if dir3 == Vector2.ZERO:
+				dir3 = Vector2.RIGHT
+			var perp3 := Vector2(-dir3.y, dir3.x)
+			for i in range(-2, 3):
+				var off3 := perp3 * float(i) * _px(11.0) * sc
+				var s0 := b - dir3 * _px(52.0) * sc + off3
+				var s1 := s0 + dir3 * _px(38.0) * sc * reveal
+				draw_line(s0, s1, Color(col, 0.55 * alpha), _px(2.6) * sc)
+			draw_arc(b, _px(12.0 + 34.0 * reveal) * sc, 0, TAU, 44, Color(col, alpha), _px(4.0) * sc)
+			draw_circle(b, _px(12.0) * sc, Color(1, 1, 1, 0.75 * alpha))
+		"blast":
+			# Element pillar erupts on the target with a ground shockwave.
+			var pw := _px(17.0) * sc * (0.5 + 0.5 * reveal)
+			var top := b.y - _px(105.0) * sc * reveal
+			draw_rect(Rect2(b.x - pw, top, pw * 2.0, b.y + _px(24.0) * sc - top), Color(col, 0.26 * alpha))
+			draw_rect(Rect2(b.x - pw * 0.55, top, pw * 1.1, b.y + _px(24.0) * sc - top), Color(col.lerp(Color.WHITE, 0.4), 0.42 * alpha))
+			draw_rect(Rect2(b.x - pw * 0.22, top, pw * 0.44, b.y + _px(24.0) * sc - top), Color(1, 1, 1, 0.6 * alpha))
+			draw_arc(b + Vector2(0, _px(16.0) * sc), _px(14.0 + 40.0 * reveal) * sc, 0, TAU, 44, Color(col, alpha), _px(3.6) * sc)
+			draw_circle(b, _px(14.0) * sc, Color(1, 1, 1, 0.8 * alpha))
+		"howl":
+			for i in range(3):
+				var rk := clampf(reveal * 1.3 - float(i) * 0.22, 0.0, 1.0)
+				if rk > 0.0:
+					draw_arc(b, _px(12.0 + 40.0 * rk) * sc, 0, TAU, 44, Color(col, alpha * (1.0 - float(i) * 0.25)), _px(3.2) * sc)
+		"mist":
+			for i in range(7):
+				var ang2 := TAU * float(i) / 7.0 + _time * 0.9
+				var mp := b + Vector2(cos(ang2), sin(ang2) * 0.62) * _px(24.0) * sc * reveal
+				draw_circle(mp, _px(13.0) * sc, Color(col, 0.20 * alpha))
+			draw_circle(b, _px(9.0) * sc, Color(1, 1, 1, 0.65 * alpha))
+		"heal", "buff":
+			# Rising light motes over the ally.
+			for i in range(10):
+				var mx := b.x + sin(float(i) * 2.4) * _px(22.0) * sc
+				var my := b.y + _px(22.0) * sc - fmod(k * 1.4 + float(i) * 0.17, 1.0) * _px(58.0) * sc
+				draw_circle(Vector2(mx, my), _px(3.4) * sc, Color(col.lerp(Color.WHITE, 0.35), alpha))
+			draw_arc(b + Vector2(0, _px(18.0) * sc), _px(26.0) * sc, 0, TAU, 40, Color(col, 0.8 * alpha), _px(2.8) * sc)
+		_:
+			# Generic element flash for unclassified moves.
+			draw_circle(b, _px(16.0) * sc * reveal, Color(col, 0.45 * alpha))
+			draw_circle(b, _px(8.0) * sc, Color(1, 1, 1, alpha))
+			for i in range(6):
+				var ang3 := TAU * float(i) / 6.0
+				draw_line(b + Vector2(cos(ang3), sin(ang3)) * _px(14.0) * sc,
+					b + Vector2(cos(ang3), sin(ang3)) * _px(14.0 + 14.0 * reveal) * sc, core, _px(2.6) * sc)
+
+func _draw_portrait(p: Dictionary, c: Vector2, sz: float, mod: Color, flip: bool) -> void:
+	## Big cut-in portrait: dedicated fusion art when present, otherwise the
+	## unit sprite (composite flanks for fusions without art yet).
+	if p.is_empty():
+		return
+	var tint: Color = p.get("tint", Color.WHITE)
+	var m := Color(mod.r * tint.r, mod.g * tint.g, mod.b * tint.b, mod.a)
+	if flip:
+		draw_set_transform(c, 0.0, Vector2(-1, 1))
+		c = Vector2.ZERO
+	var art := str(p.get("art", ""))
+	var tex: Texture2D = UiKit.fusion_tex(art) if art != "" and art != "fusion_emblem" else null
+	if tex != null:
+		draw_texture_rect(tex, Rect2(c - Vector2.ONE * sz * 0.5, Vector2.ONE * sz), false, m)
+	else:
+		var parts: Array = p.get("parts", [])
+		for i in range(parts.size()):
+			if i == 0:
+				continue
+			var side := -1.0 if i % 2 == 1 else 1.0
+			_draw_sprite(str(parts[i]), c + Vector2(side * sz * 0.32, sz * 0.14), sz * 0.58,
+				Color(m.r, m.g, m.b, m.a * 0.92))
+		_draw_sprite(str(p.get("tex", "")), c, sz, m)
+	if flip:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_overdrive_burning() -> void:
+	## Persistent gold/red ember burn on red-HP overdrive units.
+	if reduced():
+		return
+	for u: BattleUnit in state.units:
+		if not u.alive or not u.overdrive_unlocked:
+			continue
+		var c:= center_of(u.pos) + Vector2((u.footprint.x - 1) * tile_size * 0.5, (u.footprint.y - 1) * tile_size * 0.5)
+		for i in range(14):
+			var ph:= fmod(_time * 1.7 + float(i) * 0.37, 1.0)
+			var ang:= TAU * float(i) / 14.0 + _time * 2.0
+			var p:= c + Vector2(cos(ang) * tile_size * 0.55, tile_size * 0.45 - ph * tile_size * 1.15)
+			draw_circle(p, 3.4 * (1.0 - ph) + 1.0, Color("ffb03a" if i % 2 == 0 else "ff3a2a", 0.9 * (1.0 - ph)))
+
+func _draw_shape_fx(e: Dictionary, k: float) -> void:
+	## Battlefield shape演出: thick beam / ice pillars / cross swords /
+	## barrage / storm over the exact shape tiles.
+	var col: Color = e.color
+	var style:= str(e.style)
+	var fade:= sin(PI * clampf(k, 0.0, 1.0))
+	var tiles: Array = e.get("tiles", [])
+	for tile: Vector2i in tiles:
+		var r:= _tile_rect(tile)
+		draw_rect(r, Color(col, 0.30 * fade))
+		draw_rect(r, Color(col.lerp(Color.WHITE, 0.5), 0.75 * fade), false, 2.5)
+		var c:= center_of(tile)
+		match style:
+			"ice":
+				var h:= tile_size * (0.35 + 0.65 * fade)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-9, 12), c + Vector2(0, 12 - h), c + Vector2(9, 12)]), Color(0.75, 0.95, 1.0, 0.85 * fade))
+				draw_rect(r.grow(-3.0), Color(0.85, 0.98, 1.0, 0.9 * fade), false, 3.0)
+			"holyblade":
+				var d:= tile_size * 0.42 * fade
+				draw_line(c + Vector2(-d, -d), c + Vector2(d, d), Color(1, 0.95, 0.75, fade), 6.0)
+				draw_line(c + Vector2(d, -d), c + Vector2(-d, d), Color(col, fade), 6.0)
+			"storm":
+				var top:= c + Vector2(6, -tile_size * 0.9)
+				draw_line(top, c + Vector2(-4, -8), Color(1, 1, 0.8, fade), 4.0)
+				draw_line(c + Vector2(-4, -8), c + Vector2(5, 2), Color(col.lerp(Color.WHITE, 0.5), fade), 4.0)
+				draw_line(c + Vector2(5, 2), c + Vector2(-2, 14), Color(1, 1, 1, fade), 3.0)
+			"barrage", "blast":
+				draw_arc(c, tile_size * 0.34 * fade, 0, TAU, 28, Color(col.lerp(Color.WHITE, 0.4), fade), 4.0)
+				draw_circle(c, 6.0 * fade, Color(1, 1, 1, fade))
+			_:
+				# redesigned triple/quad styles (slash/claw/ram/cannon/howl):
+				# energy ring + core over each shape tile
+				draw_arc(c, tile_size * 0.38 * fade, 0, TAU, 28, Color(col.lerp(Color.WHITE, 0.4), fade), 4.5)
+				draw_circle(c, 7.0 * fade, Color(1, 1, 1, fade))
+	if style == "beam":
+		var a: Vector2 = e.from
+		var b: Vector2 = e.to
+		if not tiles.is_empty():
+			b = center_of(tiles[tiles.size() - 1])
+		draw_line(a, b, Color(col, 0.45 * fade), tile_size * 0.72)
+		draw_line(a, b, Color(col.lerp(Color.WHITE, 0.55), 0.95 * fade), tile_size * 0.30)
+		draw_line(a, b, Color(1, 1, 1, fade), tile_size * 0.10)
+
+func _draw_ult_banners(font: Font) -> void:
+	## Ultimate cut-in duel in screen space: attacker and defender portraits
+	## slide in on element-tinted diagonal panels, the attacker charges and
+	## lunges, an energy strike crosses the screen and lands on the defender
+	## (shake + flash + burst) while the skill-name banner holds below.
+	## Enemy ultimates mirror the sides in red. Reduced motion: short fade,
+	## static portraits, no shake or speed lines.
+	for e: Dictionary in fx:
+		if str(e.kind) != "ult_banner" or float(e.t) < 0.0:
+			continue
+		var k := clampf(float(e.t) / float(e.dur), 0.0, 1.0)
+		var enemy := bool(e.get("enemy", false))
+		var col: Color = Color("ff2e3e") if enemy else e.color
+		var red := reduced()
+		var alpha := 1.0
+		if red:
+			alpha = smoothstep(0.0, 0.16, k) * (1.0 - smoothstep(0.84, 1.0, k))
+		else:
+			alpha = 1.0 - smoothstep(0.90, 1.0, k)
+		if alpha <= 0.01:
+			continue
+		var dir := -1.0 if enemy else 1.0 # attacker strikes toward dir
+		var atk_home := Vector2(size.x * (0.76 if enemy else 0.24), size.y * 0.40)
+		var def_home := Vector2(size.x * (0.24 if enemy else 0.76), size.y * 0.40)
+		var psz := minf(size.y * 0.68, size.x * 0.36)
+		# --- backdrop: dim + diagonal split panels + speed lines
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.06, 0.55 * alpha))
+		var split_top := size.x * 0.5 + dir * size.x * 0.07
+		var split_bot := size.x * 0.5 - dir * size.x * 0.07
+		var atk_panel := PackedVector2Array()
+		var def_panel := PackedVector2Array()
+		if enemy:
+			atk_panel = PackedVector2Array([Vector2(split_top, 0), Vector2(size.x, 0), Vector2(size.x, size.y), Vector2(split_bot, size.y)])
+			def_panel = PackedVector2Array([Vector2.ZERO, Vector2(split_top, 0), Vector2(split_bot, size.y), Vector2(0, size.y)])
+		else:
+			atk_panel = PackedVector2Array([Vector2.ZERO, Vector2(split_top, 0), Vector2(split_bot, size.y), Vector2(0, size.y)])
+			def_panel = PackedVector2Array([Vector2(split_top, 0), Vector2(size.x, 0), Vector2(size.x, size.y), Vector2(split_bot, size.y)])
+		var panel_in := 1.0 if red else smoothstep(0.0, 0.18, k)
+		draw_colored_polygon(def_panel, Color(0.10, 0.08, 0.16, 0.78 * alpha * panel_in))
+		draw_colored_polygon(atk_panel, Color(col.darkened(0.72), 0.82 * alpha * panel_in))
+		draw_line(Vector2(split_top, 0), Vector2(split_bot, size.y), Color(col, 0.9 * alpha * panel_in), 3.0)
+		if not red:
+			for i in range(16):
+				var ly := fmod(float(i) * 47.0 + _time * 700.0, size.y + 40.0) - 20.0
+				var lx := fmod(float(i) * 211.0, size.x)
+				draw_line(Vector2(lx, ly), Vector2(lx + dir * 110.0, ly), Color(col, 0.15 * alpha), 2.0)
+		# --- portrait motion by phase
+		var phase := cutin_phase(k)
+		var enter_k := 1.0 if red else smoothstep(0.0, 0.20, k)
+		var atk_pos := atk_home - Vector2(dir * size.x * 0.38 * (1.0 - enter_k), 0)
+		var def_pos := def_home + Vector2(dir * size.x * 0.38 * (1.0 - enter_k), 0)
+		var atk_scale := 1.0
+		var def_mod := Color(1, 1, 1, alpha)
+		if not red:
+			if phase == "charge":
+				var ck := clampf((k - 0.20) / 0.30, 0.0, 1.0)
+				atk_pos.x -= dir * size.x * 0.035 * sin(PI * ck)
+				atk_scale = 1.0 + 0.07 * ck
+				# converging charge motes + growing aura ring
+				draw_arc(atk_home, psz * (0.62 - 0.16 * ck), 0, TAU, 56, Color(col, 0.75 * alpha), 3.5)
+				draw_circle(atk_home, psz * 0.52, Color(col, 0.13 * alpha * ck))
+				for i in range(18):
+					var ang := TAU * float(i) / 18.0 + _time * 2.6
+					var rr := psz * lerpf(0.85, 0.30, ck)
+					draw_circle(atk_home + Vector2(cos(ang), sin(ang) * 0.8) * rr, 3.2,
+						Color(col.lerp(Color.WHITE, 0.5), alpha))
+			elif phase == "strike" or phase == "impact":
+				var lk := clampf((k - 0.50) / 0.10, 0.0, 1.0)
+				atk_pos.x += dir * size.x * 0.10 * lk
+				atk_scale = 1.07
+			if phase == "impact":
+				var ik := clampf((k - 0.60) / 0.25, 0.0, 1.0)
+				def_pos.x += dir * size.x * 0.045 * sin(PI * minf(1.0, ik * 1.6))
+				def_pos += Vector2(sin(_time * 95.0), cos(_time * 83.0)) * 6.0 * (1.0 - ik)
+				def_mod = Color(2.2, 2.2, 2.2, alpha).lerp(Color(1, 1, 1, alpha), clampf(ik * 2.2, 0.0, 1.0))
+			elif phase == "exit":
+				var xk := clampf((k - 0.85) / 0.15, 0.0, 1.0)
+				atk_pos.x -= dir * size.x * 0.06 * xk
+				def_pos.x += dir * size.x * 0.06 * xk
+		# soft ground glow under each portrait
+		for home: Vector2 in [atk_home, def_home]:
+			draw_colored_polygon(_ellipse_points(home + Vector2(0, psz * 0.44), psz * 0.42, psz * 0.10, 36),
+				Color(col if home == atk_home else Color("8a93b8"), 0.28 * alpha))
+		_draw_portrait(e.get("defender", {}), def_pos, psz, def_mod, enemy)
+		_draw_portrait(e.get("attacker", {}), atk_pos, psz * atk_scale, Color(1, 1, 1, alpha), enemy)
+		# --- strike trajectory + impact burst
+		if not red and (phase == "strike" or phase == "impact"):
+			var from := atk_pos + Vector2(dir * psz * 0.30, -psz * 0.05)
+			var to := def_home + Vector2(-dir * psz * 0.10, -psz * 0.05)
+			var travel := clampf((k - 0.50) / 0.10, 0.0, 1.0)
+			var head := from.lerp(to, travel)
+			var fade := 1.0 - clampf((k - 0.60) / 0.22, 0.0, 1.0)
+			if fade > 0.01:
+				var beam_w:= ult_beam_width(int(e.get("tier", 1)))
+				draw_line(from, head, Color(col, 0.35 * alpha * fade), 17.0 * beam_w)
+				draw_line(from, head, Color(col.lerp(Color.WHITE, 0.45), 0.95 * alpha * fade), 6.0 * beam_w)
+				draw_circle(head, 13.0, Color(1, 1, 1, alpha * fade))
+				for i in range(-1, 2):
+					var off := Vector2(0, float(i) * 26.0)
+					draw_line(from + off, head + off * 0.4, Color(col, 0.5 * alpha * fade), 3.0)
+			if phase == "impact":
+				var ik2 := clampf((k - 0.60) / 0.25, 0.0, 1.0)
+				var hit := def_home + Vector2(-dir * psz * 0.10, -psz * 0.05)
+				draw_circle(hit, psz * 0.30 * (0.4 + ik2), Color(col, 0.30 * alpha * (1.0 - ik2)))
+				draw_arc(hit, psz * (0.16 + 0.42 * ik2), 0, TAU, 52, Color(col.lerp(Color.WHITE, 0.4), alpha * (1.0 - ik2)), 5.0)
+				for i in range(14):
+					var ang2 := TAU * float(i) / 14.0 + 0.35
+					var d0 := psz * 0.18
+					var d1 := d0 + psz * 0.34 * ik2
+					draw_line(hit + Vector2(cos(ang2), sin(ang2)) * d0,
+						hit + Vector2(cos(ang2), sin(ang2)) * d1,
+						Color(col.lerp(Color.WHITE, 0.55), alpha * (1.0 - ik2)), 3.2)
+				if ik2 < 0.35:
+					draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.34 * alpha * (1.0 - ik2 / 0.35)))
+		# --- tier extras: T3 energy cracks, T4 starfield + impact frame
+		var tier:= int(e.get("tier", 1))
+		if not red and ult_has_energy_cracks(tier) and phase in ["charge", "strike", "impact"]:
+			var ck2:= clampf((k - 0.2) / 0.5, 0.0, 1.0)
+			for i in range(9):
+				var base:= atk_home + Vector2(dir * psz * 0.2, psz * 0.42)
+				var ang3:= -0.4 + float(i) * 0.22
+				var pnt:= base
+				for seg in range(4):
+					var nxt:= pnt + Vector2(cos(ang3 + sin(float(i * 3 + seg) * 2.1) * 0.5) * dir, absf(sin(ang3)) * 0.6 + 0.25) * psz * 0.16 * ck2
+					draw_line(pnt, nxt, Color(col.lerp(Color.WHITE, 0.4), 0.85 * alpha), 3.0)
+					pnt = nxt
+		if not red and ult_has_starfield(tier):
+			for i in range(36):
+				var sx:= fmod(float(i) * 173.0 + _time * (900.0 + float(i % 5) * 160.0), size.x + 160.0) - 80.0
+				var sy:= fmod(float(i) * 97.0, size.y)
+				draw_line(Vector2(sx, sy), Vector2(sx - dir * (60.0 + float(i % 4) * 30.0), sy), Color(1, 1, 1, 0.35 * alpha), 2.0)
+			if ult_has_impact_frame(tier) and k >= 0.60 and k < 0.667:
+				# 0.12s black/white high-contrast impact frame (freeze flash)
+				draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.92))
+				_draw_portrait(e.get("attacker", {}), atk_pos, psz * atk_scale, Color(0, 0, 0, 1), enemy)
+				_draw_portrait(e.get("defender", {}), def_pos, psz, Color(0, 0, 0, 1), enemy)
+		# --- names under portraits
+		var name_y := size.y * 0.40 + psz * 0.52
+		for pair: Array in [[e.get("attacker", {}), atk_home], [e.get("defender", {}), def_home]]:
+			var nm := str((pair[0] as Dictionary).get("name", ""))
+			if nm == "":
+				continue
+			var nfs := 19
+			while nfs > 12 and font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > size.x * 0.34:
+				nfs -= 1
+			var nw := font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x
+			var norigin := Vector2((pair[1] as Vector2).x - nw * 0.5, name_y)
+			draw_string_outline(font, norigin, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, 6, Color(0, 0, 0, 0.9 * alpha))
+			draw_string(font, norigin, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, Color(1, 1, 1, alpha))
+		# --- skill-name banner (kept, now below the duel)
+		var band_h := clampf(size.y * 0.16, 54.0, 96.0)
+		var cy := size.y * 0.855
+		var slant := band_h * 0.55
+		var slide := 0.0
+		if not red:
+			slide = (1.0 - smoothstep(0.10, 0.26, k)) - smoothstep(0.86, 1.0, k)
+		var xoff := slide * (size.x + slant * 2.0) * dir
+		var inset := size.x * 0.10
+		var band := PackedVector2Array([
+			Vector2(inset + slant + xoff, cy - band_h * 0.5),
+			Vector2(size.x - inset + slant + xoff, cy - band_h * 0.5),
+			Vector2(size.x - inset - slant + xoff, cy + band_h * 0.5),
+			Vector2(inset - slant + xoff, cy + band_h * 0.5)])
+		draw_colored_polygon(band, Color(0.03, 0.05, 0.12, 0.92 * alpha))
+		var stripe := PackedVector2Array([
+			Vector2(inset + slant + xoff, cy - band_h * 0.5),
+			Vector2(size.x - inset + slant + xoff, cy - band_h * 0.5),
+			Vector2(size.x - inset + slant * 0.68 + xoff, cy - band_h * 0.5 + band_h * 0.14),
+			Vector2(inset + slant * 0.68 + xoff, cy - band_h * 0.5 + band_h * 0.14)])
+		draw_colored_polygon(stripe, Color(col, 0.9 * alpha))
+		draw_line(band[0], band[1], Color(1, 1, 1, 0.95 * alpha), 3.0)
+		draw_line(band[3], band[2], Color(col, 0.95 * alpha), 3.0)
+		var skill_text := str(e.text)
+		var fs := int(band_h * 0.50)
+		while fs > 16 and font.get_string_size(skill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x * 0.72:
+			fs -= 2
+		var tw := font.get_string_size(skill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var origin := Vector2((size.x - tw) * 0.5 + xoff * 0.35, cy + fs * 0.34)
+		draw_string_outline(font, origin, skill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0, 0, 0, 0.9 * alpha))
+		draw_string(font, origin, skill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, alpha))
+
+func _draw_fusion_cutins(font: Font) -> void:
+	## Apex (tier 4) full-page cut-in in screen space: element gradient
+	## backdrop with speed lines and star dust, energy wings and halo
+	## unfolding behind a giant portrait, and the fusion name on a slanted
+	## banner. Enemy apex fusions burn red. Reduced motion is a short plain
+	## fade with a static portrait and no speed lines. The page is opaque
+	## at hold, so the battlefield transform underneath is fully covered;
+	## the fade-out reveals the unit already standing at rest.
+	for reveal: Dictionary in fusion_reveals.values():
+		if fusion_fx_style(int(reveal.get("tier", 2))) != "apex":
+			continue
+		var k := clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0)
+		var red := reduced()
+		var alpha := fusion_cutin_alpha(k, red)
+		if alpha <= 0.01:
+			continue
+		var col: Color = reveal.get("color", UiKit.GOLD)
+		var accent: Color = reveal.get("accent", UiKit.GOLD)
+		var center := Vector2(size.x * 0.5, size.y * 0.44)
+		var psz := minf(size.y * 0.80, size.x * 0.60)
+		# --- backdrop: element gradient bands over near-black
+		var bands := 24
+		for i in range(bands):
+			var f := float(i) / float(bands - 1)
+			var band_col := col.darkened(0.68).lerp(Color(0.01, 0.02, 0.06), f)
+			draw_rect(Rect2(0, size.y * float(i) / float(bands), size.x, size.y / float(bands) + 1.0),
+				Color(band_col, alpha))
+		# diagonal element glow sweeping behind the portrait
+		var glow := PackedVector2Array([
+			Vector2(size.x * 0.08, size.y), Vector2(size.x * 0.52, 0),
+			Vector2(size.x * 0.92, 0), Vector2(size.x * 0.48, size.y)])
+		draw_colored_polygon(glow, Color(col, 0.08 * alpha))
+		if not red:
+			# speed lines racing outward from the center band
+			for i in range(22):
+				var ly := fmod(float(i) * 53.0 + _time * 260.0, size.y + 30.0) - 15.0
+				var lx := fmod(float(i) * 197.0, size.x)
+				var dir := 1.0 if lx < size.x * 0.5 else -1.0
+				draw_line(Vector2(lx, ly), Vector2(lx - dir * (70.0 + float(i % 5) * 26.0), ly),
+					Color(col.lerp(Color.WHITE, 0.35), 0.20 * alpha), 2.0)
+			# star dust drifting up, deterministic scatter with twinkle
+			for i in range(46):
+				var sx := fmod(float(i) * 137.5, size.x)
+				var sy := fmod(float(i) * 89.3 - _time * (24.0 + float(i % 4) * 9.0), size.y)
+				if sy < 0.0:
+					sy += size.y
+				var tw := 0.45 + 0.55 * (0.5 + 0.5 * sin(_time * 3.0 + float(i) * 1.7))
+				draw_circle(Vector2(sx, sy), 1.6 + float(i % 3) * 0.7,
+					Color(accent.lerp(Color.WHITE, 0.55), 0.75 * tw * alpha))
+		# --- halo: concentric rings + rotating arc segments behind portrait
+		var unfold := fusion_wing_unfold(k, red)
+		for i in range(3):
+			var rr := psz * (0.40 + 0.13 * float(i)) * (0.55 + 0.45 * unfold)
+			draw_arc(center, rr, 0, TAU, 64, Color(accent, (0.55 - float(i) * 0.14) * alpha * unfold), 3.0)
+		if not red:
+			for i in range(6):
+				var a0 := TAU * float(i) / 6.0 + _time * 0.7
+				draw_arc(center, psz * 0.66 * (0.55 + 0.45 * unfold), a0, a0 + TAU * 0.09, 16,
+					Color(col.lerp(Color.WHITE, 0.4), 0.85 * alpha * unfold), 4.5)
+		# giant translucent emblem behind the portrait
+		var emblem := str(reveal.get("emblem", ""))
+		if emblem != "":
+			var efs := int(psz * 0.72)
+			draw_string(font, center + Vector2(-psz * 0.36, psz * 0.26), emblem,
+				HORIZONTAL_ALIGNMENT_CENTER, psz * 0.72, efs, Color(col, 0.16 * alpha))
+		# --- energy wings: layered feathers fanning out with stagger
+		_draw_energy_wings(center, psz, unfold, col, accent, alpha, red)
+		# --- giant portrait pressing in
+		var pscale := fusion_cutin_portrait_scale(k, red)
+		draw_colored_polygon(_ellipse_points(center + Vector2(0, psz * 0.46), psz * 0.44, psz * 0.10, 40),
+			Color(col, 0.30 * alpha))
+		_draw_portrait(reveal.get("portrait", {}), center, psz * pscale, Color(1, 1, 1, alpha), false)
+		# entry wipe flash at the gather -> reveal seam
+		if not red:
+			var wipe := smoothstep(0.24, 0.31, k) * (1.0 - smoothstep(0.31, 0.44, k))
+			if wipe > 0.01:
+				draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.38 * wipe))
+		# --- name banner (existing localized fusion name, shrunk to fit)
+		var band_h := clampf(size.y * 0.17, 58.0, 104.0)
+		var cy := size.y * 0.875
+		var slant := band_h * 0.55
+		var slide := 0.0
+		if not red:
+			slide = (1.0 - smoothstep(0.34, 0.50, k)) - smoothstep(0.90, 1.0, k)
+		var xoff := slide * (size.x + slant * 2.0)
+		var inset := size.x * 0.07
+		var band := PackedVector2Array([
+			Vector2(inset + slant + xoff, cy - band_h * 0.5),
+			Vector2(size.x - inset + slant + xoff, cy - band_h * 0.5),
+			Vector2(size.x - inset - slant + xoff, cy + band_h * 0.5),
+			Vector2(inset - slant + xoff, cy + band_h * 0.5)])
+		draw_colored_polygon(band, Color(0.03, 0.05, 0.12, 0.94 * alpha))
+		var stripe := PackedVector2Array([
+			Vector2(inset + slant + xoff, cy - band_h * 0.5),
+			Vector2(size.x - inset + slant + xoff, cy - band_h * 0.5),
+			Vector2(size.x - inset + slant * 0.68 + xoff, cy - band_h * 0.5 + band_h * 0.14),
+			Vector2(inset + slant * 0.68 + xoff, cy - band_h * 0.5 + band_h * 0.14)])
+		draw_colored_polygon(stripe, Color(col, 0.92 * alpha))
+		draw_line(band[0], band[1], Color(1, 1, 1, 0.95 * alpha), 3.0)
+		draw_line(band[3], band[2], Color(col, 0.95 * alpha), 3.0)
+		var name_text := str(reveal.get("name", ""))
+		var fs := int(band_h * 0.54)
+		while fs > 16 and font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x * 0.78:
+			fs -= 2
+		var tw2 := font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var origin := Vector2((size.x - tw2) * 0.5 + xoff * 0.35, cy + fs * 0.34)
+		draw_string_outline(font, origin, name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0, 0, 0, 0.9 * alpha))
+		draw_string(font, origin, name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, alpha))
+
+func _draw_energy_wings(center: Vector2, psz: float, unfold: float, col: Color, accent: Color, alpha: float, red: bool) -> void:
+	## Five layered energy feathers per side, longest on top, each unfolding
+	## with its own stagger and a slow flap. Static and faint when reduced.
+	if unfold <= 0.01:
+		return
+	var flap := 0.0 if red else sin(_time * 2.2) * 0.035
+	for side: float in [-1.0, 1.0]:
+		for i in range(5):
+			var stagger := clampf(unfold * 1.35 - float(i) * 0.09, 0.0, 1.0)
+			if stagger <= 0.01:
+				continue
+			var ang := -0.62 + float(i) * 0.30 + flap * (1.0 + float(i) * 0.3)
+			var dir := Vector2(side * cos(ang), sin(ang))
+			var perp := Vector2(-dir.y, dir.x)
+			var root := center + Vector2(side * psz * 0.16, -psz * 0.10 + float(i) * psz * 0.045)
+			var length := psz * (0.60 - float(i) * 0.07) * stagger
+			var width := psz * 0.052
+			var tip := root + dir * length
+			var feather := PackedVector2Array([
+				root + perp * width,
+				root + dir * length * 0.55 + perp * width * 0.72,
+				tip,
+				root + dir * length * 0.55 - perp * width * 0.72,
+				root - perp * width])
+			var fcol := accent if i % 2 == 0 else col
+			draw_colored_polygon(feather, Color(fcol, (0.22 - float(i) * 0.03) * alpha))
+			draw_polyline(PackedVector2Array([root, tip]), Color(fcol.lerp(Color.WHITE, 0.45), 0.55 * alpha), 2.5)
 
 func _draw_special_fx(font: Font) -> void:
 	var kind := str(_special_fx.get("kind", ""))
@@ -571,11 +2345,37 @@ func _draw_special_fx(font: Font) -> void:
 			draw_line(origin, target, Color(UiKit.ORANGE_HI, 0.20 * (1.0 - k)), 3.0)
 			draw_circle(head, 5.0 + 4.0 * (1.0 - k), Color(UiKit.CYAN, 0.9 * (1.0 - k)))
 			draw_circle(target, 18.0 + 22.0 * k, Color(UiKit.ORANGE, 0.15 * (1.0 - k)))
-		var txt := "核心掠奪／覆寫完成"
+		var txt := UiKit.T("fx.core_capture")
 		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 		var pos := Vector2((size.x - tw) * 0.5, size.y * 0.5 - 54.0 * k)
 		draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 5, Color(0, 0, 0, 0.9))
 		draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(UiKit.ORANGE_HI, 1.0 - k * 0.55))
+	elif kind == "sky_tower":
+		var center := Vector2(size.x * 0.5, size.y * 0.42)
+		var open_k := smoothstep(0.0, 0.35, k)
+		for ring in range(4):
+			var rr := (46.0 + float(ring) * 34.0) * open_k
+			draw_arc(center, rr, 0.0, TAU, 72, Color(1.0, 0.18, 0.55, 0.75 - float(ring) * 0.14), 7.0 - float(ring))
+			draw_arc(center, rr * 0.72, _time * (1.2 + float(ring) * 0.3), _time * (1.2 + float(ring) * 0.3) + PI * 1.35, 48, Color(0.72, 0.25, 1.0, 0.8), 4.0)
+		var descend := smoothstep(0.25, 0.9, k)
+		var tower_w := 150.0
+		var tower_h := 360.0
+		var top := lerpf(-tower_h, center.y - tower_h * 0.55, descend)
+		var body := PackedVector2Array([center + Vector2(-tower_w * 0.32, top - center.y), center + Vector2(tower_w * 0.32, top - center.y), center + Vector2(tower_w * 0.5, top - center.y + tower_h), center + Vector2(-tower_w * 0.5, top - center.y + tower_h)])
+		draw_colored_polygon(body, Color(0.08, 0.06, 0.18, 0.94))
+		draw_polyline(PackedVector2Array([body[0], body[1], body[2], body[3], body[0]]), Color(1.0, 0.25, 0.65, 0.95), 3.0)
+		for floor_i in range(12):
+			var fy := top + 24.0 + float(floor_i) * 28.0
+			var fw := lerpf(tower_w * 0.34, tower_w * 0.48, float(floor_i) / 11.0)
+			draw_line(Vector2(center.x - fw, fy), Vector2(center.x + fw, fy), Color(0.72, 0.3, 1.0, 0.55), 2.0)
+			for win in range(-2, 3):
+				if (floor_i + win) % 2 == 0:
+					draw_circle(Vector2(center.x + float(win) * 24.0, fy + 12.0), 3.0, Color(1.0, 0.45, 0.8, 0.95))
+		draw_circle(center + Vector2(0, top - center.y + 8.0), 13.0, Color(1.0, 0.2, 0.6, 0.95))
+		var txt := UiKit.T("fx.sky_tower")
+		var tw2 := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+		draw_string_outline(font, Vector2((size.x - tw2) * 0.5, size.y - 34.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, Color(0, 0, 0, 0.9))
+		draw_string(font, Vector2((size.x - tw2) * 0.5, size.y - 34.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color(1.0, 0.55, 0.85))
 	elif kind == "victory":
 		for i in range(points.size()):
 			var p: Vector2 = points[i]

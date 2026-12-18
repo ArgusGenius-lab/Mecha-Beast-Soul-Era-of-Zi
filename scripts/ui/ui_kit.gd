@@ -27,6 +27,13 @@ static func tex(path: String) -> Texture2D:
 	_tex_cache[path] = t
 	return t
 
+static func fusion_tex(stem: String) -> Texture2D:
+	# Portraits may live in assets/ai/ (twinfang) or assets/ (uploaded set).
+	var t := tex("res://assets/ai/%s.png" % stem)
+	if t == null:
+		t = tex("res://assets/%s.png" % stem)
+	return t
+
 static func unit_tex(id: String) -> Texture2D:
 	var d: Dictionary = GameData.unit_def(id)
 	return tex("res://assets/units/%s.png" % str(d.get("tex", "")))
@@ -36,7 +43,19 @@ static func item_tex(id: String) -> Texture2D:
 		"material":
 			return tex("res://assets/icons/mat_%s.png" % id)
 		"equip":
-			return tex("res://assets/icons/eq_%s.png" % id)
+			var t := tex(GameData.armor_art_path(id)) if GameData.equip_locked(id) else null
+			if t == null:
+				t = tex("res://assets/icons/eq_%s.png" % id)
+			if t != null:
+				return t
+			# New equipment without dedicated art falls back to a same-glyph icon.
+			var glyph := str((GameData.EQUIP.get(id, {}) as Dictionary).get("glyph", ""))
+			for other: String in GameData.EQUIP:
+				if str((GameData.EQUIP[other] as Dictionary).get("glyph", "")) == glyph:
+					t = tex("res://assets/icons/eq_%s.png" % other)
+					if t != null:
+						return t
+			return null
 		"soul":
 			return tex("res://assets/icons/soul_%s.png" % id)
 	return null
@@ -76,7 +95,7 @@ static func label(text: String, size: int = 16, color: Color = TEXT) -> Label:
 
 static func wrap_label(text: String, size: int = 14, color: Color = MUTED) -> Label:
 	var l := label(text, size, color)
-	l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
 static func style_button(b: Button, kind: String = "normal", size: int = 16) -> void:
@@ -101,7 +120,7 @@ static func style_button(b: Button, kind: String = "normal", size: int = 16) -> 
 			base = PANEL
 			border = BORDER
 		"ghost":
-			base = Color(0, 0, 0, 0.25)
+			base = Color(0.04, 0.08, 0.15, 0.72)
 			border = BORDER
 	b.add_theme_stylebox_override("normal", box(base, border, 6, 1))
 	b.add_theme_stylebox_override("hover", box(hover, CYAN if kind != "primary" else Color.WHITE, 6, 1))
@@ -194,6 +213,32 @@ static func hex(c: Color) -> String:
 ## Route every visible string through the catalog (the Chinese text is its own key).
 static func T(key: String, repl: Dictionary = {}) -> String:
 	return I18n.t(key, repl)
+
+## Fullscreen toggle (mobile / itch web play). On web this must run from a
+## user gesture (button press); the itch embed also needs its fullscreen
+## button enabled so the iframe carries allowfullscreen.
+static func is_fullscreen() -> bool:
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		var js: Object = Engine.get_singleton("JavaScriptBridge")
+		return bool(js.eval("!!document.fullscreenElement"))
+	var mode := DisplayServer.window_get_mode()
+	return mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+static func set_fullscreen(on: bool) -> void:
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		var js: Object = Engine.get_singleton("JavaScriptBridge")
+		if on:
+			# Enter fullscreen, then try to lock landscape on phones.
+			# Orientation lock is best-effort: unsupported browsers just
+			# keep the rotate hint, never an error.
+			js.eval("(function(){var el=document.documentElement;var lock=function(){try{if(screen.orientation&&screen.orientation.lock){var q=screen.orientation.lock('landscape');if(q&&q.catch)q.catch(function(){});}}catch(e){}};var p=el.requestFullscreen?el.requestFullscreen():null;if(p&&p.then){p.then(lock).catch(function(){});}else{lock();}})()")
+		else:
+			js.eval("(function(){try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();}catch(e){} if(document.exitFullscreen)document.exitFullscreen();})()")
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+
+static func fullscreen_label() -> String:
+	return T("全螢幕：開") if is_fullscreen() else T("全螢幕：關")
 
 static func stat_line(u: BattleUnit) -> String:
 	return T("攻 {a}  防 {d}  移 {m}  射 {r}", {"a": u.atk, "d": u.def, "m": u.mov, "r": u.rng})

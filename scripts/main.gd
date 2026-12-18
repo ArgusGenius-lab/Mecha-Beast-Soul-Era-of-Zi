@@ -84,4 +84,5 @@ func _on_battle_finished(result: String, data: Dictionary) -> void:
 	s.to_camp.connect(show_command_center)
 	s.retry.connect(func() -> void: start_battle(stage_index))
 	s.next_stage.connect(func() -> void: start_battle(stage_index + 1))
+	s.language_changed.connect(func() -> void: _on_battle_finished(result, data))
 	_swap("result", s)

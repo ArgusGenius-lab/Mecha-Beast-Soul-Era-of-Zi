@@ -12,11 +12,11 @@ keys,zh_TW,zh_CN,en,ja,ko
 
 每一列使用穩定的翻譯 key。程式透過 `I18n.t()` 或 `UiKit.T()` 讀取文字，不直接在 UI 中複製同一段多國語言字串。新增或修改 CSV 後，必須重新產生並保留下列 Godot 翻譯資源：
 
-- `data/translations/zh_TW.translation`
-- `data/translations/zh_CN.translation`
-- `data/translations/en.translation`
-- `data/translations/ja.translation`
-- `data/translations/ko.translation`
+- `data/translations.zh_TW.translation`
+- `data/translations.zh_CN.translation`
+- `data/translations.en.translation`
+- `data/translations.ja.translation`
+- `data/translations.ko.translation`
 
 五個 `.translation` 檔案必須持續登記於 `project.godot` 的 `[internationalization] locale/translations`。若資料格式或產生流程變更，需同步檢查 CSV、產生檔與 `project.godot` 登記內容。
 
@@ -108,3 +108,11 @@ git diff --check
 2. 確認 `Label` 使用 `HORIZONTAL_ALIGNMENT_CENTER` 與 `VERTICAL_ALIGNMENT_CENTER`；`Button` 使用置中、任意字元自動換行，長標題需使用安全寬度或依語系縮放。
 3. 確認 5 語言鍵值完整、格式化 placeholder 完整一致，並執行 `npm run check`、Godot headless 檢查與 `git diff --check`。
 4. 只在檢查通過後執行 `npm run preview:build`，再以 `npm run preview:status` 確認 `phase: ready` 與 `buildPhase: ready`，並驗證 Preview HTTP 回應為 200。
+
+## 架構說明（2026-12-15 修復後確認）
+
+- 本專案實際入口為 `I18n.t()`／`UiKit.T()`：先查 Godot `TranslationServer`（`.translation` 資源），再查 runtime 載入的 `data/translations.csv` catalog，最後 fallback 到 legacy JSON。`tr()` 只會查 TranslationServer，無法涵蓋 CSV catalog 與 `{token}` 插值，因此**不要**為了規格文字把全部呼叫改成 `tr()`；新文字一律走 `I18n.t()`／`UiKit.T()` 並在 CSV 補五語列。
+- Web 匯出必須在 `export_presets.cfg` 的 `include_filter` 包含 `data/*.csv,data/*.json`，否則匯出包缺少 runtime catalog 與劇情 JSON，會出現「編輯器正常、匯出後大量繁中」的問題。
+- `tools/complete_localization.py` 歷史版本曾因 tuple 少簡中欄造成 CSV 語言錯位；現版以五欄 tuple 修復，且不得覆寫既有劇情翻譯。執行後務必跑 `tools/check_localization.py` 與 `tools/audit_localization.py`。
+- `npm run check` = `check_localization.py` + Manus `verify.mjs`（需 Manus runtime）。在本機非 Manus 環境，verify 可能因 runtime 缺失失敗；此時以 check_localization、audit_localization、字型 codepoint 覆蓋審計與 Godot headless test suite 作為替代驗證，並在回報中區分兩者結果，不得假裝 verify 通過。
+- 標題畫面主標題使用安全滿版寬度（40..1240）置中，en/ko 字級 46px、其餘 88px，`clip_text = false`，確保單行完整不裁切。

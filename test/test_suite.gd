@@ -17,15 +17,24 @@ func _run() -> void:
 	for path: String in [SaveStore.SAVE_PATH]:
 		_saved_files[path] = FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else null
 	SaveStore.set("_data", SaveStore.call("_default_data"))
+	# Name assertions below are authored in zh_TW; fusion/unit names are
+	# localized now, so pin the locale for deterministic checks.
+	I18n.set_locale("zh_TW", false)
 	_test_data()
+	_test_cas_balance()
 	_test_battle_basics()
 	_test_fusion()
+	_test_size_tiers()
+	_test_apex_ultimates()
+	await _test_battle_feel()
+	await _test_fusion_transform()
 	_test_combo_and_reactions()
 	_test_zones_and_terrain()
 	_test_enemy_ai()
 	_test_enemy_fusion()
 	_test_victory()
 	_test_campaign()
+	_test_season2()
 	_test_localization()
 	_test_tuning()
 	_test_assets()
@@ -122,8 +131,422 @@ func _test_data() -> void:
 	for i in range(ids.size()):
 		for j in range(i + 1, ids.size()):
 			_check(GameData.PAIR_NAMES.has(GameData.fusion_key([ids[i], ids[j]])), "pair name %s %s" % [ids[i], ids[j]])
-	_check(GameData.fusion_name(["tiger", "wolf", "eagle"]) == "天翔獸王", "triple name")
+	_check(GameData.fusion_name(["tiger", "wolf", "eagle"]) == "劍齒天翔虎皇", "triple name")
 	_check(GameData.fusion_name(["wolf", "tiger"]) == I18n.t("fusion.tiger+wolf"), "pair name order independent")
+	# equipment series: data-driven, fallback never null
+	var series_ids := GameData.series_list()
+	_check(series_ids == ["general", "flare", "storm", "dragon", "cas"], "series list dynamic order")
+	var series_counts := {}
+	for eid: String in GameData.EQUIP:
+		var sid := GameData.equip_series_id(eid)
+		_check(GameData.SERIES.has(sid), "equip series exists " + eid)
+		_check(GameData.series_name(sid) != "" and GameData.series_name(sid).to_lower() != "null", "series name not null " + eid)
+		series_counts[sid] = int(series_counts.get(sid, 0)) + 1
+	_check(int(series_counts.get("general", 0)) == 7, "general series 7 pieces")
+	_check(int(series_counts.get("cas", 0)) == 6, "cas series 6 pieces")
+	_check(GameData.series_name("") == "通用", "empty series fallback general")
+	_check(GameData.series_name("no_such_series") == "通用", "unknown series fallback general")
+	_check(GameData.equip_series_id("no_such_item") == "general", "unknown item fallback general")
+	for sid2: String in series_ids:
+		_check(I18n.has_key("series." + sid2 + ".name"), "series i18n name " + sid2)
+		_check(I18n.has_key("series." + sid2 + ".desc"), "series i18n desc " + sid2)
+	# CAS effects wired into BattleUnit
+	var falcon := BattleUnit.build("tiger", "player", {"armor_set": "cas_falcon_wing"})
+	_check(falcon.flying and falcon.terrain_access.has("all"), "cas falcon flying")
+	var tiger_plain := BattleUnit.build("tiger", "player")
+	_check(falcon.mov == tiger_plain.mov + 2, "cas falcon mov +2")
+	var twin := BattleUnit.build("tiger", "player", {"armor_set": "cas_twin_cannon"})
+	_check(twin.rng == tiger_plain.rng + 2 and twin.skills.has("fan_sweep"), "cas twin rng+skill")
+	var cloak := BattleUnit.build("tiger", "player", {"armor_set": "cas_shadow_cloak"})
+	_check(cloak.evade == 0.35 and cloak.first_crit, "cas cloak evade+crit")
+	var titan := BattleUnit.build("tiger", "player", {"armor_set": "cas_titan_launcher"})
+	_check(titan.max_hp > tiger_plain.max_hp and titan.def > tiger_plain.def and titan.skills.has("full_salvo"), "cas titan stats+skill")
+	var nano := BattleUnit.build("tiger", "player", {"armor_set": "cas_nano_matrix"})
+	_check(nano.aura_heal == 15 and nano.skills.has("tactical_overclock"), "cas nano aura+skill")
+	var particle := BattleUnit.build("tiger", "player", {"armor_set": "cas_particle_cannon"})
+	_check(particle.skills.has("charged_particle_cannon"), "cas particle skill")
+	# CAS locked: not craftable, not equippable/listed until unlock_armor()
+	for r: Dictionary in GameData.RECIPES:
+		_check(not GameData.equip_locked(str(r.out)), "locked armor not in forge " + str(r.out))
+	var camp := Campaign.new()
+	camp.new_game()
+	camp.add_item("cas_falcon_wing", 1)
+	_check(not camp.equip("tiger", "cas_falcon_wing"), "locked armor cannot equip")
+	_check(not camp.items_of_kind("equip").has("cas_falcon_wing"), "locked armor hidden from lists")
+	_check(camp.unlock_armor("cas_falcon_wing"), "unlock_armor api")
+	_check(not camp.unlock_armor("cas_falcon_wing"), "unlock_armor idempotent")
+	_check(camp.items_of_kind("equip").has("cas_falcon_wing"), "unlocked armor listed")
+	_check(camp.equip("tiger", "cas_falcon_wing"), "unlocked armor equips in armor_set slot")
+	var camp2 := Campaign.new()
+	_check(camp2.from_dict(camp.to_dict()) and camp2.is_armor_unlocked("cas_falcon_wing"), "unlock persists in save")
+	# set resonance threshold is data-driven
+	_check(GameData.series_resonance_pieces("flare") == 3, "resonance threshold from data")
+	var two_piece := BattleUnit.build("tiger", "player", {"weapon": "flame_fang", "armor": "lava_armor"})
+	_check(two_piece.set_id == "", "resonance not triggered at 2 pieces")
+	var three_piece := BattleUnit.build("tiger", "player", {"weapon": "flame_fang", "armor": "lava_armor", "module": "blast_core"})
+	_check(three_piece.set_id == "flare", "resonance triggered at threshold")
+
+func _fused_unit(b: BattleState) -> BattleUnit:
+	for u: BattleUnit in b.units:
+		if u.is_fused():
+			return u
+	return null
+
+func _apex_battle(ids: Array, enemy_specs: Array) -> BattleState:
+	var b := _battle(["pair", "triple", "quad"], ids, [["hyena", 11, 8]])
+	var leaves: Array = []
+	for id: Variant in ids:
+		leaves.append(_by_id(b, str(id)))
+	var f := b.make_fused(leaves, leaves[0], false, leaves)
+	for leaf: BattleUnit in leaves:
+		b.units.erase(leaf)
+	f.pos = Vector2i(1, 3)
+	f.en = f.max_en
+	f.acted = false
+	b.units.append(f)
+	for spec: Array in enemy_specs:
+		var e := BattleUnit.build(str(spec[0]), "enemy")
+		e.pos = Vector2i(int(spec[1]), int(spec[2]))
+		e.hp = 500
+		e.max_hp = 500
+		b.units.append(e)
+	return b
+
+func _test_apex_ultimates() -> void:
+	# Tyrant 1x6 line + armor break + def ignore
+	var b := _apex_battle(["tiger", "rhino", "fox"], [["bear", 4, 3], ["hyena", 7, 3], ["scorpion", 4, 5]])
+	var f := _fused_unit(b)
+	_check(b.skill_shape_tiles(f, "primordial_tyrant_cannon", Vector2i(4, 3)).size() == 6, "tyrant line 6 tiles")
+	var bear := _by_id(b, "bear")
+	_check(b.act_skill(f, "primordial_tyrant_cannon", bear), "tyrant ult fires")
+	_check(bear.hp < 500 and bear.has_status("armor_break"), "tyrant hits + armor break")
+	_check(_by_id(b, "hyena").hp < 500, "tyrant pierces to second enemy")
+	_check(_by_id(b, "scorpion").hp == 500, "tyrant line misses off-line enemy")
+	_check(b.calc_damage(f, bear, 1.0, "fire", true, 0.4) > b.calc_damage(f, bear, 1.0, "fire", true), "def ignore raises damage")
+	# Mammoth radius2 + shield (+freeze chance deterministic via status def)
+	var b2 := _apex_battle(["rhino", "turtle", "fox"], [["bear", 4, 3], ["hyena", 9, 3]])
+	var f2 := _fused_unit(b2)
+	_check(b2.skill_shape_targets(f2, "glacial_mammoth_rampart", f2.pos).size() == 1, "mammoth radius targets")
+	_check(b2.act_skill(f2, "glacial_mammoth_rampart", _by_id(b2, "bear")), "mammoth ult fires")
+	_check(_by_id(b2, "bear").hp < 500 and f2.shield_hp > 0, "mammoth ice burst + ally shield")
+	var hp_before := f2.hp
+	b2.apply_damage(null, f2, 10)
+	_check(f2.hp == hp_before and f2.shield_hp >= 0, "shield absorbs damage")
+	# Triceratops charge knockback + stun on block (enemy backed by another)
+	var b3 := _apex_battle(["tiger", "wolf", "rhino"], [["bear", 4, 3], ["hyena", 6, 3]])
+	var f3 := _fused_unit(b3)
+	var bear3 := _by_id(b3, "bear")
+	_check(b3.act_skill(f3, "triceratops_siege_charge", bear3), "triceratops ult fires")
+	_check(bear3.pos.x == 5 and bear3.has_status("stun"), "knockback blocked by unit stuns")
+	# Pterosaur cross sure-hit vs evasive
+	var b4 := _apex_battle(["eagle", "rhino", "fox"], [["bear", 6, 3], ["hyena", 6, 4], ["scorpion", 8, 3]])
+	var f4 := _fused_unit(b4)
+	var bear4 := _by_id(b4, "bear")
+	bear4.evade = 1.0
+	_check(b4.skill_shape_tiles(f4, "sky_pterosaur_tempest", bear4.pos).size() == 5, "cross 5 tiles")
+	_check(b4.act_skill(f4, "sky_pterosaur_tempest", bear4), "pterosaur ult fires")
+	_check(bear4.hp < 500 and _by_id(b4, "hyena").hp < 500 and _by_id(b4, "scorpion").hp == 500, "cross hits sure + spares outside")
+	# Genesis 3x3
+	var b5 := _apex_battle(["tiger", "eagle", "rhino", "fox"], [["bear", 6, 3], ["hyena", 7, 4], ["scorpion", 9, 3]])
+	var f5 := _fused_unit(b5)
+	_check(b5.skill_shape_tiles(f5, "genesis_paladin_blade", Vector2i(6, 3)).size() == 9, "genesis 3x3 tiles")
+	_check(b5.act_skill(f5, "genesis_paladin_blade", _by_id(b5, "bear")), "genesis ult fires")
+	_check(_by_id(b5, "hyena").hp < 500 and _by_id(b5, "scorpion").hp == 500, "genesis box hits")
+	# Abyss fan + pull
+	var b6 := _apex_battle(["wolf", "rhino", "turtle", "fox"], [["bear", 5, 3], ["hyena", 5, 5]])
+	var f6 := _fused_unit(b6)
+	var hy6 := _by_id(b6, "hyena")
+	_check(b6.act_skill(f6, "abyss_dragoon_halberd", _by_id(b6, "bear")), "abyss ult fires")
+	_check(_by_id(b6, "bear").hp < 500, "abyss fan hits")
+	_check(hy6.pos.y < 5 or hy6.hp < 500, "abyss fan reaches/pulls flank")
+	# Overdrive: all tier4, atk+35%, action reset, final free, once only
+	f5.acted = true
+	var atk_before := b5.eff_atk(f5)
+	b5.apply_damage(null, f5, int(float(f5.max_hp) * 0.75))
+	_check(f5.overdrive_unlocked and not f5.acted and f5.has_status("overdrive"), "overdrive triggers at red HP")
+	_check(b5.eff_atk(f5) > atk_before * 1.3, "overdrive atk +35%")
+	_check(b5.skill_list(f5).has("genesis_final") and int(b5.skill_info(f5, "genesis_final").cost) == 0, "final skill unlocked free")
+	f5.en = 0
+	_check(b5.can_use_skill(f5, "genesis_final"), "final skill usable at 0 EN")
+	_check(b5.skill_shape_tiles(f5, "genesis_final", Vector2i(6, 3)).size() == 25, "genesis final 5x5")
+	# generic quad (existing four-beast god) also overdrives
+	var b7 := _apex_battle(["tiger", "wolf", "eagle", "rhino"], [["bear", 8, 3]])
+	var f7 := _fused_unit(b7)
+	b7.apply_damage(null, f7, int(float(f7.max_hp) * 0.8))
+	_check(f7.overdrive_unlocked and b7.skill_list(f7).has("quad_final"), "all tier4 overdrive")
+	# enemy apex AI fires shaped ult
+	var be := _battle(["pair", "triple"], ["tiger"], [["hyena", 5, 3], ["scorpion", 6, 3], ["bear", 7, 3]])
+	var ef := be.make_fused([_by_id(be, "hyena"), _by_id(be, "scorpion"), _by_id(be, "bear")], _by_id(be, "hyena"), true)
+	for id2: String in ["hyena", "scorpion", "bear"]:
+		be.units.erase(_by_id(be, id2))
+	ef.pos = Vector2i(6, 3)
+	ef.skills = ["primordial_tyrant_cannon"]
+	ef.en = 10
+	ef.max_en = 10
+	be.units.append(ef)
+	be.phase = "enemy"
+	var tiger := _by_id(be, "tiger")
+	tiger.pos = Vector2i(3, 3)
+	var thp := tiger.hp
+	be._ai_act(ef)
+	_check(tiger.hp < thp, "enemy AI uses shaped ultimate")
+
+func _test_cas_balance() -> void:
+	# Rule 1a: a Tier-2 pair fusion inherits each source unit's CAS set
+	# (max 2, effects stacking); splitting returns each set to its owner.
+	# Roster/save stay untouched while inherited - the set never leaves
+	# its owner's roster slot until a Tier-3/4 detach returns it.
+	var camp := Campaign.new()
+	camp.new_game()
+	_check(camp.unlock_armor("cas_falcon_wing"), "cas balance unlock falcon")
+	_check(camp.unlock_armor("cas_twin_cannon"), "cas balance unlock twin")
+	_check(camp.equip("tiger", "cas_falcon_wing"), "single unit equips CAS")
+	_check(camp.equip("wolf", "cas_twin_cannon"), "second single equips CAS")
+	var b := BattleState.new()
+	var stb := _blank_stage(["pair", "triple"])
+	stb.enemies = [["hyena", 9, 7]]
+	b.setup(stb, camp.battle_roster(0))
+	var tiger := _by_id(b, "tiger")
+	var wolf := _by_id(b, "wolf")
+	var eagle := _by_id(b, "eagle")
+	_check(b.cas_capacity(tiger) == 1 and not b.can_equip_cas(tiger, "cas_twin_cannon"), "single CAS slot cap 1")
+	_check(b.can_equip_cas(eagle, "cas_falcon_wing") and b.cas_equip_block_reason(eagle) == "", "empty single can equip CAS")
+	_check(tiger.flying and tiger.cas_item() == "cas_falcon_wing", "CAS active before fusion")
+	# fusion menu preview: pair inherits both, triple detaches both
+	var preview_pair: Array = []
+	var preview_triple: Array = []
+	for opt: Dictionary in b.fusion_options(tiger):
+		if int(opt.total) == 2 and (opt.partners as Array).has(wolf):
+			preview_pair = opt.cas_inherit
+		if int(opt.total) == 3:
+			preview_triple = opt.cas_detach
+	_check(preview_pair.size() == 2 and preview_pair.has("cas_falcon_wing") and preview_pair.has("cas_twin_cannon"), "pair preview inherits 2 CAS")
+	_check(preview_triple.size() == 2, "triple preview detaches CAS")
+	# reference pair without CAS for stat deltas
+	var bref := BattleState.new()
+	bref.setup(stb, _roster(["tiger", "wolf", "eagle"]))
+	bref.act_fuse(_by_id(bref, "tiger"), [_by_id(bref, "wolf")])
+	var ref := _fused_unit(bref)
+	_check(b.act_fuse(tiger, [wolf]), "pair fusion with CAS equipped")
+	var fused := _fused_unit(b)
+	_check(fused != null and fused.cas_count() == 2 and fused.has_cas("cas_falcon_wing") and fused.has_cas("cas_twin_cannon"), "pair inherits up to 2 CAS")
+	_check(fused.flying and fused.skills.has("fan_sweep"), "inherited CAS effects active on pair")
+	_check(fused.mov == ref.mov + 2 - 1 and fused.rng == ref.rng + 2 and fused.atk == ref.atk + 10, "inherited CAS flat stats stack")
+	_check(b.detached_cas.is_empty(), "pair inheritance detaches nothing")
+	_check(tiger.cas_item() == "" and not tiger.flying and wolf.cas_item() == "", "source leaves stripped while inherited")
+	_check(b.cas_capacity(fused) == 2 and not b.can_equip_cas(fused, "cas_shadow_cloak"), "pair CAS slot cap 2")
+	_check(b.cas_equip_block_reason(fused) == I18n.t("battle.cas_slots_full"), "pair slots-full reason")
+	_check(str((camp.roster.tiger.equip as Dictionary).get("armor_set", "")) == "cas_falcon_wing" and camp.count("cas_falcon_wing") == 0, "roster unchanged while CAS inherited")
+	var camp_save := Campaign.new()
+	_check(camp_save.from_dict(camp.to_dict()) and str((camp_save.roster.wolf.equip as Dictionary).get("armor_set", "")) == "cas_twin_cannon", "inherited CAS consistent in save")
+	_check(b.act_split(fused), "split pair with inherited CAS")
+	_check(_by_id(b, "tiger").cas_item() == "cas_falcon_wing" and _by_id(b, "tiger").flying, "split returns CAS to owner tiger")
+	_check(_by_id(b, "wolf").cas_item() == "cas_twin_cannon" and _by_id(b, "wolf").skills.has("fan_sweep"), "split returns CAS to owner wolf")
+	_check(b.detached_cas.is_empty(), "split return detaches nothing to inventory")
+	# Rule 1b: same-type effects take the strongest set, never compound.
+	var dummy := BattleUnit.build("tiger", "player")
+	dummy.max_hp = 100
+	dummy.hp = 100
+	dummy.def = 100
+	BattleUnit.apply_cas_effects(dummy, ["cas_titan_launcher", "cas_titan_launcher"])
+	_check(dummy.max_hp == 120 and dummy.def == 125, "hp/def multipliers take max not product")
+	var dummy2 := BattleUnit.build("tiger", "player")
+	BattleUnit.apply_cas_effects(dummy2, ["cas_shadow_cloak", "cas_shadow_cloak", "cas_nano_matrix", "cas_nano_matrix"])
+	_check(dummy2.evade == 0.35 and dummy2.aura_heal == 15 and dummy2.first_crit, "evade/aura take max not sum")
+	# Rule 1c: chaining a pair up to three detaches every CAS set (the
+	# pair's inherited two plus the joining unit's) back to inventory.
+	var camp2 := Campaign.new()
+	camp2.new_game()
+	camp2.unlock_armor("cas_falcon_wing")
+	camp2.unlock_armor("cas_twin_cannon")
+	camp2.unlock_armor("cas_shadow_cloak")
+	camp2.equip("tiger", "cas_falcon_wing")
+	camp2.equip("wolf", "cas_twin_cannon")
+	camp2.equip("eagle", "cas_shadow_cloak")
+	var b2 := BattleState.new()
+	var stb2 := _blank_stage(["pair", "triple"])
+	stb2.enemies = [["hyena", 9, 7]]
+	b2.setup(stb2, camp2.battle_roster(0))
+	b2.act_fuse(_by_id(b2, "tiger"), [_by_id(b2, "wolf")])
+	var pair2 := _fused_unit(b2)
+	_check(pair2.cas_count() == 2, "chain setup pair carries 2 CAS")
+	b2.fusion_cooldown = 0
+	pair2.acted = false
+	var eagle2 := _by_id(b2, "eagle")
+	eagle2.pos = pair2.pos + Vector2i(0, 1)
+	var chain_detach: Array = []
+	for opt: Dictionary in b2.fusion_options(pair2):
+		if int(opt.total) == 3:
+			chain_detach = opt.cas_detach
+	_check(chain_detach.size() == 3, "chain preview detaches inherited plus joining CAS")
+	_check(b2.act_fuse(pair2, [eagle2]), "chain fusion pair to triple executes")
+	var triple := _fused_unit(b2)
+	_check(triple != null and triple.part_count() == 3 and triple.cas_count() == 0, "triple fusion carries no CAS")
+	_check(not triple.skills.has("fan_sweep") and not triple.first_crit and triple.evade < 0.35, "triple inherits no CAS effects")
+	_check(b2.detached_cas.size() == 3, "chain detach records all 3 CAS")
+	_check(b2.cas_capacity(triple) == 0 and not b2.can_equip_cas(triple, "cas_falcon_wing"), "triple cannot equip CAS")
+	_check(b2.cas_equip_block_reason(triple) == I18n.t("battle.cas_fusion_forbidden"), "triple CAS block reason")
+	for entry: Dictionary in b2.detached_cas:
+		_check(camp2.return_detached_cas(str(entry.unit_id), str(entry.item_id)), "detached CAS returns " + str(entry.item_id))
+	_check(camp2.count("cas_falcon_wing") == 1 and camp2.count("cas_twin_cannon") == 1 and camp2.count("cas_shadow_cloak") == 1, "all detached CAS back in inventory once")
+	_check(str((camp2.roster.tiger.equip as Dictionary).get("armor_set", "")) == "", "roster CAS slot cleared after detach")
+	var camp2_save := Campaign.new()
+	_check(camp2_save.from_dict(camp2.to_dict()) and camp2_save.count("cas_shadow_cloak") == 1, "detached CAS consistent in save")
+	# Rule 1d: direct triple and quad fusions detach the same way.
+	var bq := BattleState.new()
+	var stq := _blank_stage(["pair", "triple", "quad"])
+	stq.enemies = [["hyena", 9, 7]]
+	bq.setup(stq, [
+		{"id": "tiger", "equip": {"armor_set": "cas_falcon_wing"}, "soul": ""},
+		{"id": "wolf", "equip": {"armor_set": "cas_twin_cannon"}, "soul": ""},
+		{"id": "eagle", "equip": {}, "soul": ""},
+		{"id": "rhino", "equip": {"armor_set": "cas_shadow_cloak"}, "soul": ""}])
+	_check(bq.act_fuse(_by_id(bq, "tiger"), [_by_id(bq, "wolf"), _by_id(bq, "eagle"), _by_id(bq, "rhino")]), "quad fusion executes for CAS test")
+	var quad := _fused_unit(bq)
+	_check(quad != null and quad.part_count() == 4 and quad.cas_count() == 0 and bq.detached_cas.size() == 3, "quad fusion detaches all CAS")
+	# Rule 1e: split with the owner missing or down returns CAS to inventory.
+	var b3 := BattleState.new()
+	b3.setup(stb, [
+		{"id": "tiger", "equip": {"armor_set": "cas_falcon_wing"}, "soul": ""},
+		{"id": "wolf", "equip": {}, "soul": ""},
+		{"id": "eagle", "equip": {}, "soul": ""}])
+	b3.act_fuse(_by_id(b3, "tiger"), [_by_id(b3, "wolf")])
+	var pair3 := _fused_unit(b3)
+	(pair3.cas_loadout[0] as Dictionary).owner_id = "ghost"
+	_check(b3.act_split(pair3), "split with missing CAS owner")
+	_check(b3.detached_cas.size() == 1 and _by_id(b3, "tiger").cas_item() == "", "missing owner CAS returns to inventory")
+	var b3b := BattleState.new()
+	b3b.setup(stb, [
+		{"id": "tiger", "equip": {"armor_set": "cas_falcon_wing"}, "soul": ""},
+		{"id": "wolf", "equip": {}, "soul": ""},
+		{"id": "eagle", "equip": {}, "soul": ""}])
+	var tiger3b := _by_id(b3b, "tiger")
+	b3b.act_fuse(tiger3b, [_by_id(b3b, "wolf")])
+	var pair3b := _fused_unit(b3b)
+	tiger3b.alive = false
+	b3b.split(pair3b, false, false)
+	_check(b3b.detached_cas.size() == 1 and tiger3b.cas_item() == "", "down owner CAS returns to inventory")
+	# Rule 1f: enemy fusions follow the same rule - pair inherits,
+	# chaining to three detaches, and a killed pair returns its CAS.
+	var be := _battle(["pair", "triple"], ["tiger"], [["hyena", 5, 1], ["scorpion", 6, 1], ["bear", 7, 1]])
+	var hy := _by_id(be, "hyena")
+	var sc := _by_id(be, "scorpion")
+	var bat := _by_id(be, "bear")
+	hy.equip = {"armor_set": "cas_twin_cannon"}
+	sc.equip = {"armor_set": "cas_shadow_cloak"}
+	var ef := be.make_fused([hy, sc], hy, true, [hy, sc])
+	_check(ef.cas_count() == 2 and ef.skills.has("fan_sweep") and ef.evade == 0.35, "enemy pair inherits CAS")
+	_check(hy.cas_item() == "" and sc.cas_item() == "", "enemy leaves stripped while inherited")
+	var et := be.make_fused([hy, sc, bat], hy, true, [ef, bat])
+	_check(et.cas_count() == 0 and not et.skills.has("fan_sweep"), "enemy triple carries no CAS")
+	_check(be.detached_cas.size() == 2 and str(be.detached_cas[0].side) == "enemy", "enemy chain detach recorded")
+	var be2 := _battle(["pair"], ["tiger"], [["hyena", 5, 1], ["scorpion", 6, 1]])
+	var hy2 := _by_id(be2, "hyena")
+	hy2.equip = {"armor_set": "cas_twin_cannon"}
+	var ef2 := be2.make_fused([hy2, _by_id(be2, "scorpion")], hy2, true)
+	be2.units.append(ef2)
+	be2.kill(ef2)
+	_check(be2.detached_cas.size() == 1 and ef2.cas_count() == 0, "killed pair CAS returns to inventory")
+	# Rule 1g: per-battle CAS limits survive fusion and split (full salvo
+	# stays once-per-battle in either direction).
+	var camp5 := Campaign.new()
+	camp5.new_game()
+	camp5.unlock_armor("cas_titan_launcher")
+	camp5.equip("tiger", "cas_titan_launcher")
+	var b7 := BattleState.new()
+	var st7 := _blank_stage(["pair"])
+	st7.enemies = [["hyena", 3, 1]]
+	b7.setup(st7, camp5.battle_roster(0))
+	b7.act_fuse(_by_id(b7, "tiger"), [_by_id(b7, "wolf")])
+	var pair7 := _fused_unit(b7)
+	var target7 := _by_id(b7, "hyena")
+	target7.hp = 9999
+	target7.max_hp = 9999
+	pair7.en = pair7.max_en
+	_check(pair7.has_cas("cas_titan_launcher") and b7.act_skill(pair7, "full_salvo", target7), "pair fires inherited full salvo")
+	pair7.acted = false
+	_check(b7.act_split(pair7), "split after pair salvo")
+	var tiger7 := _by_id(b7, "tiger")
+	tiger7.en = tiger7.max_en
+	_check(tiger7.has_cas("cas_titan_launcher") and not b7.can_use_skill(tiger7, "full_salvo"), "salvo ammo stays spent after split")
+	# particle cannon through a pair: still anchored, full EN, overheats
+	var b8 := BattleState.new()
+	b8.setup(st7, [
+		{"id": "tiger", "equip": {"armor_set": "cas_particle_cannon"}, "soul": ""},
+		{"id": "wolf", "equip": {"armor_set": "cas_falcon_wing"}, "soul": ""},
+		{"id": "eagle", "equip": {}, "soul": ""}])
+	b8.act_fuse(_by_id(b8, "tiger"), [_by_id(b8, "wolf")])
+	var pair8 := _fused_unit(b8)
+	var target8 := _by_id(b8, "hyena")
+	target8.hp = 9999
+	target8.max_hp = 9999
+	pair8.en = pair8.max_en
+	pair8.moved = false
+	_check(pair8.cas_count() == 2 and b8.act_skill(pair8, "charged_particle_cannon", target8), "pair fires inherited particle cannon")
+	_check(pair8.en == 0 and pair8.has_status("overheat"), "pair particle cannon overheats")
+	# Rule 2: particle cannon needs unmoved + full EN, spends all EN, then
+	# overheats through the next turn (no move/attack, evasion -50pp).
+	var camp3 := Campaign.new()
+	camp3.new_game()
+	camp3.unlock_armor("cas_particle_cannon")
+	camp3.equip("tiger", "cas_particle_cannon")
+	var b4 := BattleState.new()
+	var st4 := _blank_stage([])
+	st4.enemies = [["hyena", 5, 1]]
+	b4.setup(st4, camp3.battle_roster(0))
+	var pt := _by_id(b4, "tiger")
+	var target := _by_id(b4, "hyena")
+	target.hp = 9999
+	target.max_hp = 9999
+	pt.en = pt.max_en - 1
+	_check(not b4.can_use_skill(pt, "charged_particle_cannon") and b4.skill_block_reason(pt, "charged_particle_cannon") != "", "particle blocked without full EN")
+	pt.en = pt.max_en
+	pt.moved = true
+	_check(not b4.can_use_skill(pt, "charged_particle_cannon"), "particle blocked after moving")
+	pt.moved = false
+	_check(b4.skill_info(pt, "charged_particle_cannon").cost == pt.max_en, "particle costs full EN")
+	_check(b4.act_skill(pt, "charged_particle_cannon", target), "particle fires anchored at full EN")
+	_check(pt.en == 0 and pt.has_status("overheat"), "particle spends all EN and overheats")
+	pt.evade = 0.35
+	_check(b4.evade_chance(pt) == 0.0, "overheat evasion -50pp floors at zero")
+	var dmg_hot := b4.calc_damage(target, pt, 1.0, target.element)
+	pt.status.erase("overheat")
+	var dmg_cool := b4.calc_damage(target, pt, 1.0, target.element)
+	_check(dmg_hot > dmg_cool, "overheat anchored vulnerability +25% damage taken")
+	pt.status["overheat"] = 2
+	b4.end_turn("player")
+	b4.begin_turn("player")
+	_check(pt.acted and pt.moved and pt.has_status("overheat"), "overheat blocks next turn move and attack")
+	b4.end_turn("player")
+	b4.begin_turn("player")
+	_check(not pt.has_status("overheat") and not pt.acted and not pt.moved, "overheat clears after one full turn")
+	# Rule 3: full salvo once per battle, ammo exhausted, resets next battle.
+	var camp4 := Campaign.new()
+	camp4.new_game()
+	camp4.unlock_armor("cas_titan_launcher")
+	camp4.equip("tiger", "cas_titan_launcher")
+	var b5 := BattleState.new()
+	var st5 := _blank_stage([])
+	st5.enemies = [["hyena", 3, 1]]
+	b5.setup(st5, camp4.battle_roster(0))
+	var tt := _by_id(b5, "tiger")
+	var t5 := _by_id(b5, "hyena")
+	t5.hp = 9999
+	t5.max_hp = 9999
+	tt.en = tt.max_en
+	_check(b5.act_skill(tt, "full_salvo", t5), "full salvo first use")
+	tt.acted = false
+	tt.moved = false
+	tt.en = tt.max_en
+	_check(not b5.can_use_skill(tt, "full_salvo") and b5.skill_block_reason(tt, "full_salvo") == I18n.t("battle.ammo_exhausted"), "full salvo ammo exhausted")
+	var b6 := BattleState.new()
+	b6.setup(st5, camp4.battle_roster(0))
+	var tt6 := _by_id(b6, "tiger")
+	tt6.en = tt6.max_en
+	_check(b6.can_use_skill(tt6, "full_salvo"), "full salvo resets next battle")
+	# five-language prompts exist
+	for key: String in ["battle.cas_fusion_forbidden", "battle.cas_single_only", "battle.cas_auto_detached", "battle.cas_tier_rule", "battle.cas_inherit_hint", "battle.cas_detach_hint", "battle.cas_inherited", "battle.cas_inherited_label", "battle.cas_returned", "battle.cas_slots_full", "battle.skill_requires_unmoved", "battle.skill_requires_full_en", "battle.skill_not_enough_en", "battle.overheat_started", "battle.overheat_active", "battle.ammo_exhausted"]:
+		_check(I18n.has_key(key), "cas balance i18n " + key)
 
 func _test_battle_basics() -> void:
 	var b := _battle(["combo"], ["tiger"], [["hyena", 4, 1]])
@@ -204,7 +627,7 @@ func _test_fusion() -> void:
 	_check(fused.display_name == "雙牙獵王", "fused name")
 	_check(fused.is_fusion_unit and fused.fusion_key == "tiger+wolf", "independent fusion identity")
 	_check(fused.fusion_art == "fusion_twinfang_king" and ResourceLoader.exists("res://assets/ai/%s.png" % fused.fusion_art), "dedicated fusion art")
-	_check(fused.footprint == Vector2i(1, 1) and is_equal_approx(fused.scale, 1.25), "fusion footprint and elite scale")
+	_check(fused.footprint == Vector2i(1, 1) and fused.fusion_tier == 2 and is_equal_approx(fused.scale, 1.25), "pair fusion tier2 1x1 footprint and elite scale")
 	_check(fused.terrain_access.has("water") and fused.mov == 5 and fused.rng == 2, "fusion terrain and mobility spec")
 	_check(fused.hp >= wolf_hp + tiger_hp - 5, "fused HP pool")
 	_check(fused.atk > tiger.atk, "fused atk higher than single")
@@ -217,6 +640,12 @@ func _test_fusion() -> void:
 	hy.max_hp = 9999
 	_check(b.targets_in_range(fused, fused.pos, b.eff_rng(fused)).has(hy), "fusion attack range")
 	_check(b.act_attack(fused, hy), "fusion attacks")
+	fused.acted = false
+	fused.moved = false
+	fused.en = 5
+	var hy_hp_before := hy.hp
+	_check(b.act_skill(fused, "fusion_strike", hy), "fusion strike usable")
+	_check(hy.hp < hy_hp_before and fused.en == 3, "fusion strike damage and energy cost")
 	fused.acted = false
 	fused.moved = false
 	# chain fusion with eagle (needs adjacency: fused sits at tiger pos 1,1; eagle at 3,1 not adjacent)
@@ -270,6 +699,14 @@ func _test_fusion() -> void:
 	for u: BattleUnit in b6.units:
 		if u.is_fused():
 			fz = u
+	# fusion cooldown blocks immediate chain fusion; it ticks down each
+	# player turn start and clears after two turns
+	_check(b6.fusion_cooldown == 2, "cooldown starts at 2 after fusion")
+	_check(b6.fusion_options(fz).is_empty(), "chain fusion blocked during cooldown")
+	b6.begin_turn("player")
+	_check(b6.fusion_cooldown == 1, "cooldown decrements on player turn start")
+	b6.begin_turn("player")
+	_check(b6.fusion_cooldown == 0, "cooldown clears after two player turns")
 	# put eagle next to the fused unit
 	var eg := _by_id(b6, "eagle")
 	eg.pos = fz.pos + Vector2i(0, 1)
@@ -284,8 +721,448 @@ func _test_fusion() -> void:
 		if u.is_fused():
 			tri = u
 	_check(tri != null and tri.part_count() == 3 and tri.aoe >= 1, "triple colossus")
-	_check(tri.display_name == "天翔獸王", "triple name")
+	_check(tri.fusion_tier == 3 and tri.footprint == Vector2i(2, 2) and b6.occupied_cells(tri).size() == 4, "triple tier3 occupies 2x2")
+	_check(tri.pos == Vector2i(2, 1) and b6.unit_at(Vector2i(3, 2)) == tri, "triple lands on leader anchor covering 2x2")
+	_check(tri.display_name == "劍齒天翔虎皇", "triple name")
 	_check(wolf != null and eagle != null and rhino != null, "refs")
+
+func _test_size_tiers() -> void:
+	# --- visual scale pure functions (tile = 64) ---
+	_check(is_equal_approx(BattleView.tier_art_scale(1), 0.82), "tier1 art 0.82 tile")
+	_check(is_equal_approx(BattleView.tier_art_scale(2), 1.18), "tier2 art 1.18 tile")
+	_check(is_equal_approx(BattleView.tier_art_scale(3), 1.85), "tier3 art 1.85 tile")
+	_check(is_equal_approx(BattleView.tier_art_scale(4), 1.95), "tier4 art 1.95 tile")
+	_check(is_equal_approx(BattleView.unit_art_size(1, 64.0), 52.48), "single/enemy art size")
+	_check(is_equal_approx(BattleView.unit_art_size(3, 64.0, false, Vector2i(2, 2)), 118.4), "tier3 art size")
+	_check(is_equal_approx(BattleView.unit_art_size(1, 64.0, true, Vector2i(2, 2)), 121.6), "2x2 boss art 1.90 tile")
+	_check(is_equal_approx(BattleView.hp_bar_width(64.0, Vector2i(2, 2)), 102.4), "2x2 hp bar 1.6 tile wide")
+	_check(is_equal_approx(BattleView.hp_bar_width(64.0), 52.0), "1x1 hp bar width")
+	_check(BattleView.hp_bar_y_offset(2, 64.0) > BattleView.hp_bar_y_offset(1, 64.0), "tier2 hp bar rides higher")
+	_check(BattleView.hp_bar_y_offset(3, 64.0, false, Vector2i(2, 2)) > 64.0, "2x2 hp bar above art")
+	_check(BattleUnit.build("tiger", "player").fusion_tier == 1, "single unit tier1")
+	_check(BattleUnit.build("hyena", "enemy").fusion_tier == 1, "enemy single tier1")
+	# --- generated fallback specs follow the same tier/footprint rules ---
+	var gen3 := GameData.fusion_spec(["tiger", "eagle", "rhino"])
+	_check(int(gen3.fusion_tier) == 3 and (gen3.footprint as Array) == [2, 2], "generated triple tier3 2x2")
+	var gen4 := GameData.fusion_spec(["tiger", "wolf", "rhino", "fox"])
+	_check(int(gen4.fusion_tier) == 4 and (gen4.footprint as Array) == [2, 2], "generated quad tier4 2x2")
+	var gen2 := GameData.fusion_spec(["bear", "croc"], true)
+	_check(int(gen2.fusion_tier) == 2 and (gen2.footprint as Array) == [1, 1], "enemy pair tier2 1x1")
+	var gen_e3 := GameData.fusion_spec(["hyena", "bear", "croc"], true)
+	_check(int(gen_e3.fusion_tier) == 3 and (gen_e3.footprint as Array) == [2, 2], "enemy triple tier3 2x2")
+	# --- the six apex forms: spec, skill, names, translations ---
+	var apex := {
+		"tiger+rhino+fox": ["fire", 3, "fusion_primordial_tyrant_king", "primordial_tyrant_cannon", false],
+		"rhino+turtle+fox": ["water", 3, "fusion_glacial_mammoth_god", "glacial_mammoth_rampart", false],
+		"tiger+wolf+rhino": ["earth", 3, "fusion_triceratops_siege_dragon", "triceratops_siege_charge", false],
+		"eagle+rhino+fox": ["wind", 3, "fusion_sky_pterosaur_king", "sky_pterosaur_tempest", true],
+		"tiger+eagle+rhino+fox": ["light", 4, "fusion_zi_genesis_paladin", "genesis_paladin_blade", true],
+		"wolf+rhino+turtle+fox": ["earth", 4, "fusion_zi_abyss_dragoon", "abyss_dragoon_halberd", false],
+	}
+	for key: String in apex:
+		var want: Array = apex[key]
+		var ids: Array = key.split("+")
+		var spec := GameData.fusion_spec(ids)
+		_check(str(spec.element) == str(want[0]) and int(spec.fusion_tier) == int(want[1]), "apex element/tier " + key)
+		_check(str(spec.art) == str(want[2]) and str(spec.art_path) == "res://assets/%s.png" % str(want[2]), "apex art path " + key)
+		_check((spec.skills as Array).has(str(want[3])) and not GameData.skill_def(str(want[3])).is_empty(), "apex skill " + key)
+		_check(bool(spec.flying) == bool(want[4]) and (spec.footprint as Array) == [2, 2], "apex flying/footprint " + key)
+		_check(I18n.has_key("fusion." + key) and I18n.has_key("fusion." + key + ".role"), "apex name/role keys " + key)
+		_check(I18n.has_key("skill." + str(want[3])) and I18n.has_key("skill." + str(want[3]) + ".desc"), "apex skill keys " + key)
+		_check(BattleView.is_ultimate_skill(str(want[3])), "apex skill is ultimate " + key)
+		if ids.size() == 3:
+			_check(GameData.TRIPLE_NAMES.has(key), "apex in triple codex table " + key)
+		else:
+			_check(GameData.QUAD_NAMES.has(key), "apex in quad codex table " + key)
+	_check(GameData.fusion_name(["fox", "rhino", "tiger"]) == "太古滅世暴龍皇", "apex triple name order independent")
+	_check(GameData.fusion_name(["fox", "rhino", "eagle", "tiger"]) == "Zi・創世聖騎士", "apex quad name")
+	# --- 2x2 landing: corner leader falls back to the left-up anchor ---
+	var bc := _battle(["pair", "triple", "quad"], ["tiger", "wolf", "eagle"], [["hyena", 0, 8]])
+	_by_id(bc, "tiger").pos = Vector2i(11, 8)
+	_by_id(bc, "wolf").pos = Vector2i(10, 8)
+	_by_id(bc, "eagle").pos = Vector2i(11, 7)
+	var corner_anchor := Vector2i(-999, -999)
+	for o: Dictionary in bc.fusion_options(_by_id(bc, "tiger")):
+		if int(o.total) == 3:
+			corner_anchor = o.anchor
+	_check(corner_anchor == Vector2i(10, 7), "corner triple anchor shifts left-up into bounds")
+	_check(bc.act_fuse(_by_id(bc, "tiger"), [_by_id(bc, "wolf"), _by_id(bc, "eagle")]), "corner triple fusion executes")
+	var corner_fused: BattleUnit = null
+	for u: BattleUnit in bc.units:
+		if u.is_fused():
+			corner_fused = u
+	_check(corner_fused != null and corner_fused.pos == Vector2i(10, 7) and corner_fused.footprint == Vector2i(2, 2), "corner colossus occupies in-bounds 2x2")
+	_check(bc.unit_at(Vector2i(11, 8)) == corner_fused and bc.unit_at(Vector2i(10, 8)) == corner_fused, "colossus cells clickable")
+	# --- 2x2 landing: terrain the fused form cannot enter shifts the anchor ---
+	var bt := _battle(["pair", "triple"], ["tiger", "wolf", "rhino"], [["hyena", 0, 8]])
+	var trows: Array = bt.rows.duplicate()
+	trows[5] = "......ww...."
+	trows[6] = "......ww...."
+	bt.rows = trows
+	_by_id(bt, "tiger").pos = Vector2i(5, 5)
+	_by_id(bt, "wolf").pos = Vector2i(5, 6)
+	_by_id(bt, "rhino").pos = Vector2i(4, 5)
+	var land_anchor := bt.fusion_anchor([_by_id(bt, "tiger"), _by_id(bt, "wolf"), _by_id(bt, "rhino")],
+		_by_id(bt, "tiger"), [_by_id(bt, "tiger"), _by_id(bt, "wolf"), _by_id(bt, "rhino")])
+	_check(land_anchor == Vector2i(4, 5), "land colossus anchor avoids water cells")
+	# --- 2x2 landing: fully boxed in -> option hidden, act_fuse free fail ---
+	var blockers: Array = []
+	for y in range(2, 9):
+		for x in range(2, 9):
+			if Vector2i(x, y) in [Vector2i(5, 5), Vector2i(6, 5), Vector2i(5, 6)]:
+				continue
+			blockers.append(["hyena", x, y])
+	var bb := _battle(["pair", "triple"], ["tiger", "wolf", "eagle"], blockers)
+	_by_id(bb, "tiger").pos = Vector2i(5, 5)
+	_by_id(bb, "wolf").pos = Vector2i(6, 5)
+	_by_id(bb, "eagle").pos = Vector2i(5, 6)
+	var has_triple := false
+	for o: Dictionary in bb.fusion_options(_by_id(bb, "tiger")):
+		has_triple = has_triple or int(o.total) == 3
+	_check(not has_triple, "boxed-in triple fusion not offered")
+	var units_before := bb.units.size()
+	_check(not bb.act_fuse(_by_id(bb, "tiger"), [_by_id(bb, "wolf"), _by_id(bb, "eagle")]), "boxed-in act_fuse fails")
+	_check(not _by_id(bb, "tiger").acted and bb.fusion_cooldown == 0 and bb.units.size() == units_before, "failed fusion consumes nothing")
+	# --- 2x2 movement: cannot stop overlapping, friendly pass-through ok ---
+	var bm := _battle(["pair", "triple", "quad"], ["tiger", "wolf", "eagle", "fox"], [["hyena", 5, 3]])
+	_by_id(bm, "tiger").pos = Vector2i(2, 2)
+	_by_id(bm, "wolf").pos = Vector2i(3, 2)
+	_by_id(bm, "eagle").pos = Vector2i(2, 3)
+	_by_id(bm, "fox").pos = Vector2i(2, 5)
+	_check(bm.act_fuse(_by_id(bm, "tiger"), [_by_id(bm, "wolf"), _by_id(bm, "eagle")]), "triple for movement test")
+	var colossus: BattleUnit = null
+	for u: BattleUnit in bm.units:
+		if u.is_fused():
+			colossus = u
+	colossus.mov = 6
+	colossus.acted = false
+	colossus.moved = false
+	var reach := bm.reachable(colossus)
+	_check(not reach.has(Vector2i(4, 2)), "2x2 cannot stop with a cell on an enemy")
+	_check(not reach.has(Vector2i(2, 4)), "2x2 cannot stop with a cell on a friendly")
+	_check(reach.has(Vector2i(2, 6)), "2x2 may pass through friendly cells")
+	# hypothetical-anchor range uses footprint distance, not anchor distance
+	var hy_m := _by_id(bm, "hyena")
+	_check(bm.targets_in_range(colossus, Vector2i(3, 2), 1).has(hy_m), "range from anchor uses footprint cells")
+	# connected via footprint: fox touches the body, not the anchor cell
+	bm.fusion_cooldown = 0
+	_by_id(bm, "fox").pos = Vector2i(4, 3)
+	var quad_ok := false
+	for o: Dictionary in bm.fusion_options(colossus):
+		quad_ok = quad_ok or int(o.total) == 4
+	_check(quad_ok, "chain fusion connects through 2x2 body cells")
+	# --- enemy bodies block a 2x2 passage entirely ---
+	var bw2 := _battle(["pair", "triple"], ["tiger", "wolf", "rhino"], [["hyena", 5, 3]])
+	var wrows: Array = []
+	for y in range(9):
+		wrows.append(".....#......" if y not in [3, 4] else "............")
+	bw2.rows = wrows
+	_by_id(bw2, "tiger").pos = Vector2i(2, 2)
+	_by_id(bw2, "wolf").pos = Vector2i(3, 2)
+	_by_id(bw2, "rhino").pos = Vector2i(2, 3)
+	bw2.act_fuse(_by_id(bw2, "tiger"), [_by_id(bw2, "wolf"), _by_id(bw2, "rhino")])
+	var wcol: BattleUnit = null
+	for u: BattleUnit in bw2.units:
+		if u.is_fused():
+			wcol = u
+	wcol.mov = 8
+	_check(not bw2.reachable(wcol).has(Vector2i(6, 3)), "enemy in the gap blocks 2x2 passage")
+	_check(bw2.find_path(wcol, Vector2i(6, 3)).is_empty(), "no path through blocked 2x2 gap")
+	_by_id(bw2, "hyena").pos = Vector2i(9, 8)
+	_check(bw2.reachable(wcol).has(Vector2i(6, 3)), "2x2 passes the gap once clear")
+	# --- split: parts released inside the footprint first ---
+	var bs := _battle(["pair", "triple", "quad"], ["tiger", "eagle", "rhino", "fox"], [["hyena", 0, 8]])
+	_by_id(bs, "tiger").pos = Vector2i(4, 4)
+	_by_id(bs, "eagle").pos = Vector2i(5, 4)
+	_by_id(bs, "rhino").pos = Vector2i(4, 5)
+	_by_id(bs, "fox").pos = Vector2i(5, 5)
+	_check(bs.act_fuse(_by_id(bs, "tiger"), [_by_id(bs, "eagle"), _by_id(bs, "rhino"), _by_id(bs, "fox")]), "apex quad fusion executes")
+	var quad: BattleUnit = null
+	for u: BattleUnit in bs.units:
+		if u.is_fused():
+			quad = u
+	_check(quad != null and quad.fusion_tier == 4 and quad.display_name == "Zi・創世聖騎士", "apex quad identity")
+	quad.acted = false
+	_check(bs.act_split(quad), "apex quad split")
+	var spots: Array = []
+	for id: String in ["tiger", "eagle", "rhino", "fox"]:
+		spots.append(_by_id(bs, id).pos)
+	_check(spots.size() == 4 and spots.has(Vector2i(4, 4)) and spots.has(Vector2i(5, 4)) and spots.has(Vector2i(4, 5)) and spots.has(Vector2i(5, 5)), "split parts fill the 2x2 footprint")
+	# enemy fusion follows the same tier/footprint rules
+	var be := _battle(["pair"], ["tiger"], [["hyena", 5, 1], ["bear", 6, 1], ["croc", 5, 2]])
+	var ef3 := be.make_fused([_by_id(be, "hyena"), _by_id(be, "bear"), _by_id(be, "croc")], _by_id(be, "hyena"), true)
+	_check(ef3.fusion_tier == 3 and ef3.footprint == Vector2i(2, 2), "enemy triple colossus tier3 2x2")
+
+func _test_battle_feel() -> void:
+	# orthogonal step-by-step path (no diagonal shortcut)
+	var b := _battle(["combo", "pair"], ["tiger", "wolf"], [["hyena", 9, 7]])
+	var tiger := _by_id(b, "tiger")
+	var path := b.find_path(tiger, Vector2i(3, 3))
+	_check(path.size() >= 5, "path has intermediate tiles")
+	_check(path[0] == tiger.pos and path[path.size() - 1] == Vector2i(3, 3), "path endpoints")
+	var orthogonal := true
+	for i in range(1, path.size()):
+		var step: Vector2i = path[i] - path[i - 1]
+		if absi(step.x) + absi(step.y) != 1:
+			orthogonal = false
+	_check(orthogonal, "every path step is one orthogonal tile")
+	_check(b.find_path(tiger, Vector2i(9, 7)).is_empty(), "unreachable target has no path")
+	# hp bar faction colors
+	_check(BattleView.PLAYER_HP_COLOR == Color("2ee6a6"), "player hp bar color #2EE6A6")
+	_check(BattleView.ENEMY_HP_COLOR == Color("ff4d4d"), "enemy hp bar color #FF4D4D")
+	_check(is_equal_approx(BattleView.MOVE_SECONDS_PER_TILE, 0.09), "move speed 0.09s per tile")
+	_check(is_equal_approx(BattleView.CAMERA_PUNCH_ZOOM, 1.10), "camera punch zoom 1.10x")
+	# battlefield visual polish: terrain elevation classes + flight hover
+	_check(BattleView.terrain_elevation("mountain") == 1 and BattleView.terrain_elevation("ruin") == 1 and BattleView.terrain_elevation("crystal") == 1, "raised terrain class")
+	_check(BattleView.terrain_elevation("water") == -1 and BattleView.terrain_elevation("lava") == -1, "sunken terrain class")
+	_check(BattleView.terrain_elevation("plain") == 0 and BattleView.terrain_elevation("forest") == 0 and BattleView.terrain_elevation("bridge") == 0 and BattleView.terrain_elevation("base") == 0, "flat terrain class")
+	_check(is_equal_approx(BattleView.flight_lift_px("plain"), 10.0), "flight lift 10px over flat")
+	_check(is_equal_approx(BattleView.flight_lift_px("mountain"), 20.0) and is_equal_approx(BattleView.flight_lift_px("crystal"), 20.0), "flight lift 20px over raised")
+	_check(is_equal_approx(BattleView.flight_shadow_scale("mountain"), 0.8), "flight shadow 0.8x over raised")
+	_check(is_equal_approx(BattleView.flight_shadow_scale("water"), 1.0), "flight shadow full over sunken")
+	_check(BattleView.flight_shadow_alpha("ruin") < BattleView.flight_shadow_alpha("plain"), "flight shadow fades over raised")
+	_check(absf(BattleView.hover_bob_px(0.45, 0.0, false) - 3.0) < 0.01, "hover bob amplitude +3px at quarter period")
+	_check(absf(BattleView.hover_bob_px(1.35, 0.0, false) + 3.0) < 0.01, "hover bob amplitude -3px at three-quarter period")
+	_check(BattleView.hover_bob_px(0.45, 0.0, true) == 0.0, "hover bob disabled in reduced motion")
+	_check(BattleView.PLAYER_RING == Color("35e0ff") and BattleView.ENEMY_RING == Color("ff2e3e"), "faction ground ring colors")
+	# terrain harmony grading: muted/warm palette pulled toward the plain
+	_check(BattleView.terrain_grade("water").b < 1.0 and BattleView.terrain_grade("water").r < BattleView.terrain_grade("water").g, "river graded deeper teal, less saturated")
+	_check(BattleView.terrain_grade("forest").g < 1.0 and BattleView.terrain_grade("forest").r < BattleView.terrain_grade("forest").g, "forest graded muted green")
+	_check(BattleView.terrain_grade("mountain").r > BattleView.terrain_grade("mountain").b, "mountain graded warm rock")
+	_check(BattleView.terrain_grade("bridge").r < 1.0, "energy bridge muted")
+	_check(BattleView.terrain_grade("unknown_terrain") == Color.WHITE, "unknown terrain ungraded")
+	# attack effects: data-driven strike classification + ultimate banner set
+	_check(BattleView.strike_fx_for_unit("tiger") == "claw", "tiger normal attack is claw marks")
+	_check(BattleView.strike_fx_for_unit("eagle") == "peck", "eagle normal attack is peck point")
+	_check(BattleView.strike_fx_for_unit("storm_raptor") == "peck", "raptor normal attack is peck point")
+	_check(BattleView.strike_fx_for_unit("defense_turret") == "cannon", "turret normal attack is cannon shell")
+	_check(BattleView.strike_fx_for_unit("boss_swordsman") == "slash", "swordsman normal attack is slash arcs")
+	_check(BattleView.strike_fx_for_unit("unknown_unit") == "flash", "unknown unit falls back to flash")
+	_check(BattleView.strike_fx_for_unit("", true) == "slash", "fused normal attack is slash")
+	_check(BattleView.strike_fx_for_skill("flame_claw") == "claw", "flame claw fx")
+	_check(BattleView.strike_fx_for_skill("tide_cannon") == "cannon", "tide cannon fx")
+	_check(BattleView.strike_fx_for_skill("heal_wave") == "heal", "heal wave fx")
+	_check(BattleView.strike_fx_for_skill("charged_particle_cannon") == "pierce", "particle cannon fx")
+	_check(BattleView.strike_fx_for_skill("no_such_skill") == "flash", "unknown skill falls back to flash")
+	var all_skills_classified := true
+	for sid: String in GameData.SKILLS:
+		if not BattleView.SKILL_STRIKE_FX.has(sid):
+			all_skills_classified = false
+	_check(all_skills_classified, "every skill has a strike fx style")
+	var all_units_classified := true
+	for uid: String in GameData.UNITS:
+		if not BattleView.UNIT_STRIKE_FX.has(uid):
+			all_units_classified = false
+	_check(all_units_classified, "every unit has a normal-attack fx style")
+	_check(BattleView.is_ultimate_skill("fusion_strike"), "fusion strike is ultimate")
+	_check(BattleView.is_ultimate_skill("twinfang_overdrive"), "fusion exclusive skill is ultimate")
+	_check(BattleView.is_ultimate_skill("charged_particle_cannon"), "particle cannon is ultimate")
+	_check(not BattleView.is_ultimate_skill("flame_claw"), "basic skill is not ultimate")
+	_check(not BattleView.is_ultimate_skill("heal_wave"), "heal is not ultimate")
+	var ults_exist := true
+	for usid: String in BattleView.ULTIMATE_SKILLS:
+		if usid != "fusion_strike" and not GameData.SKILLS.has(usid):
+			ults_exist = false
+	_check(ults_exist, "every ultimate id exists in skill data")
+	# ultimate cut-in duel timeline + terrain harmony (no black shadow blocks)
+	_check(BattleView.ult_cutin_seconds(false) >= 1.6 and BattleView.ult_cutin_seconds(false) <= 2.0, "cut-in lasts 1.6-2.0s")
+	_check(BattleView.ult_hit_delay(false) < BattleView.ult_cutin_seconds(false), "cut-in hit lands before cut-in ends")
+	_check(BattleView.ult_cutin_seconds(true) < BattleView.ult_cutin_seconds(false), "reduced-motion cut-in is shorter")
+	_check(BattleView.cutin_phase(0.1) == "enter" and BattleView.cutin_phase(0.35) == "charge", "cut-in enter/charge phases")
+	_check(BattleView.cutin_phase(0.55) == "strike" and BattleView.cutin_phase(0.7) == "impact" and BattleView.cutin_phase(0.95) == "exit", "cut-in strike/impact/exit phases")
+	_check(absf(BattleView.ult_hit_delay(false) / BattleView.ult_cutin_seconds(false) - 0.60) < 0.02, "damage beat matches cut-in impact")
+	# fusion fx tiers: style dispatch by fusion_tier, pair staging unchanged
+	_check(BattleView.fusion_fx_style(1) == "pair" and BattleView.fusion_fx_style(2) == "pair", "tier1/2 fusion fx is pair")
+	_check(BattleView.fusion_fx_style(3) == "colossus", "tier3 fusion fx is colossus")
+	_check(BattleView.fusion_fx_style(4) == "apex" and BattleView.fusion_fx_style(9) == "apex", "tier4+ fusion fx is apex")
+	_check(is_equal_approx(BattleView.fusion_seconds(2, false), BattleView.FUSION_SECONDS), "pair fusion keeps 1.35s staging")
+	_check(is_equal_approx(BattleView.fusion_seconds(2, true), 0.35), "pair reduced fusion keeps 0.35s")
+	_check(BattleView.fusion_seconds(3, false) > BattleView.fusion_seconds(2, false), "colossus fusion runs longer than pair")
+	_check(BattleView.fusion_seconds(4, false) >= 1.8 and BattleView.fusion_seconds(4, false) <= 2.2, "apex cut-in lasts 1.8-2.2s")
+	_check(BattleView.fusion_seconds(4, false) > BattleView.fusion_seconds(3, false), "apex cut-in is the longest fusion staging")
+	for ftier: int in [2, 3, 4]:
+		_check(BattleView.fusion_seconds(ftier, true) < BattleView.fusion_seconds(ftier, false), "reduced fusion shorter tier %d" % ftier)
+	_check(BattleView.fusion_seconds(4, true) <= 0.8, "apex reduced cut-in is a short fade")
+	_check(BattleView.fusion_shake_amp(3) > BattleView.fusion_shake_amp(2), "colossus shake stronger than pair")
+	_check(BattleView.fusion_shake_amp(4) >= BattleView.fusion_shake_amp(3), "apex shake at least colossus")
+	_check(BattleView.fusion_pillar_scale(3) > BattleView.fusion_pillar_scale(2), "colossus pillar wider than pair")
+	_check(BattleView.fusion_pillar_scale(4) > BattleView.fusion_pillar_scale(3), "apex pillar widest")
+	_check(BattleView.fusion_flash_k(4) < BattleView.fusion_flash_k(3), "apex wipe flash lands before colossus burst")
+	_check(BattleView.fusion_blocks_input(4) and not BattleView.fusion_blocks_input(3) and not BattleView.fusion_blocks_input(2), "only apex cut-in swallows board input")
+	_check(BattleView.fusion_landing_scale(0.0, 3) > 1.3, "colossus presses down from oversize")
+	_check(BattleView.fusion_landing_scale(0.45, 3) < 1.0, "colossus squash dips under resting size")
+	_check(BattleView.fusion_landing_scale(0.72, 3) > 1.0, "colossus bounces back over resting size")
+	_check(is_equal_approx(BattleView.fusion_landing_scale(1.0, 3), 1.0), "colossus landing settles at exactly 1.0")
+	_check(is_equal_approx(BattleView.fusion_landing_scale(0.0, 2), 1.32) and is_equal_approx(BattleView.fusion_landing_scale(1.0, 2), 1.0), "pair pop curve unchanged")
+	_check(BattleView.fusion_cutin_phase(0.1) == "gather" and BattleView.fusion_cutin_phase(0.45) == "reveal", "apex gather/reveal phases")
+	_check(BattleView.fusion_cutin_phase(0.75) == "hold" and BattleView.fusion_cutin_phase(0.95) == "exit", "apex hold/exit phases")
+	_check(BattleView.fusion_cutin_alpha(0.1, false) == 0.0 and BattleView.fusion_cutin_alpha(0.6, false) == 1.0, "apex page opaque only after gather")
+	_check(BattleView.fusion_cutin_alpha(1.0, false) == 0.0 and BattleView.fusion_cutin_alpha(1.0, true) == 0.0, "apex page fully gone at reveal end")
+	_check(BattleView.fusion_cutin_alpha(0.5, true) == 1.0, "apex reduced fade reaches full page mid-way")
+	_check(BattleView.fusion_cutin_portrait_scale(0.3, false) > 1.15, "apex portrait presses in from oversize")
+	_check(is_equal_approx(BattleView.fusion_cutin_portrait_scale(0.85, false), 1.0), "apex portrait settles at exactly 1.0")
+	_check(BattleView.fusion_cutin_portrait_scale(0.45, true) == 1.0, "apex portrait static under reduced motion")
+	_check(BattleView.fusion_wing_unfold(0.3, false) == 0.0 and BattleView.fusion_wing_unfold(0.8, false) == 1.0, "apex wings unfold during reveal")
+	_check(BattleView.fusion_wing_unfold(0.1, true) == 1.0, "apex wings pre-unfolded under reduced motion")
+	var enemy_fx := BattleView.fusion_fx_color(true, Color("35d0ff"))
+	_check(enemy_fx.r > 0.8 and enemy_fx.r > enemy_fx.g and enemy_fx.r > enemy_fx.b, "enemy fusion fx renders red")
+	_check(BattleView.fusion_fx_color(false, Color("35d0ff")) == Color("35d0ff"), "player fusion fx keeps element color")
+	# FX dispatch covers EVERY form by tier/form, incl. redesigned 9+2:
+	# triple=prehistoric colossus staging + cracks + thick beam,
+	# quad=humanoid apex page + starfield + impact frame, pair distinct.
+	var form_counts := {"beast_evolution": 0, "prehistoric": 0, "humanoid": 0}
+	for fkey: String in GameData.FUSIONS:
+		var fids: Array = fkey.split("+")
+		var fspec := GameData.fusion_spec(fids)
+		var ftier := int(fspec.get("fusion_tier", 0))
+		var fform := str(fspec.get("form", ""))
+		form_counts[fform] = int(form_counts.get(fform, 0)) + 1
+		var want_style := "pair" if ftier == 2 else ("colossus" if ftier == 3 else "apex")
+		_check(BattleView.fusion_fx_style(ftier) == want_style, "fusion fx style by tier " + fkey)
+		_check(BattleView.ult_has_energy_cracks(ftier) == (fform == "prehistoric"), "ult cracks only prehistoric " + fkey)
+		_check(BattleView.ult_has_starfield(ftier) == (fform == "humanoid"), "ult starfield only humanoid " + fkey)
+		_check(BattleView.ult_has_impact_frame(ftier) == (fform == "humanoid"), "ult impact frame only humanoid " + fkey)
+		_check(BattleView.ult_beam_width(ftier) > 1.0 if ftier >= 3 else BattleView.ult_beam_width(ftier) == 1.0, "ult beam width by tier " + fkey)
+		var shape_tiles := BattleView.ult_shape_fx_tiles(ftier, Vector2i(5, 4), int(fspec.get("aoe", 0)), 12, 9)
+		_check(not shape_tiles.is_empty() if ftier >= 3 else shape_tiles.is_empty(), "ult shape fx coverage " + fkey)
+		var excl := str((fspec.get("skills", [""]) as Array)[0])
+		_check(BattleView.is_ultimate_skill(excl), "exclusive skill is ultimate " + fkey)
+		_check(BattleView.strike_fx_for_skill(excl) != "flash", "exclusive skill strike style " + fkey)
+	_check(int(form_counts.beast_evolution) == 15 and int(form_counts.prehistoric) == 13 and int(form_counts.humanoid) == 4, "form counts 15/13/4")
+	_check(BattleView.fusion_seconds(3, false) == 1.65 and BattleView.fusion_seconds(4, false) == 2.0, "tier3/4 fusion fx seconds")
+	_check(BattleView.ult_shape_fx_tiles(3, Vector2i(0, 0), 1, 12, 9).size() == 3, "shape fx tiles clip at board edge")
+	_check(BattleView.ult_shape_fx_tiles(4, Vector2i(5, 4), 0, 12, 9).size() == 1, "shape fx single tile without aoe")
+	_check(BattleView.RAISED_WALL_COLOR.r > 0.3 and BattleView.RAISED_WALL_COLOR.r > BattleView.RAISED_WALL_COLOR.b, "raised wall is warm rock, not black")
+	_check(BattleView.RAISED_SKIRT_COLOR.a < 0.8 and BattleView.RAISED_SKIRT_FADE.a < BattleView.RAISED_SKIRT_COLOR.a, "foothill skirt fades into plain")
+	_check(BattleView.FOREST_TREE_LAYERS == 3, "forest drawn in three depth rows")
+	# fusion cooldown: fuse -> 2, split -> 2, ticks down on player turns only
+	var wolf := _by_id(b, "wolf")
+	_check(b.fusion_cooldown == 0, "cooldown starts clear")
+	_check(b.act_fuse(tiger, [wolf]), "fuse for cooldown test")
+	_check(b.fusion_cooldown == BattleState.FUSION_COOLDOWN_TURNS, "cooldown set after fusion")
+	var fused: BattleUnit = null
+	for u: BattleUnit in b.units:
+		if u.is_fused():
+			fused = u
+	b.begin_turn("enemy")
+	_check(b.fusion_cooldown == 2, "enemy turn does not tick player cooldown")
+	fused.acted = false
+	_check(b.act_split(fused), "split during cooldown")
+	_check(b.fusion_cooldown == 2, "cooldown reset after split")
+	_check(b.fusion_options(_by_id(b, "tiger")).is_empty(), "fusion options empty during cooldown")
+	b.begin_turn("player")
+	_check(b.fusion_cooldown == 1, "cooldown 2 -> 1")
+	b.begin_turn("player")
+	_check(b.fusion_cooldown == 0, "cooldown 1 -> 0")
+	_check(not b.fusion_options(_by_id(b, "tiger")).is_empty(), "fusion available again after cooldown")
+	# camera punch returns exactly to identity
+	var view := BattleView.new()
+	add_child(view)
+	view.camera_punch(Vector2(200, 200))
+	_check(view.camera_zoom() > 1.0 or view.is_animating(), "camera punch starts")
+	await get_tree().create_timer(0.8).timeout
+	_check(view.camera_zoom() == 1.0, "camera zoom returns exactly to 1.0")
+	_check(view.camera_offset() == Vector2.ZERO, "camera offset returns exactly to zero")
+	view.queue_free()
+
+func _test_fusion_transform() -> void:
+	# non-tiger+wolf pair transforms into a brand-new unit with its own spec
+	var b := _battle(["combo", "pair", "triple", "quad"], ["eagle", "turtle", "fox", "rhino"], [["hyena", 9, 7]])
+	var eagle := _by_id(b, "eagle")
+	var turtle := _by_id(b, "turtle")
+	eagle.hp = int(round(float(eagle.max_hp) * 0.5))
+	turtle.hp = turtle.max_hp
+	eagle.en = eagle.max_en
+	turtle.en = 0
+	_check(b.act_fuse(eagle, [turtle]), "eagle+turtle fusion")
+	var f: BattleUnit = null
+	for u: BattleUnit in b.units:
+		if u.is_fused():
+			f = u
+	_check(f != null and f.base_id == "fusion:eagle+turtle", "new fusion identity")
+	_check(f.display_name == "雷潮鷹龜", "fusion unit name")
+	_check(f.skills.has("thundertide_lance") and f.skills.has("fusion_strike"), "exclusive fusion skill set")
+	_check(not f.skills.has("thunder_dive") and not f.skills.has("tide_cannon"), "old skills replaced")
+	_check(f.mov >= 4 and f.rng >= 3, "fresh mobility and range")
+	_check(f.flying and f.terrain_access.has("all"), "fusion terrain access")
+	# HP/EN inherit the average ratio of the sources (50% + 100% -> 75%)
+	_check(absf(f.hp_ratio() - 0.75) < 0.02, "hp inherits average ratio")
+	_check(absf(float(f.en) / float(maxi(1, f.max_en)) - 0.5) < 0.1, "en inherits average ratio")
+	_check(b.act_split(f), "split restores sources")
+	_check(_by_id(b, "eagle") != null and _by_id(b, "turtle") != null, "sources restored after split")
+	# triple and quad get their own exclusive skills
+	var spec3 := GameData.fusion_spec(["tiger", "wolf", "eagle"])
+	_check((spec3.skills as Array).has("skysoaring_rend"), "triple exclusive skill")
+	var spec4 := GameData.fusion_spec(["tiger", "wolf", "eagle", "rhino"])
+	_check((spec4.skills as Array).has("beast_god_judgment") and int(spec4.mov) == 4, "quad exclusive skill and mobility")
+	var espec := GameData.fusion_spec(["bear", "croc"], true)
+	_check((espec.skills as Array).size() >= 2, "enemy fusion spec skills")
+	# all 32 dedicated fusion forms: complete, localized, mutually distinct
+	_check(GameData.FUSIONS.size() == 32, "32 dedicated fusion forms")
+	# form taxonomy: pair=beast_evolution, triple=prehistoric, quad=humanoid
+	for key2: String in GameData.FUSIONS:
+		var want_form := "beast_evolution" if key2.count("+") == 1 else ("prehistoric" if key2.count("+") == 2 else "humanoid")
+		_check(str((GameData.FUSIONS[key2] as Dictionary).get("form", "")) == want_form, "fusion form " + key2)
+		_check(GameData.fusion_form(key2.split("+")) == want_form, "fusion_form helper " + key2)
+	_check(str(GameData.fusion_spec(["tiger", "eagle", "rhino"]).get("form", "")) == "prehistoric", "generated triple form prehistoric")
+	_check(str(GameData.fusion_spec(["tiger", "wolf", "rhino", "fox"]).get("form", "")) == "humanoid", "generated quad form humanoid")
+	_check(str(GameData.fusion_spec(["bear", "croc"], true).get("form", "")) == "beast_evolution", "generated pair form beast_evolution")
+	# 2026-12-18 redesign: old 9 triples + 2 quads renamed, keys kept
+	var renamed := {
+		"tiger+wolf+eagle": "劍齒天翔虎皇",
+		"tiger+rhino+turtle": "熔岩甲龍皇",
+		"wolf+eagle+fox": "始祖光翼鳥皇",
+		"wolf+rhino+turtle": "太古恐狼皇",
+		"eagle+turtle+fox": "海翼蛇頸龍皇",
+		"tiger+eagle+fox": "紅蓮小盜龍皇",
+		"tiger+wolf+turtle": "霧牙巨鬣獸皇",
+		"tiger+eagle+turtle": "天雷棘龍皇",
+		"wolf+eagle+turtle": "嵐潮巨鯊皇",
+		"tiger+wolf+eagle+rhino": "Zi・四象聖騎士",
+		"tiger+wolf+eagle+turtle": "Zi・蒼穹天騎士",
+	}
+	for rkey: String in renamed:
+		_check(I18n.has_key("fusion." + rkey), "renamed fusion name key " + rkey)
+		_check(GameData.fusion_name(rkey.split("+")) == str(renamed[rkey]), "renamed fusion name " + rkey)
+		_check(str((GameData.FUSIONS[rkey] as Dictionary).get("name", "")) == str(renamed[rkey]), "renamed fusion data name " + rkey)
+	var seen_skills := {}
+	var seen_stats := {}
+	var seen_art := {}
+	for key: String in GameData.FUSIONS:
+		var ids: Array = key.split("+")
+		var spec := GameData.fusion_spec(ids)
+		_check(I18n.has_key("fusion." + key), "fusion name key " + key)
+		_check(I18n.has_key("fusion." + key + ".role"), "fusion role key " + key)
+		_check(str(spec.get("role", "")) != "", "fusion role " + key)
+		var sk: Array = spec.get("skills", [])
+		_check(sk.size() >= 2 and sk.has("fusion_strike"), "fusion skills " + key)
+		_check(not seen_skills.has(str(sk[0])), "unique exclusive skill " + key)
+		seen_skills[str(sk[0])] = true
+		_check(not GameData.skill_def(str(sk[0])).is_empty(), "skill def " + key)
+		_check(I18n.has_key("skill." + str(sk[0])) and I18n.has_key("skill." + str(sk[0]) + ".desc"), "skill i18n " + key)
+		_check(int(spec.mov) >= 3 and int(spec.rng) >= 1, "fusion mobility " + key)
+		_check(str(spec.get("ring", "")) != "" and str(spec.get("emblem", "")) != "", "fusion visual " + key)
+		_check(int(spec.get("fusion_tier", 0)) == ids.size(), "fusion tier matches part count " + key)
+		var want_fp: Array = [1, 1] if ids.size() == 2 else [2, 2]
+		_check((spec.get("footprint", []) as Array) == want_fp, "fusion footprint by tier " + key)
+		var art_path := str(spec.get("art_path", ""))
+		_check((art_path.begins_with("res://assets/ai/fusion_") or art_path.begins_with("res://assets/fusion_")) and art_path.ends_with(".png") and ResourceLoader.exists(art_path), "fusion art_path exists " + key)
+		_check(str(spec.get("art", "")) == art_path.get_file().get_basename(), "fusion art stem matches art_path " + key)
+		_check(not seen_art.has(art_path), "unique fusion art_path " + key)
+		seen_art[art_path] = true
+		var stat_key := "%s|%s|%s|%d|%d" % [spec.hp_mult, spec.atk_mult, spec.def_mult, int(spec.mov), int(spec.rng)]
+		_check(not seen_stats.has(stat_key), "distinct stats " + key)
+		seen_stats[stat_key] = true
+	# fusion camera: 1.15x close-up, exact return to identity
+	_check(is_equal_approx(BattleView.FUSION_ZOOM, 1.15), "fusion zoom 1.15x")
+	_check(BattleView.FUSION_SECONDS >= 1.2 and BattleView.FUSION_SECONDS <= 1.5, "fusion演出 1.2-1.5s")
+	var view := BattleView.new()
+	add_child(view)
+	view.camera_fusion(Vector2(200, 200))
+	await get_tree().create_timer(1.6).timeout
+	_check(view.camera_zoom() == 1.0, "fusion camera zoom returns exactly to 1.0")
+	_check(view.camera_offset() == Vector2.ZERO, "fusion camera offset returns exactly to zero")
+	view.queue_free()
 
 func _test_combo_and_reactions() -> void:
 	var b := _battle(["combo"], ["tiger", "wolf"], [["hyena", 1, 3]])
@@ -521,7 +1398,7 @@ func _test_localization() -> void:
 	var texts: Array = []
 	for k: String in keys:
 		texts.append(I18n.t(k))
-	for table: Dictionary in [GameData.UNITS, GameData.SKILLS, GameData.EQUIP, GameData.MATERIALS, GameData.SOULS, GameData.SETS, GameData.REACTIONS, GameData.ZONES, GameData.TERRAIN]:
+	for table: Dictionary in [GameData.UNITS, GameData.SKILLS, GameData.EQUIP, GameData.MATERIALS, GameData.SOULS, GameData.SERIES, GameData.REACTIONS, GameData.ZONES, GameData.TERRAIN]:
 		for id: String in table:
 			for v: Variant in (table[id] as Dictionary).values():
 				if v is String:
@@ -573,7 +1450,7 @@ func _test_assets() -> void:
 	for id: String in GameData.MATERIALS:
 		_check(ResourceLoader.exists("res://assets/icons/mat_%s.png" % id), "material icon " + id)
 	for id: String in GameData.EQUIP:
-		_check(ResourceLoader.exists("res://assets/icons/eq_%s.png" % id), "equip icon " + id)
+		_check(UiKit.item_tex(id) != null, "equip icon " + id)
 	for id: String in GameData.SOULS:
 		_check(ResourceLoader.exists("res://assets/icons/soul_%s.png" % id), "soul icon " + id)
 
@@ -621,3 +1498,62 @@ func _test_scenes() -> void:
 		await get_tree().process_frame
 	main.queue_free()
 	await get_tree().process_frame
+
+func _test_season2() -> void:
+	_check(GameData.stage_count() == 10, "season2 stage count 10")
+	var dims := [[15, 9], [15, 9], [18, 9], [15, 9], [15, 9]]
+	for i in range(5, 10):
+		var st := GameData.stage(i)
+		_check(GameData.stage_width(st) == dims[i - 5][0] and GameData.stage_height(st) == dims[i - 5][1], "season2 dims s%d" % (i + 1))
+		_check(not (st.enemies as Array).is_empty(), "season2 enemies s%d" % (i + 1))
+		_check(StoryDialogue.load_lines(i, "start").size() >= 2, "season2 start story s%d" % (i + 1))
+		_check(StoryDialogue.load_lines(i, "end").size() >= 2, "season2 end story s%d" % (i + 1))
+		var b := BattleState.new()
+		b.setup(st, _roster(GameData.PLAYER_ORDER))
+		_check(b.side_units("enemy").size() == (st.enemies as Array).size(), "season2 battle loads s%d" % (i + 1))
+	_check(StoryDialogue.load_lines(4, "end").size() >= 9, "stage5 egg dialogue appended")
+	_check(int(GameData.stage(7).get("turn_limit", 0)) == 12, "stage8 turn limit")
+	# Unlock chain + CAS rewards + codex reward.
+	var c := Campaign.new()
+	c.new_game()
+	for i in range(10):
+		c.apply_victory(i, 8, {})
+		_check(c.unlocked == mini(i + 1, 9), "unlock chain %d" % i)
+	_check(c.is_armor_unlocked("cas_falcon_wing") and c.count("cas_falcon_wing") >= 1, "stage7 CAS1 reward")
+	_check(c.is_armor_unlocked("cas_twin_cannon"), "stage8 CAS2 reward")
+	_check(c.is_armor_unlocked("cas_shadow_cloak"), "stage9 CAS3 reward")
+	_check(not c.is_armor_unlocked("cas_particle_cannon"), "CAS4 still locked")
+	_check(c.codex_triple_advanced, "stage10 codex reward")
+	# Old save migration: cleared s5 only, unlocked capped at 4.
+	var old := Campaign.new()
+	old.new_game()
+	var d := old.to_dict()
+	d["cleared"] = {"s5": {"turns": 9, "rank": "A"}}
+	d["unlocked"] = 4
+	d.erase("codex_triple_advanced")
+	var migrated := Campaign.new()
+	_check(migrated.from_dict(d), "old save loads")
+	_check(migrated.unlocked >= 5, "old save unlocks stage6")
+	# Protected ally defeat + boss chase.
+	var b10 := BattleState.new()
+	b10.setup(GameData.stage(9), _roster(GameData.PLAYER_ORDER))
+	var ally: BattleUnit = null
+	var boss: BattleUnit = null
+	for u: BattleUnit in b10.units:
+		if u.protected_ally:
+			ally = u
+		if u.boss:
+			boss = u
+	_check(ally != null and not b10.can_act(ally), "protected ally present and not controllable")
+	_check(boss != null and boss.chase_strikes == 2, "boss chase strikes")
+	ally.hp = 0
+	ally.alive = false
+	_check(b10.check_outcome() and b10.outcome == "defeat", "protected ally death defeats")
+	# AI Trial Tower is the single reserved tower entry (no duplicate card):
+	# its name and locked notice keys exist in all locales via catalog presence.
+	_check(I18n.has_key("AI 試煉塔") and I18n.has_key("AI 試煉塔 (預留)") and I18n.has_key("ui.trial_tower_locked"), "ai trial tower keys")
+	_check(not I18n.has_key("ui.trial_tower"), "duplicate trial tower card removed")
+	# Fullscreen toggle labels exist in the catalog (mobile / itch play).
+	_check(I18n.has_key("全螢幕：開") and I18n.has_key("全螢幕：關"), "fullscreen toggle keys")
+	_check(I18n.has_key("此瀏覽器無法開啟全螢幕，請使用 itch 頁面的全螢幕按鈕。"), "fullscreen fallback key")
+	_check(UiKit.fullscreen_label() != "", "fullscreen label renders")

@@ -128,14 +128,16 @@ func _show_line() -> void:
 	var full_text := UiKit.T(str(line.get("text", "")))
 	_body.text = full_text
 	_body.add_theme_color_override("font_color", UiKit.TEXT if not _alert else Color("ffe8ed"))
-	_hint.text = UiKit.T("點擊或按空白鍵繼續") if index + 1 < lines.size() else UiKit.T("點擊或按空白鍵開始")
+	_hint.text = UiKit.T("story.hint_reveal") if _intro_mode else (UiKit.T("點擊或按空白鍵繼續") if index + 1 < lines.size() else UiKit.T("點擊或按空白鍵開始"))
 	_hint.add_theme_color_override("font_color", UiKit.BAD if _alert else UiKit.MUTED)
 	if _intro_mode:
 		_body.visible_characters = 0
 		_typewriter_active = true
 		_typewriter = create_tween()
 		_typewriter.tween_property(_body, "visible_characters", full_text.length(), maxf(0.7, full_text.length() * 0.035))
-		_typewriter.finished.connect(func() -> void: _typewriter_active = false)
+		_typewriter.finished.connect(func() -> void:
+			_typewriter_active = false
+			_hint.text = UiKit.T("點擊或按空白鍵繼續") if index + 1 < lines.size() else UiKit.T("點擊或按空白鍵開始"))
 	else:
 		_body.visible_characters = -1
 
@@ -155,6 +157,7 @@ func _advance() -> void:
 		_typewriter = null
 		_body.visible_characters = -1
 		_typewriter_active = false
+		_hint.text = UiKit.T("點擊或按空白鍵繼續") if index + 1 < lines.size() else UiKit.T("點擊或按空白鍵開始")
 		return
 	index += 1
 	_show_line()

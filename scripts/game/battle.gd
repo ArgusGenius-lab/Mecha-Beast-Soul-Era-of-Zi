@@ -9,6 +9,9 @@ const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), 
 const FUSE_ATK := {2: 0.72, 3: 0.62, 4: 0.55}
 const FUSE_DEF := {2: 0.65, 3: 0.6, 4: 0.55}
 const FUSE_TURNS := {2: 3, 3: 3, 4: 2}
+const FUSION_COOLDOWN_TURNS := 2
+const OVERHEAT_EVADE_PENALTY := 0.50
+const OVERHEAT_DAMAGE_MULT := 1.25
 
 var stage: Dictionary = {}
 var rows: Array = []
@@ -28,6 +31,10 @@ var enemy_queue: Array = []
 var rngen := RandomNumberGenerator.new()
 var stats := {"kills": 0, "losses": 0, "fusions": 0, "reactions": 0, "combos": 0, "turns": 1}
 var discovered := {"fusion": {}, "reaction": {}}
+## Player-side fusion cooldown: set to FUSION_COOLDOWN_TURNS after fusing or
+## splitting, decremented at the start of each player turn. Enemy fusion is exempt.
+var fusion_cooldown := 0
+var detached_cas: Array = []  # [{unit_id, item_id, side}] CAS returned to inventory (Tier-3/4 fusion, owner down/absent)
 var _undo: Dictionary = {}
 
 # ----------------------------------------------------------------------------
@@ -48,6 +55,8 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7) -> void:
 	phase = "player"
 	outcome = ""
 	hold_turns = 0
+	fusion_cooldown = 0
+	detached_cas.clear()
 	var spawns: Array = stage_data.get("spawns", [])
 	for i in range(mini(roster.size(), spawns.size())):
 		var entry: Dictionary = roster[i]
@@ -57,6 +66,14 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7) -> void:
 		var sp: Array = spawns[i]
 		u.pos = Vector2i(int(sp[0]), int(sp[1]))
 		units.append(u)
+	for a: Array in stage_data.get("allies", []):
+		var al := BattleUnit.build(str(a[0]), "player")
+		al.uid = next_uid
+		next_uid += 1
+		al.pos = Vector2i(int(a[1]), int(a[2]))
+		al.protected_ally = true
+		al.display_name = I18n.t("battle.protected_ally", {"name": al.display_name})
+		units.append(al)
 	for e: Array in stage_data.get("enemies", []):
 		var en := BattleUnit.build(str(e[0]), "enemy")
 		en.uid = next_uid
@@ -109,20 +126,64 @@ func footprint_in_bounds(u: BattleUnit, anchor: Vector2i) -> bool:
 			return false
 	return true
 
+## Every cell covered by a footprint anchored at `anchor` (anchor = top-left).
+static func cells_for(footprint: Vector2i, anchor: Vector2i) -> Array:
+	var out: Array = []
+	for dy in range(maxi(1, footprint.y)):
+		for dx in range(maxi(1, footprint.x)):
+			out.append(anchor + Vector2i(dx, dy))
+	return out
+
+## Manhattan distance between two footprints (nearest occupied cells).
+static func footprint_dist(a_fp: Vector2i, a_anchor: Vector2i, b_fp: Vector2i, b_anchor: Vector2i) -> int:
+	var best := 1_000_000
+	for ap: Vector2i in cells_for(a_fp, a_anchor):
+		for bp: Vector2i in cells_for(b_fp, b_anchor):
+			best = mini(best, dist(ap, bp))
+	return best
+
 func terrain(p: Vector2i) -> Dictionary:
 	return GameData.terrain_at(rows, p.x, p.y)
 
-func can_traverse_terrain(u: BattleUnit, p: Vector2i) -> bool:
-	if u == null or not in_bounds(p):
+func can_traverse_spec(access: Array, flying: bool, p: Vector2i) -> bool:
+	if not in_bounds(p):
 		return false
-	var t := terrain(p)
-	if u.flying or u.terrain_access.has("all"):
+	if flying or access.has("all"):
 		return true
+	var t := terrain(p)
+	if bool(t.get("block", false)):
+		return false
 	var tags: Array = t.get("tags", ["land"] if not bool(t.get("block", false)) else [])
 	for tag: Variant in tags:
-		if u.terrain_access.has(str(tag)):
+		if access.has(str(tag)):
 			return true
 	return false
+
+func can_traverse_terrain(u: BattleUnit, p: Vector2i) -> bool:
+	if u == null:
+		return false
+	return can_traverse_spec(u.terrain_access, u.flying, p)
+
+## True when every footprint cell at `anchor` is in bounds, traversable for
+## the given access/flying spec, and free of other alive units (`exclude`
+## holds the units being merged, whose cells are being vacated).
+func can_place_footprint(footprint: Vector2i, anchor: Vector2i, access: Array, flying: bool, exclude: Array = []) -> bool:
+	for cell: Vector2i in cells_for(footprint, anchor):
+		if not can_traverse_spec(access, flying, cell):
+			return false
+		var occ := unit_at(cell)
+		if occ != null and not exclude.has(occ):
+			return false
+	return true
+
+func footprint_free(u: BattleUnit, anchor: Vector2i, exclude: Array = []) -> bool:
+	for cell: Vector2i in occupied_cells(u, anchor):
+		if not in_bounds(cell):
+			return false
+		var occ := unit_at(cell)
+		if occ != null and occ != u and not exclude.has(occ):
+			return false
+	return true
 
 func unit_at(p: Vector2i) -> BattleUnit:
 	for u: BattleUnit in units:
@@ -160,11 +221,16 @@ func eff_atk(u: BattleUnit) -> float:
 		v *= 0.7
 	if u.has_status("resonance"):
 		v *= 1.25
+	if u.has_status("overdrive"):
+		v *= 1.35
 	v *= _awake_mult(u, "atk")
 	return v
 
 func eff_def(u: BattleUnit) -> float:
-	return float(u.def) * _awake_mult(u, "def")
+	var v := float(u.def) * _awake_mult(u, "def")
+	if u.has_status("armor_break"):
+		v *= 0.6
+	return v
 
 func _awake_mult(u: BattleUnit, key: String) -> float:
 	if u.has_status("awake") and GameData.SOULS.has(u.soul):
@@ -172,7 +238,7 @@ func _awake_mult(u: BattleUnit, key: String) -> float:
 	return 1.0
 
 func eff_mov(u: BattleUnit) -> int:
-	if u.has_status("stun"):
+	if u.has_status("stun") or u.has_status("freeze"):
 		return 0
 	var v := u.mov
 	if u.has_status("awake") and GameData.SOULS.has(u.soul):
@@ -190,14 +256,21 @@ func eff_rng(u: BattleUnit) -> int:
 func move_cost(u: BattleUnit, p: Vector2i) -> int:
 	if u.flying or u.terrain_access.has("all"):
 		return 1
-	return int(terrain(p).cost)
+	# A 2x2 body pays the worst terrain under any of its cells.
+	var worst := 1
+	for cell: Vector2i in occupied_cells(u, p):
+		worst = maxi(worst, int(terrain(cell).cost))
+	return worst
 
-func reachable(u: BattleUnit) -> Dictionary:
+func _path_field(u: BattleUnit) -> Dictionary:
+	## Dijkstra over the same rules as reachable(), keeping parent links so a
+	## concrete step-by-step orthogonal path can be reconstructed for animation.
 	var best: Dictionary = {u.pos: 0}
+	var parent: Dictionary = {}
 	var open: Array = [u.pos]
 	var limit := eff_mov(u)
 	if limit <= 0:
-		return {u.pos: 0}
+		return {"best": best, "parent": parent}
 	while not open.is_empty():
 		var bi := 0
 		for i in range(open.size()):
@@ -216,30 +289,59 @@ func reachable(u: BattleUnit) -> Dictionary:
 					break
 			if not terrain_ok:
 				continue
-			var occ := unit_at(n)
-			if occ != null and occ.side != u.side:
+			# Enemy units block passage through ANY cell of the footprint;
+			# friendly units may be passed through but not stopped on.
+			var blocked := false
+			for cell3: Vector2i in occupied_cells(u, n):
+				var occ := unit_at(cell3)
+				if occ != null and occ != u and occ.side != u.side:
+					blocked = true
+					break
+			if blocked:
 				continue
 			var nd := int(best[cur]) + move_cost(u, n)
 			if nd > limit:
 				continue
 			if not best.has(n) or nd < int(best[n]):
 				best[n] = nd
+				parent[n] = cur
 				if not open.has(n):
 					open.append(n)
+	return {"best": best, "parent": parent}
+
+func reachable(u: BattleUnit) -> Dictionary:
+	var best: Dictionary = _path_field(u).best
 	var result: Dictionary = {}
 	for p: Vector2i in best:
-		var occ2 := unit_at(p)
 		var terrain_ok2 := true
+		var occupied2 := false
 		for cell2: Vector2i in occupied_cells(u, p):
 			if not can_traverse_terrain(u, cell2):
 				terrain_ok2 = false
 				break
-		if not terrain_ok2:
-			continue
-		if occ2 != null and occ2 != u:
+			var occ2 := unit_at(cell2)
+			if occ2 != null and occ2 != u:
+				occupied2 = true
+		if not terrain_ok2 or occupied2:
 			continue
 		result[p] = best[p]
 	return result
+
+func find_path(u: BattleUnit, to: Vector2i) -> Array:
+	## Orthogonal step-by-step path (start..to inclusive) following the same
+	## movement rules as reachable(). Empty when `to` cannot be reached.
+	if to == u.pos:
+		return [u.pos]
+	var field := _path_field(u)
+	var parent: Dictionary = field.parent
+	if not (field.best as Dictionary).has(to) or not parent.has(to):
+		return []
+	var path: Array = [to]
+	var cur := to
+	while cur != u.pos:
+		cur = parent[cur]
+		path.push_front(cur)
+	return path
 
 func targets_in_range(u: BattleUnit, from: Vector2i, rng_value: int, hostile: bool = true) -> Array:
 	var out: Array = []
@@ -250,7 +352,7 @@ func targets_in_range(u: BattleUnit, from: Vector2i, rng_value: int, hostile: bo
 			continue
 		if not hostile and t.side != u.side:
 			continue
-		var d := unit_dist(u, t) if from == u.pos else dist(from, t.pos)
+		var d := unit_dist(u, t) if from == u.pos else footprint_dist(u.footprint, from, t.footprint, t.pos)
 		if d >= 1 and d <= rng_value:
 			out.append(t)
 	return out
@@ -261,30 +363,86 @@ func silenced(u: BattleUnit) -> bool:
 # ----------------------------------------------------------------------------
 # Damage and status
 # ----------------------------------------------------------------------------
-func calc_damage(att: BattleUnit, target: BattleUnit, power: float, element: String, skill: bool = false) -> int:
+func evade_chance(target: BattleUnit) -> float:
+	var chance := target.evade
+	if target.has_status("overheat"):
+		chance -= OVERHEAT_EVADE_PENALTY
+	return maxf(0.0, chance)
+
+func _evaded(att: BattleUnit, target: BattleUnit, sure_hit: bool = false) -> bool:
+	if sure_hit or evade_chance(target) <= 0.0:
+		return false
+	if not target.evade_terrain.is_empty() and not target.evade_terrain.has(str(terrain(target.pos).id)):
+		return false
+	if rngen.randf() < evade_chance(target):
+		event.emit("evade", {"uid": target.uid, "pos": target.pos})
+		say(I18n.t("battle.evaded", {"name": target.display_name}))
+		return true
+	return false
+
+func _crit_mult(att: BattleUnit) -> float:
+	if att.first_crit and not att.first_strike_used:
+		att.first_strike_used = true
+		event.emit("crit", {"uid": att.uid, "pos": att.pos})
+		return 1.5
+	return 1.0
+
+func calc_damage(att: BattleUnit, target: BattleUnit, power: float, element: String, skill: bool = false, def_ignore: float = 0.0) -> int:
 	var raw := eff_atk(att) * power * GameData.element_mult(element, target.element)
 	if skill:
 		raw *= 1.0 + float(att.skill_pow) / 100.0
-	var factor := 100.0 / (100.0 + eff_def(target) * 3.0)
+	if target.has_status("overheat"):
+		raw *= OVERHEAT_DAMAGE_MULT  # anchored: evasion -50pp and +25% damage taken
+	var factor := 100.0 / (100.0 + eff_def(target) * (1.0 - clampf(def_ignore, 0.0, 1.0)) * 3.0)
 	var dmg := maxi(1, int(round(raw * factor)))
 	if att.side == "enemy":
 		dmg = maxi(1, int(round(float(dmg) * _tune("gameplay.enemy.damage_multiplier", 1.0))))
 	return dmg
 
 func add_status(u: BattleUnit, name: String, turns: int) -> void:
-	if u.boss and (name == "stun" or name == "silence"):
+	if u.boss and name in ["stun", "silence", "freeze"]:
 		event.emit("resist", {"uid": u.uid, "pos": u.pos})
 		return
 	u.status[name] = maxi(int(u.status.get(name, 0)), turns)
 	event.emit("status", {"uid": u.uid, "name": name, "pos": u.pos})
 
+const APEX_FINAL_SKILL := {"tiger+eagle+rhino+fox": "genesis_final", "wolf+rhino+turtle+fox": "abyss_final"}
+
 func apply_damage(src: BattleUnit, target: BattleUnit, amount: int) -> void:
 	if not target.alive:
 		return
-	target.hp -= amount
-	event.emit("damage", {"uid": target.uid, "amount": amount, "pos": target.pos, "side": target.side})
+	var remaining := amount
+	if target.shield_hp > 0 and remaining > 0:
+		var absorbed := mini(target.shield_hp, remaining)
+		target.shield_hp -= absorbed
+		remaining -= absorbed
+		event.emit("shield_absorb", {"uid": target.uid, "amount": absorbed, "pos": target.pos})
+		if target.shield_hp <= 0:
+			target.status.erase("shield")
+	target.hp -= remaining
+	event.emit("damage", {"uid": target.uid, "amount": remaining, "pos": target.pos, "side": target.side})
 	if target.hp <= 0:
 		_on_zero(target, src)
+	else:
+		_maybe_overdrive(target)
+
+## Tier-4 apex red-HP burst: once per battle at HP<=30%, resets action
+## and unlocks the final skill. Battle-local state only, never saved.
+func final_skill_id(u: BattleUnit) -> String:
+	return str(APEX_FINAL_SKILL.get(u.fusion_key, "quad_final"))
+
+func _maybe_overdrive(u: BattleUnit) -> void:
+	if u.overdrive_used or u.fusion_tier < 4:
+		return
+	if u.hp_ratio() > 0.3:
+		return
+	u.overdrive_used = true
+	u.overdrive_unlocked = true
+	u.status["overdrive"] = 99
+	u.acted = false
+	u.moved = false
+	event.emit("overdrive", {"uid": u.uid, "pos": u.pos, "name": u.display_name, "skill_id": final_skill_id(u)})
+	say(I18n.t("battle.overdrive", {"name": u.display_name, "skill": GameData.skill_name(final_skill_id(u))}))
 
 func heal(target: BattleUnit, amount: int) -> void:
 	var before := target.hp
@@ -303,6 +461,9 @@ func kill(u: BattleUnit, _src: BattleUnit = null) -> void:
 		return
 	u.alive = false
 	units.erase(u)
+	for entry: Dictionary in u.cas_loadout:
+		_record_cas_detached(str(entry.owner_id), str(entry.item_id), u.side, u.pos, u.display_name)
+	u.cas_loadout.clear()
 	if u.side == "enemy":
 		stats.kills = int(stats.kills) + u.part_count()
 	else:
@@ -314,7 +475,7 @@ func kill(u: BattleUnit, _src: BattleUnit = null) -> void:
 			partner.fusing_turns = 0
 		event.emit("fuse_interrupted", {"pos": partner.pos if partner != null else u.pos})
 		say(I18n.t("battle.enemy_fusion_interrupted"))
-		event.emit("defeat", {"uid": u.uid, "pos": u.pos, "name": u.display_name, "side": u.side, "tex": u.tex, "scale": u.scale, "tint": u.tint, "fusion_art": u.fusion_art})
+		event.emit("defeat", {"uid": u.uid, "pos": u.pos, "name": u.display_name, "side": u.side, "tex": u.tex, "scale": u.scale, "tint": u.tint, "fusion_art": u.fusion_art, "fusion_tier": u.fusion_tier, "footprint": u.footprint, "boss": u.boss})
 	say(I18n.t("battle.defeated", {"name": u.display_name}))
 
 # ----------------------------------------------------------------------------
@@ -342,12 +503,14 @@ func trigger_reaction(key: String, center: Vector2i, source: BattleUnit, atk_val
 	var r: Dictionary = GameData.REACTIONS[key]
 	discovered.reaction[key] = true
 	stats.reactions = int(stats.reactions) + 1
-	event.emit("reaction", {"key": key, "name": r.name, "center": center, "color": r.color, "radius": int(r.aoe)})
+	event.emit("reaction", {"key": key, "name": GameData.reaction_name(key), "center": center, "color": r.color, "radius": int(r.aoe)})
 	say(I18n.t("battle.reaction", {"name": GameData.reaction_name(key)}))
+	var reacted: Array = []
 	for p: Vector2i in tiles_within(center, int(r.aoe)):
 		var t := unit_at(p)
-		if t == null or t.side == side:
+		if t == null or t.side == side or reacted.has(t):
 			continue
+		reacted.append(t)
 		var factor := 100.0 / (100.0 + eff_def(t) * 3.0)
 		var dmg := maxi(1, int(round(atk_value * float(r.dmg) * factor)))
 		apply_damage(source, t, dmg)
@@ -363,6 +526,8 @@ func trigger_reaction(key: String, center: Vector2i, source: BattleUnit, atk_val
 # Turn flow
 # ----------------------------------------------------------------------------
 func begin_turn(side: String) -> void:
+	if side == "player" and fusion_cooldown > 0:
+		fusion_cooldown -= 1
 	if side == "enemy":
 		resolve_enemy_fusions()
 	for u: BattleUnit in side_units(side):
@@ -375,23 +540,40 @@ func begin_turn(side: String) -> void:
 			u.en = mini(u.max_en, u.en + 1 + int(_tune("gameplay.energy.regen_bonus", 0.0)))
 		if u.regen > 0:
 			heal(u, int(ceil(float(u.max_hp) * float(u.regen) / 100.0)))
-		var z: Variant = zones.get(u.pos)
-		if z != null:
-			var zd: Dictionary = GameData.ZONES.get(str((z as Dictionary).type), {})
-			if zd.has("dmg"):
-				apply_damage(null, u, int(zd.dmg))
-			if u.alive and zd.has("status"):
-				add_status(u, str(zd.status), 1)
+		if u.aura_heal > 0:
+			for ally: BattleUnit in side_units(side):
+				if ally.alive and ally != u and unit_dist(u, ally) <= 1:
+					heal(ally, int(ceil(float(ally.max_hp) * float(u.aura_heal) / 100.0)))
+		# Zone / hazard effects apply once even when several footprint
+		# cells of a 2x2 unit stand in them.
+		var zone_dmg := 0
+		var zone_status := ""
+		var hazard_dmg := 0
+		for cell: Vector2i in occupied_cells(u):
+			var z: Variant = zones.get(cell)
+			if z != null:
+				var zd: Dictionary = GameData.ZONES.get(str((z as Dictionary).type), {})
+				zone_dmg = maxi(zone_dmg, int(zd.get("dmg", 0)))
+				if zd.has("status"):
+					zone_status = str(zd.status)
+			var ct := terrain(cell)
+			if ct.has("hazard") and not u.flying and u.element != "fire":
+				hazard_dmg = maxi(hazard_dmg, int(ct.hazard))
+		if zone_dmg > 0:
+			apply_damage(null, u, zone_dmg)
+		if u.alive and zone_status != "":
+			add_status(u, zone_status, 1)
 		if not u.alive:
 			continue
-		var t := terrain(u.pos)
-		if t.has("hazard") and not u.flying and u.element != "fire":
-			apply_damage(null, u, int(t.hazard))
+		if hazard_dmg > 0:
+			apply_damage(null, u, hazard_dmg)
 		if u.alive and u.has_status("burn"):
 			apply_damage(null, u, 6)
 		if not u.alive:
 			continue
-		if u.has_status("stun"):
+		if u.has_status("overheat"):
+			say(I18n.t("battle.overheat_active", {"name": u.display_name}))
+		if u.has_status("stun") or u.has_status("freeze") or u.has_status("overheat"):
 			u.acted = true
 			u.moved = true
 		if u.is_fused() and side == "player":
@@ -419,8 +601,9 @@ func end_player_phase() -> void:
 	if goal == "occupy":
 		var on_base := false
 		for u: BattleUnit in side_units("player"):
-			if str(terrain(u.pos).id) == "base":
-				on_base = true
+			for cell: Vector2i in occupied_cells(u):
+				if str(terrain(cell).id) == "base":
+					on_base = true
 		hold_turns = hold_turns + 1 if on_base else 0
 		if on_base:
 			say(I18n.t("battle.occupying", {"count": hold_turns}))
@@ -471,6 +654,11 @@ func _finish_enemy_phase() -> void:
 func check_outcome() -> bool:
 	if outcome != "":
 		return true
+	for u: BattleUnit in units:
+		if u.protected_ally and not u.alive:
+			say(I18n.t("battle.protected_ally_lost"))
+			_finish("defeat")
+			return true
 	if side_units("player").is_empty():
 		_finish("defeat")
 		return true
@@ -498,31 +686,33 @@ func _finish(result: String) -> void:
 # Player actions
 # ----------------------------------------------------------------------------
 func can_act(u: BattleUnit) -> bool:
-	return u != null and u.alive and phase == "player" and u.side == "player" and not u.acted and outcome == ""
+	return u != null and u.alive and phase == "player" and u.side == "player" and not u.protected_ally and not u.acted and outcome == ""
 
 func _move_unit(u: BattleUnit, to: Vector2i) -> void:
 	var from := u.pos
+	var path := find_path(u, to)
 	u.pos = to
 	u.moved = true
 	_undo[u.uid] = {"pos": from, "ok": true}
-	event.emit("move", {"uid": u.uid, "from": from, "to": to})
+	event.emit("move", {"uid": u.uid, "from": from, "to": to, "path": path})
 	_on_arrive(u)
 
 func _on_arrive(u: BattleUnit) -> void:
 	if not has_feature("terrain"):
 		return
-	var t := terrain(u.pos)
-	if str(t.element) != "" and str(t.element) == u.element and not u.has_status("resonance"):
-		u.status["resonance"] = 3
-		_undo_lock(u)
-		event.emit("resonance", {"uid": u.uid, "pos": u.pos, "element": u.element})
-		say(I18n.t("battle.terrain_resonance", {"name": u.display_name}))
-	if str(t.id) == "crystal" and u.side == "player" and not picked.has(u.pos):
-		picked[u.pos] = true
-		crystals += 1
-		_undo_lock(u)
-		event.emit("crystal", {"pos": u.pos, "total": crystals})
-		say(I18n.t("battle.crystal_gained", {"count": crystals}))
+	for cell: Vector2i in occupied_cells(u):
+		var t := terrain(cell)
+		if str(t.element) != "" and str(t.element) == u.element and not u.has_status("resonance"):
+			u.status["resonance"] = 3
+			_undo_lock(u)
+			event.emit("resonance", {"uid": u.uid, "pos": cell, "element": u.element})
+			say(I18n.t("battle.terrain_resonance", {"name": u.display_name}))
+		if str(t.id) == "crystal" and u.side == "player" and not picked.has(cell):
+			picked[cell] = true
+			crystals += 1
+			_undo_lock(u)
+			event.emit("crystal", {"pos": cell, "total": crystals})
+			say(I18n.t("battle.crystal_gained", {"count": crystals}))
 
 func _undo_lock(u: BattleUnit) -> void:
 	if _undo.has(u.uid):
@@ -537,17 +727,18 @@ func act_move(u: BattleUnit, to: Vector2i) -> bool:
 	return true
 
 func can_undo(u: BattleUnit) -> bool:
-	return can_act(u) and u.moved and _undo.has(u.uid) and bool((_undo[u.uid] as Dictionary).ok) and unit_at((_undo[u.uid] as Dictionary).pos) == null
+	return can_act(u) and u.moved and _undo.has(u.uid) and bool((_undo[u.uid] as Dictionary).ok) and footprint_free(u, (_undo[u.uid] as Dictionary).pos)
 
 func act_undo_move(u: BattleUnit) -> bool:
 	if not can_undo(u):
 		return false
 	var from: Vector2i = (_undo[u.uid] as Dictionary).pos
 	var cur := u.pos
+	var path := find_path(u, from)
 	u.pos = from
 	u.moved = false
 	_undo.erase(u.uid)
-	event.emit("move", {"uid": u.uid, "from": cur, "to": from})
+	event.emit("move", {"uid": u.uid, "from": cur, "to": from, "path": path})
 	return true
 
 func act_wait(u: BattleUnit) -> bool:
@@ -558,10 +749,12 @@ func act_wait(u: BattleUnit) -> bool:
 	return true
 
 func _splash(src: BattleUnit, center: Vector2i, radius: int, power: float, element: String, skip: BattleUnit) -> void:
+	var hit: Array = []
 	for p: Vector2i in tiles_within(center, radius):
 		var t := unit_at(p)
-		if t == null or t == skip or t.side == src.side:
+		if t == null or t == skip or t.side == src.side or hit.has(t):
 			continue
+		hit.append(t)
 		apply_damage(src, t, calc_damage(src, t, power, element))
 
 func _attack_effects(att: BattleUnit, target: BattleUnit) -> void:
@@ -581,9 +774,10 @@ func act_attack(u: BattleUnit, target: BattleUnit) -> bool:
 	var d := unit_dist(u, target)
 	if d < 1 or d > eff_rng(u):
 		return false
-	event.emit("attack", {"uid": u.uid, "from": u.pos, "to": target.pos})
+	event.emit("attack", {"uid": u.uid, "from": u.pos, "to": target.pos, "unit_id": u.base_id, "element": u.element, "side": u.side, "fused": u.is_fused()})
 	var pos := target.pos
-	apply_damage(u, target, calc_damage(u, target, 1.0, u.element))
+	if not _evaded(u, target):
+		apply_damage(u, target, int(round(float(calc_damage(u, target, 1.0, u.element)) * _crit_mult(u))))
 	if u.aoe > 0:
 		_splash(u, pos, u.aoe, 0.65, u.element, target)
 	_attack_effects(u, target)
@@ -593,20 +787,55 @@ func act_attack(u: BattleUnit, target: BattleUnit) -> bool:
 	return true
 
 func skill_list(u: BattleUnit) -> Array:
-	return u.skills.duplicate()
+	var out := u.skills.duplicate()
+	if u.overdrive_unlocked and u.fusion_tier >= 4:
+		var fid := final_skill_id(u)
+		if not out.has(fid):
+			out.append(fid)
+	return out
 
 func skill_info(u: BattleUnit, id: String) -> Dictionary:
 	if id == "fusion_strike":
 		var n := u.part_count()
-		return {"name": "合體必殺", "element": u.element, "cost": 2, "rng": eff_rng(u), "pow": 1.5 if n == 2 else 1.4, "kind": "fusion",
-			"desc": "合體專用的必殺技,範圍與反應隨合體數增加。"}
-	return GameData.skill_def(id)
+		return {"name": I18n.t("skill.fusion_strike"), "element": u.element, "cost": 2, "rng": eff_rng(u), "pow": 1.5 if n == 2 else 1.4, "kind": "fusion",
+			"desc": I18n.t("skill.fusion_strike.desc")}
+	var def_data := GameData.skill_def(id).duplicate()
+	if id in ["fusion_core_burst", "colossus_slam", "beast_god_judgment", "twinfang_overdrive"]:
+		def_data["element"] = u.element
+	if bool(def_data.get("full_en", false)):
+		def_data["cost"] = maxi(1, u.max_en)
+	if u.overdrive_unlocked and id == final_skill_id(u):
+		def_data["cost"] = 0
+	return def_data
+
+## Localized reason a skill is unavailable ("" when usable). UI shows this
+## next to the disabled button so restrictions are never silent.
+func skill_block_reason(u: BattleUnit, id: String) -> String:
+	var s := skill_info(u, id)
+	if s.is_empty() or not skill_list(u).has(id):
+		return I18n.t("battle.skill_unavailable")
+	if u.has_status("overheat"):
+		return I18n.t("battle.overheat_active", {"name": u.display_name})
+	if silenced(u):
+		return I18n.t("battle.skill_silenced")
+	var limit := int(s.get("battle_limit", 0))
+	if limit > 0 and int(u.skill_uses.get(id, 0)) >= limit:
+		return I18n.t("battle.ammo_exhausted")
+	if bool(s.get("requires_unmoved", false)) and u.moved:
+		return I18n.t("battle.skill_requires_unmoved")
+	if bool(s.get("full_en", false)) and (u.max_en <= 0 or u.en < u.max_en):
+		return I18n.t("battle.skill_requires_full_en", {"en": u.en, "max_en": u.max_en})
+	if u.en < int(s.get("cost", 0)):
+		return I18n.t("battle.skill_not_enough_en", {"cost": int(s.get("cost", 0)), "en": u.en})
+	if u.side == "player":
+		if not can_act(u):
+			return I18n.t("battle.skill_unavailable")
+	elif not u.alive or u.acted or outcome != "" or phase != "enemy":
+		return I18n.t("battle.skill_unavailable")
+	return ""
 
 func can_use_skill(u: BattleUnit, id: String) -> bool:
-	if not can_act(u) or silenced(u):
-		return false
-	var s := skill_info(u, id)
-	return not s.is_empty() and u.en >= int(s.cost)
+	return skill_block_reason(u, id) == ""
 
 func skill_range(u: BattleUnit, id: String) -> int:
 	var s := skill_info(u, id)
@@ -621,10 +850,140 @@ func skill_targets(u: BattleUnit, id: String) -> Array:
 	if kind == "heal" or kind == "buff":
 		var out: Array = []
 		for t: BattleUnit in side_units(u.side):
-			if dist(u.pos, t.pos) <= r:
+			if unit_dist(u, t) <= r:
 				out.append(t)
 		return out
+	if str(s.get("shape", "")) == "radius":
+		var out2: Array = skill_shape_targets(u, id, u.pos)
+		if out2.is_empty():
+			out2.append(u)  # self-cast for the ally shield
+		return out2
 	return targets_in_range(u, u.pos, r)
+
+## --- Apex ultimate shapes (data-driven via skill "shape") -----------------
+func _shape_dir(u: BattleUnit, target_pos: Vector2i) -> Vector2i:
+	var c := u.pos + Vector2i(u.footprint.x / 2, u.footprint.y / 2)
+	var d := target_pos - c
+	if absi(d.x) >= absi(d.y):
+		return Vector2i(signi(d.x) if d.x != 0 else 1, 0)
+	return Vector2i(0, signi(d.y) if d.y != 0 else 1)
+
+## Tiles hit by a shaped skill aimed at target_pos. 2x2 casters anchor
+## lines/fans from the footprint edge cell nearest the target.
+func skill_shape_tiles(u: BattleUnit, id: String, target_pos: Vector2i) -> Array:
+	var s := skill_info(u, id)
+	var shape := str(s.get("shape", ""))
+	var out: Array = []
+	if shape == "":
+		return [target_pos]
+	var length := int(s.get("shape_len", 1))
+	match shape:
+		"line", "fan":
+			var dir := _shape_dir(u, target_pos)
+			var perp := Vector2i(dir.y, dir.x)
+			var edge := u.pos
+			var best := -999
+			for cell: Vector2i in occupied_cells(u):
+				var score := cell.x * dir.x + cell.y * dir.y
+				if score > best:
+					best = score
+					edge = cell
+			for step in range(1, length + 1):
+				var center := edge + dir * step
+				var half := 0 if shape == "line" else step - 1
+				for off in range(-half, half + 1):
+					var p := center + perp * off
+					if in_bounds(p) and not out.has(p):
+						out.append(p)
+		"radius":
+			var own := occupied_cells(u)
+			for cell2: Vector2i in own:
+				for p2: Vector2i in tiles_within(cell2, length):
+					if not own.has(p2) and not out.has(p2):
+						out.append(p2)
+		"cross":
+			for p3: Vector2i in [target_pos, target_pos + Vector2i(1, 0), target_pos + Vector2i(-1, 0), target_pos + Vector2i(0, 1), target_pos + Vector2i(0, -1)]:
+				if in_bounds(p3):
+					out.append(p3)
+		"box":
+			for dx in range(-length, length + 1):
+				for dy in range(-length, length + 1):
+					var p4 := target_pos + Vector2i(dx, dy)
+					if in_bounds(p4):
+						out.append(p4)
+	return out
+
+func skill_shape_targets(u: BattleUnit, id: String, target_pos: Vector2i) -> Array:
+	var tiles := skill_shape_tiles(u, id, target_pos)
+	var out: Array = []
+	for t: BattleUnit in units:
+		if not t.alive or t.side == u.side:
+			continue
+		for cell: Vector2i in occupied_cells(t):
+			if tiles.has(cell):
+				out.append(t)
+				break
+	return out
+
+func _displace(u: BattleUnit, t: BattleUnit, dir: Vector2i, steps: int) -> bool:
+	## Knockback/pull with collision: stops before walls/units; returns
+	## true when blocked early (for stun-on-block).
+	var blocked := false
+	for i in range(steps):
+		var next := t.pos + dir
+		if not footprint_free(t, next) or not _footprint_traversable(t, next):
+			blocked = true
+			break
+		var from := t.pos
+		t.pos = next
+		event.emit("move", {"uid": t.uid, "from": from, "to": next, "path": [from, next]})
+	return blocked
+
+func _footprint_traversable(u: BattleUnit, anchor: Vector2i) -> bool:
+	for cell: Vector2i in occupied_cells(u, anchor):
+		if not can_traverse_terrain(u, cell):
+			return false
+	return true
+
+func _do_shaped_skill(u: BattleUnit, id: String, s: Dictionary, target: BattleUnit) -> void:
+	var aim := target.pos
+	var dir := _shape_dir(u, aim)
+	var victims := skill_shape_targets(u, id, aim)
+	var crit := _crit_mult(u)
+	for t: BattleUnit in victims:
+		if not t.alive:
+			continue
+		if _evaded(u, t, bool(s.get("sure_hit", false))):
+			continue
+		apply_damage(u, t, int(round(float(calc_damage(u, t, float(s.pow), str(s.element), true, float(s.get("def_ignore", 0.0)))) * crit)))
+		if not t.alive:
+			continue
+		if bool(s.get("stun", false)):
+			add_status(t, "stun", 1)
+		if s.has("status"):
+			add_status(t, str(s.status), int(s.get("turns", 1)))
+		if float(s.get("freeze_chance", 0.0)) > 0.0 and rngen.randf() < float(s.freeze_chance):
+			add_status(t, "freeze", 2)
+		if int(s.get("knockback", 0)) > 0:
+			var blocked := _displace(u, t, dir, int(s.knockback))
+			if blocked and bool(s.get("stun_on_block", false)):
+				add_status(t, "stun", 1)
+		if bool(s.get("pull", false)):
+			# Pull toward the fan center line / caster front.
+			var to_center := Vector2i(signi(aim.x - t.pos.x), signi(aim.y - t.pos.y))
+			if to_center != Vector2i.ZERO and unit_dist(u, t) > 1:
+				_displace(u, t, to_center, 1)
+	if float(s.get("ally_shield", 0.0)) > 0.0:
+		for ally: BattleUnit in side_units(u.side):
+			var amount := int(ceil(float(ally.max_hp) * float(s.ally_shield)))
+			ally.shield_hp = maxi(ally.shield_hp, amount)
+			add_status(ally, "shield", 2)
+			event.emit("shield", {"uid": ally.uid, "amount": amount, "pos": ally.pos})
+	if has_feature("zones") and bool(s.get("zone", false)):
+		place_zone(aim, str(s.element), 1 if u.has_status("resonance") else 0, 2, u)
+	_attack_effects(u, target)
+	say(I18n.t("battle.skill_used", {"user": u.display_name, "skill": GameData.skill_name(id)}))
+
 
 func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 	if not can_use_skill(u, id) or target == null or not target.alive:
@@ -634,13 +993,15 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 	var s := skill_info(u, id)
 	var kind := str(s.get("kind", "attack"))
 	u.en -= int(s.cost)
-	event.emit("skill", {"uid": u.uid, "name": s.name, "from": u.pos, "to": target.pos, "element": s.element, "kind": kind})
+	if int(s.get("battle_limit", 0)) > 0:
+		u.skill_uses[id] = int(u.skill_uses.get(id, 0)) + 1
+	event.emit("skill", {"uid": u.uid, "name": GameData.skill_name(id), "skill_id": id, "unit_name": u.display_name, "side": u.side, "from": u.pos, "to": target.pos, "element": s.element, "kind": kind})
 	match kind:
 		"heal":
 			heal(target, int(ceil(float(target.max_hp) * float(s.heal))))
 			for k: String in ["burn", "slow", "weak", "blind", "silence", "stun"]:
 				target.status.erase(k)
-			say(I18n.t("battle.skill_heal", {"user": u.display_name, "skill": str(s.name), "target": target.display_name}))
+			say(I18n.t("battle.skill_heal", {"user": u.display_name, "skill": GameData.skill_name(id), "target": target.display_name}))
 		"buff":
 			add_status(target, str(s.status), int(s.get("turns", 2)))
 			say(I18n.t("battle.skill_buff", {"user": u.display_name, "skill": str(s.name), "target": target.display_name}))
@@ -649,18 +1010,43 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 		_:
 			var pos := target.pos
 			var hits := int(s.get("hits", 1))
-			for i in range(hits):
-				if target.alive:
-					apply_damage(u, target, calc_damage(u, target, float(s.pow), str(s.element), true))
-			if target.alive and bool(s.get("stun", false)):
+			var crit := _crit_mult(u)
+			if str(s.get("shape", "")) != "":
+				_do_shaped_skill(u, id, s, target)
+			elif bool(s.get("pierce", false)):
+				var dir := Vector2i(signi(target.pos.x - u.pos.x), signi(target.pos.y - u.pos.y))
+				if dir == Vector2i.ZERO:
+					dir = Vector2i.RIGHT
+				var p := u.pos + dir
+				var pierced: Array = []
+				while p.x >= 0 and p.y >= 0 and p.x < cols and p.y < rows.size():
+					var t := unit_at(p)
+					if t != null and t.side != u.side and not pierced.has(t):
+						pierced.append(t)
+						if not _evaded(u, t, bool(s.get("sure_hit", false))):
+							apply_damage(u, t, int(round(float(calc_damage(u, t, float(s.pow), str(s.element), true)) * crit)))
+					p += dir
+			elif not _evaded(u, target, bool(s.get("sure_hit", false))):
+				for i in range(hits):
+					if target.alive:
+						apply_damage(u, target, int(round(float(calc_damage(u, target, float(s.pow), str(s.element), true)) * crit)))
+				if int(s.get("splash", 0)) > 0:
+					_splash(u, pos, int(s.splash), float(s.pow) * 0.65, str(s.element), target)
+			if str(s.get("shape", "")) == "" and bool(s.get("overheat", false)):
+				# 2 ticks: survives this side's end-of-turn decrement, so it
+				# covers the enemy phase and the unit's whole next turn.
+				add_status(u, "overheat", 2)
+				say(I18n.t("battle.overheat_started", {"name": u.display_name}))
+			if str(s.get("shape", "")) == "" and target.alive and bool(s.get("stun", false)):
 				add_status(target, "stun", 1)
-			if target.alive and s.has("status"):
+			if str(s.get("shape", "")) == "" and target.alive and s.has("status"):
 				add_status(target, str(s.status), int(s.get("turns", 1)))
-			if has_feature("zones") and bool(s.get("zone", false)):
+			if str(s.get("shape", "")) == "" and has_feature("zones") and bool(s.get("zone", false)):
 				var radius := 1 if u.has_status("resonance") else 0
 				place_zone(pos, str(s.element), radius, 2, u)
-			_attack_effects(u, target)
-			say(I18n.t("battle.skill_used", {"user": u.display_name, "skill": str(s.name)}))
+			if str(s.get("shape", "")) == "":
+				_attack_effects(u, target)
+				say(I18n.t("battle.skill_used", {"user": u.display_name, "skill": GameData.skill_name(id)}))
 	u.acted = true
 	u.moved = true
 	check_outcome()
@@ -709,7 +1095,7 @@ func combo_preview(u: BattleUnit, p: BattleUnit) -> Dictionary:
 func act_combo(u: BattleUnit, p: BattleUnit, target: BattleUnit) -> bool:
 	if not combo_partners(u).has(p) or target == null or not target.alive or target.side == u.side:
 		return false
-	var d := dist(u.pos, target.pos)
+	var d := unit_dist(u, target)
 	if d < 1 or d > eff_rng(u):
 		return false
 	var info := combo_preview(u, p)
@@ -756,6 +1142,8 @@ func fusion_options(u: BattleUnit) -> Array:
 	var out: Array = []
 	if not can_act(u) or silenced(u) or _max_parts() < 2:
 		return out
+	if u.side == "player" and fusion_cooldown > 0:
+		return out
 	var cands: Array = []
 	for p: BattleUnit in side_units(u.side):
 		if p != u and not p.acted and not silenced(p):
@@ -780,7 +1168,22 @@ func fusion_options(u: BattleUnit) -> Array:
 				ids.append(l.base_id)
 		if not unique or not _connected(u, chosen):
 			continue
-		out.append({"partners": chosen, "name": GameData.fusion_name(ids), "total": total, "ids": ids})
+		# A 2x2 colossus needs a legal landing footprint near the leader;
+		# combinations without one are simply not offered.
+		var leaves: Array = _leaves(u)
+		var exclude: Array = [u]
+		for c: BattleUnit in chosen:
+			leaves.append_array(_leaves(c))
+			exclude.append(c)
+		var anchor := fusion_anchor(leaves, u, exclude, u.side == "enemy")
+		if anchor.x == -999:
+			continue
+		var spec := GameData.fusion_spec(ids, u.side == "enemy")
+		var cas_preview := fusion_cas_preview([u] + chosen, total)
+		out.append({"partners": chosen, "name": GameData.fusion_name(ids), "total": total, "ids": ids,
+			"anchor": anchor, "fusion_tier": int(spec.get("fusion_tier", total)),
+			"footprint": _spec_footprint(spec),
+			"cas_inherit": cas_preview.inherit, "cas_detach": cas_preview.detach})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.total) < int(b.total))
 	return out
 
@@ -792,12 +1195,183 @@ func _connected(u: BattleUnit, others: Array) -> bool:
 	while not stack.is_empty():
 		var cur: BattleUnit = stack.pop_back()
 		for g: BattleUnit in group:
-			if not seen.has(g) and dist(g.pos, cur.pos) == 1:
+			if not seen.has(g) and unit_dist(g, cur) == 1:
 				seen.append(g)
 				stack.append(g)
 	return seen.size() == group.size()
 
-func make_fused(leaves: Array, leader: BattleUnit, enemy: bool) -> BattleUnit:
+static func _spec_footprint(spec: Dictionary) -> Vector2i:
+	var fp: Array = spec.get("footprint", [1, 1])
+	return Vector2i(maxi(1, int(fp[0])), maxi(1, int(fp[1])))
+
+## Landing anchor for a fusion of `leaves` led by `leader`, or
+## Vector2i(-999, -999) when no legal footprint exists nearby. Candidates
+## are tried in order: the leader's own cell, the left / up / left-up
+## offsets (the other anchors whose 2x2 body still covers the leader),
+## then expanding rings around the leader. A candidate is legal when the
+## whole footprint is in bounds, on traversable terrain for the fused
+## form, and free of units other than the ones being merged (`exclude`).
+func fusion_anchor(leaves: Array, leader: BattleUnit, exclude: Array, enemy: bool = false) -> Vector2i:
+	var ids: Array = leaves.map(func(x: BattleUnit) -> String: return x.base_id)
+	var spec := GameData.fusion_spec(ids, enemy)
+	var fp := _spec_footprint(spec)
+	var access: Array = spec.get("terrain_access", ["land"])
+	var flying := bool(spec.get("flying", false))
+	var offsets: Array = [Vector2i.ZERO, Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]
+	var rest: Array = []
+	for dy in range(-3, 4):
+		for dx in range(-3, 4):
+			var off := Vector2i(dx, dy)
+			if not offsets.has(off):
+				rest.append(off)
+	rest.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var da := absi(a.x) + absi(a.y)
+		var db := absi(b.x) + absi(b.y)
+		if da != db:
+			return da < db
+		if a.y != b.y:
+			return a.y < b.y
+		return a.x < b.x)
+	offsets.append_array(rest)
+	for off: Vector2i in offsets:
+		var anchor := leader.pos + off
+		if can_place_footprint(fp, anchor, access, flying, exclude):
+			return anchor
+	return Vector2i(-999, -999)
+
+## CAS armor sets fit Tier-1 single units and Tier-2 pair fusions only.
+## A pair fusion inherits each source unit's CAS set (at most CAS_MAX_SLOTS
+## sets, effects stacking via BattleUnit.apply_cas_effects) and splitting
+## returns each set to its original owner. Tier-3/4 fusions - including a
+## pair chaining up to three - auto-detach every CAS set back to inventory
+## with no stacking. The same rule applies to enemy fusions.
+const CAS_MAX_SLOTS := 2
+
+## CAS slots by form: single 1, pair fusion 2, Tier-3/4 none.
+func cas_capacity(u: BattleUnit) -> int:
+	if u == null:
+		return 0
+	if u.part_count() <= 1:
+		return 1
+	return CAS_MAX_SLOTS if u.part_count() == 2 else 0
+
+func can_equip_cas(u: BattleUnit, item_id: String) -> bool:
+	return u != null and GameData.is_cas_item(item_id) and u.cas_count() < cas_capacity(u)
+
+func cas_equip_block_reason(u: BattleUnit) -> String:
+	if u == null:
+		return ""
+	if u.part_count() >= 3:
+		return I18n.t("battle.cas_fusion_forbidden")
+	if u.cas_count() >= cas_capacity(u):
+		return I18n.t("battle.cas_slots_full")
+	return ""
+
+## CAS sets a fusion of `sources` (pre-fusion units) over `leaves` would
+## carry: inherited loadouts of a pair being chained plus each leaf's own
+## equipped set, as [{item_id, owner_id, side}]. One per source unit, so a
+## pair naturally carries at most CAS_MAX_SLOTS.
+func _cas_entries(sources: Array, leaves: Array) -> Array:
+	var out: Array = []
+	var seen: Dictionary = {}
+	for src: BattleUnit in sources:
+		for entry: Dictionary in src.cas_loadout:
+			var key := str(entry.get("owner_id", "")) + "|" + str(entry.get("item_id", ""))
+			if GameData.is_cas_item(str(entry.get("item_id", ""))) and not seen.has(key):
+				seen[key] = true
+				out.append({"item_id": str(entry.item_id), "owner_id": str(entry.owner_id), "side": src.side})
+	for leaf: BattleUnit in leaves:
+		var item_id := str(leaf.equip.get("armor_set", ""))
+		var key := leaf.base_id + "|" + item_id
+		if GameData.is_cas_item(item_id) and not seen.has(key):
+			seen[key] = true
+			out.append({"item_id": item_id, "owner_id": leaf.base_id, "side": leaf.side})
+	return out
+
+## CAS item ids a fusion option would inherit (pair) or detach (Tier-3/4),
+## for the fusion menu hints.
+func fusion_cas_preview(units_in: Array, total: int) -> Dictionary:
+	var leaves: Array = []
+	for u: BattleUnit in units_in:
+		leaves.append_array(_leaves(u))
+	var items: Array = []
+	for entry: Dictionary in _cas_entries(units_in, leaves):
+		items.append(str(entry.item_id))
+	if total == 2:
+		return {"inherit": items.slice(0, CAS_MAX_SLOTS), "detach": items.slice(CAS_MAX_SLOTS)}
+	return {"inherit": [], "detach": items}
+
+func _cas_item_names(items: Array) -> String:
+	var names: Array = []
+	for item_id: Variant in items:
+		names.append(GameData.item_name(str(item_id)))
+	return " + ".join(PackedStringArray(names))
+
+## Record a CAS set leaving the field back to inventory. BattleScreen
+## listens for the player-side event and returns it via
+## Campaign.return_detached_cas, keeping roster/inventory/save consistent.
+func _record_cas_detached(owner_id: String, item_id: String, side: String, pos: Vector2i, owner_name: String) -> void:
+	detached_cas.append({"unit_id": owner_id, "item_id": item_id, "side": side})
+	event.emit("cas_detached", {"unit_id": owner_id, "item_id": item_id, "side": side, "pos": pos})
+	say(I18n.t("battle.cas_auto_detached", {"name": owner_name, "item": GameData.item_name(item_id)}))
+
+## Rebuild a leaf's stats from a (possibly CAS-less) equip map, preserving
+## HP/EN ratios. Shared by CAS strip and restore so effects never linger
+## or double-count in fusion stat sums.
+func _rebuild_leaf_stats(leaf: BattleUnit, equip: Dictionary) -> void:
+	var hp_ratio := leaf.hp_ratio()
+	var en_ratio := clampf(float(leaf.en) / float(maxi(1, leaf.max_en)), 0.0, 1.0) if leaf.max_en > 0 else 0.0
+	var plain := BattleUnit.build(leaf.base_id, leaf.side, equip, leaf.soul)
+	leaf.equip = equip
+	leaf.skills = plain.skills.duplicate()
+	leaf.flying = plain.flying
+	leaf.terrain_access = plain.terrain_access.duplicate()
+	leaf.evade = plain.evade
+	leaf.evade_terrain = plain.evade_terrain.duplicate()
+	leaf.first_crit = plain.first_crit
+	leaf.aura_heal = plain.aura_heal
+	leaf.set_id = plain.set_id
+	leaf.skill_pow = plain.skill_pow
+	leaf.regen = plain.regen
+	leaf.fuse_bonus = plain.fuse_bonus
+	leaf.atk = plain.atk
+	leaf.def = plain.def
+	leaf.mov = plain.mov
+	leaf.rng = plain.rng
+	leaf.max_hp = plain.max_hp
+	leaf.hp = clampi(int(round(float(leaf.max_hp) * hp_ratio)), 1, leaf.max_hp)
+	leaf.max_en = plain.max_en
+	leaf.en = clampi(int(round(float(leaf.max_en) * en_ratio)), 0, leaf.max_en)
+
+## Strip a leaf's equipped CAS (stats/skills/effects) without touching
+## inventory: the set is either inherited by the pair fusion or recorded
+## as detached by the caller.
+func _strip_cas_from_leaf(leaf: BattleUnit) -> void:
+	if not GameData.is_cas_item(str(leaf.equip.get("armor_set", ""))):
+		return
+	var equip := leaf.equip.duplicate()
+	equip.erase("armor_set")
+	_rebuild_leaf_stats(leaf, equip)
+
+## Re-equip a CAS set onto its original owner when a pair fusion splits.
+func _restore_cas_to_leaf(leaf: BattleUnit, item_id: String) -> void:
+	var equip := leaf.equip.duplicate()
+	equip["armor_set"] = item_id
+	_rebuild_leaf_stats(leaf, equip)
+	event.emit("cas_returned", {"unit_id": leaf.base_id, "item_id": item_id, "side": leaf.side, "pos": leaf.pos})
+	say(I18n.t("battle.cas_returned", {"name": leaf.display_name, "item": GameData.item_name(item_id)}))
+
+## Build a fused unit from `leaves`. `sources` are the pre-fusion units
+## (a pair being chained carries its inherited CAS loadout there); when
+## omitted, the leaves themselves are the sources. Pair fusions inherit
+## up to CAS_MAX_SLOTS CAS sets; Tier-3/4 detach them all to inventory.
+func make_fused(leaves: Array, leader: BattleUnit, enemy: bool, sources: Array = []) -> BattleUnit:
+	var src_units: Array = sources if not sources.is_empty() else leaves
+	var cas_entries := _cas_entries(src_units, leaves)
+	# Strip CAS from leaves first so fusion stat sums never double-count
+	# it; inherited effects are applied once, on the fused unit below.
+	for leaf: BattleUnit in leaves:
+		_strip_cas_from_leaf(leaf)
 	var n := leaves.size()
 	var f := BattleUnit.new()
 	var ids: Array = leaves.map(func(x: BattleUnit) -> String: return x.base_id)
@@ -836,62 +1410,98 @@ func make_fused(leaves: Array, leader: BattleUnit, enemy: bool) -> BattleUnit:
 		fb += l.fuse_bonus
 		f.skill_pow = maxi(f.skill_pow, l.skill_pow)
 		f.regen = maxi(f.regen, l.regen)
-	f.max_hp = int(round(float(sum_max) * 1.15))
-	f.hp = mini(f.max_hp, sum_hp + int(round(float(sum_max) * 0.15)))
-	f.atk = int(round(float(sum_atk) * float(FUSE_ATK[mini(n, 4)])))
-	f.def = int(round(float(sum_def) * float(FUSE_DEF[mini(n, 4)])))
-	f.mov = maxi(3, min_mov)
-	f.rng = max_rng + (1 if n >= 3 else 0)
-	f.en = sum_en
-	f.max_en = sum_max_en
-	f.flying = all_fly
-	f.skills = ["fusion_strike"]
-	f.aoe = 0 if n == 2 else 1
-	f.scale = 1.0 + 0.18 * float(n - 1)
-	var spec := GameData.fusion_def(ids)
-	if not spec.is_empty() and not enemy:
+	# HP/EN inheritance: average of the source units' current ratios,
+	# applied to the new unit's own maxima.
+	var hp_ratio_sum := 0.0
+	var en_ratio_sum := 0.0
+	for l: BattleUnit in leaves:
+		hp_ratio_sum += clampf(float(l.hp) / float(maxi(1, l.max_hp)), 0.0, 1.0)
+		en_ratio_sum += clampf(float(l.en) / float(maxi(1, l.max_en)), 0.0, 1.0) if l.max_en > 0 else 0.0
+	var avg_hp_ratio := hp_ratio_sum / float(maxi(1, n))
+	var avg_en_ratio := en_ratio_sum / float(maxi(1, n))
+	# Transform into a brand-new unit defined by its fusion spec (dedicated
+	# art/name/icon, exclusive skill set, fresh stats and mobility).
+	var spec := GameData.fusion_spec(ids, enemy)
+	if not enemy and GameData.FUSIONS.has(GameData.fusion_key(ids)):
 		f.display_name = str(spec.get("name", f.display_name))
 		f.fusion_name = f.display_name
-		f.element = str(spec.get("element", f.element))
+	f.element = str(spec.get("element", f.element))
+	if str(spec.get("art", "")) not in ["", "fusion_emblem"] and not enemy:
 		f.tex = str(spec.get("tex", f.tex))
-		f.fusion_art = str(spec.get("art", ""))
-		var spec_fp: Array = spec.get("footprint", [1, 1])
-		f.footprint = Vector2i(maxi(1, int(spec_fp[0])), maxi(1, int(spec_fp[1])))
-		f.scale = float(spec.get("scale", f.scale))
-		f.skills = (spec.get("skills", f.skills) as Array).duplicate()
-		f.aoe = int(spec.get("aoe", f.aoe))
-		f.mov = int(spec.get("mov", f.mov))
-		f.rng = int(spec.get("rng", f.rng))
-		f.terrain_access.clear()
-		for tag: Variant in (spec.get("terrain_access", ["land"]) as Array):
-			f.terrain_access.append(str(tag))
-		f.flying = bool(spec.get("flying", f.flying))
-		f.max_hp = int(round(float(sum_max) * float(spec.get("hp_mult", 1.15))))
-		f.hp = mini(f.max_hp, sum_hp + int(round(float(sum_max) * 0.15)))
-		f.atk = int(round(float(sum_atk) * float(spec.get("atk_mult", 1.2))))
-		f.def = int(round(float(sum_def) * float(spec.get("def_mult", 1.15))))
+	f.fusion_art = str(spec.get("art", ""))
+	f.fusion_color = spec.get("color", Color("ffd24a"))
+	f.fusion_ring = str(spec.get("ring", "double"))
+	f.fusion_emblem = str(spec.get("emblem", ""))
+	var spec_fp: Array = spec.get("footprint", [1, 1])
+	f.footprint = Vector2i(maxi(1, int(spec_fp[0])), maxi(1, int(spec_fp[1])))
+	f.fusion_tier = clampi(int(spec.get("fusion_tier", GameData.fusion_tier_for_count(n))), 1, 4)
+	f.form = str(spec.get("form", GameData.form_for_count(n)))
+	f.scale = float(spec.get("scale", 1.22))
+	f.skills = (spec.get("skills", ["fusion_strike"]) as Array).duplicate()
+	f.aoe = int(spec.get("aoe", 0))
+	f.mov = int(spec.get("mov", 4))
+	f.rng = int(spec.get("rng", max_rng))
+	f.terrain_access.clear()
+	for tag: Variant in (spec.get("terrain_access", ["land"]) as Array):
+		f.terrain_access.append(str(tag))
+	f.flying = bool(spec.get("flying", all_fly))
+	f.max_hp = int(round(float(sum_max) * float(spec.get("hp_mult", 1.25))))
+	f.hp = maxi(1, int(round(float(f.max_hp) * avg_hp_ratio)))
+	f.atk = int(round(float(sum_atk) * float(spec.get("atk_mult", 0.78))))
+	f.def = int(round(float(sum_def) * float(spec.get("def_mult", 0.70))))
+	f.max_en = sum_max_en
+	f.en = clampi(int(round(float(f.max_en) * avg_en_ratio)), 0, f.max_en)
 	if enemy:
-		f.skills = []
-		f.scale = 1.25
 		f.fuse_turns = 0
-		var strongest: BattleUnit = leaves[0]
-		for l: BattleUnit in leaves:
-			if l.max_hp > strongest.max_hp:
-				strongest = l
-		f.tex = strongest.tex
-		f.element = strongest.element
-		f.atk = int(round(float(sum_atk) * 0.75))
-		f.def = int(round(float(sum_def) * 0.7))
-		f.rng = max_rng
-		f.mov = maxi(3, min_mov)
 	else:
 		f.fuse_turns = int(FUSE_TURNS[mini(n, 4)]) + fb + int(_tune("gameplay.fusion.duration_bonus", 0.0))
+	# Per-battle CAS limits travel with the form: full-salvo ammo and the
+	# cloak's first-strike crit must not reset by fusing or splitting.
+	for src: BattleUnit in src_units:
+		for skill_id: String in src.skill_uses:
+			f.skill_uses[skill_id] = maxi(int(f.skill_uses.get(skill_id, 0)), int(src.skill_uses[skill_id]))
+		f.first_strike_used = f.first_strike_used or src.first_strike_used
+	if n == 2:
+		var kept: Array = cas_entries.slice(0, CAS_MAX_SLOTS)
+		for entry: Dictionary in kept:
+			f.cas_loadout.append({"item_id": str(entry.item_id), "owner_id": str(entry.owner_id)})
+		BattleUnit.apply_cas_effects(f, f.cas_items())
+		if not enemy:
+			f.fuse_turns += f.fuse_bonus
+		if not kept.is_empty():
+			event.emit("cas_inherited", {"uid": f.uid, "pos": f.pos, "side": f.side,
+				"items": f.cas_items()})
+			say(I18n.t("battle.cas_inherited", {"name": f.display_name, "items": _cas_item_names(f.cas_items())}))
+		# Defensive: a pair can naturally carry at most 2 sets (one per
+		# source); anything beyond the slot cap returns to inventory.
+		for entry: Dictionary in cas_entries.slice(CAS_MAX_SLOTS):
+			_record_cas_detached(str(entry.owner_id), str(entry.item_id), str(entry.side),
+				leader.pos, _leaf_name(leaves, str(entry.owner_id), leader))
+	else:
+		for entry: Dictionary in cas_entries:
+			_record_cas_detached(str(entry.owner_id), str(entry.item_id), str(entry.side),
+				leader.pos, _leaf_name(leaves, str(entry.owner_id), leader))
 	return f
+
+func _leaf_name(leaves: Array, base_id: String, fallback: BattleUnit) -> String:
+	for leaf: BattleUnit in leaves:
+		if leaf.base_id == base_id:
+			return leaf.display_name
+	return fallback.display_name
+
+func _fusion_event_data(f: BattleUnit, leaves: Array, enemy: bool) -> Dictionary:
+	var parts: Array = []
+	for l: BattleUnit in leaves:
+		parts.append({"tex": l.tex, "pos": l.pos, "base_id": l.base_id, "element": l.element})
+	return {"uid": f.uid, "pos": f.pos, "name": f.display_name, "count": leaves.size(),
+		"ids": leaves.map(func(x: BattleUnit) -> String: return x.base_id),
+		"parts": parts, "enemy": enemy, "fusion_art": f.fusion_art, "footprint": f.footprint}
 
 func act_fuse(u: BattleUnit, partners: Array) -> bool:
 	if not can_act(u):
 		return false
 	var valid := false
+	var anchor := Vector2i(-999, -999)
 	for opt: Dictionary in fusion_options(u):
 		var ps: Array = opt.partners
 		if ps.size() == partners.size():
@@ -901,12 +1511,16 @@ func act_fuse(u: BattleUnit, partners: Array) -> bool:
 					same = false
 			if same:
 				valid = true
-	if not valid:
+				anchor = opt.get("anchor", u.pos)
+	if not valid or anchor.x == -999:
+		# No legal landing footprint: fail without consuming the action,
+		# the cooldown, or detaching any CAS.
 		return false
 	var leaves: Array = _leaves(u)
 	for p: BattleUnit in partners:
 		leaves.append_array(_leaves(p))
-	var f := make_fused(leaves, u, false)
+	var f := make_fused(leaves, u, false, [u] + partners)
+	f.pos = anchor
 	f.moved = u.moved
 	units.erase(u)
 	for p: BattleUnit in partners:
@@ -914,9 +1528,10 @@ func act_fuse(u: BattleUnit, partners: Array) -> bool:
 	units.append(f)
 	_undo.erase(u.uid)
 	stats.fusions = int(stats.fusions) + 1
+	fusion_cooldown = FUSION_COOLDOWN_TURNS
 	var key := GameData.fusion_key(leaves.map(func(x: BattleUnit) -> String: return x.base_id))
 	discovered.fusion[key] = true
-	event.emit("fuse", {"uid": f.uid, "pos": f.pos, "name": f.display_name, "count": leaves.size(), "ids": leaves.map(func(x: BattleUnit) -> String: return x.base_id), "fusion_art": f.fusion_art, "footprint": f.footprint})
+	event.emit("fuse", _fusion_event_data(f, leaves, false))
 	say(I18n.t("battle.fusion_success", {"name": f.display_name}))
 	_on_arrive(f)
 	check_outcome()
@@ -932,9 +1547,63 @@ func _free_tile_near(origin: Vector2i, taken: Array) -> Vector2i:
 				return p
 	return origin
 
+## Split placement for one leaf: the fused unit's own footprint cells
+## first (a 2x2 colossus releases its parts inside its body), then cells
+## expanding outward by distance to the footprint. Traversable terrain
+## for that leaf wins; only when none exists anywhere does it fall back
+## to any free non-blocking cell, then the anchor itself.
+func _split_spot(leaf: BattleUnit, f: BattleUnit, taken: Array) -> Vector2i:
+	var cells: Array = []
+	for y in range(rows.size()):
+		for x in range(cols):
+			cells.append(Vector2i(x, y))
+	var body := occupied_cells(f)
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var da := 1_000_000
+		var db := 1_000_000
+		for c: Vector2i in body:
+			da = mini(da, dist(a, c))
+			db = mini(db, dist(b, c))
+		if da != db:
+			return da < db
+		if a.y != b.y:
+			return a.y < b.y
+		return a.x < b.x)
+	for pass_i in range(2):
+		for p: Vector2i in cells:
+			if taken.has(p) or unit_at(p) != null:
+				continue
+			if pass_i == 0 and not can_traverse_terrain(leaf, p):
+				continue
+			if pass_i == 1 and bool(terrain(p).block):
+				continue
+			return p
+	return f.pos
+
 func split(f: BattleUnit, forced: bool, auto: bool = false) -> void:
 	if not f.is_fused():
 		return
+	if f.side == "player":
+		fusion_cooldown = FUSION_COOLDOWN_TURNS
+	# Per-battle CAS limits spent in fused form stay spent on the leaves.
+	for leaf: BattleUnit in f.parts:
+		for skill_id: String in f.skill_uses:
+			leaf.skill_uses[skill_id] = maxi(int(leaf.skill_uses.get(skill_id, 0)), int(f.skill_uses[skill_id]))
+		leaf.first_strike_used = leaf.first_strike_used or f.first_strike_used
+	# Inherited CAS returns to its original owner; if that owner is not
+	# among the restored parts, is down, or already carries a set, the
+	# set goes back to inventory instead of being lost or duplicated.
+	for entry: Dictionary in f.cas_loadout:
+		var owner: BattleUnit = null
+		for leaf: BattleUnit in f.parts:
+			if leaf.base_id == str(entry.owner_id):
+				owner = leaf
+		if owner != null and owner.alive and str(owner.equip.get("armor_set", "")) == "":
+			_restore_cas_to_leaf(owner, str(entry.item_id))
+		else:
+			_record_cas_detached(str(entry.owner_id), str(entry.item_id), f.side, f.pos,
+				owner.display_name if owner != null else f.display_name)
+	f.cas_loadout.clear()
 	var ratio := 1.0 if f.max_hp <= 0 else clampf(float(f.hp) / float(f.max_hp), 0.0, 1.0)
 	units.erase(f)
 	var taken: Array = []
@@ -942,7 +1611,7 @@ func split(f: BattleUnit, forced: bool, auto: bool = false) -> void:
 	var idx := 0
 	for l: BattleUnit in f.parts:
 		l.alive = true
-		var spot := f.pos if idx == 0 else _free_tile_near(f.pos, taken)
+		var spot := _split_spot(l, f, taken)
 		taken.append(spot)
 		l.pos = spot
 		if forced:
@@ -980,7 +1649,7 @@ func act_awaken(u: BattleUnit) -> bool:
 	u.en -= 2
 	u.status["awake"] = 3
 	event.emit("awaken", {"uid": u.uid, "pos": u.pos, "soul": u.soul})
-	say("%s 解放了【%s】!" % [u.display_name, str((GameData.SOULS[u.soul] as Dictionary).name)])
+	say(I18n.t("battle.soul_released", {"name": u.display_name, "soul": GameData.item_name(u.soul)}))
 	return true
 
 func can_infuse(u: BattleUnit) -> bool:
@@ -1020,7 +1689,7 @@ func plan_enemy_fusion() -> void:
 		for j in range(i + 1, list.size()):
 			var a: BattleUnit = list[i]
 			var b: BattleUnit = list[j]
-			if dist(a.pos, b.pos) == 1:
+			if unit_dist(a, b) == 1 and fusion_anchor([a, b], a, [a, b], true).x != -999:
 				a.fusing_with = b.uid
 				b.fusing_with = a.uid
 				a.fusing_turns = 1
@@ -1036,7 +1705,7 @@ func resolve_enemy_fusions() -> void:
 			continue
 		var p := get_unit(u.fusing_with)
 		done[u.uid] = true
-		if p == null or not p.alive or u.has_status("stun") or p.has_status("stun") or dist(u.pos, p.pos) != 1:
+		if p == null or not p.alive or u.has_status("stun") or p.has_status("stun") or unit_dist(u, p) != 1:
 			u.fusing_with = 0
 			u.fusing_turns = 0
 			if p != null:
@@ -1047,13 +1716,19 @@ func resolve_enemy_fusions() -> void:
 			say(I18n.t("battle.enemy_fusion_interrupted"))
 			continue
 		done[p.uid] = true
+		var anchor := fusion_anchor([u, p], u, [u, p], true)
 		u.fusing_with = 0
 		p.fusing_with = 0
-		var f := make_fused([u, p], u, true)
+		if anchor.x == -999:
+			event.emit("fuse_interrupted", {"pos": u.pos})
+			say(I18n.t("battle.enemy_fusion_interrupted"))
+			continue
+		var f := make_fused([u, p], u, true, [u, p])
+		f.pos = anchor
 		units.erase(u)
 		units.erase(p)
 		units.append(f)
-		event.emit("fuse", {"uid": f.uid, "pos": f.pos, "name": f.display_name, "count": 2, "ids": [u.base_id, p.base_id], "enemy": true, "fusion_art": f.fusion_art, "footprint": f.footprint})
+		event.emit("fuse", _fusion_event_data(f, [u, p], true))
 		say(I18n.t("battle.enemy_fusion_done", {"name": f.display_name}))
 
 # ----------------------------------------------------------------------------
@@ -1097,6 +1772,15 @@ func _tile_danger(u: BattleUnit, p: Vector2i) -> float:
 	return danger
 
 func _ai_act(u: BattleUnit) -> void:
+	# Apex/enemy fusions fire shaped ultimates when a target is in range.
+	for sid: Variant in skill_list(u):
+		var info := skill_info(u, str(sid))
+		if str(info.get("shape", "")) == "" or not can_use_skill(u, str(sid)):
+			continue
+		var tgts := skill_targets(u, str(sid))
+		if not tgts.is_empty():
+			act_skill(u, str(sid), tgts[0])
+			return
 	var reach := reachable(u)
 	var best_score := -1.0e9
 	var best_tile := u.pos
@@ -1106,7 +1790,7 @@ func _ai_act(u: BattleUnit) -> void:
 	for p: Vector2i in reach:
 		var danger := _tile_danger(u, p)
 		for t: BattleUnit in players:
-			var d := dist(p, t.pos)
+			var d := footprint_dist(u.footprint, p, t.footprint, t.pos)
 			if d < 1 or d > rng_value:
 				continue
 			var dmg := calc_damage(u, t, 1.0, u.element)
@@ -1124,20 +1808,26 @@ func _ai_act(u: BattleUnit) -> void:
 	if best_target != null:
 		if best_tile != u.pos:
 			_move_unit(u, best_tile)
-		event.emit("attack", {"uid": u.uid, "from": u.pos, "to": best_target.pos})
+		event.emit("attack", {"uid": u.uid, "from": u.pos, "to": best_target.pos, "unit_id": u.base_id, "element": u.element, "side": u.side, "fused": u.is_fused()})
 		var pos := best_target.pos
 		apply_damage(u, best_target, calc_damage(u, best_target, 1.0, u.element))
 		if u.aoe > 0:
 			_splash(u, pos, u.aoe, 0.65, u.element, best_target)
 		elif u.is_fused():
 			pass
+		for _i in range(maxi(0, u.chase_strikes - 1)):
+			if best_target.alive and outcome == "":
+				say(I18n.t("battle.chase_strike", {"name": u.display_name}))
+				event.emit("attack", {"uid": u.uid, "from": u.pos, "to": best_target.pos, "unit_id": u.base_id, "element": u.element, "side": u.side, "fused": u.is_fused()})
+				apply_damage(u, best_target, int(round(float(calc_damage(u, best_target, 0.65, u.element)))))
 		u.acted = true
 		u.moved = true
 		return
 	# No target reachable: advance toward the nearest player along terrain cost.
 	var sources: Array = []
 	for t2: BattleUnit in players:
-		sources.append(t2.pos)
+		for cell: Vector2i in occupied_cells(t2):
+			sources.append(cell)
 	var field := _cost_field(sources, u)
 	var goal_tile := u.pos
 	var goal_cost := 1.0e9

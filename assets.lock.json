@@ -707,6 +707,142 @@
       "assetType": "image",
       "groupId": "units",
       "used": false
+    },
+    "assets/fusion_primordial_tyrant_king.png": {
+      "path": "/manus-storage/public/game/sha256/c5bc8b2a96ae245abc2d80d8bc236f11d2fc2e120080f1d1e81605a5246e2f80.png",
+      "sha256": "sha256:c5bc8b2a96ae245abc2d80d8bc236f11d2fc2e120080f1d1e81605a5246e2f80",
+      "size": 200971,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_glacial_mammoth_god.png": {
+      "path": "/manus-storage/public/game/sha256/57cd42245ae5041c82f4f36220469d24641087b4fb3c1d045c92d2a5d7a30bfe.png",
+      "sha256": "sha256:57cd42245ae5041c82f4f36220469d24641087b4fb3c1d045c92d2a5d7a30bfe",
+      "size": 306490,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_triceratops_siege_dragon.png": {
+      "path": "/manus-storage/public/game/sha256/cadf49765741f885299f64347f3751f85777ea410cd3b833792b3c4836f1acb0.png",
+      "sha256": "sha256:cadf49765741f885299f64347f3751f85777ea410cd3b833792b3c4836f1acb0",
+      "size": 268946,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_sky_pterosaur_king.png": {
+      "path": "/manus-storage/public/game/sha256/2dc3b92479f5c47818078d8ddc82780a065ecb873a7b1f99b12ce1648dfa2b4e.png",
+      "sha256": "sha256:2dc3b92479f5c47818078d8ddc82780a065ecb873a7b1f99b12ce1648dfa2b4e",
+      "size": 244437,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_zi_genesis_paladin.png": {
+      "path": "/manus-storage/public/game/sha256/b963865303045446abafceac4a9cfa05b9ab287eac06d63f4a0996cef0633542.png",
+      "sha256": "sha256:b963865303045446abafceac4a9cfa05b9ab287eac06d63f4a0996cef0633542",
+      "size": 261757,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_zi_abyss_dragoon.png": {
+      "path": "/manus-storage/public/game/sha256/7d45c719c5d2159f174f6905a5f2a2e6b04c6e4a2b1a5c18886270e801053e1a.png",
+      "sha256": "sha256:7d45c719c5d2159f174f6905a5f2a2e6b04c6e4a2b1a5c18886270e801053e1a",
+      "size": 318500,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_azure_peak_wolf_king.png": {
+      "path": "/manus-storage/public/game/sha256/c74398ffcd0319bbea87e0e268f2f790c9c9071df61e096feec6dab20d114d91.png",
+      "sha256": "sha256:c74398ffcd0319bbea87e0e268f2f790c9c9071df61e096feec6dab20d114d91",
+      "size": 285873,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_celestial_beast_god.png": {
+      "path": "/manus-storage/public/game/sha256/59b6c24059ce3c4deabf362517f8651736fa2376a38bdf51f83ad1e5324e854c.png",
+      "sha256": "sha256:59b6c24059ce3c4deabf362517f8651736fa2376a38bdf51f83ad1e5324e854c",
+      "size": 412311,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_crimson_lotus_phoenix.png": {
+      "path": "/manus-storage/public/game/sha256/82e256c4901bfe2fb1e46c7fa3101d111e3abedb37b79a0e426e03fe2d1456d7.png",
+      "sha256": "sha256:82e256c4901bfe2fb1e46c7fa3101d111e3abedb37b79a0e426e03fe2d1456d7",
+      "size": 375745,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_four_beast_god.png": {
+      "path": "/manus-storage/public/game/sha256/0fafa637e4e2eb1a7b6435f32853834b3955c6451e64b72f12d2416e06cd769e.png",
+      "sha256": "sha256:0fafa637e4e2eb1a7b6435f32853834b3955c6451e64b72f12d2416e06cd769e",
+      "size": 374859,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_mistfang_hunter_king.png": {
+      "path": "/manus-storage/public/game/sha256/fa8216e6fef443601c10cd1bc64f274115555f6cc87cbe9b59309a088c2ee190.png",
+      "sha256": "sha256:fa8216e6fef443601c10cd1bc64f274115555f6cc87cbe9b59309a088c2ee190",
+      "size": 375472,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_obsidian_flame_mountain.png": {
+      "path": "/manus-storage/public/game/sha256/20d85bc82428b55c7b31a32df7c9017aff0c9e9ddecc87b178aabc0711d8eba9.png",
+      "sha256": "sha256:20d85bc82428b55c7b31a32df7c9017aff0c9e9ddecc87b178aabc0711d8eba9",
+      "size": 243773,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_sacred_tide_sky_wing.png": {
+      "path": "/manus-storage/public/game/sha256/d2bf9299c005c09c57eb5b1de7ac582aea1def588f0c33a678c4910395f66119.png",
+      "sha256": "sha256:d2bf9299c005c09c57eb5b1de7ac582aea1def588f0c33a678c4910395f66119",
+      "size": 311991,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_sky_thunder_flame_bastion.png": {
+      "path": "/manus-storage/public/game/sha256/172ce4d7deefc509a1ebefa7557d621d528c22cfae6d0aecac908ccf8635cbf8.png",
+      "sha256": "sha256:172ce4d7deefc509a1ebefa7557d621d528c22cfae6d0aecac908ccf8635cbf8",
+      "size": 396072,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_skysoaring_beastking.png": {
+      "path": "/manus-storage/public/game/sha256/3dbc0f4a24a1483eb323c9ab2f6d27ee927aca35bca2f197b4a94124a9d8e083.png",
+      "sha256": "sha256:3dbc0f4a24a1483eb323c9ab2f6d27ee927aca35bca2f197b4a94124a9d8e083",
+      "size": 364827,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_stormlight_divine_beast.png": {
+      "path": "/manus-storage/public/game/sha256/dcd7e7b564df935fe40bb76f0b2b2c1f8678af77f0c463a57b01632fa94d4997.png",
+      "sha256": "sha256:dcd7e7b564df935fe40bb76f0b2b2c1f8678af77f0c463a57b01632fa94d4997",
+      "size": 365818,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
+    },
+    "assets/fusion_stormtide_sky_wolf.png": {
+      "path": "/manus-storage/public/game/sha256/7379f07f59f93cf49488b672b7b1a202b99580cf1cbfa8208c81e78f9ee2526c.png",
+      "sha256": "sha256:7379f07f59f93cf49488b672b7b1a202b99580cf1cbfa8208c81e78f9ee2526c",
+      "size": 272531,
+      "assetType": "image",
+      "groupId": "ai",
+      "used": true
     }
   }
 }

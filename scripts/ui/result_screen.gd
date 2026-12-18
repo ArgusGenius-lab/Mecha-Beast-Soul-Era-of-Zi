@@ -5,6 +5,7 @@ extends Control
 signal retry
 signal to_camp
 signal next_stage
+signal language_changed
 
 var result := "victory"
 var data: Dictionary = {}
@@ -26,6 +27,12 @@ func _ready() -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.full(bg)
 	add_child(bg)
+	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(132, 38), 15)
+	UiKit.at(language, 1124, 18, 132, 38)
+	language.pressed.connect(func() -> void:
+		I18n.cycle_locale()
+		language_changed.emit())
+	add_child(language)
 	var win := result == "victory"
 	var st := GameData.stage(stage_index)
 	var p := UiKit.panel(Color(0.05, 0.09, 0.16, 0.94), UiKit.GOLD if win else UiKit.BAD, 12)
@@ -37,7 +44,7 @@ func _ready() -> void:
 	var head := UiKit.label(UiKit.T("作戰成功") if win else UiKit.T("作戰失敗"), 52, UiKit.GOLD if win else UiKit.BAD)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(head)
-	var sub := UiKit.label(UiKit.T("第{i}關　{n}", {"i": stage_index + 1, "n": st.name}), 20, UiKit.TEXT)
+	var sub := UiKit.label(UiKit.T("ui.stage_title", {"i": stage_index + 1, "n": GameData.stage_name(st)}), 20, UiKit.TEXT)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 	var stats: Dictionary = data.get("stats", {})
@@ -65,6 +72,11 @@ func _ready() -> void:
 			chip.add_child(UiKit.icon_rect(UiKit.item_tex(str(g[0])), Vector2(44, 44)))
 			chip.add_child(UiKit.label("%s x%d" % [GameData.item_name(str(g[0])), int(g[1])], 16, UiKit.TEXT))
 			grid.add_child(chip)
+		var armor_unlocked := str(rw.get("armor_unlocked", ""))
+		if armor_unlocked != "":
+			v.add_child(UiKit.label(UiKit.T("result.armor_unlocked", {"name": GameData.item_name(armor_unlocked)}), 19, UiKit.GOLD))
+		if str(rw.get("codex_unlocked", "")) != "":
+			v.add_child(UiKit.label(UiKit.T("result.codex_unlocked"), 19, UiKit.GOLD))
 		var rec := str(rw.get("recruited", ""))
 		if rec != "":
 			v.add_child(HSeparator.new())
@@ -76,7 +88,7 @@ func _ready() -> void:
 			var rcol := VBoxContainer.new()
 			rr.add_child(rcol)
 			rcol.add_child(UiKit.label(UiKit.T("新同伴加入!"), 20, UiKit.GOOD))
-			rcol.add_child(UiKit.label("%s  %s" % [str(GameData.unit_def(rec).name), str(GameData.unit_def(rec).role)], 18, UiKit.TEXT))
+			rcol.add_child(UiKit.label("%s  %s" % [GameData.unit_name(rec), GameData.unit_role(rec)], 18, UiKit.TEXT))
 		if campaign.all_cleared():
 			v.add_child(UiKit.wrap_label(UiKit.T("全部關卡已攻略完成!可以重玩任何關卡,嘗試不同的合體與裝備組合。"), 15, UiKit.GOLD))
 	else:
