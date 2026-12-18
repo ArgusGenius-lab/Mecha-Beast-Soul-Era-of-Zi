@@ -323,6 +323,10 @@ func _refresh_marks() -> void:
 				var sid := str(pending.get("skill", ""))
 				for p: Vector2i in _range_tiles(selected, state.skill_range(selected, sid)):
 					view.fills[p] = Color(1.0, 0.65, 0.2, 0.2)
+				var hu2:= state.unit_at(hover_tile) if state.in_bounds(hover_tile) else null
+				if hu2!= null and state.skill_targets(selected, sid).has(hu2):
+					for p2: Vector2i in state.skill_shape_tiles(selected, sid, hu2.pos):
+						view.fills[p2] = Color(1.0, 0.35, 0.15, 0.55)
 				for t: BattleUnit in state.skill_targets(selected, sid):
 					_mark_unit_outline(t, Color(1.0, 0.8, 0.3, 0.95))
 		"combo_target":

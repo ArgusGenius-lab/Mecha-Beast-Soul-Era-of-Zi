@@ -221,11 +221,16 @@ func eff_atk(u: BattleUnit) -> float:
 		v *= 0.7
 	if u.has_status("resonance"):
 		v *= 1.25
+	if u.has_status("overdrive"):
+		v *= 1.35
 	v *= _awake_mult(u, "atk")
 	return v
 
 func eff_def(u: BattleUnit) -> float:
-	return float(u.def) * _awake_mult(u, "def")
+	var v := float(u.def) * _awake_mult(u, "def")
+	if u.has_status("armor_break"):
+		v *= 0.6
+	return v
 
 func _awake_mult(u: BattleUnit, key: String) -> float:
 	if u.has_status("awake") and GameData.SOULS.has(u.soul):
@@ -233,7 +238,7 @@ func _awake_mult(u: BattleUnit, key: String) -> float:
 	return 1.0
 
 func eff_mov(u: BattleUnit) -> int:
-	if u.has_status("stun"):
+	if u.has_status("stun") or u.has_status("freeze"):
 		return 0
 	var v := u.mov
 	if u.has_status("awake") and GameData.SOULS.has(u.soul):
@@ -382,32 +387,62 @@ func _crit_mult(att: BattleUnit) -> float:
 		return 1.5
 	return 1.0
 
-func calc_damage(att: BattleUnit, target: BattleUnit, power: float, element: String, skill: bool = false) -> int:
+func calc_damage(att: BattleUnit, target: BattleUnit, power: float, element: String, skill: bool = false, def_ignore: float = 0.0) -> int:
 	var raw := eff_atk(att) * power * GameData.element_mult(element, target.element)
 	if skill:
 		raw *= 1.0 + float(att.skill_pow) / 100.0
 	if target.has_status("overheat"):
 		raw *= OVERHEAT_DAMAGE_MULT  # anchored: evasion -50pp and +25% damage taken
-	var factor := 100.0 / (100.0 + eff_def(target) * 3.0)
+	var factor := 100.0 / (100.0 + eff_def(target) * (1.0 - clampf(def_ignore, 0.0, 1.0)) * 3.0)
 	var dmg := maxi(1, int(round(raw * factor)))
 	if att.side == "enemy":
 		dmg = maxi(1, int(round(float(dmg) * _tune("gameplay.enemy.damage_multiplier", 1.0))))
 	return dmg
 
 func add_status(u: BattleUnit, name: String, turns: int) -> void:
-	if u.boss and (name == "stun" or name == "silence"):
+	if u.boss and name in ["stun", "silence", "freeze"]:
 		event.emit("resist", {"uid": u.uid, "pos": u.pos})
 		return
 	u.status[name] = maxi(int(u.status.get(name, 0)), turns)
 	event.emit("status", {"uid": u.uid, "name": name, "pos": u.pos})
 
+const APEX_FINAL_SKILL := {"tiger+eagle+rhino+fox": "genesis_final", "wolf+rhino+turtle+fox": "abyss_final"}
+
 func apply_damage(src: BattleUnit, target: BattleUnit, amount: int) -> void:
 	if not target.alive:
 		return
-	target.hp -= amount
-	event.emit("damage", {"uid": target.uid, "amount": amount, "pos": target.pos, "side": target.side})
+	var remaining := amount
+	if target.shield_hp > 0 and remaining > 0:
+		var absorbed := mini(target.shield_hp, remaining)
+		target.shield_hp -= absorbed
+		remaining -= absorbed
+		event.emit("shield_absorb", {"uid": target.uid, "amount": absorbed, "pos": target.pos})
+		if target.shield_hp <= 0:
+			target.status.erase("shield")
+	target.hp -= remaining
+	event.emit("damage", {"uid": target.uid, "amount": remaining, "pos": target.pos, "side": target.side})
 	if target.hp <= 0:
 		_on_zero(target, src)
+	else:
+		_maybe_overdrive(target)
+
+## Tier-4 apex red-HP burst: once per battle at HP<=30%, resets action
+## and unlocks the final skill. Battle-local state only, never saved.
+func final_skill_id(u: BattleUnit) -> String:
+	return str(APEX_FINAL_SKILL.get(u.fusion_key, "quad_final"))
+
+func _maybe_overdrive(u: BattleUnit) -> void:
+	if u.overdrive_used or u.fusion_tier < 4:
+		return
+	if u.hp_ratio() > 0.3:
+		return
+	u.overdrive_used = true
+	u.overdrive_unlocked = true
+	u.status["overdrive"] = 99
+	u.acted = false
+	u.moved = false
+	event.emit("overdrive", {"uid": u.uid, "pos": u.pos, "name": u.display_name, "skill_id": final_skill_id(u)})
+	say(I18n.t("battle.overdrive", {"name": u.display_name, "skill": GameData.skill_name(final_skill_id(u))}))
 
 func heal(target: BattleUnit, amount: int) -> void:
 	var before := target.hp
@@ -538,7 +573,7 @@ func begin_turn(side: String) -> void:
 			continue
 		if u.has_status("overheat"):
 			say(I18n.t("battle.overheat_active", {"name": u.display_name}))
-		if u.has_status("stun") or u.has_status("overheat"):
+		if u.has_status("stun") or u.has_status("freeze") or u.has_status("overheat"):
 			u.acted = true
 			u.moved = true
 		if u.is_fused() and side == "player":
@@ -752,7 +787,12 @@ func act_attack(u: BattleUnit, target: BattleUnit) -> bool:
 	return true
 
 func skill_list(u: BattleUnit) -> Array:
-	return u.skills.duplicate()
+	var out := u.skills.duplicate()
+	if u.overdrive_unlocked and u.fusion_tier >= 4:
+		var fid := final_skill_id(u)
+		if not out.has(fid):
+			out.append(fid)
+	return out
 
 func skill_info(u: BattleUnit, id: String) -> Dictionary:
 	if id == "fusion_strike":
@@ -764,13 +804,15 @@ func skill_info(u: BattleUnit, id: String) -> Dictionary:
 		def_data["element"] = u.element
 	if bool(def_data.get("full_en", false)):
 		def_data["cost"] = maxi(1, u.max_en)
+	if u.overdrive_unlocked and id == final_skill_id(u):
+		def_data["cost"] = 0
 	return def_data
 
 ## Localized reason a skill is unavailable ("" when usable). UI shows this
 ## next to the disabled button so restrictions are never silent.
 func skill_block_reason(u: BattleUnit, id: String) -> String:
 	var s := skill_info(u, id)
-	if s.is_empty() or not u.skills.has(id):
+	if s.is_empty() or not skill_list(u).has(id):
 		return I18n.t("battle.skill_unavailable")
 	if u.has_status("overheat"):
 		return I18n.t("battle.overheat_active", {"name": u.display_name})
@@ -785,7 +827,10 @@ func skill_block_reason(u: BattleUnit, id: String) -> String:
 		return I18n.t("battle.skill_requires_full_en", {"en": u.en, "max_en": u.max_en})
 	if u.en < int(s.get("cost", 0)):
 		return I18n.t("battle.skill_not_enough_en", {"cost": int(s.get("cost", 0)), "en": u.en})
-	if not can_act(u):
+	if u.side == "player":
+		if not can_act(u):
+			return I18n.t("battle.skill_unavailable")
+	elif not u.alive or u.acted or outcome != "" or phase != "enemy":
 		return I18n.t("battle.skill_unavailable")
 	return ""
 
@@ -808,7 +853,137 @@ func skill_targets(u: BattleUnit, id: String) -> Array:
 			if unit_dist(u, t) <= r:
 				out.append(t)
 		return out
+	if str(s.get("shape", "")) == "radius":
+		var out2: Array = skill_shape_targets(u, id, u.pos)
+		if out2.is_empty():
+			out2.append(u)  # self-cast for the ally shield
+		return out2
 	return targets_in_range(u, u.pos, r)
+
+## --- Apex ultimate shapes (data-driven via skill "shape") -----------------
+func _shape_dir(u: BattleUnit, target_pos: Vector2i) -> Vector2i:
+	var c := u.pos + Vector2i(u.footprint.x / 2, u.footprint.y / 2)
+	var d := target_pos - c
+	if absi(d.x) >= absi(d.y):
+		return Vector2i(signi(d.x) if d.x != 0 else 1, 0)
+	return Vector2i(0, signi(d.y) if d.y != 0 else 1)
+
+## Tiles hit by a shaped skill aimed at target_pos. 2x2 casters anchor
+## lines/fans from the footprint edge cell nearest the target.
+func skill_shape_tiles(u: BattleUnit, id: String, target_pos: Vector2i) -> Array:
+	var s := skill_info(u, id)
+	var shape := str(s.get("shape", ""))
+	var out: Array = []
+	if shape == "":
+		return [target_pos]
+	var length := int(s.get("shape_len", 1))
+	match shape:
+		"line", "fan":
+			var dir := _shape_dir(u, target_pos)
+			var perp := Vector2i(dir.y, dir.x)
+			var edge := u.pos
+			var best := -999
+			for cell: Vector2i in occupied_cells(u):
+				var score := cell.x * dir.x + cell.y * dir.y
+				if score > best:
+					best = score
+					edge = cell
+			for step in range(1, length + 1):
+				var center := edge + dir * step
+				var half := 0 if shape == "line" else step - 1
+				for off in range(-half, half + 1):
+					var p := center + perp * off
+					if in_bounds(p) and not out.has(p):
+						out.append(p)
+		"radius":
+			var own := occupied_cells(u)
+			for cell2: Vector2i in own:
+				for p2: Vector2i in tiles_within(cell2, length):
+					if not own.has(p2) and not out.has(p2):
+						out.append(p2)
+		"cross":
+			for p3: Vector2i in [target_pos, target_pos + Vector2i(1, 0), target_pos + Vector2i(-1, 0), target_pos + Vector2i(0, 1), target_pos + Vector2i(0, -1)]:
+				if in_bounds(p3):
+					out.append(p3)
+		"box":
+			for dx in range(-length, length + 1):
+				for dy in range(-length, length + 1):
+					var p4 := target_pos + Vector2i(dx, dy)
+					if in_bounds(p4):
+						out.append(p4)
+	return out
+
+func skill_shape_targets(u: BattleUnit, id: String, target_pos: Vector2i) -> Array:
+	var tiles := skill_shape_tiles(u, id, target_pos)
+	var out: Array = []
+	for t: BattleUnit in units:
+		if not t.alive or t.side == u.side:
+			continue
+		for cell: Vector2i in occupied_cells(t):
+			if tiles.has(cell):
+				out.append(t)
+				break
+	return out
+
+func _displace(u: BattleUnit, t: BattleUnit, dir: Vector2i, steps: int) -> bool:
+	## Knockback/pull with collision: stops before walls/units; returns
+	## true when blocked early (for stun-on-block).
+	var blocked := false
+	for i in range(steps):
+		var next := t.pos + dir
+		if not footprint_free(t, next) or not _footprint_traversable(t, next):
+			blocked = true
+			break
+		var from := t.pos
+		t.pos = next
+		event.emit("move", {"uid": t.uid, "from": from, "to": next, "path": [from, next]})
+	return blocked
+
+func _footprint_traversable(u: BattleUnit, anchor: Vector2i) -> bool:
+	for cell: Vector2i in occupied_cells(u, anchor):
+		if not can_traverse_terrain(u, cell):
+			return false
+	return true
+
+func _do_shaped_skill(u: BattleUnit, id: String, s: Dictionary, target: BattleUnit) -> void:
+	var aim := target.pos
+	var dir := _shape_dir(u, aim)
+	var victims := skill_shape_targets(u, id, aim)
+	var crit := _crit_mult(u)
+	for t: BattleUnit in victims:
+		if not t.alive:
+			continue
+		if _evaded(u, t, bool(s.get("sure_hit", false))):
+			continue
+		apply_damage(u, t, int(round(float(calc_damage(u, t, float(s.pow), str(s.element), true, float(s.get("def_ignore", 0.0)))) * crit)))
+		if not t.alive:
+			continue
+		if bool(s.get("stun", false)):
+			add_status(t, "stun", 1)
+		if s.has("status"):
+			add_status(t, str(s.status), int(s.get("turns", 1)))
+		if float(s.get("freeze_chance", 0.0)) > 0.0 and rngen.randf() < float(s.freeze_chance):
+			add_status(t, "freeze", 2)
+		if int(s.get("knockback", 0)) > 0:
+			var blocked := _displace(u, t, dir, int(s.knockback))
+			if blocked and bool(s.get("stun_on_block", false)):
+				add_status(t, "stun", 1)
+		if bool(s.get("pull", false)):
+			# Pull toward the fan center line / caster front.
+			var to_center := Vector2i(signi(aim.x - t.pos.x), signi(aim.y - t.pos.y))
+			if to_center != Vector2i.ZERO and unit_dist(u, t) > 1:
+				_displace(u, t, to_center, 1)
+	if float(s.get("ally_shield", 0.0)) > 0.0:
+		for ally: BattleUnit in side_units(u.side):
+			var amount := int(ceil(float(ally.max_hp) * float(s.ally_shield)))
+			ally.shield_hp = maxi(ally.shield_hp, amount)
+			add_status(ally, "shield", 2)
+			event.emit("shield", {"uid": ally.uid, "amount": amount, "pos": ally.pos})
+	if has_feature("zones") and bool(s.get("zone", false)):
+		place_zone(aim, str(s.element), 1 if u.has_status("resonance") else 0, 2, u)
+	_attack_effects(u, target)
+	say(I18n.t("battle.skill_used", {"user": u.display_name, "skill": GameData.skill_name(id)}))
+
 
 func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 	if not can_use_skill(u, id) or target == null or not target.alive:
@@ -836,7 +1011,9 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 			var pos := target.pos
 			var hits := int(s.get("hits", 1))
 			var crit := _crit_mult(u)
-			if bool(s.get("pierce", false)):
+			if str(s.get("shape", "")) != "":
+				_do_shaped_skill(u, id, s, target)
+			elif bool(s.get("pierce", false)):
 				var dir := Vector2i(signi(target.pos.x - u.pos.x), signi(target.pos.y - u.pos.y))
 				if dir == Vector2i.ZERO:
 					dir = Vector2i.RIGHT
@@ -855,20 +1032,21 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 						apply_damage(u, target, int(round(float(calc_damage(u, target, float(s.pow), str(s.element), true)) * crit)))
 				if int(s.get("splash", 0)) > 0:
 					_splash(u, pos, int(s.splash), float(s.pow) * 0.65, str(s.element), target)
-			if bool(s.get("overheat", false)):
+			if str(s.get("shape", "")) == "" and bool(s.get("overheat", false)):
 				# 2 ticks: survives this side's end-of-turn decrement, so it
 				# covers the enemy phase and the unit's whole next turn.
 				add_status(u, "overheat", 2)
 				say(I18n.t("battle.overheat_started", {"name": u.display_name}))
-			if target.alive and bool(s.get("stun", false)):
+			if str(s.get("shape", "")) == "" and target.alive and bool(s.get("stun", false)):
 				add_status(target, "stun", 1)
-			if target.alive and s.has("status"):
+			if str(s.get("shape", "")) == "" and target.alive and s.has("status"):
 				add_status(target, str(s.status), int(s.get("turns", 1)))
-			if has_feature("zones") and bool(s.get("zone", false)):
+			if str(s.get("shape", "")) == "" and has_feature("zones") and bool(s.get("zone", false)):
 				var radius := 1 if u.has_status("resonance") else 0
 				place_zone(pos, str(s.element), radius, 2, u)
-			_attack_effects(u, target)
-			say(I18n.t("battle.skill_used", {"user": u.display_name, "skill": GameData.skill_name(id)}))
+			if str(s.get("shape", "")) == "":
+				_attack_effects(u, target)
+				say(I18n.t("battle.skill_used", {"user": u.display_name, "skill": GameData.skill_name(id)}))
 	u.acted = true
 	u.moved = true
 	check_outcome()
@@ -1593,6 +1771,15 @@ func _tile_danger(u: BattleUnit, p: Vector2i) -> float:
 	return danger
 
 func _ai_act(u: BattleUnit) -> void:
+	# Apex/enemy fusions fire shaped ultimates when a target is in range.
+	for sid: Variant in skill_list(u):
+		var info := skill_info(u, str(sid))
+		if str(info.get("shape", "")) == "" or not can_use_skill(u, str(sid)):
+			continue
+		var tgts := skill_targets(u, str(sid))
+		if not tgts.is_empty():
+			act_skill(u, str(sid), tgts[0])
+			return
 	var reach := reachable(u)
 	var best_score := -1.0e9
 	var best_tile := u.pos

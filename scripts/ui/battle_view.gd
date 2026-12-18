@@ -105,9 +105,10 @@ const SKILL_STRIKE_FX := {
 	"sacred_tide_rain": "blast", "crimson_lotus_bloom": "blast",
 	"mistfang_rend": "claw", "skyforge_barrage": "cannon",
 	"stormtide_howl": "howl", "celestial_judgment": "blast",
-	"primordial_tyrant_cannon": "pierce", "glacial_mammoth_rampart": "ram",
-	"triceratops_siege_charge": "ram", "sky_pterosaur_tempest": "slash",
-	"genesis_paladin_blade": "slash", "abyss_dragoon_halberd": "pierce",
+	"primordial_tyrant_cannon": "beam", "glacial_mammoth_rampart": "ice",
+	"triceratops_siege_charge": "ram", "sky_pterosaur_tempest": "storm",
+	"genesis_paladin_blade": "holyblade", "abyss_dragoon_halberd": "barrage",
+	"genesis_final": "holyblade", "abyss_final": "barrage", "quad_final": "blast",
 	"beast_god_judgment": "blast", "fusion_core_burst": "blast",
 	"colossus_slam": "ram", "fusion_strike": "blast",
 }
@@ -124,7 +125,7 @@ const ULTIMATE_SKILLS: Array[String] = [
 	"celestial_judgment", "beast_god_judgment", "fusion_core_burst",
 	"primordial_tyrant_cannon", "glacial_mammoth_rampart",
 	"triceratops_siege_charge", "sky_pterosaur_tempest",
-	"genesis_paladin_blade", "abyss_dragoon_halberd",
+	"genesis_paladin_blade", "abyss_dragoon_halberd", "genesis_final", "abyss_final", "quad_final",
 	"colossus_slam", "charged_particle_cannon", "full_salvo",
 ]
 const ULT_BANNER_SECONDS := 1.8
@@ -626,7 +627,13 @@ func on_event(kind: String, data: Dictionary) -> void:
 						"attacker": _portrait_of(u2),
 						"defender": _portrait_of(_unit_at_tile(data.to)),
 						"style": style,
+						"tier": u2.fusion_tier if u2 != null else 1,
 						"dur": banner_dur, "block": true})
+					if u2 != null and str(GameData.skill_def(skill_id).get("shape", "")) != "":
+						_add_fx({"kind": "shape_fx", "style": style, "color": col,
+							"tiles": state.skill_shape_tiles(u2, skill_id, data.to),
+							"from": center_of(data.from), "to": center_of(data.to),
+							"delay": _hit_delay, "dur": 0.7 / sp})
 					_add_fx({"kind": "strike", "style": style, "a": center_of(data.from),
 						"b": center_of(data.to), "color": col, "grand": true,
 						"delay": _hit_delay, "dur": 0.65 / sp, "block": true})
@@ -688,6 +695,14 @@ func on_event(kind: String, data: Dictionary) -> void:
 			_add_fx({"kind": "ring", "pos": center_of(data.center), "color": c, "radius": 64.0 + 56.0 * float(data.radius), "dur": 0.6 / sp, "block": true})
 			_add_fx({"kind": "burst", "pos": center_of(data.center), "color": c, "dur": 0.5 / sp, "count": int(round(18.0 * density() + 6.0))})
 			_add_fx({"kind": "text", "pos": center_of(data.center) + Vector2(0, -52), "text": str(data.name), "color": c, "dur": 1.3 / sp, "size": 24})
+		"overdrive":
+			var ou := state.get_unit(int(data.uid))
+			var opos := center_of(data.pos)
+			_add_fx({"kind": "text", "pos": opos + Vector2(0, -58), "text": UiKit.T("fx.overdrive"), "color": Color("ffcf4a"), "dur": 1.4 / sp, "size": 24})
+			_add_fx({"kind": "ring", "pos": opos, "color": Color("ff5a2a"), "radius": 84.0, "dur": 0.7 / sp})
+			if not reduced():
+				_spawn_particles(opos, 40, Color("ffb03a"), 0.96, 360.0, 0.8, 4.0)
+				_spawn_particles(opos, 24, Color("ff3a2a"), 0.96, 280.0, 0.9, 3.4)
 		"status":
 			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -34), "text": GameData.status_name(str(data.name)), "color": Color("c9a0ff"), "dur": 0.9 / sp, "size": 16})
 		"resist":
@@ -945,6 +960,7 @@ func _draw() -> void:
 	_draw_units(font)
 	_draw_ghosts()
 	_draw_fx(font)
+	_draw_overdrive_burning()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_ult_banners(font)
 	_draw_fusion_cutins(font)
@@ -1711,6 +1727,8 @@ func _draw_fx(font: Font) -> void:
 				draw_circle(head, w * 1.3, Color(1, 1, 1, 1.0 - k))
 			"strike":
 				_draw_strike(e, k)
+			"shape_fx":
+				_draw_shape_fx(e, k)
 			"text":
 				var pos: Vector2 = e.pos + Vector2(0, -26.0 * k)
 				var col4: Color = e.color
@@ -1900,6 +1918,59 @@ func _draw_portrait(p: Dictionary, c: Vector2, sz: float, mod: Color, flip: bool
 	if flip:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+
+func _draw_overdrive_burning() -> void:
+	## Persistent gold/red ember burn on red-HP overdrive units.
+	if reduced():
+		return
+	for u: BattleUnit in state.units:
+		if not u.alive or not u.overdrive_unlocked:
+			continue
+		var c:= center_of(u.pos) + Vector2((u.footprint.x - 1) * tile_size * 0.5, (u.footprint.y - 1) * tile_size * 0.5)
+		for i in range(14):
+			var ph:= fmod(_time * 1.7 + float(i) * 0.37, 1.0)
+			var ang:= TAU * float(i) / 14.0 + _time * 2.0
+			var p:= c + Vector2(cos(ang) * tile_size * 0.55, tile_size * 0.45 - ph * tile_size * 1.15)
+			draw_circle(p, 3.4 * (1.0 - ph) + 1.0, Color("ffb03a" if i % 2 == 0 else "ff3a2a", 0.9 * (1.0 - ph)))
+
+func _draw_shape_fx(e: Dictionary, k: float) -> void:
+	## Battlefield shape演出: thick beam / ice pillars / cross swords /
+	## barrage / storm over the exact shape tiles.
+	var col: Color = e.color
+	var style:= str(e.style)
+	var fade:= sin(PI * clampf(k, 0.0, 1.0))
+	var tiles: Array = e.get("tiles", [])
+	for tile: Vector2i in tiles:
+		var r:= _tile_rect(tile)
+		draw_rect(r, Color(col, 0.30 * fade))
+		draw_rect(r, Color(col.lerp(Color.WHITE, 0.5), 0.75 * fade), false, 2.5)
+		var c:= center_of(tile)
+		match style:
+			"ice":
+				var h:= tile_size * (0.35 + 0.65 * fade)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-9, 12), c + Vector2(0, 12 - h), c + Vector2(9, 12)]), Color(0.75, 0.95, 1.0, 0.85 * fade))
+				draw_rect(r.grow(-3.0), Color(0.85, 0.98, 1.0, 0.9 * fade), false, 3.0)
+			"holyblade":
+				var d:= tile_size * 0.42 * fade
+				draw_line(c + Vector2(-d, -d), c + Vector2(d, d), Color(1, 0.95, 0.75, fade), 6.0)
+				draw_line(c + Vector2(d, -d), c + Vector2(-d, d), Color(col, fade), 6.0)
+			"storm":
+				var top:= c + Vector2(6, -tile_size * 0.9)
+				draw_line(top, c + Vector2(-4, -8), Color(1, 1, 0.8, fade), 4.0)
+				draw_line(c + Vector2(-4, -8), c + Vector2(5, 2), Color(col.lerp(Color.WHITE, 0.5), fade), 4.0)
+				draw_line(c + Vector2(5, 2), c + Vector2(-2, 14), Color(1, 1, 1, fade), 3.0)
+			"barrage", "blast":
+				draw_arc(c, tile_size * 0.34 * fade, 0, TAU, 28, Color(col.lerp(Color.WHITE, 0.4), fade), 4.0)
+				draw_circle(c, 6.0 * fade, Color(1, 1, 1, fade))
+	if style == "beam":
+		var a: Vector2 = e.from
+		var b: Vector2 = e.to
+		if not tiles.is_empty():
+			b = center_of(tiles[tiles.size() - 1])
+		draw_line(a, b, Color(col, 0.45 * fade), tile_size * 0.72)
+		draw_line(a, b, Color(col.lerp(Color.WHITE, 0.55), 0.95 * fade), tile_size * 0.30)
+		draw_line(a, b, Color(1, 1, 1, fade), tile_size * 0.10)
+
 func _draw_ult_banners(font: Font) -> void:
 	## Ultimate cut-in duel in screen space: attacker and defender portraits
 	## slide in on element-tinted diagonal panels, the attacker charges and
@@ -1993,8 +2064,9 @@ func _draw_ult_banners(font: Font) -> void:
 			var head := from.lerp(to, travel)
 			var fade := 1.0 - clampf((k - 0.60) / 0.22, 0.0, 1.0)
 			if fade > 0.01:
-				draw_line(from, head, Color(col, 0.35 * alpha * fade), 17.0)
-				draw_line(from, head, Color(col.lerp(Color.WHITE, 0.45), 0.95 * alpha * fade), 6.0)
+				var beam_w:= 2.5 if int(e.get("tier", 1)) >= 3 else 1.0
+				draw_line(from, head, Color(col, 0.35 * alpha * fade), 17.0 * beam_w)
+				draw_line(from, head, Color(col.lerp(Color.WHITE, 0.45), 0.95 * alpha * fade), 6.0 * beam_w)
 				draw_circle(head, 13.0, Color(1, 1, 1, alpha * fade))
 				for i in range(-1, 2):
 					var off := Vector2(0, float(i) * 26.0)
@@ -2013,6 +2085,28 @@ func _draw_ult_banners(font: Font) -> void:
 						Color(col.lerp(Color.WHITE, 0.55), alpha * (1.0 - ik2)), 3.2)
 				if ik2 < 0.35:
 					draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.34 * alpha * (1.0 - ik2 / 0.35)))
+		# --- tier extras: T3 energy cracks, T4 starfield + impact frame
+		var tier:= int(e.get("tier", 1))
+		if not red and tier == 3 and phase in ["charge", "strike", "impact"]:
+			var ck2:= clampf((k - 0.2) / 0.5, 0.0, 1.0)
+			for i in range(9):
+				var base:= atk_home + Vector2(dir * psz * 0.2, psz * 0.42)
+				var ang3:= -0.4 + float(i) * 0.22
+				var pnt:= base
+				for seg in range(4):
+					var nxt:= pnt + Vector2(cos(ang3 + sin(float(i * 3 + seg) * 2.1) * 0.5) * dir, absf(sin(ang3)) * 0.6 + 0.25) * psz * 0.16 * ck2
+					draw_line(pnt, nxt, Color(col.lerp(Color.WHITE, 0.4), 0.85 * alpha), 3.0)
+					pnt = nxt
+		if not red and tier >= 4:
+			for i in range(36):
+				var sx:= fmod(float(i) * 173.0 + _time * (900.0 + float(i % 5) * 160.0), size.x + 160.0) - 80.0
+				var sy:= fmod(float(i) * 97.0, size.y)
+				draw_line(Vector2(sx, sy), Vector2(sx - dir * (60.0 + float(i % 4) * 30.0), sy), Color(1, 1, 1, 0.35 * alpha), 2.0)
+			if k >= 0.60 and k < 0.667:
+				# 0.12s black/white high-contrast impact frame (freeze flash)
+				draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.92))
+				_draw_portrait(e.get("attacker", {}), atk_pos, psz * atk_scale, Color(0, 0, 0, 1), enemy)
+				_draw_portrait(e.get("defender", {}), def_pos, psz, Color(0, 0, 0, 1), enemy)
 		# --- names under portraits
 		var name_y := size.y * 0.40 + psz * 0.52
 		for pair: Array in [[e.get("attacker", {}), atk_home], [e.get("defender", {}), def_home]]:
