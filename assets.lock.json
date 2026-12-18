@@ -741,17 +741,17 @@
       "used": true
     },
     "assets/fusion_zi_genesis_paladin.png": {
-      "path": "/manus-storage/public/game/sha256/b963865303045446abafceac4a9cfa05b9ab287eac06d63f4a0996cef0633542.png",
-      "sha256": "sha256:b963865303045446abafceac4a9cfa05b9ab287eac06d63f4a0996cef0633542",
-      "size": 261757,
+      "path": "/manus-storage/public/game/sha256/00f68a916ade47c0904ab65d3378c9ab7213ce8d73b2966a16fc0f676794895c.png",
+      "sha256": "sha256:00f68a916ade47c0904ab65d3378c9ab7213ce8d73b2966a16fc0f676794895c",
+      "size": 90676,
       "assetType": "image",
       "groupId": "ai",
       "used": true
     },
     "assets/fusion_zi_abyss_dragoon.png": {
-      "path": "/manus-storage/public/game/sha256/7d45c719c5d2159f174f6905a5f2a2e6b04c6e4a2b1a5c18886270e801053e1a.png",
-      "sha256": "sha256:7d45c719c5d2159f174f6905a5f2a2e6b04c6e4a2b1a5c18886270e801053e1a",
-      "size": 318500,
+      "path": "/manus-storage/public/game/sha256/941a7d4e3f2eea42621ee1dcd54690033825a49611bd5d7e04fe981e6f39e2e4.png",
+      "sha256": "sha256:941a7d4e3f2eea42621ee1dcd54690033825a49611bd5d7e04fe981e6f39e2e4",
+      "size": 105151,
       "assetType": "image",
       "groupId": "ai",
       "used": true
@@ -765,9 +765,9 @@
       "used": true
     },
     "assets/fusion_celestial_beast_god.png": {
-      "path": "/manus-storage/public/game/sha256/59b6c24059ce3c4deabf362517f8651736fa2376a38bdf51f83ad1e5324e854c.png",
-      "sha256": "sha256:59b6c24059ce3c4deabf362517f8651736fa2376a38bdf51f83ad1e5324e854c",
-      "size": 412311,
+      "path": "/manus-storage/public/game/sha256/0c230fddd09b99e2aaeae7e2dc44848c9ebc0079de99b82e9f0d456f13a25ec5.png",
+      "sha256": "sha256:0c230fddd09b99e2aaeae7e2dc44848c9ebc0079de99b82e9f0d456f13a25ec5",
+      "size": 93754,
       "assetType": "image",
       "groupId": "ai",
       "used": true
@@ -781,9 +781,9 @@
       "used": true
     },
     "assets/fusion_four_beast_god.png": {
-      "path": "/manus-storage/public/game/sha256/0fafa637e4e2eb1a7b6435f32853834b3955c6451e64b72f12d2416e06cd769e.png",
-      "sha256": "sha256:0fafa637e4e2eb1a7b6435f32853834b3955c6451e64b72f12d2416e06cd769e",
-      "size": 374859,
+      "path": "/manus-storage/public/game/sha256/7baef17c1f519fd0f457e7747c2ce20dec7f5c3c6347ba58b73ba263b2df67d6.png",
+      "sha256": "sha256:7baef17c1f519fd0f457e7747c2ce20dec7f5c3c6347ba58b73ba263b2df67d6",
+      "size": 99904,
       "assetType": "image",
       "groupId": "ai",
       "used": true
