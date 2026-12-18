@@ -41,6 +41,7 @@ var first_strike_used := false
 var aura_heal := 0
 var fusion_key := ""
 var fusion_art := ""
+var fusion_tier := 1  # 1 single, 2 pair (1x1), 3 triple / 4 quad colossus (2x2)
 var is_fusion_unit := false
 var acted := false
 var moved := false
@@ -103,6 +104,7 @@ static func build(id: String, side_name: String, equip_map: Dictionary = {}, sou
 	u.terrain_access.clear()
 	for tag: Variant in access:
 		u.terrain_access.append(str(tag))
+	u.fusion_tier = clampi(int(def_data.get("fusion_tier", 1)), 1, 4)
 	u.boss = bool(def_data.get("boss", false))
 	u.chase_strikes = int(def_data.get("chase_strikes", 0))
 	u.evade = float(def_data.get("evade", 0.0))
