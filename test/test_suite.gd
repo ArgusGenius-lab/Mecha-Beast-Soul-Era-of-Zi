@@ -185,65 +185,205 @@ func _test_data() -> void:
 	var three_piece := BattleUnit.build("tiger", "player", {"weapon": "flame_fang", "armor": "lava_armor", "module": "blast_core"})
 	_check(three_piece.set_id == "flare", "resonance triggered at threshold")
 
+func _fused_unit(b: BattleState) -> BattleUnit:
+	for u: BattleUnit in b.units:
+		if u.is_fused():
+			return u
+	return null
+
 func _test_cas_balance() -> void:
-	# Rule 1: fusion auto-detaches CAS, returns it, inherits nothing, split
-	# does not re-equip. Chain fusion and enemy fusion follow the same rule.
+	# Rule 1a: a Tier-2 pair fusion inherits each source unit's CAS set
+	# (max 2, effects stacking); splitting returns each set to its owner.
+	# Roster/save stay untouched while inherited - the set never leaves
+	# its owner's roster slot until a Tier-3/4 detach returns it.
 	var camp := Campaign.new()
 	camp.new_game()
 	_check(camp.unlock_armor("cas_falcon_wing"), "cas balance unlock falcon")
+	_check(camp.unlock_armor("cas_twin_cannon"), "cas balance unlock twin")
 	_check(camp.equip("tiger", "cas_falcon_wing"), "single unit equips CAS")
+	_check(camp.equip("wolf", "cas_twin_cannon"), "second single equips CAS")
 	var b := BattleState.new()
 	var stb := _blank_stage(["pair", "triple"])
 	stb.enemies = [["hyena", 9, 7]]
 	b.setup(stb, camp.battle_roster(0))
 	var tiger := _by_id(b, "tiger")
 	var wolf := _by_id(b, "wolf")
-	_check(b.can_equip_cas(tiger, "cas_falcon_wing"), "unfused can equip CAS")
+	var eagle := _by_id(b, "eagle")
+	_check(b.cas_capacity(tiger) == 1 and not b.can_equip_cas(tiger, "cas_twin_cannon"), "single CAS slot cap 1")
+	_check(b.can_equip_cas(eagle, "cas_falcon_wing") and b.cas_equip_block_reason(eagle) == "", "empty single can equip CAS")
 	_check(tiger.flying and tiger.cas_item() == "cas_falcon_wing", "CAS active before fusion")
-	_check(b.act_fuse(tiger, [wolf]), "fusion with CAS equipped")
-	var fused: BattleUnit = null
-	for u: BattleUnit in b.units:
-		if u.is_fused():
-			fused = u
-	_check(fused != null and fused.cas_item() == "" and not fused.skills.has("fan_sweep"), "fused unit has no CAS")
-	_check(not b.can_equip_cas(fused, "cas_falcon_wing") and b.cas_equip_block_reason(fused) != "", "fused cannot equip CAS with reason")
-	_check(b.detached_cas.size() == 1 and str(b.detached_cas[0].item_id) == "cas_falcon_wing", "CAS detached recorded")
-	_check(camp.return_detached_cas("tiger", "cas_falcon_wing") and camp.count("cas_falcon_wing") == 1, "CAS returned to inventory")
-	_check(str((camp.roster.tiger.equip as Dictionary).get("armor_set", "")) == "", "roster CAS slot cleared")
-	_check(tiger.cas_item() == "" and not tiger.flying, "source leaf CAS effects stripped")
-	fused.acted = false
-	_check(b.act_split(fused), "split after CAS detach")
-	_check(_by_id(b, "tiger").cas_item() == "", "split does not auto re-equip CAS")
-	# chain: partner joining later also detaches
+	# fusion menu preview: pair inherits both, triple detaches both
+	var preview_pair: Array = []
+	var preview_triple: Array = []
+	for opt: Dictionary in b.fusion_options(tiger):
+		if int(opt.total) == 2 and (opt.partners as Array).has(wolf):
+			preview_pair = opt.cas_inherit
+		if int(opt.total) == 3:
+			preview_triple = opt.cas_detach
+	_check(preview_pair.size() == 2 and preview_pair.has("cas_falcon_wing") and preview_pair.has("cas_twin_cannon"), "pair preview inherits 2 CAS")
+	_check(preview_triple.size() == 2, "triple preview detaches CAS")
+	# reference pair without CAS for stat deltas
+	var bref := BattleState.new()
+	bref.setup(stb, _roster(["tiger", "wolf", "eagle"]))
+	bref.act_fuse(_by_id(bref, "tiger"), [_by_id(bref, "wolf")])
+	var ref := _fused_unit(bref)
+	_check(b.act_fuse(tiger, [wolf]), "pair fusion with CAS equipped")
+	var fused := _fused_unit(b)
+	_check(fused != null and fused.cas_count() == 2 and fused.has_cas("cas_falcon_wing") and fused.has_cas("cas_twin_cannon"), "pair inherits up to 2 CAS")
+	_check(fused.flying and fused.skills.has("fan_sweep"), "inherited CAS effects active on pair")
+	_check(fused.mov == ref.mov + 2 - 1 and fused.rng == ref.rng + 2 and fused.atk == ref.atk + 10, "inherited CAS flat stats stack")
+	_check(b.detached_cas.is_empty(), "pair inheritance detaches nothing")
+	_check(tiger.cas_item() == "" and not tiger.flying and wolf.cas_item() == "", "source leaves stripped while inherited")
+	_check(b.cas_capacity(fused) == 2 and not b.can_equip_cas(fused, "cas_shadow_cloak"), "pair CAS slot cap 2")
+	_check(b.cas_equip_block_reason(fused) == I18n.t("battle.cas_slots_full"), "pair slots-full reason")
+	_check(str((camp.roster.tiger.equip as Dictionary).get("armor_set", "")) == "cas_falcon_wing" and camp.count("cas_falcon_wing") == 0, "roster unchanged while CAS inherited")
+	var camp_save := Campaign.new()
+	_check(camp_save.from_dict(camp.to_dict()) and str((camp_save.roster.wolf.equip as Dictionary).get("armor_set", "")) == "cas_twin_cannon", "inherited CAS consistent in save")
+	_check(b.act_split(fused), "split pair with inherited CAS")
+	_check(_by_id(b, "tiger").cas_item() == "cas_falcon_wing" and _by_id(b, "tiger").flying, "split returns CAS to owner tiger")
+	_check(_by_id(b, "wolf").cas_item() == "cas_twin_cannon" and _by_id(b, "wolf").skills.has("fan_sweep"), "split returns CAS to owner wolf")
+	_check(b.detached_cas.is_empty(), "split return detaches nothing to inventory")
+	# Rule 1b: same-type effects take the strongest set, never compound.
+	var dummy := BattleUnit.build("tiger", "player")
+	dummy.max_hp = 100
+	dummy.hp = 100
+	dummy.def = 100
+	BattleUnit.apply_cas_effects(dummy, ["cas_titan_launcher", "cas_titan_launcher"])
+	_check(dummy.max_hp == 120 and dummy.def == 125, "hp/def multipliers take max not product")
+	var dummy2 := BattleUnit.build("tiger", "player")
+	BattleUnit.apply_cas_effects(dummy2, ["cas_shadow_cloak", "cas_shadow_cloak", "cas_nano_matrix", "cas_nano_matrix"])
+	_check(dummy2.evade == 0.35 and dummy2.aura_heal == 15 and dummy2.first_crit, "evade/aura take max not sum")
+	# Rule 1c: chaining a pair up to three detaches every CAS set (the
+	# pair's inherited two plus the joining unit's) back to inventory.
 	var camp2 := Campaign.new()
 	camp2.new_game()
-	camp2.roster.eagle = {"equip": {}, "soul": ""}
-	camp2.squad = ["tiger", "wolf", "eagle"]
+	camp2.unlock_armor("cas_falcon_wing")
 	camp2.unlock_armor("cas_twin_cannon")
-	camp2.equip("eagle", "cas_twin_cannon")
+	camp2.unlock_armor("cas_shadow_cloak")
+	camp2.equip("tiger", "cas_falcon_wing")
+	camp2.equip("wolf", "cas_twin_cannon")
+	camp2.equip("eagle", "cas_shadow_cloak")
 	var b2 := BattleState.new()
 	var stb2 := _blank_stage(["pair", "triple"])
 	stb2.enemies = [["hyena", 9, 7]]
 	b2.setup(stb2, camp2.battle_roster(0))
 	b2.act_fuse(_by_id(b2, "tiger"), [_by_id(b2, "wolf")])
+	var pair2 := _fused_unit(b2)
+	_check(pair2.cas_count() == 2, "chain setup pair carries 2 CAS")
 	b2.fusion_cooldown = 0
-	var f2: BattleUnit = null
-	for u2: BattleUnit in b2.units:
-		if u2.is_fused():
-			f2 = u2
-	f2.acted = false
+	pair2.acted = false
 	var eagle2 := _by_id(b2, "eagle")
-	eagle2.pos = f2.pos + Vector2i(0, 1)
-	_check(b2.act_fuse(f2, [eagle2]), "chain fusion executes for CAS test")
-	_check(b2.detached_cas.size() == 1 and eagle2.cas_item() == "" and not eagle2.skills.has("fan_sweep"), "chain partner CAS detached")
-	# enemy fusion strips CAS too
-	var b3 := _battle(["pair"], ["tiger"], [["hyena", 5, 1], ["scorpion", 6, 1]])
-	var hy := _by_id(b3, "hyena")
-	var sc := _by_id(b3, "scorpion")
+	eagle2.pos = pair2.pos + Vector2i(0, 1)
+	var chain_detach: Array = []
+	for opt: Dictionary in b2.fusion_options(pair2):
+		if int(opt.total) == 3:
+			chain_detach = opt.cas_detach
+	_check(chain_detach.size() == 3, "chain preview detaches inherited plus joining CAS")
+	_check(b2.act_fuse(pair2, [eagle2]), "chain fusion pair to triple executes")
+	var triple := _fused_unit(b2)
+	_check(triple != null and triple.part_count() == 3 and triple.cas_count() == 0, "triple fusion carries no CAS")
+	_check(not triple.skills.has("fan_sweep") and not triple.first_crit and triple.evade < 0.35, "triple inherits no CAS effects")
+	_check(b2.detached_cas.size() == 3, "chain detach records all 3 CAS")
+	_check(b2.cas_capacity(triple) == 0 and not b2.can_equip_cas(triple, "cas_falcon_wing"), "triple cannot equip CAS")
+	_check(b2.cas_equip_block_reason(triple) == I18n.t("battle.cas_fusion_forbidden"), "triple CAS block reason")
+	for entry: Dictionary in b2.detached_cas:
+		_check(camp2.return_detached_cas(str(entry.unit_id), str(entry.item_id)), "detached CAS returns " + str(entry.item_id))
+	_check(camp2.count("cas_falcon_wing") == 1 and camp2.count("cas_twin_cannon") == 1 and camp2.count("cas_shadow_cloak") == 1, "all detached CAS back in inventory once")
+	_check(str((camp2.roster.tiger.equip as Dictionary).get("armor_set", "")) == "", "roster CAS slot cleared after detach")
+	var camp2_save := Campaign.new()
+	_check(camp2_save.from_dict(camp2.to_dict()) and camp2_save.count("cas_shadow_cloak") == 1, "detached CAS consistent in save")
+	# Rule 1d: direct triple and quad fusions detach the same way.
+	var bq := BattleState.new()
+	var stq := _blank_stage(["pair", "triple", "quad"])
+	stq.enemies = [["hyena", 9, 7]]
+	bq.setup(stq, [
+		{"id": "tiger", "equip": {"armor_set": "cas_falcon_wing"}, "soul": ""},
+		{"id": "wolf", "equip": {"armor_set": "cas_twin_cannon"}, "soul": ""},
+		{"id": "eagle", "equip": {}, "soul": ""},
+		{"id": "rhino", "equip": {"armor_set": "cas_shadow_cloak"}, "soul": ""}])
+	_check(bq.act_fuse(_by_id(bq, "tiger"), [_by_id(bq, "wolf"), _by_id(bq, "eagle"), _by_id(bq, "rhino")]), "quad fusion executes for CAS test")
+	var quad := _fused_unit(bq)
+	_check(quad != null and quad.part_count() == 4 and quad.cas_count() == 0 and bq.detached_cas.size() == 3, "quad fusion detaches all CAS")
+	# Rule 1e: split with the owner missing or down returns CAS to inventory.
+	var b3 := BattleState.new()
+	b3.setup(stb, [
+		{"id": "tiger", "equip": {"armor_set": "cas_falcon_wing"}, "soul": ""},
+		{"id": "wolf", "equip": {}, "soul": ""},
+		{"id": "eagle", "equip": {}, "soul": ""}])
+	b3.act_fuse(_by_id(b3, "tiger"), [_by_id(b3, "wolf")])
+	var pair3 := _fused_unit(b3)
+	(pair3.cas_loadout[0] as Dictionary).owner_id = "ghost"
+	_check(b3.act_split(pair3), "split with missing CAS owner")
+	_check(b3.detached_cas.size() == 1 and _by_id(b3, "tiger").cas_item() == "", "missing owner CAS returns to inventory")
+	var b3b := BattleState.new()
+	b3b.setup(stb, [
+		{"id": "tiger", "equip": {"armor_set": "cas_falcon_wing"}, "soul": ""},
+		{"id": "wolf", "equip": {}, "soul": ""},
+		{"id": "eagle", "equip": {}, "soul": ""}])
+	var tiger3b := _by_id(b3b, "tiger")
+	b3b.act_fuse(tiger3b, [_by_id(b3b, "wolf")])
+	var pair3b := _fused_unit(b3b)
+	tiger3b.alive = false
+	b3b.split(pair3b, false, false)
+	_check(b3b.detached_cas.size() == 1 and tiger3b.cas_item() == "", "down owner CAS returns to inventory")
+	# Rule 1f: enemy fusions follow the same rule - pair inherits,
+	# chaining to three detaches, and a killed pair returns its CAS.
+	var be := _battle(["pair", "triple"], ["tiger"], [["hyena", 5, 1], ["scorpion", 6, 1], ["bear", 7, 1]])
+	var hy := _by_id(be, "hyena")
+	var sc := _by_id(be, "scorpion")
+	var bat := _by_id(be, "bear")
 	hy.equip = {"armor_set": "cas_twin_cannon"}
-	hy.skills.append("fan_sweep")
-	var ef := b3.make_fused([hy, sc], hy, true)
-	_check(ef.cas_item() == "" and hy.cas_item() == "" and not ef.skills.has("fan_sweep"), "enemy fusion strips CAS")
+	sc.equip = {"armor_set": "cas_shadow_cloak"}
+	var ef := be.make_fused([hy, sc], hy, true, [hy, sc])
+	_check(ef.cas_count() == 2 and ef.skills.has("fan_sweep") and ef.evade == 0.35, "enemy pair inherits CAS")
+	_check(hy.cas_item() == "" and sc.cas_item() == "", "enemy leaves stripped while inherited")
+	var et := be.make_fused([hy, sc, bat], hy, true, [ef, bat])
+	_check(et.cas_count() == 0 and not et.skills.has("fan_sweep"), "enemy triple carries no CAS")
+	_check(be.detached_cas.size() == 2 and str(be.detached_cas[0].side) == "enemy", "enemy chain detach recorded")
+	var be2 := _battle(["pair"], ["tiger"], [["hyena", 5, 1], ["scorpion", 6, 1]])
+	var hy2 := _by_id(be2, "hyena")
+	hy2.equip = {"armor_set": "cas_twin_cannon"}
+	var ef2 := be2.make_fused([hy2, _by_id(be2, "scorpion")], hy2, true)
+	be2.units.append(ef2)
+	be2.kill(ef2)
+	_check(be2.detached_cas.size() == 1 and ef2.cas_count() == 0, "killed pair CAS returns to inventory")
+	# Rule 1g: per-battle CAS limits survive fusion and split (full salvo
+	# stays once-per-battle in either direction).
+	var camp5 := Campaign.new()
+	camp5.new_game()
+	camp5.unlock_armor("cas_titan_launcher")
+	camp5.equip("tiger", "cas_titan_launcher")
+	var b7 := BattleState.new()
+	var st7 := _blank_stage(["pair"])
+	st7.enemies = [["hyena", 3, 1]]
+	b7.setup(st7, camp5.battle_roster(0))
+	b7.act_fuse(_by_id(b7, "tiger"), [_by_id(b7, "wolf")])
+	var pair7 := _fused_unit(b7)
+	var target7 := _by_id(b7, "hyena")
+	target7.hp = 9999
+	target7.max_hp = 9999
+	pair7.en = pair7.max_en
+	_check(pair7.has_cas("cas_titan_launcher") and b7.act_skill(pair7, "full_salvo", target7), "pair fires inherited full salvo")
+	pair7.acted = false
+	_check(b7.act_split(pair7), "split after pair salvo")
+	var tiger7 := _by_id(b7, "tiger")
+	tiger7.en = tiger7.max_en
+	_check(tiger7.has_cas("cas_titan_launcher") and not b7.can_use_skill(tiger7, "full_salvo"), "salvo ammo stays spent after split")
+	# particle cannon through a pair: still anchored, full EN, overheats
+	var b8 := BattleState.new()
+	b8.setup(st7, [
+		{"id": "tiger", "equip": {"armor_set": "cas_particle_cannon"}, "soul": ""},
+		{"id": "wolf", "equip": {"armor_set": "cas_falcon_wing"}, "soul": ""},
+		{"id": "eagle", "equip": {}, "soul": ""}])
+	b8.act_fuse(_by_id(b8, "tiger"), [_by_id(b8, "wolf")])
+	var pair8 := _fused_unit(b8)
+	var target8 := _by_id(b8, "hyena")
+	target8.hp = 9999
+	target8.max_hp = 9999
+	pair8.en = pair8.max_en
+	pair8.moved = false
+	_check(pair8.cas_count() == 2 and b8.act_skill(pair8, "charged_particle_cannon", target8), "pair fires inherited particle cannon")
+	_check(pair8.en == 0 and pair8.has_status("overheat"), "pair particle cannon overheats")
 	# Rule 2: particle cannon needs unmoved + full EN, spends all EN, then
 	# overheats through the next turn (no move/attack, evasion -50pp).
 	var camp3 := Campaign.new()
@@ -305,7 +445,7 @@ func _test_cas_balance() -> void:
 	tt6.en = tt6.max_en
 	_check(b6.can_use_skill(tt6, "full_salvo"), "full salvo resets next battle")
 	# five-language prompts exist
-	for key: String in ["battle.cas_fusion_forbidden", "battle.cas_single_only", "battle.cas_auto_detached", "battle.skill_requires_unmoved", "battle.skill_requires_full_en", "battle.skill_not_enough_en", "battle.overheat_started", "battle.overheat_active", "battle.ammo_exhausted"]:
+	for key: String in ["battle.cas_fusion_forbidden", "battle.cas_single_only", "battle.cas_auto_detached", "battle.cas_tier_rule", "battle.cas_inherit_hint", "battle.cas_detach_hint", "battle.cas_inherited", "battle.cas_inherited_label", "battle.cas_returned", "battle.cas_slots_full", "battle.skill_requires_unmoved", "battle.skill_requires_full_en", "battle.skill_not_enough_en", "battle.overheat_started", "battle.overheat_active", "battle.ammo_exhausted"]:
 		_check(I18n.has_key(key), "cas balance i18n " + key)
 
 func _test_battle_basics() -> void:

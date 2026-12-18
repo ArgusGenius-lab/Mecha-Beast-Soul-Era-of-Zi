@@ -460,7 +460,7 @@ static func set_bonus(id: String, fallback: String = "") -> String:
 	return text if text != "" else fallback
 
 const SLOT_NAMES := {"weapon": "武裝", "armor": "裝甲", "module": "模組", "armor_set": "外掛武裝"}
-const SLOTS: Array[String] = ["weapon", "armor", "module", "armor_set"]  # armor_set = CAS外掛武裝槽,限裝1套
+const SLOTS: Array[String] = ["weapon", "armor", "module", "armor_set"]  # armor_set = CAS外掛武裝槽;單體限1套,二機合體繼承最多2套,三/四機自動卸除
 
 static func slot_name(id: String) -> String:
 	var key := "slot." + id

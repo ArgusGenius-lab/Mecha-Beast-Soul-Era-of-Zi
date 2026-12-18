@@ -29,6 +29,10 @@ var tint := Color.WHITE
 var skills: Array = []
 var skill_uses: Dictionary = {}  # skill id -> uses this battle (ammo limits)
 var equip: Dictionary = {}
+## CAS sets inherited by a Tier-2 pair fusion: [{"item_id", "owner_id"}],
+## at most 2 (one per source unit). Empty on single units (their CAS lives
+## in equip.armor_set) and on Tier-3/4 fusions (CAS auto-detaches there).
+var cas_loadout: Array = []
 var soul := ""
 var set_id := ""
 var skill_pow := 0
@@ -78,9 +82,82 @@ func leaf_elements() -> Array:
 		out.append(p.element)
 	return out
 
+## Primary CAS set: the inherited one on a pair fusion, else the equipped
+## armor_set slot of a single unit. "" when carrying no CAS.
 func cas_item() -> String:
+	if not cas_loadout.is_empty():
+		return str((cas_loadout[0] as Dictionary).get("item_id", ""))
 	var item_id := str(equip.get("armor_set", ""))
 	return item_id if GameData.is_cas_item(item_id) else ""
+
+## Every CAS set currently active on this unit (1 on a single unit,
+## up to 2 inherited on a pair fusion, none on Tier-3/4).
+func cas_items() -> Array:
+	var out: Array = []
+	for entry: Dictionary in cas_loadout:
+		var item_id := str(entry.get("item_id", ""))
+		if GameData.is_cas_item(item_id):
+			out.append(item_id)
+	if out.is_empty():
+		var single := str(equip.get("armor_set", ""))
+		if GameData.is_cas_item(single):
+			out.append(single)
+	return out
+
+func cas_count() -> int:
+	return cas_items().size()
+
+func has_cas(item_id: String) -> bool:
+	return cas_items().has(item_id)
+
+## Apply CAS effects on top of a unit's existing stats (pair-fusion
+## inheritance). Stacking follows the same conventions as build():
+## flat stats (atk/def/hp/mov/rng/en) add up across sets, while
+## percentage multipliers (hp_mult/def_mult), evasion and aura heal
+## take the strongest single set instead of compounding; flying,
+## evade terrain, first-crit and granted skills union. Current HP
+## keeps its ratio across the max-HP change; move/range floor at 1.
+static func apply_cas_effects(u: BattleUnit, item_ids: Array) -> void:
+	var flat: Dictionary = {}
+	var hp_mult := 1.0
+	var def_mult := 1.0
+	for raw_id: Variant in item_ids:
+		var item_id := str(raw_id)
+		if not GameData.is_cas_item(item_id):
+			continue
+		var item: Dictionary = GameData.EQUIP[item_id]
+		for k: String in (item.get("stats", {}) as Dictionary):
+			var v := float((item.stats as Dictionary)[k])
+			if k == "hp_mult":
+				hp_mult = maxf(hp_mult, v)
+			elif k == "def_mult":
+				def_mult = maxf(def_mult, v)
+			else:
+				flat[k] = float(flat.get(k, 0.0)) + v
+		if bool(item.get("flying", false)):
+			u.flying = true
+			if not u.terrain_access.has("all"):
+				u.terrain_access.append("all")
+		u.evade = maxf(u.evade, float(item.get("evade", 0.0)))
+		for tg: Variant in (item.get("evade_terrain", []) as Array):
+			if not u.evade_terrain.has(str(tg)):
+				u.evade_terrain.append(str(tg))
+		u.first_crit = u.first_crit or bool(item.get("first_crit", false))
+		u.aura_heal = maxi(u.aura_heal, int(item.get("aura_heal", 0)))
+		var gs := str(item.get("grants_skill", ""))
+		if gs != "" and not u.skills.has(gs):
+			u.skills.append(gs)
+	var ratio := u.hp_ratio()
+	u.atk += int(round(float(flat.get("atk", 0.0))))
+	u.mov = maxi(1, u.mov + int(round(float(flat.get("mov", 0.0)))))
+	u.rng = maxi(1, u.rng + int(round(float(flat.get("rng", 0.0)))))
+	u.max_en = maxi(0, u.max_en + int(round(float(flat.get("en", 0.0)))))
+	u.regen += int(round(float(flat.get("regen", 0.0))))
+	u.skill_pow += int(round(float(flat.get("skill_pow", 0.0))))
+	u.fuse_bonus += int(round(float(flat.get("fuse_bonus", 0.0))))
+	u.max_hp = maxi(1, int(round((float(u.max_hp) + float(flat.get("hp", 0.0))) * hp_mult)))
+	u.hp = clampi(int(round(float(u.max_hp) * ratio)), 1, u.max_hp)
+	u.def = int(round((float(u.def) + float(flat.get("def", 0.0))) * def_mult))
 
 func has_status(name: String) -> bool:
 	return int(status.get(name, 0)) > 0
