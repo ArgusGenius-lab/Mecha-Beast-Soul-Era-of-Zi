@@ -1,27 +1,21 @@
-# 《鋼鐵獸魂：Zi紀元》每日製作紀錄
 
-本文件集中記錄專案從初始腳手架、核心玩法、美術與介面調整、多語系修復、Web 發布，到 GitHub 交接的完整歷程。後續製作紀錄請繼續追加在本文件，不另開分散版本。
+## 2026-12-13｜多國語言專有名詞風格微調與正式候選版本
 
-## 專案基本資料
+本輪潤飾五語系專有名詞：英文遊戲標題改為 `Steel Beast Soul: Era of Zi`，日文改為 `鋼鉄獣魂：Ziの時代`；【雙牙獵王】改為英文 `Twinfang Rex`、日文 `双牙猟王`；【雙牙裂界】改為英文 `Twinfang Rift`、日文 `双牙裂界`。烈虎、疾風狼、蒼雷鷹、鐵犀、玄龜、幻狐與敵方機體採用簡潔霸氣的機械動物英文名稱；日文採用漢字＋片假名的熱血命名。同步更新基礎技能英文／日文名稱。
 
-- **遊戲名稱：**《鋼鐵獸魂：Zi紀元》
-- **英文名稱：** Steel Beast Soul: Era of Zi
-- **引擎：** Godot 4.7.2
-- **平台：** Web / HTML5
-- **主要玩法：** 類戰棋戰鬥、動物機甲、合體與合成、關卡推進
-- **正式發布網址：** https://fusetactics-gpqcae9p.manus.game
-- **GitHub 儲存庫：** https://github.com/ArgusGenius-lab/Mecha-Beast-Soul-Era-of-Zi
-- **主要分支：** `main`
+驗證結果：`npm run check` 通過，`fontBindings.errors: 0`、`missingGlyphs: 0`；Godot headless 通過 508 checks；`git diff --check` 通過。Preview 已更新為 generation `036a4aa841061e2b2bda7e54a21b6e899010130ba60da3aba962ea1eab2b1ad0`、buildId `cbce3ec03bfbad48c22f893ddbeaf0f1`，狀態 ready。
 
-## 2026-11-29｜建立專案腳手架
+正式候選版本已保存並推送至 canonical main：commit `11e3c48ed9d11c944fcb7644126ddc24bcdc098e`，snapshot `sha256:ad19b92a2dc52ec0d604e6827ef9c7cb0bf0457549e0735c90226d7a7ed35306`；平台 readback 顯示 `preparation: ready`、`gamePublishReady: true`。專案既有 `publishing.auto_publish=true`，canonical push 已觸發正式發布流程；正式網址維持 `https://fusetactics-gpqcae9p.manus.game`，發布結果由 Dashboard／平台流程回報。
 
-建立 Godot 遊戲初始專案與基本 Web 遊戲結構。完成專案設定、初始場景、腳本目錄、資產目錄與基本建置流程。
+已產生 itch.io HTML5 打包檔：[steel-beast-soul-zi-era-11e3c48-web.zip](/home/ubuntu/fusetactics/steel-beast-soul-zi-era-11e3c48-web.zip)。ZIP 根目錄包含 `index.html`、`index.pck`、`index.wasm`、`index.js` 與必要 Web 執行檔；檔案 SHA256：`8affdee52f0f78dbd5e8616b557b387f8936e82f5a78b6904ee6dc5fbaf71f56`。
 
-初始架構包含標題畫面、營地／基地畫面、戰鬥畫面、遊戲資料層與 Web 匯出設定，作為後續戰棋、合體、合成與多語系功能的基礎。
+## 2026-12-15｜多語系 runtime 全盤修復與 Godot 交接包
 
-Git 提交：`f34ac01` — `Initial project scaffold`
+本輪修正四類執行期多語系問題：重新對齊 CommandCenter 說明與藍圖文字的 CSV 欄位；補齊 Forge 資源、材料、裝備、魂石與配方產物的 `item.*` 翻譯；將 `data/story_dialogues.json` 的說話者與全部劇情段落接回五語 CSV；並將戰鬥 HUD／Mission Briefing 的關卡標題、目標前綴、Tips、Controls 與說明按鈕改為穩定翻譯 key。戰鬥簡報現在使用 `ui.stage_title`、`ui.objective` 與 `stage.<id>.tip.<n>`，不再直接顯示原始繁中資料。
 
-## 2026-11-30｜完成第一版 Fusion Tactics 遊戲框架
+驗證結果：`npm run check` 通過，`localization rows=472`、`hardcodedCjk=0`、`missingKeys=0`、`missingGlyphs=0`、`fontBindings.errors=0`；Godot headless 匯入與 `git diff --check` 通過。runtime smoke 已確認 en、ja、zh_CN、ko 的道具名稱、開場劇情與作戰目標均回傳對應語言。Preview build generation `4de1ebc279cf4a70b9fb39e882357b1090c78b94154e5073177ed54e7cd5cf51`、buildId `97c2c4b0d7e66fd0ed01dabb9eb9ab22`，狀態 ready，HTTP 200。
+
+已建立 Godot 原始碼交接包：[steel-beast-soul-zi-era-godot-source.zip](/home/ubuntu/fusetactics/steel-beast-soul-zi-era-godot-source.zip)。ZIP 根目錄包含 `project.godot`，包含完整 `.gd`、`.tscn`、CSV／JSON、多語 translation resources、圖片、音效與設定；排除 `.godot/`、`build/`、`dist/`、`site/` 與 `.git/`。檔案大小 82,964,701 bytes，SHA256 `8771e07f96983e847753f5d94ed02f3eb085a4a2843bde38236f1b30e99b5428`。
 
 ## 2026-12-18｜三機史前巨獸／四機人型騎士重新設計（本地完成、未推送）
 
@@ -39,3 +33,19 @@ Chen 定案形態分類：二機＝獸型進化、三機＝史前巨獸、四機
 ### 製作紀錄慣例（2026-12-18 起）
 
 今後每次工作完成後，都要在本檔追加當日條目（做了什麼、檢查數字、狀態：本地／已合併／已部署、待辦），並同步更新進度總覽 `鋼鐵獸魂_Zi紀元_製作進度總覽-2026-12-15至18.md`；未上線的內容必須明標，避免誤稱已發布。
+
+## 2026-12-18｜合體重複檢查（只檢查、未刪除）
+- 基礎機體 6 台：烈虎、疾風狼、蒼雷鷹、鐵犀、玄龜、幻狐。專屬合體 32 種（雙機 15／三機 13／四機 4），組合 key、名稱、立繪 art、主技能皆無完全重複。
+- 覆蓋率：雙機 15/15 全滿、三機 13/20、四機 4/15；未定義三機 7 組、四機 11 組仍可走泛用合體 spec（無專屬立繪／圖鑑條目）。
+- 定位相近但非重複：三機水系飛行 2 種、火系飛行 2 種、地系地面重裝 3 種；四機光系飛行騎士 3 種。結論不建議刪，待 Chen 確認；若要精簡再列候選與存檔／圖鑑影響。
+
+## 2026-12-18｜三大核心調整：分批解鎖／CAS 延後／重刷 AI 進化
+- 入隊分批：開局烈虎／疾風狼／蒼雷鷹，玄龜第 5 關、鐵犀第 7 關、幻狐第 9 關開戰前加入；出擊數 3/3/3/3/4/4/5/5/6/6，早期敵軍與 s4/s5/s6/s8 敵方強度（enemy_scale）同步下修。
+- 藍圖分階段（32 種）：基礎雙機 8 種（第 1 關首通）、進階雙機 7 種（第 5 關首通）、三機首批 6 種（第 8 關首通，含暴龍皇／猛獁神／三角戰車龍／翼龍王）、三機其餘 7 種（第 10 關首通）、四機 4 種鎖定預告（第 11 關／AI 試煉塔）；圖鑑未解鎖顯示「??? 尚未取得藍圖」，合體選單只顯示已解鎖。舊存檔已通關進度補解鎖不倒退，舊存檔四機保留（legacy_quad）。
+- CAS 全部 6 款延後第 11 關／AI 試煉塔：第 7/8/9 關首通改贈核心碎片（shard 5/6/6），劇情與 UI 鎖定預告同步；舊存檔已解鎖 CAS 保留不沒收。
+- 重刷 AI 警戒：存檔記錄每關累計通關次數，選關顯示警戒等級；滿 3 次 Lv.1 敵攻防 +15%、首領穿戴玩家未取得 CAS、碎片獎勵 +30%；滿 5 次 Lv.2 攻防 +25%、AI 集火低血／治療／受困友軍、相鄰精英低血黑暗雙機合體（紫紅、每場上限 2 次）、碎片 +60%＋征服者徽章。
+- 五語 rows=850、hardcodedCjk=0、missingKeys=0、missingGlyphs=0；Godot test PASS 2041（新增 _test_pacing）。npm check 後段需 GAME_RUNTIME 本機不可跑。
+
+## 2026-12-18 晚間：四機人型改鋼彈式機甲、神話風保留給 5 機
+- Chen 定案：原四機神話風設計保留給未來 5 機超合體神話機體（圖鑑 ??? 藍圖預告、docs/visual-style.md 記錄）；四機（四象聖騎士／蒼穹天騎士／創世聖騎士／深淵龍騎戰神）重設計為鋼彈式人型機甲（天線頭、胸甲核心、肩甲裙甲、背包光翼、手持武器，原創不複製），4 張 512 透明 PNG 同檔名覆蓋待上傳 assets/。
+- 檢查：五語 858 列零漏翻、missingGlyphs=0、Godot test PASS 2041。
