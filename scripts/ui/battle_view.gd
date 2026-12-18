@@ -372,6 +372,22 @@ var _cam_shake_t := 0.0
 var _cam_shake_dur := 0.0
 var _cam_tween: Tween = null
 var _hit_delay := 0.0  # ultimate banner: hold hit feedback until the strike lands
+# --- perf: static terrain cache (Chen 2026-12-18 lag report) ---------------
+# The armored terrain is ~5 procedural passes per tile; redrawing it every
+# frame cost thousands of draw calls. Static passes render once into a
+# SubViewport texture (rebuilt only when stage/tile size/picked crystals
+# change); the animated environment pass + units/fx stay dynamic on top.
+const TERRAIN_CACHE_MARGIN := 64.0
+const MAX_LIVE_PARTICLES := 260
+var _cache_mode := false # true only for the offscreen terrain-cache twin
+var _terrain_vp: SubViewport = null
+var _terrain_twin: BattleView = null
+var _terrain_key := ""
+var _terrain_ready_frame := -1
+var _live_particles := 0
+var _idle_redraw_acc := 0.0
+var _tuning_cache := {}
+var _tuning_cache_t := -1.0
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(GameData.COLS * tile_size, GameData.ROWS * tile_size)
@@ -389,14 +405,25 @@ func set_tile_size(value: float) -> void:
 func _px(value: float) -> float:
 	return value * tile_size / float(GameData.TILE)
 
+func _tuning(key: String, fallback: Variant) -> Variant:
+	# TuningStore lookups ran several times per frame per unit; cache 0.5s.
+	if _time - _tuning_cache_t > 0.5:
+		_tuning_cache_t = _time
+		_tuning_cache = {
+			"speed": clampf(float(TuningStore.get_value("ui.battle.animation_speed", 1.0)), 0.5, 2.0),
+			"reduced": bool(TuningStore.get_value("ui.reduced_motion", false)),
+			"density": clampf(float(TuningStore.get_value("environment.particles.density", 0.4)), 0.0, 2.0),
+		}
+	return _tuning_cache.get(key, fallback)
+
 func speed() -> float:
-	return clampf(float(TuningStore.get_value("ui.battle.animation_speed", 1.0)), 0.5, 2.0)
+	return float(_tuning("speed", 1.0))
 
 func reduced() -> bool:
-	return bool(TuningStore.get_value("ui.reduced_motion", false))
+	return bool(_tuning("reduced", false))
 
 func density() -> float:
-	return clampf(float(TuningStore.get_value("environment.particles.density", 0.4)), 0.0, 2.0)
+	return float(_tuning("density", 0.4))
 
 func center_of(tile: Vector2i) -> Vector2:
 	return GRID_ORIGIN + Vector2(tile.x * tile_size + tile_size * 0.5, tile.y * tile_size + tile_size * 0.5)
@@ -542,12 +569,30 @@ func camera_fusion(focus: Vector2, tier: int = 2) -> void:
 	_cam_tween.tween_property(self, "_cam_zoom", 1.0, settle / speed()).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	_cam_tween.tween_callback(_camera_reset)
 
+func _particle_budget(want: int) -> int:
+	## Cap total live particles so chained ults/fusions cannot stack
+	## unbounded CPUParticles2D nodes (web build is single-threaded).
+	var scaled := maxi(1, int(round(float(want) * clampf(density() + 0.6, 0.4, 2.0))))
+	var room := MAX_LIVE_PARTICLES - _live_particles
+	if room <= 0:
+		return 0
+	return mini(scaled, room)
+
+func _track_particles(particles: CPUParticles2D) -> void:
+	_live_particles += particles.amount
+	particles.finished.connect(func() -> void:
+		_live_particles = maxi(0, _live_particles - particles.amount)
+		particles.queue_free())
+
 func _spawn_converging(pos: Vector2) -> void:
 	## Gold/cyan energy particles pulled inward toward the fusion point.
 	for cfg: Array in [[Color("ffd24a"), 34], [Color("9ff3ff"), 22]]:
 		var particles := CPUParticles2D.new()
 		particles.position = pos
-		particles.amount = maxi(1, int(round(float(cfg[1]) * clampf(density() + 0.6, 0.4, 2.0))))
+		particles.amount = _particle_budget(int(cfg[1]))
+		if particles.amount <= 0:
+			particles.queue_free()
+			continue
 		particles.lifetime = 0.55
 		particles.one_shot = true
 		particles.explosiveness = 0.85
@@ -565,12 +610,15 @@ func _spawn_converging(pos: Vector2) -> void:
 		particles.color = cfg[0]
 		add_child(particles)
 		particles.emitting = true
-		particles.finished.connect(particles.queue_free)
+		_track_particles(particles)
 
 func _spawn_pillar(pos: Vector2) -> void:
 	var particles := CPUParticles2D.new()
 	particles.position = pos + Vector2(0, _px(26.0))
-	particles.amount = maxi(1, int(round(40.0 * clampf(density() + 0.6, 0.4, 2.0))))
+	particles.amount = _particle_budget(40)
+	if particles.amount <= 0:
+		particles.queue_free()
+		return
 	particles.lifetime = 0.7
 	particles.one_shot = true
 	particles.explosiveness = 0.25
@@ -586,7 +634,7 @@ func _spawn_pillar(pos: Vector2) -> void:
 	particles.color = Color("c8f6ff")
 	add_child(particles)
 	particles.emitting = true
-	particles.finished.connect(particles.queue_free)
+	_track_particles(particles)
 
 func _camera_reset() -> void:
 	_cam_zoom = 1.0
@@ -598,7 +646,10 @@ func _camera_reset() -> void:
 func _spawn_particles(pos: Vector2, amount: int, color: Color, explosiveness: float, velocity: float, lifetime: float, scale_amount: float) -> void:
 	var particles := CPUParticles2D.new()
 	particles.position = pos
-	particles.amount = maxi(1, int(round(float(amount) * clampf(density() + 0.6, 0.4, 2.0))))
+	particles.amount = _particle_budget(amount)
+	if particles.amount <= 0:
+		particles.queue_free()
+		return
 	particles.lifetime = lifetime
 	particles.one_shot = true
 	particles.explosiveness = explosiveness
@@ -614,7 +665,7 @@ func _spawn_particles(pos: Vector2, amount: int, color: Color, explosiveness: fl
 	particles.color = color
 	add_child(particles)
 	particles.emitting = true
-	particles.finished.connect(particles.queue_free)
+	_track_particles(particles)
 
 func _spawn_hit_sparks(pos: Vector2) -> void:
 	_spawn_particles(pos, 18, Color("ffb36b"), 0.92, 240.0, 0.38, 3.2)
@@ -962,7 +1013,28 @@ func _process(delta: float) -> void:
 	ghosts = ghosts.filter(func(g: Dictionary) -> bool: return float(g.t) < float(g.dur))
 	_shake = maxf(0.0, _shake - delta)
 	_cam_shake_t = maxf(0.0, _cam_shake_t - delta)
-	queue_redraw()
+	# Perf: when nothing but ambient environment animation is alive,
+	# redraw at ~30fps instead of every frame (ambient sway/pulse is
+	# slow; input, movement and fx still redraw immediately).
+	if _is_dynamic():
+		_idle_redraw_acc = 0.0
+		queue_redraw()
+	else:
+		_idle_redraw_acc += delta
+		if _idle_redraw_acc >= 1.0 / 30.0:
+			_idle_redraw_acc = 0.0
+			queue_redraw()
+
+func _is_dynamic() -> bool:
+	if not fx.is_empty() or not ghosts.is_empty() or not fusion_reveals.is_empty():
+		return true
+	if _shake > 0.0 or _cam_shake_t > 0.0 or _cam_zoom != 1.0 or not _special_fx.is_empty():
+		return true
+	for v: Dictionary in vis.values():
+		if bool(v.get("moving", false)) or float(v.get("flash", 0.0)) > 0.0 \
+				or float(v.get("pop", 0.0)) > 0.0 or float(v.get("lunge_t", 0.0)) > 0.0:
+			return true
+	return false
 
 # ---- input ------------------------------------------------------------------
 func tile_at(pos: Vector2) -> Vector2i:
@@ -1003,12 +1075,15 @@ func _notification(what: int) -> void:
 func _draw() -> void:
 	if state == null:
 		return
+	if _cache_mode:
+		_draw_terrain_static()
+		return
 	var font := get_theme_default_font()
 	# Zoom about the focus point (focus stays fixed), plus shake offset.
 	# At rest this is exactly identity: zoom Vector2.ONE, offset zero.
 	var off := camera_offset() + _cam_focus * (1.0 - _cam_zoom)
 	draw_set_transform(off, 0.0, Vector2.ONE * _cam_zoom)
-	_draw_terrain()
+	_draw_terrain_cached()
 	_draw_zones(font)
 	_draw_marks()
 	_draw_units(font)
@@ -1032,7 +1107,60 @@ func _ellipse_points(c: Vector2, rx: float, ry: float, segments: int = 40) -> Pa
 		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
 	return pts
 
+func _terrain_cache_key() -> String:
+	var picked_keys: Array = state.picked.keys()
+	picked_keys.sort()
+	return "%d|%d|%d|%.1f|%s" % [state.get_instance_id(), state.cols,
+		state.rows.size(), tile_size, str(picked_keys)]
+
+func _draw_terrain_cached() -> void:
+	## Static armored terrain from the offscreen cache (1 draw call);
+	## animated environment pass stays live on top. Falls back to direct
+	## drawing for the first frames while the cache renders.
+	_ensure_terrain_cache()
+	if _terrain_vp != null and Engine.get_process_frames() >= _terrain_ready_frame:
+		draw_texture(_terrain_vp.get_texture(),
+			Vector2(-TERRAIN_CACHE_MARGIN, -TERRAIN_CACHE_MARGIN))
+	else:
+		_draw_terrain_static()
+	for y in range(state.rows.size()):
+		for x in range(state.cols):
+			_draw_terrain_fx(Vector2i(x, y))
+
+func _ensure_terrain_cache() -> void:
+	var key := _terrain_cache_key()
+	if key == _terrain_key and _terrain_vp != null:
+		return
+	_terrain_key = key
+	var board := Vector2(state.cols * tile_size, state.rows.size() * tile_size)
+	if _terrain_vp == null:
+		_terrain_vp = SubViewport.new()
+		_terrain_vp.transparent_bg = true
+		_terrain_vp.disable_3d = true
+		_terrain_vp.gui_disable_input = true
+		add_child(_terrain_vp)
+		_terrain_twin = BattleView.new()
+		_terrain_twin._cache_mode = true
+		_terrain_twin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_terrain_vp.add_child(_terrain_twin)
+		_terrain_twin.set_process(false)
+	_terrain_vp.size = Vector2i(board + Vector2.ONE * TERRAIN_CACHE_MARGIN * 2.0)
+	_terrain_twin.tile_size = tile_size
+	_terrain_twin.state = state
+	_terrain_twin.position = Vector2.ONE * TERRAIN_CACHE_MARGIN
+	_terrain_twin.size = board
+	_terrain_twin.clip_contents = false
+	_terrain_twin.queue_redraw()
+	_terrain_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_terrain_ready_frame = Engine.get_process_frames() + 2
+
 func _draw_terrain() -> void:
+	_draw_terrain_static()
+	for y in range(state.rows.size()):
+		for x in range(state.cols):
+			_draw_terrain_fx(Vector2i(x, y))
+
+func _draw_terrain_static() -> void:
 	# Pass 1: base tiles. Same-terrain neighbours share no internal grid
 	# line, so a forest/water/plain region reads as one continuous surface;
 	# a faint parity tint keeps individual cells readable for movement.
@@ -1073,11 +1201,6 @@ func _draw_terrain() -> void:
 	for y in range(state.rows.size()):
 		for x in range(state.cols):
 			_draw_terrain_edges(Vector2i(x, y))
-	# Pass 3: procedural environment animation (no new art assets).
-	for y in range(state.rows.size()):
-		for x in range(state.cols):
-			_draw_terrain_fx(Vector2i(x, y))
-
 func _tile_hash(tile: Vector2i, salt: float) -> float:
 	## Deterministic 0..1 scatter per tile (stable across frames/redraws).
 	var v := sin(float(tile.x) * 127.1 + float(tile.y) * 311.7 + salt * 74.7) * 43758.5453
