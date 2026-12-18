@@ -711,9 +711,16 @@ status.overheat,過熱,过热,Overheat,過熱,과열
 status.overheat.short,熱,热,Hot,熱,열
 slot.armor_set,外掛武裝,外挂武装,Armor Set,換装武装,외장 무장
 ui.armor_locked,未解鎖,未解锁,Locked,未解放,잠김
-battle.cas_fusion_forbidden,合體機體無法裝備 CAS 外掛武裝。,合体机体无法装备 CAS 外挂武装。,Fused units cannot equip CAS armor sets.,合体機はCAS換装武装を装備できない。,합체 기체는 CAS 외장 무장을 장착할 수 없습니다.
-battle.cas_single_only,CAS 外掛僅限未合體的單體機甲獸裝備；合體時會自動卸除並退回裝備庫。,CAS 外挂仅限未合体的单体机甲兽装备；合体时会自动卸除并退回装备库。,CAS armor fits single unfused units only; fusion auto-detaches it back to inventory.,CAS換装は単体のみ装備可能。合体時に自動解除され装備庫へ戻る。,"CAS 외장은 합체하지 않은 단일 기체만 장착 가능하며, 합체 시 자동 해제되어 장비고로 돌아갑니다."
+battle.cas_fusion_forbidden,三／四機合體無法裝備 CAS 外掛武裝，合體時自動卸除退回裝備庫。,三／四机合体无法装备 CAS 外挂武装，合体时自动卸除退回装备库。,3/4-unit fusions cannot carry CAS armor; it auto-detaches back to inventory.,三機・四機合体はCAS換装を装備できない。合体時に自動解除され装備庫へ戻る。,"3/4기 합체는 CAS 외장을 장착할 수 없으며, 합체 시 자동 해제되어 장비고로 돌아갑니다."
+battle.cas_single_only,CAS 外掛僅限基礎機與二機合體裝備；二機合體繼承雙方最多 2 套，解除時歸還原機體，三／四機合體時自動卸除退回裝備庫。,CAS 外挂仅限基础机与二机合体装备；二机合体继承双方最多 2 套，解除时归还原机体，三／四机合体时自动卸除退回装备库。,CAS armor fits base units and 2-unit fusions only: a pair inherits up to 2 sets and returns them on split; 3/4-unit fusions auto-detach them to inventory.,CAS換装は単体と二機合体のみ装備可能。二機合体は双方の最大2基を継承し、解除時に元の機体へ戻る。三機・四機合体では自動解除され装備庫へ戻る。,"CAS 외장은 기본 기체와 2기 합체만 장착 가능합니다. 2기 합체는 양쪽 최대 2세트를 계승하고 해제 시 원래 기체로 돌아가며, 3/4기 합체 시 자동 해제되어 장비고로 돌아갑니다."
 battle.cas_auto_detached,{name} 合體變身，CAS 外掛【{item}】已自動卸除並退回裝備庫。,{name} 合体变身，CAS 外挂【{item}】已自动卸除并退回装备库。,{name} fused: CAS armor [{item}] auto-detached and returned to inventory.,{name}合体変身。CAS換装【{item}】は自動解除され装備庫へ戻った。,{name} 합체 변신: CAS 외장 【{item}】이 자동 해제되어 장비고로 돌아갔습니다.
+battle.cas_tier_rule,CAS 外掛僅限基礎機與二機合體裝備；二機合體可繼承最多 2 套，三／四機合體時自動卸除退回裝備庫。,CAS 外挂仅限基础机与二机合体装备；二机合体可继承最多 2 套，三／四机合体时自动卸除退回装备库。,CAS armor fits base units and 2-unit fusions only (a pair inherits up to 2 sets); 3/4-unit fusions auto-detach it back to inventory.,CAS換装は単体と二機合体のみ装備可能（二機合体は最大2基を継承）。三機・四機合体では自動解除され装備庫へ戻る。,CAS 외장은 기본 기체와 2기 합체만 장착 가능(2기 합체는 최대 2세트 계승). 3/4기 합체 시 자동 해제되어 장비고로 돌아갑니다.
+battle.cas_inherit_hint,繼承 CAS：{items}（解除合體時歸還原機體）,继承 CAS：{items}（解除合体时归还原机体）,Inherits CAS: {items} (returned to owners on split),CAS継承：{items}（解除時に元の機体へ返還）,CAS 계승: {items} (해제 시 원래 기체로 반환)
+battle.cas_detach_hint,將自動卸除 CAS：{items}（退回裝備庫）,将自动卸除 CAS：{items}（退回装备库）,Auto-detaches CAS: {items} (back to inventory),CAS自動解除：{items}（装備庫へ返還）,CAS 자동 해제: {items} (장비고로 반환)
+battle.cas_inherited,{name} 繼承 CAS 外掛【{items}】，全武裝展開！,{name} 继承 CAS 外挂【{items}】，全武装展开！,{name} inherits CAS armor [{items}] — full armament deployed!,{name}、CAS換装【{items}】継承！全武装展開！,"{name} CAS 외장 【{items}】 계승, 전 무장 전개!"
+battle.cas_inherited_label,繼承 CAS：{items},继承 CAS：{items},Inherited CAS: {items},継承CAS：{items},계승 CAS: {items}
+battle.cas_returned,{name} 的 CAS 外掛【{item}】已歸還裝備。,{name} 的 CAS 外挂【{item}】已归还装备。,{name} re-equips CAS armor [{item}].,{name}のCAS換装【{item}】が再装備された。,{name}의 CAS 외장 【{item}】이 다시 장착되었습니다.
+battle.cas_slots_full,CAS 外掛槽已滿（基礎機 1 套／二機合體 2 套）。,CAS 外挂槽已满（基础机 1 套／二机合体 2 套）。,"CAS slots full (1 set on a base unit, 2 on a pair fusion).",CAS換装スロット満杯（単体1基／二機合体2基）。,CAS 외장 슬롯 가득 참(기본 기체 1세트/2기 합체 2세트).
 battle.skill_requires_unmoved,錨定未完成：本回合已移動，無法施放。,锚定未完成：本回合已移动，无法施放。,Not anchored: already moved this turn.,固定未完了：このターンは移動済みのため発射できない。,고정 미완료: 이번 턴에 이미 이동하여 사용할 수 없습니다.
 battle.skill_requires_full_en,需要滿 EN 才能施放（目前 {en}/{max_en}）。,需要满 EN 才能施放（目前 {en}/{max_en}）。,Requires full EN ({en}/{max_en}).,EN全開が必要（現在 {en}/{max_en}）。,EN이 가득 차야 사용 가능 ({en}/{max_en}).
 battle.skill_not_enough_en,EN 不足（需要 {cost}，目前 {en}）。,EN 不足（需要 {cost}，目前 {en}）。,"Not enough EN (needs {cost}, has {en}).",EN不足（必要 {cost}、現在 {en}）。,"EN 부족 (필요 {cost}, 현재 {en})."

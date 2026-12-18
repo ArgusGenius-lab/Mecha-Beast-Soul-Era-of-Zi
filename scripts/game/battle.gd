@@ -34,7 +34,7 @@ var discovered := {"fusion": {}, "reaction": {}}
 ## Player-side fusion cooldown: set to FUSION_COOLDOWN_TURNS after fusing or
 ## splitting, decremented at the start of each player turn. Enemy fusion is exempt.
 var fusion_cooldown := 0
-var detached_cas: Array = []  # [{unit_id, item_id}] returned to inventory on fusion
+var detached_cas: Array = []  # [{unit_id, item_id, side}] CAS returned to inventory (Tier-3/4 fusion, owner down/absent)
 var _undo: Dictionary = {}
 
 # ----------------------------------------------------------------------------
@@ -426,6 +426,9 @@ func kill(u: BattleUnit, _src: BattleUnit = null) -> void:
 		return
 	u.alive = false
 	units.erase(u)
+	for entry: Dictionary in u.cas_loadout:
+		_record_cas_detached(str(entry.owner_id), str(entry.item_id), u.side, u.pos, u.display_name)
+	u.cas_loadout.clear()
 	if u.side == "enemy":
 		stats.kills = int(stats.kills) + u.part_count()
 	else:
@@ -998,9 +1001,11 @@ func fusion_options(u: BattleUnit) -> Array:
 		if anchor.x == -999:
 			continue
 		var spec := GameData.fusion_spec(ids, u.side == "enemy")
+		var cas_preview := fusion_cas_preview([u] + chosen, total)
 		out.append({"partners": chosen, "name": GameData.fusion_name(ids), "total": total, "ids": ids,
 			"anchor": anchor, "fusion_tier": int(spec.get("fusion_tier", total)),
-			"footprint": _spec_footprint(spec)})
+			"footprint": _spec_footprint(spec),
+			"cas_inherit": cas_preview.inherit, "cas_detach": cas_preview.detach})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.total) < int(b.total))
 	return out
 
@@ -1056,23 +1061,88 @@ func fusion_anchor(leaves: Array, leader: BattleUnit, exclude: Array, enemy: boo
 			return anchor
 	return Vector2i(-999, -999)
 
-## CAS armor sets only fit a single (unfused) unit. Fusion auto-detaches
-## every source unit's CAS set and returns it to inventory; the fused unit
-## inherits no CAS stats, skills or effects, and splitting does not re-equip.
+## CAS armor sets fit Tier-1 single units and Tier-2 pair fusions only.
+## A pair fusion inherits each source unit's CAS set (at most CAS_MAX_SLOTS
+## sets, effects stacking via BattleUnit.apply_cas_effects) and splitting
+## returns each set to its original owner. Tier-3/4 fusions - including a
+## pair chaining up to three - auto-detach every CAS set back to inventory
+## with no stacking. The same rule applies to enemy fusions.
+const CAS_MAX_SLOTS := 2
+
+## CAS slots by form: single 1, pair fusion 2, Tier-3/4 none.
+func cas_capacity(u: BattleUnit) -> int:
+	if u == null:
+		return 0
+	if u.part_count() <= 1:
+		return 1
+	return CAS_MAX_SLOTS if u.part_count() == 2 else 0
+
 func can_equip_cas(u: BattleUnit, item_id: String) -> bool:
-	return u != null and not u.is_fused() and GameData.is_cas_item(item_id)
+	return u != null and GameData.is_cas_item(item_id) and u.cas_count() < cas_capacity(u)
 
 func cas_equip_block_reason(u: BattleUnit) -> String:
-	return I18n.t("battle.cas_fusion_forbidden") if u != null and u.is_fused() else ""
+	if u == null:
+		return ""
+	if u.part_count() >= 3:
+		return I18n.t("battle.cas_fusion_forbidden")
+	if u.cas_count() >= cas_capacity(u):
+		return I18n.t("battle.cas_slots_full")
+	return ""
 
-func _detach_cas_from_leaf(leaf: BattleUnit) -> void:
-	var item_id := leaf.cas_item()
-	if item_id == "":
-		return
+## CAS sets a fusion of `sources` (pre-fusion units) over `leaves` would
+## carry: inherited loadouts of a pair being chained plus each leaf's own
+## equipped set, as [{item_id, owner_id, side}]. One per source unit, so a
+## pair naturally carries at most CAS_MAX_SLOTS.
+func _cas_entries(sources: Array, leaves: Array) -> Array:
+	var out: Array = []
+	var seen: Dictionary = {}
+	for src: BattleUnit in sources:
+		for entry: Dictionary in src.cas_loadout:
+			var key := str(entry.get("owner_id", "")) + "|" + str(entry.get("item_id", ""))
+			if GameData.is_cas_item(str(entry.get("item_id", ""))) and not seen.has(key):
+				seen[key] = true
+				out.append({"item_id": str(entry.item_id), "owner_id": str(entry.owner_id), "side": src.side})
+	for leaf: BattleUnit in leaves:
+		var item_id := str(leaf.equip.get("armor_set", ""))
+		var key := leaf.base_id + "|" + item_id
+		if GameData.is_cas_item(item_id) and not seen.has(key):
+			seen[key] = true
+			out.append({"item_id": item_id, "owner_id": leaf.base_id, "side": leaf.side})
+	return out
+
+## CAS item ids a fusion option would inherit (pair) or detach (Tier-3/4),
+## for the fusion menu hints.
+func fusion_cas_preview(units_in: Array, total: int) -> Dictionary:
+	var leaves: Array = []
+	for u: BattleUnit in units_in:
+		leaves.append_array(_leaves(u))
+	var items: Array = []
+	for entry: Dictionary in _cas_entries(units_in, leaves):
+		items.append(str(entry.item_id))
+	if total == 2:
+		return {"inherit": items.slice(0, CAS_MAX_SLOTS), "detach": items.slice(CAS_MAX_SLOTS)}
+	return {"inherit": [], "detach": items}
+
+func _cas_item_names(items: Array) -> String:
+	var names: Array = []
+	for item_id: Variant in items:
+		names.append(GameData.item_name(str(item_id)))
+	return " + ".join(PackedStringArray(names))
+
+## Record a CAS set leaving the field back to inventory. BattleScreen
+## listens for the player-side event and returns it via
+## Campaign.return_detached_cas, keeping roster/inventory/save consistent.
+func _record_cas_detached(owner_id: String, item_id: String, side: String, pos: Vector2i, owner_name: String) -> void:
+	detached_cas.append({"unit_id": owner_id, "item_id": item_id, "side": side})
+	event.emit("cas_detached", {"unit_id": owner_id, "item_id": item_id, "side": side, "pos": pos})
+	say(I18n.t("battle.cas_auto_detached", {"name": owner_name, "item": GameData.item_name(item_id)}))
+
+## Rebuild a leaf's stats from a (possibly CAS-less) equip map, preserving
+## HP/EN ratios. Shared by CAS strip and restore so effects never linger
+## or double-count in fusion stat sums.
+func _rebuild_leaf_stats(leaf: BattleUnit, equip: Dictionary) -> void:
 	var hp_ratio := leaf.hp_ratio()
 	var en_ratio := clampf(float(leaf.en) / float(maxi(1, leaf.max_en)), 0.0, 1.0) if leaf.max_en > 0 else 0.0
-	var equip := leaf.equip.duplicate()
-	equip.erase("armor_set")
 	var plain := BattleUnit.build(leaf.base_id, leaf.side, equip, leaf.soul)
 	leaf.equip = equip
 	leaf.skills = plain.skills.duplicate()
@@ -1094,16 +1164,36 @@ func _detach_cas_from_leaf(leaf: BattleUnit) -> void:
 	leaf.hp = clampi(int(round(float(leaf.max_hp) * hp_ratio)), 1, leaf.max_hp)
 	leaf.max_en = plain.max_en
 	leaf.en = clampi(int(round(float(leaf.max_en) * en_ratio)), 0, leaf.max_en)
-	detached_cas.append({"unit_id": leaf.base_id, "item_id": item_id, "side": leaf.side})
-	event.emit("cas_detached", {"unit_id": leaf.base_id, "item_id": item_id, "side": leaf.side, "pos": leaf.pos})
-	say(I18n.t("battle.cas_auto_detached", {"name": leaf.display_name, "item": GameData.item_name(item_id)}))
 
-func _detach_cas_for_fusion(leaves: Array) -> void:
+## Strip a leaf's equipped CAS (stats/skills/effects) without touching
+## inventory: the set is either inherited by the pair fusion or recorded
+## as detached by the caller.
+func _strip_cas_from_leaf(leaf: BattleUnit) -> void:
+	if not GameData.is_cas_item(str(leaf.equip.get("armor_set", ""))):
+		return
+	var equip := leaf.equip.duplicate()
+	equip.erase("armor_set")
+	_rebuild_leaf_stats(leaf, equip)
+
+## Re-equip a CAS set onto its original owner when a pair fusion splits.
+func _restore_cas_to_leaf(leaf: BattleUnit, item_id: String) -> void:
+	var equip := leaf.equip.duplicate()
+	equip["armor_set"] = item_id
+	_rebuild_leaf_stats(leaf, equip)
+	event.emit("cas_returned", {"unit_id": leaf.base_id, "item_id": item_id, "side": leaf.side, "pos": leaf.pos})
+	say(I18n.t("battle.cas_returned", {"name": leaf.display_name, "item": GameData.item_name(item_id)}))
+
+## Build a fused unit from `leaves`. `sources` are the pre-fusion units
+## (a pair being chained carries its inherited CAS loadout there); when
+## omitted, the leaves themselves are the sources. Pair fusions inherit
+## up to CAS_MAX_SLOTS CAS sets; Tier-3/4 detach them all to inventory.
+func make_fused(leaves: Array, leader: BattleUnit, enemy: bool, sources: Array = []) -> BattleUnit:
+	var src_units: Array = sources if not sources.is_empty() else leaves
+	var cas_entries := _cas_entries(src_units, leaves)
+	# Strip CAS from leaves first so fusion stat sums never double-count
+	# it; inherited effects are applied once, on the fused unit below.
 	for leaf: BattleUnit in leaves:
-		_detach_cas_from_leaf(leaf)
-
-func make_fused(leaves: Array, leader: BattleUnit, enemy: bool) -> BattleUnit:
-	_detach_cas_for_fusion(leaves)
+		_strip_cas_from_leaf(leaf)
 	var n := leaves.size()
 	var f := BattleUnit.new()
 	var ids: Array = leaves.map(func(x: BattleUnit) -> String: return x.base_id)
@@ -1186,7 +1276,39 @@ func make_fused(leaves: Array, leader: BattleUnit, enemy: bool) -> BattleUnit:
 		f.fuse_turns = 0
 	else:
 		f.fuse_turns = int(FUSE_TURNS[mini(n, 4)]) + fb + int(_tune("gameplay.fusion.duration_bonus", 0.0))
+	# Per-battle CAS limits travel with the form: full-salvo ammo and the
+	# cloak's first-strike crit must not reset by fusing or splitting.
+	for src: BattleUnit in src_units:
+		for skill_id: String in src.skill_uses:
+			f.skill_uses[skill_id] = maxi(int(f.skill_uses.get(skill_id, 0)), int(src.skill_uses[skill_id]))
+		f.first_strike_used = f.first_strike_used or src.first_strike_used
+	if n == 2:
+		var kept: Array = cas_entries.slice(0, CAS_MAX_SLOTS)
+		for entry: Dictionary in kept:
+			f.cas_loadout.append({"item_id": str(entry.item_id), "owner_id": str(entry.owner_id)})
+		BattleUnit.apply_cas_effects(f, f.cas_items())
+		if not enemy:
+			f.fuse_turns += f.fuse_bonus
+		if not kept.is_empty():
+			event.emit("cas_inherited", {"uid": f.uid, "pos": f.pos, "side": f.side,
+				"items": f.cas_items()})
+			say(I18n.t("battle.cas_inherited", {"name": f.display_name, "items": _cas_item_names(f.cas_items())}))
+		# Defensive: a pair can naturally carry at most 2 sets (one per
+		# source); anything beyond the slot cap returns to inventory.
+		for entry: Dictionary in cas_entries.slice(CAS_MAX_SLOTS):
+			_record_cas_detached(str(entry.owner_id), str(entry.item_id), str(entry.side),
+				leader.pos, _leaf_name(leaves, str(entry.owner_id), leader))
+	else:
+		for entry: Dictionary in cas_entries:
+			_record_cas_detached(str(entry.owner_id), str(entry.item_id), str(entry.side),
+				leader.pos, _leaf_name(leaves, str(entry.owner_id), leader))
 	return f
+
+func _leaf_name(leaves: Array, base_id: String, fallback: BattleUnit) -> String:
+	for leaf: BattleUnit in leaves:
+		if leaf.base_id == base_id:
+			return leaf.display_name
+	return fallback.display_name
 
 func _fusion_event_data(f: BattleUnit, leaves: Array, enemy: bool) -> Dictionary:
 	var parts: Array = []
@@ -1218,7 +1340,7 @@ func act_fuse(u: BattleUnit, partners: Array) -> bool:
 	var leaves: Array = _leaves(u)
 	for p: BattleUnit in partners:
 		leaves.append_array(_leaves(p))
-	var f := make_fused(leaves, u, false)
+	var f := make_fused(leaves, u, false, [u] + partners)
 	f.pos = anchor
 	f.moved = u.moved
 	units.erase(u)
@@ -1284,6 +1406,25 @@ func split(f: BattleUnit, forced: bool, auto: bool = false) -> void:
 		return
 	if f.side == "player":
 		fusion_cooldown = FUSION_COOLDOWN_TURNS
+	# Per-battle CAS limits spent in fused form stay spent on the leaves.
+	for leaf: BattleUnit in f.parts:
+		for skill_id: String in f.skill_uses:
+			leaf.skill_uses[skill_id] = maxi(int(leaf.skill_uses.get(skill_id, 0)), int(f.skill_uses[skill_id]))
+		leaf.first_strike_used = leaf.first_strike_used or f.first_strike_used
+	# Inherited CAS returns to its original owner; if that owner is not
+	# among the restored parts, is down, or already carries a set, the
+	# set goes back to inventory instead of being lost or duplicated.
+	for entry: Dictionary in f.cas_loadout:
+		var owner: BattleUnit = null
+		for leaf: BattleUnit in f.parts:
+			if leaf.base_id == str(entry.owner_id):
+				owner = leaf
+		if owner != null and owner.alive and str(owner.equip.get("armor_set", "")) == "":
+			_restore_cas_to_leaf(owner, str(entry.item_id))
+		else:
+			_record_cas_detached(str(entry.owner_id), str(entry.item_id), f.side, f.pos,
+				owner.display_name if owner != null else f.display_name)
+	f.cas_loadout.clear()
 	var ratio := 1.0 if f.max_hp <= 0 else clampf(float(f.hp) / float(f.max_hp), 0.0, 1.0)
 	units.erase(f)
 	var taken: Array = []
@@ -1403,7 +1544,7 @@ func resolve_enemy_fusions() -> void:
 			event.emit("fuse_interrupted", {"pos": u.pos})
 			say(I18n.t("battle.enemy_fusion_interrupted"))
 			continue
-		var f := make_fused([u, p], u, true)
+		var f := make_fused([u, p], u, true, [u, p])
 		f.pos = anchor
 		units.erase(u)
 		units.erase(p)

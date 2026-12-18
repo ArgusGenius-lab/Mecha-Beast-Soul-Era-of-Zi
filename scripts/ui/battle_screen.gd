@@ -419,7 +419,15 @@ func _refresh_info() -> void:
 	_panel_info.add_child(UiKit.label(UiKit.stat_line(u), 14, UiKit.TEXT))
 	if u.is_fused() and u.side == "player":
 		_panel_info.add_child(UiKit.label(UiKit.T("ui.fusion_turns", {"turns": u.fuse_turns}), 13, UiKit.ORANGE_HI))
-		_panel_info.add_child(UiKit.wrap_label(state.cas_equip_block_reason(u), 12, UiKit.ORANGE_HI))
+		if not u.cas_loadout.is_empty():
+			var cas_names: Array = []
+			for item_id: Variant in u.cas_items():
+				cas_names.append(GameData.item_name(str(item_id)))
+			_panel_info.add_child(UiKit.wrap_label(UiKit.T("battle.cas_inherited_label",
+				{"items": " + ".join(PackedStringArray(cas_names))}), 12, UiKit.CYAN))
+		var cas_reason := state.cas_equip_block_reason(u)
+		if cas_reason != "":
+			_panel_info.add_child(UiKit.wrap_label(cas_reason, 12, UiKit.ORANGE_HI))
 	if not u.status.is_empty():
 		var chips: Array = []
 		for k: String in u.status:
@@ -578,6 +586,7 @@ func _actions_fuse(u: BattleUnit) -> void:
 			_refresh_actions())
 		return
 	_panel_actions.add_child(UiKit.label(UiKit.T("選擇合體組合"), 15, UiKit.ORANGE_HI))
+	_panel_actions.add_child(UiKit.wrap_label(UiKit.T("battle.cas_tier_rule"), 12, UiKit.ORANGE_HI))
 	for opt: Dictionary in state.fusion_options(u):
 		var names: Array = []
 		for p: BattleUnit in opt.partners:
@@ -589,9 +598,22 @@ func _actions_fuse(u: BattleUnit) -> void:
 				view.outlines[p.pos] = Color(0.4, 1.0, 0.6, 0.95)
 			view.queue_redraw())
 		b.mouse_exited.connect(_refresh_marks)
+		var cas_hint := ""
+		if not (opt.get("cas_inherit", []) as Array).is_empty():
+			cas_hint = UiKit.T("battle.cas_inherit_hint", {"items": _cas_names(opt.cas_inherit)})
+		elif not (opt.get("cas_detach", []) as Array).is_empty():
+			cas_hint = UiKit.T("battle.cas_detach_hint", {"items": _cas_names(opt.cas_detach)})
+		if cas_hint != "":
+			_panel_actions.add_child(UiKit.wrap_label(cas_hint, 12, UiKit.CYAN))
 	_add_action(UiKit.T("返回"), "ghost", func() -> void:
 		menu_page = "main"
 		_refresh_actions())
+
+func _cas_names(items: Array) -> String:
+	var names: Array = []
+	for item_id: Variant in items:
+		names.append(GameData.item_name(str(item_id)))
+	return " + ".join(PackedStringArray(names))
 
 # ---- input flow ---------------------------------------------------------------
 func _set_mode(m: String) -> void:
