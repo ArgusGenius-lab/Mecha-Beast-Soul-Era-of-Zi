@@ -1402,3 +1402,7 @@ func _test_season2() -> void:
 	# its name and locked notice keys exist in all locales via catalog presence.
 	_check(I18n.has_key("AI 試煉塔") and I18n.has_key("AI 試煉塔 (預留)") and I18n.has_key("ui.trial_tower_locked"), "ai trial tower keys")
 	_check(not I18n.has_key("ui.trial_tower"), "duplicate trial tower card removed")
+	# Fullscreen toggle labels exist in the catalog (mobile / itch play).
+	_check(I18n.has_key("全螢幕：開") and I18n.has_key("全螢幕：關"), "fullscreen toggle keys")
+	_check(I18n.has_key("此瀏覽器無法開啟全螢幕，請使用 itch 頁面的全螢幕按鈕。"), "fullscreen fallback key")
+	_check(UiKit.fullscreen_label() != "", "fullscreen label renders")

@@ -47,6 +47,10 @@ window/stretch/aspect="keep"
 
 [gui]
 
+[input_devices]
+
+pointing/emulate_mouse_from_touch=true
+
 [internationalization]
 
 locale/translations=PackedStringArray("res://data/translations.zh_TW.translation", "res://data/translations.zh_CN.translation", "res://data/translations.en.translation", "res://data/translations.ja.translation", "res://data/translations.ko.translation")

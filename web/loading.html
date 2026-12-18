@@ -49,8 +49,8 @@
   <aside id="orientation-hint" aria-live="polite">
     <div class="orientation-panel">
       <div class="orientation-icon" aria-hidden="true">↔</div>
-      <h2>請將手機橫向</h2>
-      <p>《鋼鐵獸魂：Zi紀元》採用 16:9 戰棋畫面。旋轉手機後即可完整顯示棋盤與操作面板。</p>
+      <h2 id="orientation-title">請將手機打橫</h2>
+      <p id="orientation-body">《鋼鐵獸魂：Zi紀元》採用 16:9 戰棋畫面。旋轉手機後即可完整顯示棋盤與操作面板。</p>
     </div>
   </aside>
   <section id="loading" role="status" aria-live="polite">
@@ -67,6 +67,18 @@
   </section>
   <script>
     (() => {
+
+      const orientTexts = {
+        'zh-TW': ['請將手機打橫','《鋼鐵獸魂：Zi紀元》採用 16:9 戰棋畫面。旋轉手機後即可完整顯示棋盤與操作面板。'],
+        'zh-CN': ['请将手机横放','《钢铁兽魂：Zi纪元》采用 16:9 战棋画面。旋转手机后即可完整显示棋盘与操作面板。'],
+        'en': ['Please rotate your phone','Steel Beast Soul: Zi Era uses a 16:9 tactics screen. Rotate to landscape to see the full board and controls.'],
+        'ja': ['スマホを横向きにしてください','『鋼鉄獣魂：Zi紀元』は16:9の戦棋画面です。横向きにすると盤面と操作パネルがすべて表示されます。'],
+        'ko': ['휴대폰을 가로로 돌려 주세요','『강철수혼: Zi 기원』은 16:9 전술 화면입니다. 가로로 돌리면 보드와 조작 패널이 모두 표시됩니다.']
+      };
+      const navLang = (navigator.language || 'en');
+      const orientKey = navLang.startsWith('zh') ? (navLang.includes('CN') || navLang.includes('Hans') ? 'zh-CN' : 'zh-TW') : (orientTexts[navLang.slice(0,2)] ? navLang.slice(0,2) : 'en');
+      document.getElementById('orientation-title').textContent = orientTexts[orientKey][0];
+      document.getElementById('orientation-body').textContent = orientTexts[orientKey][1];
       const config = $GODOT_CONFIG;
       const threads = $GODOT_THREADS_ENABLED;
       const canvas = document.getElementById('canvas');
