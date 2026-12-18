@@ -24,6 +24,7 @@ func _run() -> void:
 	_test_cas_balance()
 	_test_battle_basics()
 	_test_fusion()
+	_test_size_tiers()
 	await _test_battle_feel()
 	await _test_fusion_transform()
 	_test_combo_and_reactions()
@@ -386,7 +387,7 @@ func _test_fusion() -> void:
 	_check(fused.display_name == "雙牙獵王", "fused name")
 	_check(fused.is_fusion_unit and fused.fusion_key == "tiger+wolf", "independent fusion identity")
 	_check(fused.fusion_art == "fusion_twinfang_king" and ResourceLoader.exists("res://assets/ai/%s.png" % fused.fusion_art), "dedicated fusion art")
-	_check(fused.footprint == Vector2i(1, 1) and is_equal_approx(fused.scale, 1.25), "fusion footprint and elite scale")
+	_check(fused.footprint == Vector2i(1, 1) and fused.fusion_tier == 2 and is_equal_approx(fused.scale, 1.25), "pair fusion tier2 1x1 footprint and elite scale")
 	_check(fused.terrain_access.has("water") and fused.mov == 5 and fused.rng == 2, "fusion terrain and mobility spec")
 	_check(fused.hp >= wolf_hp + tiger_hp - 5, "fused HP pool")
 	_check(fused.atk > tiger.atk, "fused atk higher than single")
@@ -480,8 +481,177 @@ func _test_fusion() -> void:
 		if u.is_fused():
 			tri = u
 	_check(tri != null and tri.part_count() == 3 and tri.aoe >= 1, "triple colossus")
+	_check(tri.fusion_tier == 3 and tri.footprint == Vector2i(2, 2) and b6.occupied_cells(tri).size() == 4, "triple tier3 occupies 2x2")
+	_check(tri.pos == Vector2i(2, 1) and b6.unit_at(Vector2i(3, 2)) == tri, "triple lands on leader anchor covering 2x2")
 	_check(tri.display_name == "天翔獸王", "triple name")
 	_check(wolf != null and eagle != null and rhino != null, "refs")
+
+func _test_size_tiers() -> void:
+	# --- visual scale pure functions (tile = 64) ---
+	_check(is_equal_approx(BattleView.tier_art_scale(1), 0.82), "tier1 art 0.82 tile")
+	_check(is_equal_approx(BattleView.tier_art_scale(2), 1.18), "tier2 art 1.18 tile")
+	_check(is_equal_approx(BattleView.tier_art_scale(3), 1.85), "tier3 art 1.85 tile")
+	_check(is_equal_approx(BattleView.tier_art_scale(4), 1.95), "tier4 art 1.95 tile")
+	_check(is_equal_approx(BattleView.unit_art_size(1, 64.0), 52.48), "single/enemy art size")
+	_check(is_equal_approx(BattleView.unit_art_size(3, 64.0, false, Vector2i(2, 2)), 118.4), "tier3 art size")
+	_check(is_equal_approx(BattleView.unit_art_size(1, 64.0, true, Vector2i(2, 2)), 121.6), "2x2 boss art 1.90 tile")
+	_check(is_equal_approx(BattleView.hp_bar_width(64.0, Vector2i(2, 2)), 102.4), "2x2 hp bar 1.6 tile wide")
+	_check(is_equal_approx(BattleView.hp_bar_width(64.0), 52.0), "1x1 hp bar width")
+	_check(BattleView.hp_bar_y_offset(2, 64.0) > BattleView.hp_bar_y_offset(1, 64.0), "tier2 hp bar rides higher")
+	_check(BattleView.hp_bar_y_offset(3, 64.0, false, Vector2i(2, 2)) > 64.0, "2x2 hp bar above art")
+	_check(BattleUnit.build("tiger", "player").fusion_tier == 1, "single unit tier1")
+	_check(BattleUnit.build("hyena", "enemy").fusion_tier == 1, "enemy single tier1")
+	# --- generated fallback specs follow the same tier/footprint rules ---
+	var gen3 := GameData.fusion_spec(["tiger", "eagle", "rhino"])
+	_check(int(gen3.fusion_tier) == 3 and (gen3.footprint as Array) == [2, 2], "generated triple tier3 2x2")
+	var gen4 := GameData.fusion_spec(["tiger", "wolf", "rhino", "fox"])
+	_check(int(gen4.fusion_tier) == 4 and (gen4.footprint as Array) == [2, 2], "generated quad tier4 2x2")
+	var gen2 := GameData.fusion_spec(["bear", "croc"], true)
+	_check(int(gen2.fusion_tier) == 2 and (gen2.footprint as Array) == [1, 1], "enemy pair tier2 1x1")
+	var gen_e3 := GameData.fusion_spec(["hyena", "bear", "croc"], true)
+	_check(int(gen_e3.fusion_tier) == 3 and (gen_e3.footprint as Array) == [2, 2], "enemy triple tier3 2x2")
+	# --- the six apex forms: spec, skill, names, translations ---
+	var apex := {
+		"tiger+rhino+fox": ["fire", 3, "fusion_primordial_tyrant_king", "primordial_tyrant_cannon", false],
+		"rhino+turtle+fox": ["water", 3, "fusion_glacial_mammoth_god", "glacial_mammoth_rampart", false],
+		"tiger+wolf+rhino": ["earth", 3, "fusion_triceratops_siege_dragon", "triceratops_siege_charge", false],
+		"eagle+rhino+fox": ["wind", 3, "fusion_sky_pterosaur_king", "sky_pterosaur_tempest", true],
+		"tiger+eagle+rhino+fox": ["light", 4, "fusion_zi_genesis_paladin", "genesis_paladin_blade", true],
+		"wolf+rhino+turtle+fox": ["earth", 4, "fusion_zi_abyss_dragoon", "abyss_dragoon_halberd", false],
+	}
+	for key: String in apex:
+		var want: Array = apex[key]
+		var ids: Array = key.split("+")
+		var spec := GameData.fusion_spec(ids)
+		_check(str(spec.element) == str(want[0]) and int(spec.fusion_tier) == int(want[1]), "apex element/tier " + key)
+		_check(str(spec.art) == str(want[2]) and str(spec.art_path) == "res://assets/%s.png" % str(want[2]), "apex art path " + key)
+		_check((spec.skills as Array).has(str(want[3])) and not GameData.skill_def(str(want[3])).is_empty(), "apex skill " + key)
+		_check(bool(spec.flying) == bool(want[4]) and (spec.footprint as Array) == [2, 2], "apex flying/footprint " + key)
+		_check(I18n.has_key("fusion." + key) and I18n.has_key("fusion." + key + ".role"), "apex name/role keys " + key)
+		_check(I18n.has_key("skill." + str(want[3])) and I18n.has_key("skill." + str(want[3]) + ".desc"), "apex skill keys " + key)
+		_check(BattleView.is_ultimate_skill(str(want[3])), "apex skill is ultimate " + key)
+		if ids.size() == 3:
+			_check(GameData.TRIPLE_NAMES.has(key), "apex in triple codex table " + key)
+		else:
+			_check(GameData.QUAD_NAMES.has(key), "apex in quad codex table " + key)
+	_check(GameData.fusion_name(["fox", "rhino", "tiger"]) == "太古滅世暴龍皇", "apex triple name order independent")
+	_check(GameData.fusion_name(["fox", "rhino", "eagle", "tiger"]) == "Zi・創世聖騎士", "apex quad name")
+	# --- 2x2 landing: corner leader falls back to the left-up anchor ---
+	var bc := _battle(["pair", "triple", "quad"], ["tiger", "wolf", "eagle"], [["hyena", 0, 8]])
+	_by_id(bc, "tiger").pos = Vector2i(11, 8)
+	_by_id(bc, "wolf").pos = Vector2i(10, 8)
+	_by_id(bc, "eagle").pos = Vector2i(11, 7)
+	var corner_anchor := Vector2i(-999, -999)
+	for o: Dictionary in bc.fusion_options(_by_id(bc, "tiger")):
+		if int(o.total) == 3:
+			corner_anchor = o.anchor
+	_check(corner_anchor == Vector2i(10, 7), "corner triple anchor shifts left-up into bounds")
+	_check(bc.act_fuse(_by_id(bc, "tiger"), [_by_id(bc, "wolf"), _by_id(bc, "eagle")]), "corner triple fusion executes")
+	var corner_fused: BattleUnit = null
+	for u: BattleUnit in bc.units:
+		if u.is_fused():
+			corner_fused = u
+	_check(corner_fused != null and corner_fused.pos == Vector2i(10, 7) and corner_fused.footprint == Vector2i(2, 2), "corner colossus occupies in-bounds 2x2")
+	_check(bc.unit_at(Vector2i(11, 8)) == corner_fused and bc.unit_at(Vector2i(10, 8)) == corner_fused, "colossus cells clickable")
+	# --- 2x2 landing: terrain the fused form cannot enter shifts the anchor ---
+	var bt := _battle(["pair", "triple"], ["tiger", "wolf", "rhino"], [["hyena", 0, 8]])
+	var trows: Array = bt.rows.duplicate()
+	trows[5] = "......ww...."
+	trows[6] = "......ww...."
+	bt.rows = trows
+	_by_id(bt, "tiger").pos = Vector2i(5, 5)
+	_by_id(bt, "wolf").pos = Vector2i(5, 6)
+	_by_id(bt, "rhino").pos = Vector2i(4, 5)
+	var land_anchor := bt.fusion_anchor([_by_id(bt, "tiger"), _by_id(bt, "wolf"), _by_id(bt, "rhino")],
+		_by_id(bt, "tiger"), [_by_id(bt, "tiger"), _by_id(bt, "wolf"), _by_id(bt, "rhino")])
+	_check(land_anchor == Vector2i(4, 5), "land colossus anchor avoids water cells")
+	# --- 2x2 landing: fully boxed in -> option hidden, act_fuse free fail ---
+	var blockers: Array = []
+	for y in range(2, 9):
+		for x in range(2, 9):
+			if Vector2i(x, y) in [Vector2i(5, 5), Vector2i(6, 5), Vector2i(5, 6)]:
+				continue
+			blockers.append(["hyena", x, y])
+	var bb := _battle(["pair", "triple"], ["tiger", "wolf", "eagle"], blockers)
+	_by_id(bb, "tiger").pos = Vector2i(5, 5)
+	_by_id(bb, "wolf").pos = Vector2i(6, 5)
+	_by_id(bb, "eagle").pos = Vector2i(5, 6)
+	var has_triple := false
+	for o: Dictionary in bb.fusion_options(_by_id(bb, "tiger")):
+		has_triple = has_triple or int(o.total) == 3
+	_check(not has_triple, "boxed-in triple fusion not offered")
+	var units_before := bb.units.size()
+	_check(not bb.act_fuse(_by_id(bb, "tiger"), [_by_id(bb, "wolf"), _by_id(bb, "eagle")]), "boxed-in act_fuse fails")
+	_check(not _by_id(bb, "tiger").acted and bb.fusion_cooldown == 0 and bb.units.size() == units_before, "failed fusion consumes nothing")
+	# --- 2x2 movement: cannot stop overlapping, friendly pass-through ok ---
+	var bm := _battle(["pair", "triple", "quad"], ["tiger", "wolf", "eagle", "fox"], [["hyena", 5, 3]])
+	_by_id(bm, "tiger").pos = Vector2i(2, 2)
+	_by_id(bm, "wolf").pos = Vector2i(3, 2)
+	_by_id(bm, "eagle").pos = Vector2i(2, 3)
+	_by_id(bm, "fox").pos = Vector2i(2, 5)
+	_check(bm.act_fuse(_by_id(bm, "tiger"), [_by_id(bm, "wolf"), _by_id(bm, "eagle")]), "triple for movement test")
+	var colossus: BattleUnit = null
+	for u: BattleUnit in bm.units:
+		if u.is_fused():
+			colossus = u
+	colossus.mov = 6
+	colossus.acted = false
+	colossus.moved = false
+	var reach := bm.reachable(colossus)
+	_check(not reach.has(Vector2i(4, 2)), "2x2 cannot stop with a cell on an enemy")
+	_check(not reach.has(Vector2i(2, 4)), "2x2 cannot stop with a cell on a friendly")
+	_check(reach.has(Vector2i(2, 6)), "2x2 may pass through friendly cells")
+	# hypothetical-anchor range uses footprint distance, not anchor distance
+	var hy_m := _by_id(bm, "hyena")
+	_check(bm.targets_in_range(colossus, Vector2i(3, 2), 1).has(hy_m), "range from anchor uses footprint cells")
+	# connected via footprint: fox touches the body, not the anchor cell
+	bm.fusion_cooldown = 0
+	_by_id(bm, "fox").pos = Vector2i(4, 3)
+	var quad_ok := false
+	for o: Dictionary in bm.fusion_options(colossus):
+		quad_ok = quad_ok or int(o.total) == 4
+	_check(quad_ok, "chain fusion connects through 2x2 body cells")
+	# --- enemy bodies block a 2x2 passage entirely ---
+	var bw2 := _battle(["pair", "triple"], ["tiger", "wolf", "rhino"], [["hyena", 5, 3]])
+	var wrows: Array = []
+	for y in range(9):
+		wrows.append(".....#......" if y not in [3, 4] else "............")
+	bw2.rows = wrows
+	_by_id(bw2, "tiger").pos = Vector2i(2, 2)
+	_by_id(bw2, "wolf").pos = Vector2i(3, 2)
+	_by_id(bw2, "rhino").pos = Vector2i(2, 3)
+	bw2.act_fuse(_by_id(bw2, "tiger"), [_by_id(bw2, "wolf"), _by_id(bw2, "rhino")])
+	var wcol: BattleUnit = null
+	for u: BattleUnit in bw2.units:
+		if u.is_fused():
+			wcol = u
+	wcol.mov = 8
+	_check(not bw2.reachable(wcol).has(Vector2i(6, 3)), "enemy in the gap blocks 2x2 passage")
+	_check(bw2.find_path(wcol, Vector2i(6, 3)).is_empty(), "no path through blocked 2x2 gap")
+	_by_id(bw2, "hyena").pos = Vector2i(9, 8)
+	_check(bw2.reachable(wcol).has(Vector2i(6, 3)), "2x2 passes the gap once clear")
+	# --- split: parts released inside the footprint first ---
+	var bs := _battle(["pair", "triple", "quad"], ["tiger", "eagle", "rhino", "fox"], [["hyena", 0, 8]])
+	_by_id(bs, "tiger").pos = Vector2i(4, 4)
+	_by_id(bs, "eagle").pos = Vector2i(5, 4)
+	_by_id(bs, "rhino").pos = Vector2i(4, 5)
+	_by_id(bs, "fox").pos = Vector2i(5, 5)
+	_check(bs.act_fuse(_by_id(bs, "tiger"), [_by_id(bs, "eagle"), _by_id(bs, "rhino"), _by_id(bs, "fox")]), "apex quad fusion executes")
+	var quad: BattleUnit = null
+	for u: BattleUnit in bs.units:
+		if u.is_fused():
+			quad = u
+	_check(quad != null and quad.fusion_tier == 4 and quad.display_name == "Zi・創世聖騎士", "apex quad identity")
+	quad.acted = false
+	_check(bs.act_split(quad), "apex quad split")
+	var spots: Array = []
+	for id: String in ["tiger", "eagle", "rhino", "fox"]:
+		spots.append(_by_id(bs, id).pos)
+	_check(spots.size() == 4 and spots.has(Vector2i(4, 4)) and spots.has(Vector2i(5, 4)) and spots.has(Vector2i(4, 5)) and spots.has(Vector2i(5, 5)), "split parts fill the 2x2 footprint")
+	# enemy fusion follows the same tier/footprint rules
+	var be := _battle(["pair"], ["tiger"], [["hyena", 5, 1], ["bear", 6, 1], ["croc", 5, 2]])
+	var ef3 := be.make_fused([_by_id(be, "hyena"), _by_id(be, "bear"), _by_id(be, "croc")], _by_id(be, "hyena"), true)
+	_check(ef3.fusion_tier == 3 and ef3.footprint == Vector2i(2, 2), "enemy triple colossus tier3 2x2")
 
 func _test_battle_feel() -> void:
 	# orthogonal step-by-step path (no diagonal shortcut)
@@ -554,6 +724,16 @@ func _test_battle_feel() -> void:
 		if usid != "fusion_strike" and not GameData.SKILLS.has(usid):
 			ults_exist = false
 	_check(ults_exist, "every ultimate id exists in skill data")
+	# ultimate cut-in duel timeline + terrain harmony (no black shadow blocks)
+	_check(BattleView.ult_cutin_seconds(false) >= 1.6 and BattleView.ult_cutin_seconds(false) <= 2.0, "cut-in lasts 1.6-2.0s")
+	_check(BattleView.ult_hit_delay(false) < BattleView.ult_cutin_seconds(false), "cut-in hit lands before cut-in ends")
+	_check(BattleView.ult_cutin_seconds(true) < BattleView.ult_cutin_seconds(false), "reduced-motion cut-in is shorter")
+	_check(BattleView.cutin_phase(0.1) == "enter" and BattleView.cutin_phase(0.35) == "charge", "cut-in enter/charge phases")
+	_check(BattleView.cutin_phase(0.55) == "strike" and BattleView.cutin_phase(0.7) == "impact" and BattleView.cutin_phase(0.95) == "exit", "cut-in strike/impact/exit phases")
+	_check(absf(BattleView.ult_hit_delay(false) / BattleView.ult_cutin_seconds(false) - 0.60) < 0.02, "damage beat matches cut-in impact")
+	_check(BattleView.RAISED_WALL_COLOR.r > 0.3 and BattleView.RAISED_WALL_COLOR.r > BattleView.RAISED_WALL_COLOR.b, "raised wall is warm rock, not black")
+	_check(BattleView.RAISED_SKIRT_COLOR.a < 0.8 and BattleView.RAISED_SKIRT_FADE.a < BattleView.RAISED_SKIRT_COLOR.a, "foothill skirt fades into plain")
+	_check(BattleView.FOREST_TREE_LAYERS == 3, "forest drawn in three depth rows")
 	# fusion cooldown: fuse -> 2, split -> 2, ticks down on player turns only
 	var wolf := _by_id(b, "wolf")
 	_check(b.fusion_cooldown == 0, "cooldown starts clear")
@@ -616,8 +796,8 @@ func _test_fusion_transform() -> void:
 	_check((spec4.skills as Array).has("beast_god_judgment") and int(spec4.mov) == 4, "quad exclusive skill and mobility")
 	var espec := GameData.fusion_spec(["bear", "croc"], true)
 	_check((espec.skills as Array).size() >= 2, "enemy fusion spec skills")
-	# all 26 dedicated fusion forms: complete, localized, mutually distinct
-	_check(GameData.FUSIONS.size() == 26, "26 dedicated fusion forms")
+	# all 32 dedicated fusion forms: complete, localized, mutually distinct
+	_check(GameData.FUSIONS.size() == 32, "32 dedicated fusion forms")
 	var seen_skills := {}
 	var seen_stats := {}
 	var seen_art := {}
@@ -635,6 +815,9 @@ func _test_fusion_transform() -> void:
 		_check(I18n.has_key("skill." + str(sk[0])) and I18n.has_key("skill." + str(sk[0]) + ".desc"), "skill i18n " + key)
 		_check(int(spec.mov) >= 3 and int(spec.rng) >= 1, "fusion mobility " + key)
 		_check(str(spec.get("ring", "")) != "" and str(spec.get("emblem", "")) != "", "fusion visual " + key)
+		_check(int(spec.get("fusion_tier", 0)) == ids.size(), "fusion tier matches part count " + key)
+		var want_fp: Array = [1, 1] if ids.size() == 2 else [2, 2]
+		_check((spec.get("footprint", []) as Array) == want_fp, "fusion footprint by tier " + key)
 		var art_path := str(spec.get("art_path", ""))
 		_check((art_path.begins_with("res://assets/ai/fusion_") or art_path.begins_with("res://assets/fusion_")) and art_path.ends_with(".png") and ResourceLoader.exists(art_path), "fusion art_path exists " + key)
 		_check(str(spec.get("art", "")) == art_path.get_file().get_basename(), "fusion art stem matches art_path " + key)

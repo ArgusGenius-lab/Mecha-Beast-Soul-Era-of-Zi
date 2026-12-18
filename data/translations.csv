@@ -792,3 +792,27 @@ battle.chase_strike,{name}發動連續追擊!,{name}发动连续追击!,{name} u
 fx.sky_tower,艾恩核心塔 降臨,艾恩核心塔 降临,AINCORE TOWER DESCENDS,アインコア・タワー降臨,아인코어 타워 강림
 在絕對的機械軍團火力面前，單兵作戰只是送死——讓他們見識一下什麼叫真正的機械軍團指揮官！,在絕對的機械軍團火力面前，單兵作戰只是送死——讓他們見識一下什麼叫真正的機械軍團指揮官！,在绝对的机械军团火力面前，单兵作战只是送死——让他们见识一下什么叫真正的机械军团指挥官！,"Against the absolute firepower of a machine legion, fighting alone is suicide—show them what a true machine-legion commander looks like!",絶対的な機械軍団の火力の前では、単独作戦は死にに行くようなものだ——真の機械軍団指揮官を見せてやれ！,절대적인 기계 군단의 화력 앞에서 단독 작전은 자살행위다——진짜 기계 군단 지휘관이 무엇인지 보여줘라!
 這座塔的五十層以上，不是你們這些舊時代機體能踏足的領域……接下我的二刀流連斬吧！,這座塔的五十層以上，不是你們這些舊時代機體能踏足的領域……接下我的二刀流連斬吧！,这座塔的五十层以上，不是你们这些旧时代机体能踏足的领域……接下我的二刀流连斩吧！,Above this tower's fiftieth floor is no realm for old-era machines like you... Take my twin-blade chain slash!,この塔の五十階以上は、汝ら旧時代機体が踏み入れる領域ではない……我が二刀流連斬を受けよ！,이 탑의 50층 이상은 너희 같은 구시대 기체가 발을 들일 영역이 아니다……내 이도류 연참을 받아라!
+fusion.tiger+rhino+fox,太古滅世暴龍皇,太古灭世暴龙皇,Primordial Tyrant King,太古滅世暴龍皇,태고 멸세 폭룡황
+fusion.tiger+rhino+fox.role,滅世重炮型,灭世重炮型,Apocalypse Cannon,滅世重砲型,멸세 중포형
+fusion.rhino+turtle+fox,極地冰河猛獁神,极地冰河猛犸神,Glacial Mammoth God,極地氷河マンモス神,극지 빙하 매머드신
+fusion.rhino+turtle+fox.role,冰河要塞型,冰河要塞型,Glacial Fortress,氷河要塞型,빙하 요새형
+fusion.tiger+wolf+rhino,重裝三角戰車龍,重装三角战车龙,Triceratops Siege Dragon,重装三角戦車龍,중장 삼각 전차룡
+fusion.tiger+wolf+rhino.role,攻城衝鋒型,攻城冲锋型,Siege Charger,攻城突撃型,공성 돌격형
+fusion.eagle+rhino+fox,蒼穹風神翼龍王,苍穹风神翼龙王,Sky Pterosaur King,蒼穹風神翼龍王,창궁 풍신 익룡왕
+fusion.eagle+rhino+fox.role,風神空戰型,风神空战型,Sky Tempest,風神空戦型,풍신 공중전형
+fusion.tiger+eagle+rhino+fox,Zi・創世聖騎士,Zi・创世圣骑士,Zi Genesis Paladin,Zi・創世聖騎士,Zi・창세 성기사
+fusion.tiger+eagle+rhino+fox.role,創世聖騎型,创世圣骑型,Genesis Paladin,創世聖騎型,창세 성기사형
+fusion.wolf+rhino+turtle+fox,Zi・深淵龍騎戰神,Zi・深渊龙骑战神,Zi Abyss Dragoon,Zi・深淵龍騎戦神,Zi・심연 용기 전신
+fusion.wolf+rhino+turtle+fox.role,深淵龍騎型,深渊龙骑型,Abyss Dragoon,深淵龍騎型,심연 용기형
+skill.primordial_tyrant_cannon,背脊荷電粒子炮,背脊荷电粒子炮,Dorsal Particle Cannon,背脊荷電粒子砲,등줄기 하전 입자포
+skill.primordial_tyrant_cannon.desc,太古滅世暴龍皇專屬技，背脊荷電粒子炮貫穿敵陣並灼燒目標，留下火焰。,太古灭世暴龙皇专属技，背脊荷电粒子炮贯穿敌阵并灼烧目标，留下火焰。,Primordial Tyrant King exclusive: the dorsal particle cannon blasts through the enemy line and burns its target.,太古滅世暴龍皇専用技。背脊の荷電粒子砲で敵陣を貫き、目標を燃焼させる。,태고 멸세 폭룡황 전용기. 등줄기 하전 입자포로 적진을 꿰뚫고 대상을 불태운다.
+skill.glacial_mammoth_rampart,冰河城壁,冰河城壁,Glacial Rampart,氷河城壁,빙하 성벽
+skill.glacial_mammoth_rampart.desc,極地冰河猛獁神專屬技，冰河城壁重壓目標並使其暈眩，留下水元素。,极地冰河猛犸神专属技，冰河城壁重压目标并使其晕眩，留下水元素。,Glacial Mammoth God exclusive: a glacial rampart crushes the target and stuns it.,極地氷河マンモス神専用技。氷河城壁で目標を圧し潰し、気絶させる。,극지 빙하 매머드신 전용기. 빙하 성벽으로 대상을 짓누르고 기절시킨다.
+skill.triceratops_siege_charge,三角攻城衝鋒,三角攻城冲锋,Triceratops Siege Charge,三角攻城突撃,삼각 공성 돌격
+skill.triceratops_siege_charge.desc,重裝三角戰車龍專屬技，三支攻城角全速衝鋒使目標暈眩，留下地元素。,重装三角战车龙专属技，三支攻城角全速冲锋使目标晕眩，留下地元素。,Triceratops Siege Dragon exclusive: a full-speed siege charge that stuns the target.,重装三角戦車龍専用技。三本の攻城角で全速突撃し、目標を気絶させる。,중장 삼각 전차룡 전용기. 세 개의 공성 뿔로 전속 돌격해 대상을 기절시킨다.
+skill.sky_pterosaur_tempest,風神嵐舞,风神岚舞,Sky Pterosaur Tempest,風神嵐舞,풍신 난무
+skill.sky_pterosaur_tempest.desc,蒼穹風神翼龍王專屬技，風神嵐舞三連斬使目標減速，留下風元素。,苍穹风神翼龙王专属技，风神岚舞三连斩使目标减速，留下风元素。,Sky Pterosaur King exclusive: a tempest of three slashes that slows the target.,蒼穹風神翼龍王専用技。風神嵐舞の三連斬で目標を減速させる。,창궁 풍신 익룡왕 전용기. 풍신 난무의 3연참으로 대상을 감속시킨다.
+skill.genesis_paladin_blade,創世聖劍,创世圣剑,Genesis Paladin Blade,創世聖剣,창세 성검
+skill.genesis_paladin_blade.desc,Zi・創世聖騎士專屬技，創世聖劍裁決目標並使其暈眩，留下光元素。,Zi・创世圣骑士专属技，创世圣剑裁决目标并使其晕眩，留下光元素。,Zi Genesis Paladin exclusive: the genesis blade passes judgment and stuns the target.,Zi・創世聖騎士専用技。創世聖剣の裁きで目標を気絶させる。,Zi・창세 성기사 전용기. 창세 성검의 심판으로 대상을 기절시킨다.
+skill.abyss_dragoon_halberd,深淵龍戟,深渊龙戟,Abyss Dragoon Halberd,深淵龍戟,심연 용극
+skill.abyss_dragoon_halberd.desc,Zi・深淵龍騎戰神專屬技，深淵龍戟貫穿目標並使其減速，留下地元素。,Zi・深渊龙骑战神专属技，深渊龙戟贯穿目标并使其减速，留下地元素。,Zi Abyss Dragoon exclusive: the abyss halberd pierces the target and slows it.,Zi・深淵龍騎戦神専用技。深淵龍戟で目標を貫き、減速させる。,Zi・심연 용기 전신 전용기. 심연 용극으로 대상을 꿰뚫고 감속시킨다.

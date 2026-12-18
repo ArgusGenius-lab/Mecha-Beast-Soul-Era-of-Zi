@@ -278,6 +278,21 @@ func _refresh_top() -> void:
 	_res_label.text = "　".join(PackedStringArray(parts))
 	_end_button.disabled = busy or state.phase != "player" or over
 
+func _mark_unit_outline(u: BattleUnit, color: Color) -> void:
+	for cell: Vector2i in state.occupied_cells(u):
+		view.outlines[cell] = color
+
+func _range_tiles(u: BattleUnit, radius: int) -> Array:
+	var seen: Dictionary = {}
+	var own := state.occupied_cells(u)
+	var out: Array = []
+	for cell: Vector2i in own:
+		for q: Vector2i in state.tiles_within(cell, radius):
+			if not seen.has(q) and not own.has(q):
+				seen[q] = true
+				out.append(q)
+	return out
+
 func _refresh_marks() -> void:
 	view.clear_marks()
 	view.selected_uid = selected.uid if selected != null else 0
@@ -289,36 +304,34 @@ func _refresh_marks() -> void:
 				var reach := state.reachable(selected)
 				if not selected.moved:
 					for p: Vector2i in reach:
-						view.fills[p] = Color(0.15, 0.65, 1.0, 0.48)
+						for cell: Vector2i in state.occupied_cells(selected, p):
+							view.fills[cell] = Color(0.15, 0.65, 1.0, 0.48)
 						view.outlines[p] = Color(0.45, 0.85, 1.0, 0.95)
 				# attackable enemies from current position
 				for t: BattleUnit in state.targets_in_range(selected, selected.pos, state.eff_rng(selected)):
-					view.outlines[t.pos] = Color(1, 0.3, 0.35, 0.95)
+					_mark_unit_outline(t, Color(1, 0.3, 0.35, 0.95))
 		"attack":
 			if selected != null:
-				for p: Vector2i in state.tiles_within(selected.pos, state.eff_rng(selected)):
-					if p != selected.pos:
-						view.fills[p] = Color(1, 0.3, 0.3, 0.2)
+				for p: Vector2i in _range_tiles(selected, state.eff_rng(selected)):
+					view.fills[p] = Color(1, 0.3, 0.3, 0.2)
 				for t: BattleUnit in state.targets_in_range(selected, selected.pos, state.eff_rng(selected)):
-					view.outlines[t.pos] = Color(1, 0.3, 0.35, 0.95)
+					_mark_unit_outline(t, Color(1, 0.3, 0.35, 0.95))
 		"skill_target":
 			if selected != null:
 				var sid := str(pending.get("skill", ""))
-				for p: Vector2i in state.tiles_within(selected.pos, state.skill_range(selected, sid)):
-					if p != selected.pos:
-						view.fills[p] = Color(1.0, 0.65, 0.2, 0.2)
+				for p: Vector2i in _range_tiles(selected, state.skill_range(selected, sid)):
+					view.fills[p] = Color(1.0, 0.65, 0.2, 0.2)
 				for t: BattleUnit in state.skill_targets(selected, sid):
-					view.outlines[t.pos] = Color(1.0, 0.8, 0.3, 0.95)
+					_mark_unit_outline(t, Color(1.0, 0.8, 0.3, 0.95))
 		"combo_target":
 			if selected != null:
-				for p: Vector2i in state.tiles_within(selected.pos, state.eff_rng(selected)):
-					if p != selected.pos:
-						view.fills[p] = Color(1.0, 0.85, 0.3, 0.18)
+				for p: Vector2i in _range_tiles(selected, state.eff_rng(selected)):
+					view.fills[p] = Color(1.0, 0.85, 0.3, 0.18)
 				for t: BattleUnit in state.targets_in_range(selected, selected.pos, state.eff_rng(selected)):
-					view.outlines[t.pos] = Color(1.0, 0.85, 0.3, 0.95)
+					_mark_unit_outline(t, Color(1.0, 0.85, 0.3, 0.95))
 				var partner: BattleUnit = pending.get("partner")
 				if partner != null:
-					view.outlines[partner.pos] = Color(0.4, 1.0, 0.6, 0.95)
+					_mark_unit_outline(partner, Color(0.4, 1.0, 0.6, 0.95))
 		"action", "idle":
 			pass
 	# enemy threat preview on hover
@@ -327,8 +340,9 @@ func _refresh_marks() -> void:
 		var threat: Dictionary = {}
 		var reach2 := state.reachable(hu)
 		for p: Vector2i in reach2:
-			for q: Vector2i in state.tiles_within(p, state.eff_rng(hu)):
-				threat[q] = true
+			for cell: Vector2i in state.occupied_cells(hu, p):
+				for q: Vector2i in state.tiles_within(cell, state.eff_rng(hu)):
+					threat[q] = true
 		for q: Vector2i in threat:
 			if not view.fills.has(q):
 				view.fills[q] = Color(1.0, 0.2, 0.3, 0.14)
