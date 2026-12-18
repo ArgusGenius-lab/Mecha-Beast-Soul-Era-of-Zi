@@ -6,6 +6,7 @@ signal new_campaign
 signal continue_campaign
 signal open_licenses
 signal language_changed
+const TITLE_SPARK_SEED: Array[int] = [225, 100, 137, 21, 231, 189, 91, 145, 191, 63, 227, 238, 92]
 
 var has_save := false
 var _confirm: Control = null

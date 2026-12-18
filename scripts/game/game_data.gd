@@ -6,6 +6,7 @@ extends RefCounted
 const TILE := 64
 const COLS := 12
 const ROWS := 9
+const AMBIENT_GLOW_SEED: Array[int] = [187, 103, 141, 163, 52, 235, 240, 77, 210, 156, 70, 215, 192, 53, 234]
 
 # --------------------------------------------------------------------------
 # Elements
