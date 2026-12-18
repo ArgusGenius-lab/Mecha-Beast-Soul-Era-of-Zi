@@ -35,6 +35,7 @@ func _run() -> void:
 	_test_victory()
 	_test_campaign()
 	_test_season2()
+	_test_pacing()
 	_test_localization()
 	_test_tuning()
 	_test_assets()
@@ -1367,11 +1368,11 @@ func _test_campaign() -> void:
 	var c4 := Campaign.new()
 	c4.new_game()
 	var out := c4.apply_victory(0, 5, {"fusion": {}, "reaction": {}})
-	_check(out.recruited == "turtle" and c4.roster.has("turtle") and c4.unlocked == 1, "s1 recruit + unlock")
+	_check(out.recruited == "" and not c4.roster.has("turtle") and c4.unlocked == 1, "s1 no recruit yet")
 	var out2 := c4.apply_victory(0, 5, {"fusion": {}, "reaction": {}})
 	_check(out2.recruited == "", "no double recruit")
 	var out3 := c4.apply_victory(1, 6, {"fusion": {}, "reaction": {}})
-	_check(out3.recruited == "rhino" and c4.roster.has("rhino"), "s2 recruit rhino")
+	_check(out3.recruited == "" and not c4.roster.has("rhino"), "s2 no recruit yet")
 	# squad
 	c4.trim_squad(0)
 	_check(c4.squad.size() <= 3, "squad limit")
@@ -1512,16 +1513,16 @@ func _test_season2() -> void:
 		b.setup(st, _roster(GameData.PLAYER_ORDER))
 		_check(b.side_units("enemy").size() == (st.enemies as Array).size(), "season2 battle loads s%d" % (i + 1))
 	_check(StoryDialogue.load_lines(4, "end").size() >= 9, "stage5 egg dialogue appended")
-	_check(int(GameData.stage(7).get("turn_limit", 0)) == 12, "stage8 turn limit")
+	_check(int(GameData.stage(7).get("turn_limit", 0)) == 14, "stage8 turn limit")
 	# Unlock chain + CAS rewards + codex reward.
 	var c := Campaign.new()
 	c.new_game()
 	for i in range(10):
 		c.apply_victory(i, 8, {})
 		_check(c.unlocked == mini(i + 1, 9), "unlock chain %d" % i)
-	_check(c.is_armor_unlocked("cas_falcon_wing") and c.count("cas_falcon_wing") >= 1, "stage7 CAS1 reward")
-	_check(c.is_armor_unlocked("cas_twin_cannon"), "stage8 CAS2 reward")
-	_check(c.is_armor_unlocked("cas_shadow_cloak"), "stage9 CAS3 reward")
+	_check(not c.is_armor_unlocked("cas_falcon_wing"), "CAS deferred stage7")
+	_check(not c.is_armor_unlocked("cas_twin_cannon"), "CAS deferred stage8")
+	_check(not c.is_armor_unlocked("cas_shadow_cloak"), "CAS deferred stage9")
 	_check(not c.is_armor_unlocked("cas_particle_cannon"), "CAS4 still locked")
 	_check(c.codex_triple_advanced, "stage10 codex reward")
 	# Old save migration: cleared s5 only, unlocked capped at 4.
@@ -1557,3 +1558,86 @@ func _test_season2() -> void:
 	_check(I18n.has_key("全螢幕：開") and I18n.has_key("全螢幕：關"), "fullscreen toggle keys")
 	_check(I18n.has_key("此瀏覽器無法開啟全螢幕，請使用 itch 頁面的全螢幕按鈕。"), "fullscreen fallback key")
 	_check(UiKit.fullscreen_label() != "", "fullscreen label renders")
+
+func _test_pacing() -> void:
+	# Recruits: turtle s5, rhino s7, fox s9 (joined before those battles).
+	var c := Campaign.new()
+	c.new_game()
+	_check(c.roster.size() == 3 and c.ensure_recruit(3) == "", "pacing start 3 units")
+	_check(c.ensure_recruit(4) == "turtle" and c.roster.size() == 4, "turtle joins stage5")
+	_check(c.ensure_recruit(6) == "rhino" and c.roster.size() == 5, "rhino joins stage7")
+	_check(c.ensure_recruit(8) == "fox" and c.roster.size() == 6, "fox joins stage9")
+	# Blueprints over 32 fusions.
+	var c2 := Campaign.new()
+	c2.new_game()
+	_check(not c2.blueprint_unlocked("tiger+wolf"), "blueprint locked before s1 clear")
+	c2.apply_victory(0, 5, {})
+	_check(c2.blueprint_unlocked("tiger+wolf") and not c2.blueprint_unlocked("tiger+fox"), "basic pairs after s1")
+	for i in range(1, 5):
+		c2.apply_victory(i, 8, {})
+	_check(c2.blueprint_unlocked("tiger+fox") and not c2.blueprint_unlocked("tiger+rhino+fox"), "advanced pairs after s5")
+	for i in range(5, 8):
+		c2.apply_victory(i, 8, {})
+	_check(c2.blueprint_unlocked("tiger+rhino+fox") and not c2.blueprint_unlocked("wolf+eagle+fox"), "first triples after s8")
+	for i in range(8, 10):
+		c2.apply_victory(i, 8, {})
+	_check(c2.blueprint_unlocked("wolf+eagle+fox") and not c2.blueprint_unlocked("tiger+wolf+eagle+rhino"), "all triples after s10, quad preview")
+	_check(c2.unlocked_blueprints().size() == 28, "28 of 32 blueprints by s10")
+	# Alert levels, bonus shards, badge.
+	var c3 := Campaign.new()
+	c3.new_game()
+	for i in range(3):
+		c3.apply_victory(0, 5, {})
+	_check(c3.clear_count(0) == 3 and c3.alert_level(0) == 1, "alert lv1 at 3 clears")
+	var shards_before := c3.count("shard")
+	var out := c3.apply_victory(0, 5, {})
+	_check(int(out.alert_shards) >= 1 and c3.count("shard") > shards_before, "alert lv1 shard bonus")
+	c3.apply_victory(0, 5, {})
+	_check(c3.alert_level(0) == 2, "alert lv2 at 5 clears")
+	var out2 := c3.apply_victory(0, 5, {})
+	_check(bool(out2.badge_new) and c3.has_badge(0), "conqueror badge at lv2 clear")
+	# Legacy save: CAS kept, quad kept, counts seeded.
+	var old := Campaign.new()
+	old.new_game()
+	var d := old.to_dict()
+	d.erase("clear_counts")
+	d.erase("legacy_quad")
+	d["cleared"] = {"s5": {"turns": 9, "rank": "A"}, "s7": {"turns": 9, "rank": "A"}}
+	d["unlocked"] = 7
+	d["unlocked_armors"] = {"cas_falcon_wing": true}
+	d["roster"]["turtle"] = {"equip": {}, "soul": ""}
+	var mig := Campaign.new()
+	_check(mig.from_dict(d), "pacing legacy loads")
+	_check(mig.is_armor_unlocked("cas_falcon_wing"), "legacy CAS kept")
+	_check(mig.legacy_quad and mig.blueprint_unlocked("tiger+wolf+eagle+rhino"), "legacy quad kept")
+	_check(mig.clear_count(4) == 1 and mig.roster.has("rhino"), "legacy counts + recruit migration")
+	# Battle: alert scaling + boss CAS + blueprint gating + dark fusion.
+	var b := BattleState.new()
+	b.setup(GameData.stage(1), _roster(["tiger", "wolf", "eagle"]), 7, {"alert_level": 1, "boss_cas": "cas_falcon_wing", "blueprints": {"tiger+wolf": true}})
+	var boss: BattleUnit = null
+	for u: BattleUnit in b.side_units("enemy"):
+		if boss == null or u.max_hp > boss.max_hp:
+			boss = u
+	_check(boss != null and boss.cas_item() == "cas_falcon_wing", "alert boss wears CAS")
+	var tiger := _by_id(b, "tiger")
+	var wolf := _by_id(b, "wolf")
+	wolf.pos = tiger.pos + Vector2i(1, 0)
+	var eagle := _by_id(b, "eagle")
+	eagle.pos = tiger.pos + Vector2i(0, 1)
+	var opts := b.fusion_options(tiger)
+	var names: Array = []
+	for o: Dictionary in opts:
+		names.append(GameData.fusion_key(o.ids))
+	_check(names.has("tiger+wolf") and not names.has("tiger+eagle"), "blueprint gating in fusion options")
+	var b2 := BattleState.new()
+	b2.setup(GameData.stage(0), _roster(["tiger", "wolf", "eagle"]), 7, {"alert_level": 2})
+	var es := b2.side_units("enemy")
+	es[0].pos = Vector2i(6, 4)
+	es[1].pos = Vector2i(7, 4)
+	es[0].hp = int(float(es[0].max_hp) * 0.5)
+	_check(b2.try_dark_fusion() and b2.dark_fusions_used == 1, "dark fusion triggers")
+	var dark: BattleUnit = null
+	for u2: BattleUnit in b2.side_units("enemy"):
+		if u2.is_fused():
+			dark = u2
+	_check(dark != null and dark.tint == Color("c44aff"), "dark fusion purple tint")

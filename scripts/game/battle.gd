@@ -35,12 +35,16 @@ var discovered := {"fusion": {}, "reaction": {}}
 ## splitting, decremented at the start of each player turn. Enemy fusion is exempt.
 var fusion_cooldown := 0
 var detached_cas: Array = []  # [{unit_id, item_id, side}] CAS returned to inventory (Tier-3/4 fusion, owner down/absent)
+var blueprints: Dictionary = {}  # unlocked fusion keys; empty = unrestricted (tests)
+var alert_level := 0             # AI alert replay level 0/1/2
+var boss_cas := ""               # CAS worn by the boss at alert Lv.1+
+var dark_fusions_used := 0       # alert Lv.2 dark pair fusions this battle
 var _undo: Dictionary = {}
 
 # ----------------------------------------------------------------------------
 # Setup
 # ----------------------------------------------------------------------------
-func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7) -> void:
+func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: Dictionary = {}) -> void:
 	stage = stage_data
 	rows = stage_data.get("map", [])
 	cols = GameData.map_width(rows)
@@ -57,6 +61,10 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7) -> void:
 	hold_turns = 0
 	fusion_cooldown = 0
 	detached_cas.clear()
+	blueprints = (options.get("blueprints", {}) as Dictionary).duplicate()
+	alert_level = clampi(int(options.get("alert_level", 0)), 0, 2)
+	boss_cas = str(options.get("boss_cas", ""))
+	dark_fusions_used = 0
 	var spawns: Array = stage_data.get("spawns", [])
 	for i in range(mini(roster.size(), spawns.size())):
 		var entry: Dictionary = roster[i]
@@ -80,6 +88,66 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7) -> void:
 		next_uid += 1
 		en.pos = Vector2i(int(e[1]), int(e[2]))
 		units.append(en)
+	var escale := float(stage_data.get("enemy_scale", 1.0))
+	if escale != 1.0:
+		for u: BattleUnit in side_units("enemy"):
+			u.max_hp = maxi(1, int(round(float(u.max_hp) * escale)))
+			u.hp = u.max_hp
+			u.atk = maxi(1, int(round(float(u.atk) * escale)))
+	_apply_alert()
+
+## Replay AI evolution: Lv.1 enemies +15% atk/def and the boss (or strongest
+## enemy) wears a CAS set the player cannot obtain yet; Lv.2 +25%.
+func _apply_alert() -> void:
+	if alert_level <= 0:
+		return
+	var mult := 1.25 if alert_level >= 2 else 1.15
+	var boss_unit: BattleUnit = null
+	for u: BattleUnit in side_units("enemy"):
+		u.atk = int(round(float(u.atk) * mult))
+		u.def = int(round(float(u.def) * mult))
+		if boss_unit == null or (u.boss and not boss_unit.boss) or (u.boss == boss_unit.boss and u.max_hp > boss_unit.max_hp):
+			boss_unit = u
+	if boss_unit != null and GameData.is_cas_item(boss_cas):
+		boss_unit.equip["armor_set"] = boss_cas
+		BattleUnit.apply_cas_effects(boss_unit, [boss_cas])
+		boss_unit.tint = Color("ff5ad2")
+
+## Alert Lv.2: two adjacent enemy elites, either below 60% HP, dark-fuse
+## into a high-tier beast (max 2 per battle). Returns true if fused.
+func try_dark_fusion() -> bool:
+	if alert_level < 2 or dark_fusions_used >= 2 or outcome != "":
+		return false
+	var list: Array = []
+	for u: BattleUnit in side_units("enemy"):
+		if not u.boss and not u.is_fused() and u.alive and not u.has_status("stun"):
+			list.append(u)
+	for i in range(list.size()):
+		for j in range(i + 1, list.size()):
+			var a: BattleUnit = list[i]
+			var b: BattleUnit = list[j]
+			if unit_dist(a, b) != 1:
+				continue
+			if a.hp_ratio() >= 0.6 and b.hp_ratio() >= 0.6:
+				continue
+			var anchor := fusion_anchor([a, b], a, [a, b], true)
+			if anchor.x == -999:
+				continue
+			dark_fusions_used += 1
+			var f := make_fused([a, b], a, true, [a, b])
+			f.pos = anchor
+			f.tint = Color("c44aff")
+			f.acted = true
+			f.moved = true
+			units.erase(a)
+			units.erase(b)
+			units.append(f)
+			var data := _fusion_event_data(f, [a, b], true)
+			data["dark"] = true
+			event.emit("fuse", data)
+			say(I18n.t("battle.dark_fusion", {"name": f.display_name}))
+			return true
+	return false
 
 func has_feature(name: String) -> bool:
 	return features.has(name)
@@ -614,6 +682,7 @@ func end_player_phase() -> void:
 	phase = "enemy"
 	event.emit("phase", {"phase": "enemy", "turn": turn})
 	begin_turn("enemy")
+	try_dark_fusion()
 	if check_outcome():
 		return
 	enemy_queue.clear()
@@ -1132,6 +1201,9 @@ func _leaves(u: BattleUnit) -> Array:
 func _max_parts() -> int:
 	if has_feature("quad"):
 		return 4
+	for key: String in blueprints:
+		if key.count("+") >= 3:
+			return 4
 	if has_feature("triple"):
 		return 3
 	if has_feature("pair"):
@@ -1167,6 +1239,10 @@ func fusion_options(u: BattleUnit) -> Array:
 					unique = false
 				ids.append(l.base_id)
 		if not unique or not _connected(u, chosen):
+			continue
+		if u.side == "player" and not blueprints.is_empty() and GameData.FUSIONS.has(GameData.fusion_key(ids)) and not blueprints.has(GameData.fusion_key(ids)):
+			continue
+		if u.side == "player" and not blueprints.is_empty() and total >= 3 and not GameData.FUSIONS.has(GameData.fusion_key(ids)):
 			continue
 		# A 2x2 colossus needs a legal landing footprint near the leader;
 		# combinations without one are simply not offered.
@@ -1794,7 +1870,11 @@ func _ai_act(u: BattleUnit) -> void:
 			if d < 1 or d > rng_value:
 				continue
 			var dmg := calc_damage(u, t, 1.0, u.element)
-			var score := float(dmg) + (1.0 - t.hp_ratio()) * 25.0 - danger * 1.5
+			var score := float(dmg) + (1.0 - t.hp_ratio()) * (45.0 if alert_level >= 2 else 25.0) - danger * 1.5
+			if alert_level >= 2 and (t.skills.has("heal_wave") or t.skills.has("blessing")):
+				score += 18.0
+			if alert_level >= 2 and t.protected_ally:
+				score += 22.0
 			if dmg >= t.hp:
 				score += 60.0
 			if rng_value > 1 and d == rng_value:
