@@ -972,6 +972,16 @@ func _test_battle_feel() -> void:
 	_check(BattleView.cutin_phase(0.1) == "enter" and BattleView.cutin_phase(0.35) == "charge", "cut-in enter/charge phases")
 	_check(BattleView.cutin_phase(0.55) == "strike" and BattleView.cutin_phase(0.7) == "impact" and BattleView.cutin_phase(0.95) == "exit", "cut-in strike/impact/exit phases")
 	_check(absf(BattleView.ult_hit_delay(false) / BattleView.ult_cutin_seconds(false) - 0.60) < 0.02, "damage beat matches cut-in impact")
+	# compact ult strip: 1/5 board height, floating 2-3 tiles above attacker
+	var strip := BattleView.ult_cutin_rect(Vector2(1200, 720), 80.0, Vector2(600, 560))
+	_check(is_equal_approx(strip.size.y, 720.0 * 0.20), "ult cut-in strip is one fifth of board height")
+	_check(is_equal_approx(560.0 - strip.end.y, 2.5 * 80.0), "ult strip floats 2.5 tiles above attacker")
+	_check(strip.position.x >= 0.0 and strip.end.x <= 1200.0, "ult strip clamped horizontally")
+	var strip_top := BattleView.ult_cutin_rect(Vector2(1200, 720), 80.0, Vector2(40, 60))
+	_check(strip_top.position.y >= 0.0 and strip_top.position.x >= 0.0 and strip_top.end.y <= 720.0, "ult strip clamped at top-left attacker")
+	var strip_br := BattleView.ult_cutin_rect(Vector2(1200, 720), 80.0, Vector2(1180, 700))
+	_check(strip_br.end.x <= 1200.0 and strip_br.end.y <= 720.0, "ult strip clamped at bottom-right attacker")
+	_check(BattleView.RAISED_WALL_PX >= 16.0 and BattleView.SUNKEN_BANK_PX >= 11.0, "armored terrain raised/sunken faces are pronounced")
 	# fusion fx tiers: style dispatch by fusion_tier, pair staging unchanged
 	_check(BattleView.fusion_fx_style(1) == "pair" and BattleView.fusion_fx_style(2) == "pair", "tier1/2 fusion fx is pair")
 	_check(BattleView.fusion_fx_style(3) == "colossus", "tier3 fusion fx is colossus")

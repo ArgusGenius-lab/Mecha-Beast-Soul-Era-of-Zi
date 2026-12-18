@@ -22,8 +22,8 @@ const FLIGHT_LIFT_PX := 10.0        # flying sprite lift over flat terrain
 const FLIGHT_LIFT_RAISED_PX := 20.0 # flying sprite lift over raised terrain
 const HOVER_BOB_PX := 3.0
 const HOVER_PERIOD := 1.8
-const RAISED_WALL_PX := 12.0
-const SUNKEN_BANK_PX := 8.0
+const RAISED_WALL_PX := 16.0 # armored raised front face (Chen: stronger凹凸)
+const SUNKEN_BANK_PX := 11.0 # sunken channel inner wall
 const PLAYER_RING := Color("35e0ff")
 const ENEMY_RING := Color("ff2e3e")
 
@@ -130,6 +130,22 @@ const ULTIMATE_SKILLS: Array[String] = [
 ]
 const ULT_BANNER_SECONDS := 1.8
 const ULT_HIT_DELAY := 1.08
+# Ultimate cut-in is a compact strip (Chen 2026-12-18): one fifth of the
+# board height, floating 2-3 tiles above the attacker, so the battlefield
+# strike/shape effects underneath stay visible. Fusion transform staging
+# (tier 3 colossus / tier 4 full page) is a different演出 and stays big.
+const ULT_CUTIN_HEIGHT_FRAC := 0.20
+const ULT_CUTIN_TILES_ABOVE := 2.5
+
+static func ult_cutin_rect(board: Vector2, tile: float, anchor: Vector2) -> Rect2:
+	## Compact cut-in strip rect in board space: height = board/5, width
+	## capped at ~9 tiles, bottom edge 2.5 tiles above the attacker anchor,
+	## clamped inside the board (near the top row it hugs the top edge).
+	var h := board.y * ULT_CUTIN_HEIGHT_FRAC
+	var w := minf(board.x * 0.94, tile * 9.0)
+	var x := clampf(anchor.x - w * 0.5, 2.0, maxf(2.0, board.x - w - 2.0))
+	var y := clampf(anchor.y - ULT_CUTIN_TILES_ABOVE * tile - h, 2.0, maxf(2.0, board.y - h - 2.0))
+	return Rect2(x, y, w, h)
 const ULT_REDUCED_SECONDS := 0.7
 const ULT_REDUCED_HIT_DELAY := 0.3
 const STRIKE_SECONDS := 0.45
@@ -654,6 +670,7 @@ func on_event(kind: String, data: Dictionary) -> void:
 					_hit_delay = ult_hit_delay(reduced()) / sp
 					_add_fx({"kind": "ult_banner", "text": str(data.name),
 						"unit": str(data.get("unit_name", "")), "color": col,
+						"anchor": center_of(data.from),
 						"enemy": str(data.get("side", "player")) == "enemy",
 						"attacker": _portrait_of(u2),
 						"defender": _portrait_of(_unit_at_tile(data.to)),
@@ -1045,6 +1062,13 @@ func _draw_terrain() -> void:
 	for y in range(state.rows.size()):
 		for x in range(state.cols):
 			_draw_terrain_harmony(Vector2i(x, y))
+	# Pass 1.7: armored-plate overlay (Chen 2026-12-18): every terrain
+	# reads as machined armor -- plate seams, rivets, glowing conduits,
+	# faceted raised faces and sunken channel walls -- drawn procedurally
+	# over the tile art so the凹凸 height difference is unmistakable.
+	for y in range(state.rows.size()):
+		for x in range(state.cols):
+			_draw_terrain_armor(Vector2i(x, y))
 	# Pass 2: elevation faces + natural transitions only where terrain changes.
 	for y in range(state.rows.size()):
 		for x in range(state.cols):
@@ -1250,6 +1274,156 @@ func _draw_tree(base: Vector2, crown_r: float, tone: float, sway: float) -> void
 	draw_circle(crown_c + Vector2(0, -crown_r * 0.22), crown_r * 0.80, Color(mid, 0.97))
 	draw_circle(crown_c + Vector2(-crown_r * 0.30, -crown_r * 0.48), crown_r * 0.46, Color(light, 0.95))
 	draw_circle(crown_c + Vector2(-crown_r * 0.42, -crown_r * 0.60), crown_r * 0.20, Color(0.78, 0.92, 0.55, 0.85))
+
+func _armor_plate(r: Rect2, tint: Color, glow: Color, tile: Vector2i, inset_frac: float = 0.045) -> void:
+	## One machined armor plate: beveled inset panel (NW lit / SE shaded),
+	## corner rivets and a faint glowing conduit seam. Shared by all
+	## terrains so the whole board reads as one armored deck.
+	var inset := tile_size * inset_frac
+	var pr := r.grow(-inset)
+	draw_rect(pr, tint)
+	# bevel: lit top/left, shaded bottom/right (single NW light source)
+	draw_line(pr.position, Vector2(pr.end.x, pr.position.y), Color(1, 1, 1, 0.20), _px(2.0))
+	draw_line(pr.position, Vector2(pr.position.x, pr.end.y), Color(1, 1, 1, 0.13), _px(2.0))
+	draw_line(Vector2(pr.position.x, pr.end.y), pr.end, Color(0, 0, 0, 0.30), _px(2.4))
+	draw_line(Vector2(pr.end.x, pr.position.y), pr.end, Color(0, 0, 0, 0.22), _px(2.4))
+	# corner rivets
+	for corner: Vector2 in [pr.position, Vector2(pr.end.x, pr.position.y), pr.end, Vector2(pr.position.x, pr.end.y)]:
+		var rp := corner + Vector2(signf(pr.get_center().x - corner.x), signf(pr.get_center().y - corner.y)) * _px(4.5)
+		draw_circle(rp, _px(2.1), Color(0.16, 0.18, 0.22, 0.75))
+		draw_circle(rp + Vector2(-_px(0.7), -_px(0.7)), _px(0.9), Color(1, 1, 1, 0.55))
+	# glowing conduit seam, direction varies per tile for a deck feel
+	var pulse := 0.5 + 0.5 * sin((0.0 if reduced() else _time) * 2.0 + float(tile.x * 7 + tile.y * 13))
+	if _tile_hash(tile, 201.0) > 0.5:
+		var sy := pr.position.y + pr.size.y * (0.30 + 0.40 * _tile_hash(tile, 202.0))
+		draw_line(Vector2(pr.position.x + _px(3.0), sy), Vector2(pr.end.x - _px(3.0), sy), Color(glow, 0.16 + 0.14 * pulse), _px(1.6))
+	else:
+		var sx := pr.position.x + pr.size.x * (0.30 + 0.40 * _tile_hash(tile, 202.0))
+		draw_line(Vector2(sx, pr.position.y + _px(3.0)), Vector2(sx, pr.end.y - _px(3.0)), Color(glow, 0.16 + 0.14 * pulse), _px(1.6))
+
+func _draw_terrain_armor(tile: Vector2i) -> void:
+	var tid := _terrain_id(tile)
+	var r := _tile_rect(tile)
+	var c := center_of(tile)
+	var dirs: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	match tid:
+		"plain":
+			# Olive-steel deck plate muting the dotted art, brushed diagonal.
+			_armor_plate(r, Color(0.52, 0.50, 0.34, 0.34), Color(0.45, 0.95, 1.0), tile)
+			for i in range(3):
+				var off := tile_size * (0.22 + 0.28 * float(i))
+				draw_line(r.position + Vector2(off, tile_size * 0.92), r.position + Vector2(off + tile_size * 0.34, tile_size * 0.08),
+					Color(1, 1, 1, 0.045), _px(3.0))
+		"mountain":
+			# Armored rock: faceted plates over the peaks, glowing cracks,
+			# riveted skirt ring so the mass sits raised above the deck.
+			_armor_plate(r, Color(0.45, 0.38, 0.28, 0.20), Color(1.0, 0.72, 0.30), tile, 0.03)
+			var apex := c + Vector2((_tile_hash(tile, 1.0) - 0.5) * tile_size * 0.14, -tile_size * 0.40)
+			for i in range(4):
+				var f := 0.22 + 0.20 * float(i)
+				var lp := apex.lerp(c + Vector2(-tile_size * 0.52, tile_size * 0.10), f)
+				var rp2 := apex.lerp(c + Vector2(tile_size * 0.52, tile_size * 0.10), f)
+				draw_line(lp, rp2, Color(0.20, 0.15, 0.10, 0.38), _px(2.0))
+				draw_line(lp + Vector2(0, _px(2.0)), rp2 + Vector2(0, _px(2.0)), Color(1, 0.95, 0.85, 0.16), _px(1.4))
+			for i in range(3):
+				var pnt := apex + Vector2((_tile_hash(tile, 210.0 + float(i)) - 0.5) * tile_size * 0.3, tile_size * 0.10 * float(i))
+				for seg in range(3):
+					var nxt := pnt + Vector2((_tile_hash(tile, 220.0 + float(i * 3 + seg)) - 0.5) * tile_size * 0.22, tile_size * 0.13)
+					draw_line(pnt, nxt, Color(1.0, 0.62, 0.20, 0.55), _px(1.8))
+					pnt = nxt
+			for i in range(6):
+				var ang := TAU * float(i) / 6.0
+				var rp3 := c + Vector2(cos(ang) * tile_size * 0.46, tile_size * 0.40 + sin(ang) * tile_size * 0.10)
+				draw_circle(rp3, _px(2.0), Color(0.16, 0.18, 0.22, 0.8))
+		"water":
+			# Sunken energy channel: dark inset basin, steel rails with glow
+			# strips along land edges, flow chevrons pointing downstream.
+			var basin := r.grow(-tile_size * 0.07)
+			draw_rect(basin, Color(0.02, 0.20, 0.36, 0.42))
+			draw_line(basin.position, Vector2(basin.end.x, basin.position.y), Color(0, 0, 0, 0.35), _px(2.6))
+			draw_line(basin.position, Vector2(basin.position.x, basin.end.y), Color(0, 0, 0, 0.28), _px(2.6))
+			draw_line(Vector2(basin.position.x, basin.end.y), basin.end, Color(0.75, 0.95, 1.0, 0.30), _px(2.0))
+			for dir: Vector2i in dirs:
+				var nid := _terrain_id(tile + dir)
+				if nid == "" or nid == "water" or nid == "bridge":
+					continue
+				var a: Vector2
+				var b: Vector2
+				if dir == Vector2i(1, 0):
+					a = Vector2(r.end.x, r.position.y); b = r.end
+				elif dir == Vector2i(-1, 0):
+					a = r.position; b = Vector2(r.position.x, r.end.y)
+				elif dir == Vector2i(0, 1):
+					a = Vector2(r.position.x, r.end.y); b = r.end
+				else:
+					a = r.position; b = Vector2(r.end.x, r.position.y)
+				var inward := -Vector2(dir)
+				draw_colored_polygon(PackedVector2Array([a, b, b + inward * _px(7.0), a + inward * _px(7.0)]),
+					Color(0.30, 0.36, 0.42, 0.85))
+				draw_line(a + inward * _px(3.5), b + inward * _px(3.5), Color(0.40, 0.95, 1.0, 0.65), _px(2.0))
+				for i in range(4):
+					var rp4 := a.lerp(b, 0.14 + 0.24 * float(i)) + inward * _px(3.5)
+					draw_circle(rp4, _px(1.7), Color(0.12, 0.14, 0.18, 0.9))
+			var flow := 0.0 if reduced() else fmod(_time * 0.35 + _tile_hash(tile, 230.0), 1.0)
+			for i in range(2):
+				var fy := r.position.y + tile_size * fmod(0.25 + 0.5 * float(i) + flow, 1.0)
+				draw_polyline(PackedVector2Array([Vector2(c.x - tile_size * 0.16, fy - _px(5.0)),
+					Vector2(c.x, fy + _px(4.0)), Vector2(c.x + tile_size * 0.16, fy - _px(5.0))]),
+					Color(0.70, 0.97, 1.0, 0.40), _px(2.2), true)
+		"forest":
+			# Armored trees: steel-banded trunks and faceted canopy plates
+			# with glowing cores over the drawn canopy.
+			_armor_plate(r, Color(0.24, 0.38, 0.20, 0.22), Color(0.55, 1.0, 0.55), tile, 0.03)
+			for i in range(3):
+				var tx := r.position.x + (0.24 + 0.26 * float(i)) * tile_size
+				var base := Vector2(tx, r.position.y + tile_size * (0.78 + 0.10 * _tile_hash(tile, 240.0 + float(i))))
+				draw_rect(Rect2(base + Vector2(-_px(2.5), -tile_size * 0.30), Vector2(_px(5.0), tile_size * 0.30)),
+					Color(0.32, 0.36, 0.40, 0.38))
+				draw_line(base + Vector2(-_px(3.0), -tile_size * 0.18), base + Vector2(_px(3.0), -tile_size * 0.18),
+					Color(0.65, 1.0, 0.60, 0.55), _px(2.0))
+				var crown := base + Vector2(0, -tile_size * 0.44)
+				draw_arc(crown, tile_size * 0.17, PI * 0.95, PI * 1.85, 20, Color(0.80, 1.0, 0.70, 0.5), _px(2.2))
+				draw_arc(crown, tile_size * 0.12, PI * 0.1, PI * 0.8, 16, Color(0.08, 0.20, 0.10, 0.45), _px(2.0))
+				draw_circle(crown, _px(2.6), Color(0.70, 1.0, 0.60, 0.75))
+		"ruin":
+			_armor_plate(r, Color(0.48, 0.42, 0.34, 0.26), Color(1.0, 0.80, 0.40), tile)
+			for i in range(3):
+				var bx := r.position.x + (0.16 + 0.30 * float(i)) * tile_size
+				var by := r.position.y + tile_size * (0.62 + 0.10 * _tile_hash(tile, 98.0 + float(i)))
+				var bw := tile_size * 0.20
+				var bh := tile_size * (0.16 + 0.14 * _tile_hash(tile, 99.0 + float(i)))
+				# block side face (SE) + top face for a raised 3D block
+				draw_colored_polygon(PackedVector2Array([Vector2(bx + bw, by), Vector2(bx + bw + _px(6.0), by - _px(4.0)),
+					Vector2(bx + bw + _px(6.0), by - bh - _px(4.0)), Vector2(bx + bw, by - bh)]),
+					Color(0.34, 0.29, 0.23, 0.9))
+				draw_colored_polygon(PackedVector2Array([Vector2(bx, by - bh), Vector2(bx + bw, by - bh),
+					Vector2(bx + bw + _px(6.0), by - bh - _px(4.0)), Vector2(bx + _px(6.0), by - bh - _px(4.0))]),
+					Color(0.78, 0.70, 0.56, 0.9))
+				draw_line(Vector2(bx + bw * 0.3, by - bh * 0.7), Vector2(bx + bw * 0.55, by - bh * 0.25),
+					Color(1.0, 0.75, 0.35, 0.6), _px(1.8))
+		"lava":
+			# Sunken molten basin: cooled crust plates with glowing seams
+			# below a dark inner rim, so it sits凹 under the deck.
+			var basin2 := r.grow(-tile_size * 0.07)
+			draw_rect(basin2, Color(0.10, 0.04, 0.03, 0.38))
+			draw_line(basin2.position, Vector2(basin2.end.x, basin2.position.y), Color(0, 0, 0, 0.45), _px(3.0))
+			draw_line(basin2.position, Vector2(basin2.position.x, basin2.end.y), Color(0, 0, 0, 0.38), _px(3.0))
+			draw_line(Vector2(basin2.position.x, basin2.end.y), basin2.end, Color(1.0, 0.55, 0.20, 0.45), _px(2.2))
+			for i in range(3):
+				var px := r.position.x + tile_size * (0.18 + 0.30 * float(i))
+				var py := r.position.y + tile_size * (0.30 + 0.36 * _tile_hash(tile, 250.0 + float(i)))
+				var pw := tile_size * 0.24
+				draw_colored_polygon(PackedVector2Array([Vector2(px, py), Vector2(px + pw, py - _px(4.0)),
+					Vector2(px + pw * 0.8, py + tile_size * 0.16), Vector2(px + pw * 0.15, py + tile_size * 0.19)]),
+					Color(0.16, 0.10, 0.09, 0.72))
+				draw_polyline(PackedVector2Array([Vector2(px, py), Vector2(px + pw, py - _px(4.0)),
+					Vector2(px + pw * 0.8, py + tile_size * 0.16)]), Color(1.0, 0.60, 0.18, 0.75), _px(2.0), true)
+		"bridge", "crystal", "base":
+			_armor_plate(r, Color(0.20, 0.34, 0.44, 0.30), Color(0.40, 0.95, 1.0), tile)
+			draw_line(c + Vector2(-tile_size * 0.36, 0), c + Vector2(tile_size * 0.36, 0), Color(0.45, 0.95, 1.0, 0.35), _px(2.4))
+			draw_line(c + Vector2(0, -tile_size * 0.36), c + Vector2(0, tile_size * 0.36), Color(0.45, 0.95, 1.0, 0.22), _px(2.4))
+		_:
+			_armor_plate(r, Color(0.40, 0.42, 0.40, 0.22), Color(0.70, 0.90, 1.0), tile)
 
 func _draw_terrain_edges(tile: Vector2i) -> void:
 	var tid := _terrain_id(tile)
@@ -2014,12 +2188,15 @@ func _draw_shape_fx(e: Dictionary, k: float) -> void:
 		draw_line(a, b, Color(1, 1, 1, fade), tile_size * 0.10)
 
 func _draw_ult_banners(font: Font) -> void:
-	## Ultimate cut-in duel in screen space: attacker and defender portraits
-	## slide in on element-tinted diagonal panels, the attacker charges and
-	## lunges, an energy strike crosses the screen and lands on the defender
-	## (shake + flash + burst) while the skill-name banner holds below.
-	## Enemy ultimates mirror the sides in red. Reduced motion: short fade,
-	## static portraits, no shake or speed lines.
+	## Ultimate cut-in as a compact strip (Chen 2026-12-18): one fifth of
+	## the board height, floating 2-3 tiles above the attacker, so the
+	## battlefield strike/shape effects stay visible underneath. Attacker
+	## and defender small portraits duel inside the strip, skill name on a
+	## slanted band along its bottom. Enemy ultimates mirror in red and use
+	## the exact same path (side == "enemy" from the skill event), so AI
+	## ultimates get the cut-in + classified strike fx too. Tier extras
+	## (T3 cracks/thick beam, T4 starfield/impact frame) stay inside the
+	## strip. Fusion transform staging is separate and keeps its big page.
 	for e: Dictionary in fx:
 		if str(e.kind) != "ult_banner" or float(e.t) < 0.0:
 			continue
@@ -2034,71 +2211,74 @@ func _draw_ult_banners(font: Font) -> void:
 			alpha = 1.0 - smoothstep(0.90, 1.0, k)
 		if alpha <= 0.01:
 			continue
-		var dir := -1.0 if enemy else 1.0 # attacker strikes toward dir
-		var atk_home := Vector2(size.x * (0.76 if enemy else 0.24), size.y * 0.40)
-		var def_home := Vector2(size.x * (0.24 if enemy else 0.76), size.y * 0.40)
-		var psz := minf(size.y * 0.68, size.x * 0.36)
-		# --- backdrop: dim + diagonal split panels + speed lines
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.06, 0.55 * alpha))
-		var split_top := size.x * 0.5 + dir * size.x * 0.07
-		var split_bot := size.x * 0.5 - dir * size.x * 0.07
-		var atk_panel := PackedVector2Array()
-		var def_panel := PackedVector2Array()
-		if enemy:
-			atk_panel = PackedVector2Array([Vector2(split_top, 0), Vector2(size.x, 0), Vector2(size.x, size.y), Vector2(split_bot, size.y)])
-			def_panel = PackedVector2Array([Vector2.ZERO, Vector2(split_top, 0), Vector2(split_bot, size.y), Vector2(0, size.y)])
-		else:
-			atk_panel = PackedVector2Array([Vector2.ZERO, Vector2(split_top, 0), Vector2(split_bot, size.y), Vector2(0, size.y)])
-			def_panel = PackedVector2Array([Vector2(split_top, 0), Vector2(size.x, 0), Vector2(size.x, size.y), Vector2(split_bot, size.y)])
-		var panel_in := 1.0 if red else smoothstep(0.0, 0.18, k)
-		draw_colored_polygon(def_panel, Color(0.10, 0.08, 0.16, 0.78 * alpha * panel_in))
-		draw_colored_polygon(atk_panel, Color(col.darkened(0.72), 0.82 * alpha * panel_in))
-		draw_line(Vector2(split_top, 0), Vector2(split_bot, size.y), Color(col, 0.9 * alpha * panel_in), 3.0)
-		if not red:
-			for i in range(16):
-				var ly := fmod(float(i) * 47.0 + _time * 700.0, size.y + 40.0) - 20.0
-				var lx := fmod(float(i) * 211.0, size.x)
-				draw_line(Vector2(lx, ly), Vector2(lx + dir * 110.0, ly), Color(col, 0.15 * alpha), 2.0)
-		# --- portrait motion by phase
+		var dir := -1.0 if enemy else 1.0
+		var anchor: Vector2 = e.get("anchor", size * 0.5)
+		var rect := ult_cutin_rect(size, tile_size, anchor)
+		var band_h := rect.size.y * 0.30
+		var duel := Rect2(rect.position, Vector2(rect.size.x, rect.size.y - band_h))
+		var psz := duel.size.y * 0.80
+		var atk_home := Vector2(rect.position.x + rect.size.x * (0.78 if enemy else 0.22), duel.get_center().y)
+		var def_home := Vector2(rect.position.x + rect.size.x * (0.22 if enemy else 0.78), duel.get_center().y)
 		var phase := cutin_phase(k)
+		var slide_in := 1.0 if red else smoothstep(0.0, 0.18, k)
+		# strip backdrop: dark plate + diagonal split, no full-board dim
+		var plate := Rect2(rect.position + Vector2((1.0 - slide_in) * dir * rect.size.x * 0.12, 0), rect.size)
+		draw_rect(plate.grow(3.0), Color(col, 0.55 * alpha))
+		draw_rect(plate, Color(0.02, 0.04, 0.10, 0.92 * alpha))
+		var split_top := rect.get_center().x + dir * rect.size.x * 0.045
+		var split_bot := rect.get_center().x - dir * rect.size.x * 0.045
+		var atk_panel: PackedVector2Array
+		var def_panel: PackedVector2Array
+		if enemy:
+			atk_panel = PackedVector2Array([Vector2(split_top, duel.position.y), Vector2(duel.end.x, duel.position.y), duel.end, Vector2(split_bot, duel.end.y)])
+			def_panel = PackedVector2Array([duel.position, Vector2(split_top, duel.position.y), Vector2(split_bot, duel.end.y), Vector2(duel.position.x, duel.end.y)])
+		else:
+			atk_panel = PackedVector2Array([duel.position, Vector2(split_top, duel.position.y), Vector2(split_bot, duel.end.y), Vector2(duel.position.x, duel.end.y)])
+			def_panel = PackedVector2Array([Vector2(split_top, duel.position.y), Vector2(duel.end.x, duel.position.y), duel.end, Vector2(split_bot, duel.end.y)])
+		draw_colored_polygon(def_panel, Color(0.10, 0.08, 0.16, 0.80 * alpha * slide_in))
+		draw_colored_polygon(atk_panel, Color(col.darkened(0.72), 0.85 * alpha * slide_in))
+		draw_line(Vector2(split_top, duel.position.y), Vector2(split_bot, duel.end.y), Color(col, 0.9 * alpha), 2.5)
+		if not red:
+			for i in range(8):
+				var ly := duel.position.y + fmod(float(i) * 23.0 + _time * 320.0, duel.size.y)
+				var lx := duel.position.x + fmod(float(i) * 131.0, duel.size.x)
+				draw_line(Vector2(lx, ly), Vector2(lx + dir * 54.0, ly), Color(col, 0.16 * alpha), 1.6)
+		# portrait motion by phase (scaled to the strip)
 		var enter_k := 1.0 if red else smoothstep(0.0, 0.20, k)
-		var atk_pos := atk_home - Vector2(dir * size.x * 0.38 * (1.0 - enter_k), 0)
-		var def_pos := def_home + Vector2(dir * size.x * 0.38 * (1.0 - enter_k), 0)
+		var atk_pos := atk_home - Vector2(dir * rect.size.x * 0.20 * (1.0 - enter_k), 0)
+		var def_pos := def_home + Vector2(dir * rect.size.x * 0.20 * (1.0 - enter_k), 0)
 		var atk_scale := 1.0
 		var def_mod := Color(1, 1, 1, alpha)
 		if not red:
 			if phase == "charge":
 				var ck := clampf((k - 0.20) / 0.30, 0.0, 1.0)
-				atk_pos.x -= dir * size.x * 0.035 * sin(PI * ck)
+				atk_pos.x -= dir * rect.size.x * 0.02 * sin(PI * ck)
 				atk_scale = 1.0 + 0.07 * ck
-				# converging charge motes + growing aura ring
-				draw_arc(atk_home, psz * (0.62 - 0.16 * ck), 0, TAU, 56, Color(col, 0.75 * alpha), 3.5)
+				draw_arc(atk_home, psz * (0.62 - 0.16 * ck), 0, TAU, 48, Color(col, 0.75 * alpha), 2.5)
 				draw_circle(atk_home, psz * 0.52, Color(col, 0.13 * alpha * ck))
-				for i in range(18):
-					var ang := TAU * float(i) / 18.0 + _time * 2.6
+				for i in range(12):
+					var ang := TAU * float(i) / 12.0 + _time * 2.6
 					var rr := psz * lerpf(0.85, 0.30, ck)
-					draw_circle(atk_home + Vector2(cos(ang), sin(ang) * 0.8) * rr, 3.2,
-						Color(col.lerp(Color.WHITE, 0.5), alpha))
+					draw_circle(atk_home + Vector2(cos(ang), sin(ang) * 0.8) * rr, 2.2, Color(col.lerp(Color.WHITE, 0.5), alpha))
 			elif phase == "strike" or phase == "impact":
 				var lk := clampf((k - 0.50) / 0.10, 0.0, 1.0)
-				atk_pos.x += dir * size.x * 0.10 * lk
+				atk_pos.x += dir * rect.size.x * 0.05 * lk
 				atk_scale = 1.07
 			if phase == "impact":
 				var ik := clampf((k - 0.60) / 0.25, 0.0, 1.0)
-				def_pos.x += dir * size.x * 0.045 * sin(PI * minf(1.0, ik * 1.6))
-				def_pos += Vector2(sin(_time * 95.0), cos(_time * 83.0)) * 6.0 * (1.0 - ik)
+				def_pos.x += dir * rect.size.x * 0.025 * sin(PI * minf(1.0, ik * 1.6))
+				def_pos += Vector2(sin(_time * 95.0), cos(_time * 83.0)) * 3.0 * (1.0 - ik)
 				def_mod = Color(2.2, 2.2, 2.2, alpha).lerp(Color(1, 1, 1, alpha), clampf(ik * 2.2, 0.0, 1.0))
 			elif phase == "exit":
 				var xk := clampf((k - 0.85) / 0.15, 0.0, 1.0)
-				atk_pos.x -= dir * size.x * 0.06 * xk
-				def_pos.x += dir * size.x * 0.06 * xk
-		# soft ground glow under each portrait
+				atk_pos.x -= dir * rect.size.x * 0.03 * xk
+				def_pos.x += dir * rect.size.x * 0.03 * xk
 		for home: Vector2 in [atk_home, def_home]:
-			draw_colored_polygon(_ellipse_points(home + Vector2(0, psz * 0.44), psz * 0.42, psz * 0.10, 36),
+			draw_colored_polygon(_ellipse_points(home + Vector2(0, psz * 0.44), psz * 0.42, psz * 0.10, 32),
 				Color(col if home == atk_home else Color("8a93b8"), 0.28 * alpha))
 		_draw_portrait(e.get("defender", {}), def_pos, psz, def_mod, enemy)
 		_draw_portrait(e.get("attacker", {}), atk_pos, psz * atk_scale, Color(1, 1, 1, alpha), enemy)
-		# --- strike trajectory + impact burst
+		# strike trajectory + impact burst inside the strip
 		if not red and (phase == "strike" or phase == "impact"):
 			var from := atk_pos + Vector2(dir * psz * 0.30, -psz * 0.05)
 			var to := def_home + Vector2(-dir * psz * 0.10, -psz * 0.05)
@@ -2106,92 +2286,84 @@ func _draw_ult_banners(font: Font) -> void:
 			var head := from.lerp(to, travel)
 			var fade := 1.0 - clampf((k - 0.60) / 0.22, 0.0, 1.0)
 			if fade > 0.01:
-				var beam_w:= ult_beam_width(int(e.get("tier", 1)))
-				draw_line(from, head, Color(col, 0.35 * alpha * fade), 17.0 * beam_w)
-				draw_line(from, head, Color(col.lerp(Color.WHITE, 0.45), 0.95 * alpha * fade), 6.0 * beam_w)
-				draw_circle(head, 13.0, Color(1, 1, 1, alpha * fade))
-				for i in range(-1, 2):
-					var off := Vector2(0, float(i) * 26.0)
-					draw_line(from + off, head + off * 0.4, Color(col, 0.5 * alpha * fade), 3.0)
+				var beam_w := ult_beam_width(int(e.get("tier", 1)))
+				draw_line(from, head, Color(col, 0.35 * alpha * fade), 9.0 * beam_w)
+				draw_line(from, head, Color(col.lerp(Color.WHITE, 0.45), 0.95 * alpha * fade), 3.5 * beam_w)
+				draw_circle(head, 7.0, Color(1, 1, 1, alpha * fade))
 			if phase == "impact":
 				var ik2 := clampf((k - 0.60) / 0.25, 0.0, 1.0)
 				var hit := def_home + Vector2(-dir * psz * 0.10, -psz * 0.05)
 				draw_circle(hit, psz * 0.30 * (0.4 + ik2), Color(col, 0.30 * alpha * (1.0 - ik2)))
-				draw_arc(hit, psz * (0.16 + 0.42 * ik2), 0, TAU, 52, Color(col.lerp(Color.WHITE, 0.4), alpha * (1.0 - ik2)), 5.0)
-				for i in range(14):
-					var ang2 := TAU * float(i) / 14.0 + 0.35
-					var d0 := psz * 0.18
-					var d1 := d0 + psz * 0.34 * ik2
-					draw_line(hit + Vector2(cos(ang2), sin(ang2)) * d0,
-						hit + Vector2(cos(ang2), sin(ang2)) * d1,
-						Color(col.lerp(Color.WHITE, 0.55), alpha * (1.0 - ik2)), 3.2)
-				if ik2 < 0.35:
-					draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.34 * alpha * (1.0 - ik2 / 0.35)))
-		# --- tier extras: T3 energy cracks, T4 starfield + impact frame
-		var tier:= int(e.get("tier", 1))
+				draw_arc(hit, psz * (0.16 + 0.42 * ik2), 0, TAU, 44, Color(col.lerp(Color.WHITE, 0.4), alpha * (1.0 - ik2)), 3.5)
+				for i in range(12):
+					var ang2 := TAU * float(i) / 12.0 + 0.35
+					draw_line(hit + Vector2(cos(ang2), sin(ang2)) * psz * 0.18,
+						hit + Vector2(cos(ang2), sin(ang2)) * (psz * 0.18 + psz * 0.34 * ik2),
+						Color(col.lerp(Color.WHITE, 0.55), alpha * (1.0 - ik2)), 2.4)
+		# tier extras stay inside the strip
+		var tier := int(e.get("tier", 1))
 		if not red and ult_has_energy_cracks(tier) and phase in ["charge", "strike", "impact"]:
-			var ck2:= clampf((k - 0.2) / 0.5, 0.0, 1.0)
-			for i in range(9):
-				var base:= atk_home + Vector2(dir * psz * 0.2, psz * 0.42)
-				var ang3:= -0.4 + float(i) * 0.22
-				var pnt:= base
-				for seg in range(4):
-					var nxt:= pnt + Vector2(cos(ang3 + sin(float(i * 3 + seg) * 2.1) * 0.5) * dir, absf(sin(ang3)) * 0.6 + 0.25) * psz * 0.16 * ck2
-					draw_line(pnt, nxt, Color(col.lerp(Color.WHITE, 0.4), 0.85 * alpha), 3.0)
+			var ck2 := clampf((k - 0.2) / 0.5, 0.0, 1.0)
+			for i in range(7):
+				var base := atk_home + Vector2(dir * psz * 0.2, psz * 0.42)
+				var ang3 := -0.4 + float(i) * 0.22
+				var pnt := base
+				for seg in range(3):
+					var nxt := pnt + Vector2(cos(ang3 + sin(float(i * 3 + seg) * 2.1) * 0.5) * dir, absf(sin(ang3)) * 0.6 + 0.25) * psz * 0.13 * ck2
+					nxt.y = minf(nxt.y, duel.end.y - 2.0)
+					draw_line(pnt, nxt, Color(col.lerp(Color.WHITE, 0.4), 0.85 * alpha), 2.2)
 					pnt = nxt
 		if not red and ult_has_starfield(tier):
-			for i in range(36):
-				var sx:= fmod(float(i) * 173.0 + _time * (900.0 + float(i % 5) * 160.0), size.x + 160.0) - 80.0
-				var sy:= fmod(float(i) * 97.0, size.y)
-				draw_line(Vector2(sx, sy), Vector2(sx - dir * (60.0 + float(i % 4) * 30.0), sy), Color(1, 1, 1, 0.35 * alpha), 2.0)
+			for i in range(20):
+				var sx := duel.position.x + fmod(float(i) * 97.0 + _time * (520.0 + float(i % 5) * 90.0), duel.size.x + 80.0) - 40.0
+				var sy := duel.position.y + fmod(float(i) * 41.0, duel.size.y)
+				draw_line(Vector2(sx, sy), Vector2(sx - dir * (34.0 + float(i % 4) * 16.0), sy), Color(1, 1, 1, 0.35 * alpha), 1.6)
 			if ult_has_impact_frame(tier) and k >= 0.60 and k < 0.667:
-				# 0.12s black/white high-contrast impact frame (freeze flash)
-				draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.92))
+				# 0.12s black/white impact frame, strip only (board stays live)
+				draw_rect(rect, Color(1, 1, 1, 0.92))
 				_draw_portrait(e.get("attacker", {}), atk_pos, psz * atk_scale, Color(0, 0, 0, 1), enemy)
 				_draw_portrait(e.get("defender", {}), def_pos, psz, Color(0, 0, 0, 1), enemy)
-		# --- names under portraits
-		var name_y := size.y * 0.40 + psz * 0.52
+		# names beside portraits, shrunk to fit the strip
 		for pair: Array in [[e.get("attacker", {}), atk_home], [e.get("defender", {}), def_home]]:
 			var nm := str((pair[0] as Dictionary).get("name", ""))
 			if nm == "":
 				continue
-			var nfs := 19
-			while nfs > 12 and font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > size.x * 0.34:
+			var nfs := 14
+			while nfs > 9 and font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > rect.size.x * 0.30:
 				nfs -= 1
 			var nw := font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x
-			var norigin := Vector2((pair[1] as Vector2).x - nw * 0.5, name_y)
-			draw_string_outline(font, norigin, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, 6, Color(0, 0, 0, 0.9 * alpha))
+			var norigin := Vector2((pair[1] as Vector2).x - nw * 0.5, duel.end.y - 3.0)
+			draw_string_outline(font, norigin, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, 5, Color(0, 0, 0, 0.9 * alpha))
 			draw_string(font, norigin, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, Color(1, 1, 1, alpha))
-		# --- skill-name banner (kept, now below the duel)
-		var band_h := clampf(size.y * 0.16, 54.0, 96.0)
-		var cy := size.y * 0.855
+		# skill-name slanted band along the strip bottom
+		var cy := rect.end.y - band_h * 0.5
 		var slant := band_h * 0.55
 		var slide := 0.0
 		if not red:
 			slide = (1.0 - smoothstep(0.10, 0.26, k)) - smoothstep(0.86, 1.0, k)
-		var xoff := slide * (size.x + slant * 2.0) * dir
-		var inset := size.x * 0.10
+		var xoff := slide * (rect.size.x + slant * 2.0) * dir
+		var inset := rect.size.x * 0.06
 		var band := PackedVector2Array([
-			Vector2(inset + slant + xoff, cy - band_h * 0.5),
-			Vector2(size.x - inset + slant + xoff, cy - band_h * 0.5),
-			Vector2(size.x - inset - slant + xoff, cy + band_h * 0.5),
-			Vector2(inset - slant + xoff, cy + band_h * 0.5)])
-		draw_colored_polygon(band, Color(0.03, 0.05, 0.12, 0.92 * alpha))
+			Vector2(rect.position.x + inset + slant + xoff, cy - band_h * 0.5),
+			Vector2(rect.end.x - inset + slant + xoff, cy - band_h * 0.5),
+			Vector2(rect.end.x - inset - slant + xoff, cy + band_h * 0.5),
+			Vector2(rect.position.x + inset - slant + xoff, cy + band_h * 0.5)])
+		draw_colored_polygon(band, Color(0.03, 0.05, 0.12, 0.94 * alpha))
 		var stripe := PackedVector2Array([
-			Vector2(inset + slant + xoff, cy - band_h * 0.5),
-			Vector2(size.x - inset + slant + xoff, cy - band_h * 0.5),
-			Vector2(size.x - inset + slant * 0.68 + xoff, cy - band_h * 0.5 + band_h * 0.14),
-			Vector2(inset + slant * 0.68 + xoff, cy - band_h * 0.5 + band_h * 0.14)])
-		draw_colored_polygon(stripe, Color(col, 0.9 * alpha))
-		draw_line(band[0], band[1], Color(1, 1, 1, 0.95 * alpha), 3.0)
-		draw_line(band[3], band[2], Color(col, 0.95 * alpha), 3.0)
+			Vector2(rect.position.x + inset + slant + xoff, cy - band_h * 0.5),
+			Vector2(rect.end.x - inset + slant + xoff, cy - band_h * 0.5),
+			Vector2(rect.end.x - inset + slant * 0.68 + xoff, cy - band_h * 0.5 + band_h * 0.16),
+			Vector2(rect.position.x + inset + slant * 0.68 + xoff, cy - band_h * 0.5 + band_h * 0.16)])
+		draw_colored_polygon(stripe, Color(col, 0.92 * alpha))
+		draw_line(band[0], band[1], Color(1, 1, 1, 0.95 * alpha), 2.5)
+		draw_line(band[3], band[2], Color(col, 0.95 * alpha), 2.5)
 		var skill_text := str(e.text)
-		var fs := int(band_h * 0.50)
-		while fs > 16 and font.get_string_size(skill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x * 0.72:
+		var fs := int(band_h * 0.58)
+		while fs > 12 and font.get_string_size(skill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > rect.size.x * 0.80:
 			fs -= 2
 		var tw := font.get_string_size(skill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var origin := Vector2((size.x - tw) * 0.5 + xoff * 0.35, cy + fs * 0.34)
-		draw_string_outline(font, origin, skill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0, 0, 0, 0.9 * alpha))
+		var origin := Vector2(rect.get_center().x - tw * 0.5 + xoff * 0.35, cy + fs * 0.34)
+		draw_string_outline(font, origin, skill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 7, Color(0, 0, 0, 0.9 * alpha))
 		draw_string(font, origin, skill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, alpha))
 
 func _draw_fusion_cutins(font: Font) -> void:
