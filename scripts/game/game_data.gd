@@ -591,6 +591,26 @@ const QUAD_NAMES := {
 	"tiger+wolf+eagle+rhino": "Zi・四象聖騎士", "tiger+wolf+eagle+turtle": "Zi・蒼穹天騎士",
 	"tiger+eagle+rhino+fox": "Zi・創世聖騎士", "wolf+rhino+turtle+fox": "Zi・深淵龍騎戰神",
 }
+# Blueprint pacing (32 fusions): basic pairs at stage 2, advanced pairs at
+# stage 6, first prehistoric triples after clearing stage 8, the rest after
+# stage 10, humanoid quads preview-locked until stage 11 / AI Trial Tower.
+const BLUEPRINT_BASIC_PAIRS: Array[String] = ["tiger+wolf", "tiger+eagle", "wolf+eagle", "tiger+turtle", "wolf+turtle", "eagle+turtle", "tiger+rhino", "wolf+rhino"]
+const BLUEPRINT_FIRST_TRIPLES: Array[String] = ["tiger+rhino+fox", "rhino+turtle+fox", "tiger+wolf+rhino", "eagle+rhino+fox", "tiger+wolf+eagle", "tiger+rhino+turtle"]
+const RECRUIT_STAGE := {"turtle": 4, "rhino": 6, "fox": 8}  # 0-based stage index joined before battle
+
+## Stage number (1-based) whose clear grants this blueprint; 0 = preview-locked
+## future content; 1 = available from the stage-2 unlock (clear stage 1).
+static func blueprint_unlock_stage(key: String) -> int:
+	if BLUEPRINT_BASIC_PAIRS.has(key):
+		return 1
+	if PAIR_NAMES.has(key):
+		return 5
+	if BLUEPRINT_FIRST_TRIPLES.has(key):
+		return 8
+	if TRIPLE_NAMES.has(key):
+		return 10
+	return 0
+
 const ENEMY_PAIR_NAMES := {
 	"hyena+hyena": "雙頭暗影犬", "hyena+scorpion": "毒牙鬣蠍", "bear+hyena": "狂暴鬣熊", "scorpion+scorpion": "雙尾毒蠍王",
 	"bear+scorpion": "重砲熊蠍", "croc+hyena": "沼澤獵犬", "croc+scorpion": "劇毒鱷蠍", "bear+bear": "雙熊巨獸", "bear+croc": "鋼鐵熊鱷", "croc+croc": "雙顎鱷王",
@@ -737,11 +757,10 @@ const STAGES: Array = [
 		"spawns": [[1, 3], [1, 5], [2, 4], [1, 4], [0, 2], [0, 6]],
 		"enemies": [["hyena", 8, 2], ["hyena", 9, 4], ["hyena", 8, 6], ["scorpion", 10, 4]],
 			"reward": {"alloy": 3, "crystal": 1, "cell": 1},
-			"recruit": "turtle",
 		"tips": ["相鄰的兩台友軍可以發動【連攜】,兩機同時出擊,並引發元素反應。", "屬性相剋:火>風>地>雷>水>火,傷害 +25%。"],
 	},
 	{
-		"id": "s2", "name": "蒸氣峽谷", "goal": "annihilate", "deploy": 4,
+		"id": "s2", "name": "蒸氣峽谷", "goal": "annihilate", "deploy": 3,
 		"summary": "峽谷中有水與岩漿交錯。解鎖【雙機合體】與【戰場元素合成】。",
 		"goal_text": "殲滅所有敵機",
 		"features": ["combo", "pair", "zones", "bridge"],
@@ -759,11 +778,10 @@ const STAGES: Array = [
 		"spawns": [[0, 3], [0, 5], [1, 4], [1, 2], [1, 6], [0, 4]],
 		"enemies": [["hyena", 9, 2], ["hyena", 10, 6], ["scorpion", 10, 3], ["scorpion", 10, 5], ["bear", 11, 4]],
 			"reward": {"alloy": 2, "crystal": 2, "cell": 2, "shard": 1, "dragon_soul": 1},
-			"recruit": "rhino",
-		"tips": ["技能會在目標格留下元素;兩種不同元素重疊就會產生【元素反應】。", "中央的【能量浮橋】是所有陸行機體都能通過的安全路線;水域則保留給玄龜與蒼雷鷹作為捷徑。", "選擇相鄰友軍再按【合體】,兩機合為一體,數值大幅提升。"],
+		"tips": ["技能會在目標格留下元素;兩種不同元素重疊就會產生【元素反應】。", "中央的【能量浮橋】是所有陸行機體都能通過的安全路線;水域則保留給蒼雷鷹作為捷徑。", "選擇相鄰友軍再按【合體】,兩機合為一體,數值大幅提升。"],
 	},
 	{
-		"id": "s3", "name": "晶石高地", "goal": "occupy", "deploy": 5,
+		"id": "s3", "name": "晶石高地", "goal": "occupy", "deploy": 3,
 		"summary": "佔領高地據點。解鎖【地形融合】、能量晶注入與【魂石解放】。",
 		"goal_text": "讓任一機體連續兩回合停留在據點(發光平台)上",
 		"features": ["combo", "pair", "zones", "terrain", "awaken"],
@@ -780,16 +798,15 @@ const STAGES: Array = [
 			"c...f...m...c..",
 		],
 		"spawns": [[0, 3], [0, 5], [1, 4], [0, 4], [1, 2], [1, 6]],
-		"enemies": [["hyena", 5, 2], ["hyena", 5, 6], ["scorpion", 7, 3], ["scorpion", 7, 5], ["croc", 9, 4], ["bear", 9, 2], ["hyena", 10, 6]],
+		"enemies": [["hyena", 5, 2], ["hyena", 5, 6], ["scorpion", 7, 3], ["scorpion", 7, 5], ["croc", 9, 4]],
 		"reward": {"alloy": 2, "crystal": 2, "cell": 3, "shard": 1, "phoenix_soul": 1, "qilin_soul": 1},
-		"recruit": "fox",
 		"tips": ["站在與自己屬性相同的地形上,會獲得【地形共鳴】:攻擊力 +25%。", "踩上能量晶可獲得能量晶;兩顆可為機體注入強化。", "營地可將魂石融合到機體,戰鬥中使用【解放】進入強化形態。"],
 	},
 	{
-		"id": "s4", "name": "鐵顎沼澤", "goal": "boss", "deploy": 5,
-		"summary": "鋼牙鱷王盤踞沼澤。解鎖【三機合體】,敵人也會發動【敵方合體】!",
+		"id": "s4", "enemy_scale": 0.85, "name": "鐵顎沼澤", "goal": "boss", "deploy": 3,
+		"summary": "鋼牙鱷王盤踞沼澤。敵人也會發動【敵方合體】,小心紫紅警告!",
 		"goal_text": "擊破首領「鋼牙鱷王」",
-		"features": ["combo", "pair", "triple", "zones", "terrain", "awaken", "enemy_fusion"],
+		"features": ["combo", "pair", "zones", "terrain", "awaken", "enemy_fusion"],
 		"map": [
 			"....ww..f...",
 			".f..ww....f.",
@@ -802,15 +819,15 @@ const STAGES: Array = [
 			"....ww..f...",
 		],
 		"spawns": [[0, 3], [0, 5], [1, 4], [0, 4], [1, 2], [1, 6]],
-		"enemies": [["boss_croc", 10, 4], ["hyena", 7, 2], ["hyena", 7, 6], ["scorpion", 8, 3], ["scorpion", 8, 5], ["bear", 9, 3], ["croc", 9, 5]],
+		"enemies": [["boss_croc", 10, 4], ["hyena", 7, 2], ["hyena", 7, 6], ["scorpion", 8, 3], ["croc", 9, 5]],
 		"reward": {"alloy": 3, "crystal": 2, "cell": 2, "shard": 2, "tortoise_soul": 1},
-		"tips": ["敵人頭上出現【合體中】標記時,在下一回合前擊破或暈眩其中一台就能打斷。", "三台以上友軍相鄰即可組成史前巨獸,攻擊會波及周圍。"],
+		"tips": ["敵人頭上出現【合體中】標記時,在下一回合前擊破或暈眩其中一台就能打斷。", "三機合體藍圖將於第8關首通後開放;先以雙機合體與連攜擊破首領。"],
 	},
 	{
-		"id": "s5", "name": "暴君王座", "goal": "boss", "deploy": 6,
-		"summary": "最終決戰。全部合體系統解放,包含四機合體【究極騎士】。",
+		"id": "s5", "enemy_scale": 0.8, "name": "暴君王座", "goal": "boss", "deploy": 4, "recruit_before": "turtle",
+		"summary": "暴君熊皇盤踞王座,玄龜加入隊伍。集結四機之力,迎戰第一季最終首領。",
 		"goal_text": "擊破首領「暴君熊皇」",
-		"features": ["combo", "pair", "triple", "quad", "zones", "terrain", "awaken", "enemy_fusion"],
+		"features": ["combo", "pair", "zones", "terrain", "awaken", "enemy_fusion"],
 		"map": [
 			"c..l..B..l..c.....",
 			"..m.#..#.m..f.....",
@@ -823,59 +840,59 @@ const STAGES: Array = [
 			"c..l....l..c......",
 		],
 		"spawns": [[0, 3], [0, 5], [1, 4], [0, 4], [1, 2], [1, 6]],
-		"enemies": [["boss_bear", 10, 4], ["bear", 8, 2], ["bear", 8, 6], ["croc", 7, 3], ["croc", 7, 5], ["scorpion", 9, 1], ["scorpion", 9, 7], ["hyena", 6, 4], ["hyena", 6, 2]],
+		"enemies": [["boss_bear", 10, 4], ["bear", 8, 2], ["croc", 7, 3], ["croc", 7, 5], ["scorpion", 9, 1], ["hyena", 6, 4]],
 		"reward": {"alloy": 4, "crystal": 3, "cell": 3, "shard": 3},
-		"tips": ["四台機體相鄰可組成究極騎士。", "裝備整套同系列可啟動【全裝合體】,先在營地合成吧。"],
+		"tips": ["玄龜的支援與水炮能穩住前線;雙機合體是本關主力。", "裝備整套同系列可啟動【全裝合體】,先在營地合成吧。"],
 	},
 	{
-		"id": "s6", "name": "星際訊號與浮空巨塔", "goal": "annihilate", "deploy": 6, "par": 12,
+		"id": "s6", "enemy_scale": 0.9, "name": "星際訊號與浮空巨塔", "goal": "annihilate", "deploy": 4, "par": 12,
 		"summary": "仰攻百層浮空要塞『艾恩核心塔』,擊退空降機械軍團。",
 		"goal_text": "擊退空降機械軍團",
-		"features": ["combo", "pair", "triple", "quad", "zones", "terrain", "awaken", "enemy_fusion"],
+		"features": ["combo", "pair", "zones", "terrain", "awaken", "enemy_fusion"],
 		"map": ["c....m....#..c.","..f....m......f","....##....c....",".m......f...#..","....c..B....m..",".m......f...#..","....##....c....","..f....m......f","c....m....#..c."],
 		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
-		"enemies": [["orbital_lancer",10,1],["orbital_lancer",11,4],["orbital_lancer",10,7],["storm_raptor",12,2],["storm_raptor",12,6],["bear",13,4],["scorpion",13,1],["scorpion",13,7],["hyena",9,4]],
+		"enemies": [["orbital_lancer",10,1],["orbital_lancer",11,4],["orbital_lancer",10,7],["storm_raptor",12,2],["storm_raptor",12,6],["bear",13,4],["hyena",9,4]],
 		"reward": {"alloy":4,"crystal":3,"cell":3,"shard":2},
 		"tips": ["空降槍騎與風暴機械鳥皆為飛行單位,先以遠程與合體技削減數量。"],
 	},
 	{
-		"id": "s7", "name": "高空風暴與蒼穹突襲", "goal": "annihilate", "deploy": 6, "par": 12,
+		"id": "s7", "name": "高空風暴與蒼穹突襲", "goal": "annihilate", "deploy": 5, "recruit_before": "rhino", "par": 12,
 		"summary": "穿越斷橋與深淵,奪下制空權,突破飛行機械鳥群的遠程騷擾。",
 		"goal_text": "殲滅飛行機械鳥群並突破深淵",
-		"features": ["combo", "pair", "triple", "quad", "zones", "terrain", "awaken", "enemy_fusion"],
+		"features": ["combo", "pair", "zones", "terrain", "awaken", "enemy_fusion"],
 		"map": ["....www....f...","..f.www..m.....","....www....c...",".m..www..#.....","....ppp........",".m..www..#.....","....www....c...","..f.www..m.....","....www....f..."],
 		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
 		"enemies": [["storm_raptor",8,1],["storm_raptor",10,3],["storm_raptor",10,5],["storm_raptor",8,7],["storm_raptor",11,2],["storm_raptor",11,6],["orbital_lancer",12,4],["scorpion",13,4]],
-		"reward": {"alloy":4,"crystal":3,"cell":3,"shard":2}, "armor_reward": "cas_falcon_wing",
+		"reward": {"alloy":4,"crystal":3,"cell":3,"shard":5},
 		"tips": ["中央浮橋是陸行機體的命脈;飛行敵軍會隔著深淵遠程騷擾。"],
 	},
 	{
-		"id": "s8", "name": "鋼鐵防線的炮火洗禮", "goal": "annihilate", "deploy": 6, "par": 11, "turn_limit": 12,
+		"id": "s8", "enemy_scale": 0.9, "name": "鋼鐵防線的炮火洗禮", "goal": "annihilate", "deploy": 5, "par": 12, "turn_limit": 14,
 		"summary": "限時突破自動防禦砲塔與重裝盾衛組成的火力封鎖線。",
 		"goal_text": "12回合內殲滅防線守軍",
-		"features": ["combo", "pair", "triple", "quad", "zones", "terrain", "awaken", "enemy_fusion"],
+		"features": ["combo", "pair", "triple", "zones", "terrain", "awaken", "enemy_fusion"],
 		"map": ["c....#.....#....c.","..f....m......f...","....##....c....#..",".m......f......m..","....c..B....c.....",".m......f......m..","....##....c....#..","..f....m......f...","c....#.....#....c."],
 		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
-		"enemies": [["defense_turret",11,1],["defense_turret",12,4],["defense_turret",11,7],["aegis_guard",10,3],["aegis_guard",10,5],["aegis_guard",13,4],["scorpion",14,2],["scorpion",14,6],["orbital_lancer",15,4]],
-		"reward": {"alloy":5,"crystal":3,"cell":3,"shard":3}, "armor_reward": "cas_twin_cannon",
+		"enemies": [["defense_turret",11,1],["defense_turret",12,4],["defense_turret",11,7],["aegis_guard",10,3],["aegis_guard",10,5],["scorpion",14,2],["scorpion",14,6],["orbital_lancer",15,4]],
+		"reward": {"alloy":5,"crystal":3,"cell":3,"shard":6},
 		"tips": ["砲塔射程長但無法移動;用盾衛擋線的空隙切入,或以合體必殺快速拆塔。"],
 	},
 	{
-		"id": "s9", "name": "迷霧迴廊的暗殺者", "goal": "annihilate", "deploy": 6, "par": 12,
+		"id": "s9", "name": "迷霧迴廊的暗殺者", "goal": "annihilate", "deploy": 6, "recruit_before": "fox", "par": 12,
 		"summary": "深入塔內暗影迷宮,提防高閃避光學迷彩機械豹的伏擊。",
 		"goal_text": "殲滅迷霧迴廊的暗殺者",
-		"features": ["combo", "pair", "triple", "quad", "zones", "terrain", "awaken", "enemy_fusion"],
+		"features": ["combo", "pair", "triple", "zones", "terrain", "awaken", "enemy_fusion"],
 		"map": ["f..#..f...#..f.","..f...##...f...","f...f....#..f..","...##..f....#..","f.....B.....f..","...##..f....#..","f...f....#..f..","..f...##...f...","f..#..f...#..f."],
 		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
 		"enemies": [["shadow_panther",7,2],["shadow_panther",8,4],["shadow_panther",7,6],["shadow_panther",10,1],["shadow_panther",10,7],["shadow_panther",12,4],["scorpion",13,2],["scorpion",13,6]],
-		"reward": {"alloy":5,"crystal":4,"cell":3,"shard":3}, "armor_reward": "cas_shadow_cloak",
+		"reward": {"alloy":5,"crystal":4,"cell":3,"shard":6},
 		"tips": ["機械豹在森林、廢墟與山地閃避率大增;把它們逼到開闊地或用必中範圍技處理。"],
 	},
 	{
 		"id": "s10", "name": "雙劍流光與極限連擊", "goal": "boss", "deploy": 6, "par": 13,
 		"summary": "對決中層守護者『雙刀劍豪機神』,保護受困友軍並擊破領主。",
 		"goal_text": "擊破雙刀劍豪機神,且受困友軍必須存活",
-		"features": ["combo", "pair", "triple", "quad", "zones", "terrain", "awaken", "enemy_fusion"],
+		"features": ["combo", "pair", "triple", "zones", "terrain", "awaken", "enemy_fusion"],
 		"map": ["c...#.....#...c","..m....c....m..","....f.....f....",".#.....B.....#.","......c.c......",".#.....B.....#.","....f.....f....","..m....c....m..","c...#.....#...c"],
 		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
 		"allies": [["fox",7,4]],

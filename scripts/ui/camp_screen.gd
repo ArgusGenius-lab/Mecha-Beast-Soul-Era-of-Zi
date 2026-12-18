@@ -600,7 +600,7 @@ func _build_codex() -> void:
 func _fusion_total() -> int:
 	return GameData.FUSIONS.size()
 
-func _codex_row(lst: VBoxContainer, title: String, sub: String, color: Color, known: bool, ids: Array = [], art_path: String = "") -> void:
+func _codex_row(lst: VBoxContainer, title: String, sub: String, color: Color, known: bool, ids: Array = [], art_path: String = "", show_sub: bool = false) -> void:
 	var p := UiKit.panel(Color("0c1424"), UiKit.BORDER if not known else color.darkened(0.3), 6)
 	lst.add_child(p)
 	var row := HBoxContainer.new()
@@ -617,7 +617,7 @@ func _codex_row(lst: VBoxContainer, title: String, sub: String, color: Color, kn
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(col)
 	col.add_child(UiKit.label(title if known else "???", 17, color if known else UiKit.DIM))
-	col.add_child(UiKit.wrap_label(sub if known else UiKit.T("尚未發現。在戰鬥中嘗試看看!"), 12, UiKit.MUTED))
+	col.add_child(UiKit.wrap_label(sub if known or show_sub else UiKit.T("尚未發現。在戰鬥中嘗試看看!"), 12, UiKit.MUTED))
 
 func _codex_fusions(lst: VBoxContainer) -> void:
 	for pair: Array in [[GameData.PAIR_NAMES, UiKit.T("雙機合體・獸型進化")], [GameData.TRIPLE_NAMES, UiKit.T("三機合體・史前巨獸")], [GameData.QUAD_NAMES, UiKit.T("四機合體・人型騎士")]]:
@@ -628,14 +628,19 @@ func _codex_fusions(lst: VBoxContainer) -> void:
 			var names: Array = []
 			for id: Variant in ids:
 				names.append(GameData.unit_name(str(id)))
-			var advanced_locked := ids.size() == 3 and key in ["wolf+rhino+turtle", "tiger+eagle+fox"] and not campaign.codex_triple_advanced
-			var known := campaign.codex_fusions.has(key) or (ids.size() == 3 and campaign.codex_triple_advanced)
+			var blueprint := campaign.blueprint_unlocked(key)
+			var known := blueprint and (campaign.codex_fusions.has(key) or ids.size() == 3)
+			var advanced_locked := not blueprint
 			var spec: Dictionary = GameData.FUSIONS.get(key, {})
 			var sub := "+".join(PackedStringArray(names))
 			if not spec.is_empty():
 				var skill_id := str((spec.get("skills", [""]) as Array)[0])
 				sub += "　" + GameData.fusion_role(ids) + "　" + GameData.skill_name(skill_id)
-			_codex_row(lst, GameData.fusion_name(ids), UiKit.T("ui.codex_triple_locked") if advanced_locked and not known else sub, spec.get("color", UiKit.ORANGE_HI), known, ids, str(spec.get("art_path", "")))
+			var locked_sub := UiKit.T("ui.blueprint_locked")
+			if advanced_locked:
+				var need := GameData.blueprint_unlock_stage(key)
+				locked_sub += "　" + (UiKit.T("ui.blueprint_quad_preview") if need == 0 else UiKit.T("ui.blueprint_unlock_stage", {"n": need}))
+			_codex_row(lst, GameData.fusion_name(ids), locked_sub if advanced_locked else sub, spec.get("color", UiKit.ORANGE_HI), known, ids, str(spec.get("art_path", "")), advanced_locked)
 	lst.add_child(UiKit.wrap_label(UiKit.T("提示:任意三機以上的組合也能合體,沒有專屬名稱的三機顯示為「史前巨獸」、四機顯示為「究極騎士」。"), 12, UiKit.DIM))
 
 func _codex_reactions(lst: VBoxContainer) -> void:
@@ -705,6 +710,8 @@ func _codex_sets(lst: VBoxContainer) -> void:
 				var locked := GameData.equip_locked(id) and not campaign.is_armor_unlocked(id)
 				col.add_child(UiKit.icon_rect(null if locked else UiKit.item_tex(id), Vector2(56, 56)))
 				var nm := UiKit.label(UiKit.T("ui.armor_locked") if locked else GameData.item_name(id), 12, UiKit.DIM if locked else UiKit.TEXT)
+				if locked and GameData.is_cas_item(id):
+					nm.tooltip_text = UiKit.T("ui.cas_future")
 				nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				col.add_child(nm)
 				var style := "" if locked else GameData.item_style(id)
@@ -712,6 +719,8 @@ func _codex_sets(lst: VBoxContainer) -> void:
 					var sl := UiKit.label(style, 11, GameData.series_color(sid))
 					sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 					col.add_child(sl)
+		if sid == "cas":
+			lst.add_child(UiKit.wrap_label(UiKit.T("ui.cas_future"), 13, UiKit.ORANGE_HI))
 		lst.add_child(HSeparator.new())
 
 # ======================================================================================
@@ -730,6 +739,7 @@ func _build_sortie() -> void:
 		b.disabled = locked
 		b.pressed.connect(func() -> void:
 			sel_stage = i
+			campaign.ensure_recruit(i)
 			campaign.trim_squad(i)
 			_refresh())
 		var col := VBoxContainer.new()
@@ -745,7 +755,14 @@ func _build_sortie() -> void:
 		if not locked:
 			if campaign.cleared.has(str(st.id)):
 				status = UiKit.T("已通關・評價 {r}・{n} 回合", {"r": (campaign.cleared[str(st.id)] as Dictionary).rank, "n": (campaign.cleared[str(st.id)] as Dictionary).turns})
-				sc = UiKit.GOOD
+				var alv := campaign.alert_level(i)
+				if alv > 0:
+					status += "　" + UiKit.T("ui.alert_level", {"lv": alv})
+					sc = UiKit.ORANGE_HI if alv == 1 else UiKit.BAD
+				else:
+					sc = UiKit.GOOD
+				if campaign.has_badge(i):
+					status += "　★"
 			else:
 				status = UiKit.T("未攻略")
 				sc = UiKit.ORANGE_HI
@@ -760,12 +777,12 @@ func _build_sortie() -> void:
 	for id: String in (st.reward as Dictionary):
 		rw.append("%s x%d" % [GameData.item_name(id), int((st.reward as Dictionary)[id])])
 	right.add_child(UiKit.wrap_label(UiKit.T("ui.first_clear_reward", {"items": "、".join(PackedStringArray(rw))}), 13, UiKit.MUTED))
-	if str(st.get("armor_reward", "")) != "":
-		right.add_child(UiKit.label(UiKit.T("ui.armor_reward", {"name": GameData.item_name(str(st.armor_reward))}), 14, UiKit.GOLD))
 	if str(st.get("codex_reward", "")) != "":
 		right.add_child(UiKit.label(UiKit.T("ui.codex_reward"), 14, UiKit.GOLD))
-	if str(st.get("recruit", "")) != "" and not campaign.roster.has(str(st.recruit)):
-		right.add_child(UiKit.label(UiKit.T("ui.recruit", {"name": GameData.unit_name(str(st.recruit))}), 14, UiKit.CYAN))
+	if str(st.get("recruit_before", "")) != "" and not campaign.roster.has(str(st.recruit_before)):
+		right.add_child(UiKit.label(UiKit.T("ui.recruit_before", {"name": GameData.unit_name(str(st.recruit_before))}), 14, UiKit.CYAN))
+	var alv2 := campaign.alert_level(sel_stage)
+	right.add_child(UiKit.label(UiKit.T("ui.alert_clears", {"n": campaign.clear_count(sel_stage)}) + "　" + (UiKit.T("ui.alert_level", {"lv": alv2}) if alv2 > 0 else UiKit.T("ui.alert_none")) + ("　★ " + UiKit.T("ui.conqueror_badge") if campaign.has_badge(sel_stage) else ""), 14, UiKit.BAD if alv2 >= 2 else (UiKit.ORANGE_HI if alv2 == 1 else UiKit.MUTED)))
 	var feats: Array = []
 	var feat_names := {"combo": "feature.combo", "pair": "feature.pair", "triple": "feature.triple", "quad": "feature.quad", "zones": "feature.zones", "terrain": "feature.terrain", "awaken": "feature.awaken", "enemy_fusion": "feature.enemy_fusion"}
 	for f: String in st.features:

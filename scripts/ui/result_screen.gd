@@ -77,6 +77,10 @@ func _ready() -> void:
 			v.add_child(UiKit.label(UiKit.T("result.armor_unlocked", {"name": GameData.item_name(armor_unlocked)}), 19, UiKit.GOLD))
 		if str(rw.get("codex_unlocked", "")) != "":
 			v.add_child(UiKit.label(UiKit.T("result.codex_unlocked"), 19, UiKit.GOLD))
+		if int(rw.get("alert_shards", 0)) > 0:
+			v.add_child(UiKit.label(UiKit.T("result.alert_bonus", {"n": int(rw.alert_shards)}), 17, UiKit.ORANGE_HI))
+		if bool(rw.get("badge_new", false)):
+			v.add_child(UiKit.label("★ " + UiKit.T("result.conqueror_badge"), 19, UiKit.GOLD))
 		var rec := str(rw.get("recruited", ""))
 		if rec != "":
 			v.add_child(HSeparator.new())

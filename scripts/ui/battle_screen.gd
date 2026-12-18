@@ -213,7 +213,18 @@ func _start() -> void:
 	var stage := GameData.stage(stage_index)
 	_story_enabled = not campaign.cleared.has(str(stage.id))
 	state = BattleState.new()
-	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000)
+	var alert_lv := campaign.alert_level(stage_index)
+	var boss_cas := ""
+	if alert_lv > 0:
+		for cid: String in ["cas_falcon_wing", "cas_twin_cannon", "cas_shadow_cloak", "cas_particle_cannon", "cas_titan_launcher", "cas_nano_matrix"]:
+			if not campaign.is_armor_unlocked(cid):
+				boss_cas = cid
+				break
+	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000, {"blueprints": campaign.unlocked_blueprints(), "alert_level": alert_lv, "boss_cas": boss_cas})
+	if alert_lv == 1:
+		_push_log(UiKit.T("battle.alert_lv1_warn", {"name": GameData.item_name(boss_cas)}))
+	elif alert_lv >= 2:
+		_push_log(UiKit.T("battle.alert_lv2_warn"))
 	state.event.connect(_on_event)
 	view.set_state(state)
 	state.begin_turn("player")
@@ -917,10 +928,16 @@ func _banner_start() -> void:
 	await _banner(UiKit.T("第 {n} 回合・我方行動", {"n": 1}), UiKit.CYAN)
 
 func _play_start_story() -> void:
-	if not _story_enabled:
+	var sequence: Array = []
+	if state.alert_level == 1:
+		sequence.append({"speaker": "系統", "text": "系統警告：AI已適應你的戰術，敵軍全體強化，首領更穿戴了未解封的CAS外掛！", "alert": true})
+	elif state.alert_level >= 2:
+		sequence.append({"speaker": "系統", "text": "紅色警報：失控核心覺醒！敵軍精英可能發動黑暗合體，務必速戰速決！", "alert": true})
+	if not _story_enabled and sequence.is_empty():
 		_show_briefing(true)
 		return
-	var sequence := StoryDialogue.load_lines(stage_index, "start")
+	if _story_enabled:
+		sequence.append_array(StoryDialogue.load_lines(stage_index, "start"))
 	if sequence.is_empty():
 		_show_briefing(true)
 		return

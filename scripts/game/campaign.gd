@@ -15,6 +15,9 @@ var codex_reactions: Dictionary = {}
 var seen_tips: Dictionary = {}
 var unlocked_armors: Dictionary = {}  # CAS armor id -> true (tower rewards)
 var codex_triple_advanced := false  # stage-10 reward: advanced triple-fusion codex
+var clear_counts: Dictionary = {}    # stage id -> cumulative clears (AI alert)
+var conqueror_badges: Dictionary = {}  # stage id -> true (alert Lv.2 clear)
+var legacy_quad := false             # pre-pacing saves keep quad blueprints
 
 func new_game() -> void:
 	roster.clear()
@@ -26,6 +29,9 @@ func new_game() -> void:
 	seen_tips.clear()
 	unlocked_armors.clear()
 	codex_triple_advanced = false
+	clear_counts.clear()
+	conqueror_badges.clear()
+	legacy_quad = false
 	unlocked = 0
 	for id: String in ["tiger", "wolf", "eagle"]:
 		roster[id] = {"equip": {}, "soul": ""}
@@ -173,6 +179,53 @@ func set_bonus_of(unit_id: String) -> String:
 			return s
 	return ""
 
+# ---- pacing: recruits, blueprints, AI alert ---------------------------------------
+## Grant the recruit scheduled before this stage (s5 turtle, s7 rhino,
+## s9 fox). Returns the recruited id or "". Old saves keep every unit they
+## already own; nothing is ever taken away.
+func ensure_recruit(stage_index: int) -> String:
+	var recruit := str(GameData.stage(stage_index).get("recruit_before", ""))
+	if recruit != "" and not roster.has(recruit):
+		roster[recruit] = {"equip": {}, "soul": ""}
+		if not squad.has(recruit):
+			squad.append(recruit)
+		return recruit
+	return ""
+
+func highest_cleared_stage() -> int:
+	var best := 0
+	for i in range(GameData.stage_count()):
+		if cleared.has(str(GameData.stage(i).id)):
+			best = maxi(best, i + 1)
+	return best
+
+## Blueprint pacing over all 32 fusions; progress never rolls back.
+func blueprint_unlocked(key: String) -> bool:
+	if codex_fusions.has(key):
+		return true
+	var need := GameData.blueprint_unlock_stage(key)
+	if need == 0:
+		return legacy_quad
+	return highest_cleared_stage() >= need
+
+func unlocked_blueprints() -> Dictionary:
+	var out: Dictionary = {}
+	for key: String in GameData.FUSIONS:
+		if blueprint_unlocked(key):
+			out[key] = true
+	return out
+
+func clear_count(stage_index: int) -> int:
+	return int(clear_counts.get(str(GameData.stage(stage_index).id), 0))
+
+## AI alert level for the NEXT run: Lv.1 at 3 clears, Lv.2 at 5 clears.
+func alert_level(stage_index: int) -> int:
+	var n := clear_count(stage_index)
+	return 2 if n >= 5 else (1 if n >= 3 else 0)
+
+func has_badge(stage_index: int) -> bool:
+	return bool(conqueror_badges.get(str(GameData.stage(stage_index).id), false))
+
 # ---- squad ------------------------------------------------------------------------
 func deploy_limit(stage_index: int) -> int:
 	return mini(MAX_SQUAD, int(GameData.stage(stage_index).get("deploy", 3)))
@@ -203,6 +256,7 @@ func trim_squad(stage_index: int) -> void:
 	squad = clean
 
 func battle_roster(stage_index: int) -> Array:
+	ensure_recruit(stage_index)
 	trim_squad(stage_index)
 	var out: Array = []
 	for id: Variant in squad:
@@ -224,19 +278,26 @@ func apply_victory(stage_index: int, turns: int, discovered: Dictionary) -> Dict
 		# Replays pay out a small amount of materials.
 		add_item("alloy", 1)
 		gained.append(["alloy", 1])
-	var armor_reward := str(stage.get("armor_reward", ""))
+	# CAS armor is deferred to stage 11 / AI Trial Tower; stage rewards are
+	# core shards now. Legacy saves keep CAS they already unlocked.
 	var armor_unlocked := ""
-	if first and armor_reward != "" and unlock_armor(armor_reward):
-		armor_unlocked = armor_reward
 	var codex_unlocked := ""
 	if first and str(stage.get("codex_reward", "")) == "triple_advanced" and not codex_triple_advanced:
 		codex_triple_advanced = true
 		codex_unlocked = "triple_advanced"
-	var recruit := str(stage.get("recruit", ""))
-	var recruited := ""
-	if first and recruit != "" and not roster.has(recruit):
-		roster[recruit] = {"equip": {}, "soul": ""}
-		recruited = recruit
+	var recruited := ensure_recruit(stage_index)
+	var alert := alert_level(stage_index)
+	var alert_shards := 0
+	var badge_new := false
+	if not first and alert > 0:
+		var base_shards := maxi(2, int((stage.get("reward", {}) as Dictionary).get("shard", 2)))
+		alert_shards = int(round(float(base_shards) * (0.6 if alert >= 2 else 0.3)))
+		add_item("shard", alert_shards)
+		gained.append(["shard", alert_shards])
+		if alert >= 2 and not has_badge(stage_index):
+			conqueror_badges[str(stage.id)] = true
+			badge_new = true
+	clear_counts[str(stage.id)] = clear_count(stage_index) + 1
 	var rank := "C"
 	var par := int(stage.get("par", 8 + stage_index * 2))
 	if turns <= par:
@@ -253,7 +314,7 @@ func apply_victory(stage_index: int, turns: int, discovered: Dictionary) -> Dict
 		codex_fusions[k] = true
 	for k: String in (discovered.get("reaction", {}) as Dictionary):
 		codex_reactions[k] = true
-	return {"gained": gained, "recruited": recruited, "rank": rank, "first": first, "armor_unlocked": armor_unlocked, "codex_unlocked": codex_unlocked}
+	return {"gained": gained, "recruited": recruited, "rank": rank, "first": first, "armor_unlocked": armor_unlocked, "codex_unlocked": codex_unlocked, "alert_level": alert, "alert_shards": alert_shards, "badge_new": badge_new, "clear_count": clear_count(stage_index)}
 
 func note_discoveries(discovered: Dictionary) -> void:
 	for k: String in (discovered.get("fusion", {}) as Dictionary):
@@ -271,6 +332,7 @@ func to_dict() -> Dictionary:
 		"unlocked": unlocked, "squad": squad.duplicate(),
 		"codex_fusions": codex_fusions.duplicate(true), "codex_reactions": codex_reactions.duplicate(true),
 		"seen_tips": seen_tips.duplicate(true), "unlocked_armors": unlocked_armors.duplicate(true), "codex_triple_advanced": codex_triple_advanced,
+		"clear_counts": clear_counts.duplicate(true), "conqueror_badges": conqueror_badges.duplicate(true), "legacy_quad": legacy_quad,
 	}
 
 func from_dict(d: Dictionary) -> bool:
@@ -314,11 +376,33 @@ func from_dict(d: Dictionary) -> bool:
 	# stages) gain the newly added unlocks without replaying.
 	if cleared.has("s5"):
 		unlocked = maxi(unlocked, mini(5, GameData.stage_count() - 1))
-	for pair: Array in [["s7", "cas_falcon_wing"], ["s8", "cas_twin_cannon"], ["s9", "cas_shadow_cloak"]]:
-		if cleared.has(str(pair[0])) and not bool(unlocked_armors.get(str(pair[1]), false)):
-			unlock_armor(str(pair[1]))
+	# CAS is deferred to stage 11 for new players; CAS already unlocked in an
+	# old save is kept (never confiscated), but no new auto-unlock here.
 	if cleared.has("s10"):
 		codex_triple_advanced = true
+	var cc: Variant = d.get("clear_counts", null)
+	if cc is Dictionary:
+		for id: String in cc:
+			clear_counts[id] = maxi(0, int(cc[id]))
+	else:
+		# Legacy save without counts: each cleared stage counts once.
+		for id: String in cleared:
+			clear_counts[id] = 1
+	var cb: Variant = d.get("conqueror_badges", {})
+	if cb is Dictionary:
+		conqueror_badges = (cb as Dictionary).duplicate(true)
+	if d.has("legacy_quad"):
+		legacy_quad = bool(d.get("legacy_quad", false))
+	else:
+		# Pre-pacing save: quad fusion was open from stage 5, keep it.
+		legacy_quad = cleared.has("s5")
+		for key: String in codex_fusions:
+			if key.count("+") >= 3:
+				legacy_quad = true
+	# Recruits scheduled at or before the furthest unlocked stage join now,
+	# so mid-game old saves are never missing a unit they should have.
+	for i in range(unlocked + 1):
+		ensure_recruit(i)
 	var sq: Variant = d.get("squad", [])
 	squad = []
 	if sq is Array:
