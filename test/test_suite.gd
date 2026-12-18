@@ -25,6 +25,7 @@ func _run() -> void:
 	_test_battle_basics()
 	_test_fusion()
 	_test_size_tiers()
+	_test_apex_ultimates()
 	await _test_battle_feel()
 	await _test_fusion_transform()
 	_test_combo_and_reactions()
@@ -190,6 +191,105 @@ func _fused_unit(b: BattleState) -> BattleUnit:
 		if u.is_fused():
 			return u
 	return null
+
+func _apex_battle(ids: Array, enemy_specs: Array) -> BattleState:
+	var b := _battle(["pair", "triple", "quad"], ids, [["hyena", 11, 8]])
+	var leaves: Array = []
+	for id: Variant in ids:
+		leaves.append(_by_id(b, str(id)))
+	var f := b.make_fused(leaves, leaves[0], false, leaves)
+	for leaf: BattleUnit in leaves:
+		b.units.erase(leaf)
+	f.pos = Vector2i(1, 3)
+	f.en = f.max_en
+	f.acted = false
+	b.units.append(f)
+	for spec: Array in enemy_specs:
+		var e := BattleUnit.build(str(spec[0]), "enemy")
+		e.pos = Vector2i(int(spec[1]), int(spec[2]))
+		e.hp = 500
+		e.max_hp = 500
+		b.units.append(e)
+	return b
+
+func _test_apex_ultimates() -> void:
+	# Tyrant 1x6 line + armor break + def ignore
+	var b := _apex_battle(["tiger", "rhino", "fox"], [["bear", 4, 3], ["hyena", 7, 3], ["scorpion", 4, 5]])
+	var f := _fused_unit(b)
+	_check(b.skill_shape_tiles(f, "primordial_tyrant_cannon", Vector2i(4, 3)).size() == 6, "tyrant line 6 tiles")
+	var bear := _by_id(b, "bear")
+	_check(b.act_skill(f, "primordial_tyrant_cannon", bear), "tyrant ult fires")
+	_check(bear.hp < 500 and bear.has_status("armor_break"), "tyrant hits + armor break")
+	_check(_by_id(b, "hyena").hp < 500, "tyrant pierces to second enemy")
+	_check(_by_id(b, "scorpion").hp == 500, "tyrant line misses off-line enemy")
+	_check(b.calc_damage(f, bear, 1.0, "fire", true, 0.4) > b.calc_damage(f, bear, 1.0, "fire", true), "def ignore raises damage")
+	# Mammoth radius2 + shield (+freeze chance deterministic via status def)
+	var b2 := _apex_battle(["rhino", "turtle", "fox"], [["bear", 4, 3], ["hyena", 9, 3]])
+	var f2 := _fused_unit(b2)
+	_check(b2.skill_shape_targets(f2, "glacial_mammoth_rampart", f2.pos).size() == 1, "mammoth radius targets")
+	_check(b2.act_skill(f2, "glacial_mammoth_rampart", _by_id(b2, "bear")), "mammoth ult fires")
+	_check(_by_id(b2, "bear").hp < 500 and f2.shield_hp > 0, "mammoth ice burst + ally shield")
+	var hp_before := f2.hp
+	b2.apply_damage(null, f2, 10)
+	_check(f2.hp == hp_before and f2.shield_hp >= 0, "shield absorbs damage")
+	# Triceratops charge knockback + stun on block (enemy backed by another)
+	var b3 := _apex_battle(["tiger", "wolf", "rhino"], [["bear", 4, 3], ["hyena", 6, 3]])
+	var f3 := _fused_unit(b3)
+	var bear3 := _by_id(b3, "bear")
+	_check(b3.act_skill(f3, "triceratops_siege_charge", bear3), "triceratops ult fires")
+	_check(bear3.pos.x == 5 and bear3.has_status("stun"), "knockback blocked by unit stuns")
+	# Pterosaur cross sure-hit vs evasive
+	var b4 := _apex_battle(["eagle", "rhino", "fox"], [["bear", 6, 3], ["hyena", 6, 4], ["scorpion", 8, 3]])
+	var f4 := _fused_unit(b4)
+	var bear4 := _by_id(b4, "bear")
+	bear4.evade = 1.0
+	_check(b4.skill_shape_tiles(f4, "sky_pterosaur_tempest", bear4.pos).size() == 5, "cross 5 tiles")
+	_check(b4.act_skill(f4, "sky_pterosaur_tempest", bear4), "pterosaur ult fires")
+	_check(bear4.hp < 500 and _by_id(b4, "hyena").hp < 500 and _by_id(b4, "scorpion").hp == 500, "cross hits sure + spares outside")
+	# Genesis 3x3
+	var b5 := _apex_battle(["tiger", "eagle", "rhino", "fox"], [["bear", 6, 3], ["hyena", 7, 4], ["scorpion", 9, 3]])
+	var f5 := _fused_unit(b5)
+	_check(b5.skill_shape_tiles(f5, "genesis_paladin_blade", Vector2i(6, 3)).size() == 9, "genesis 3x3 tiles")
+	_check(b5.act_skill(f5, "genesis_paladin_blade", _by_id(b5, "bear")), "genesis ult fires")
+	_check(_by_id(b5, "hyena").hp < 500 and _by_id(b5, "scorpion").hp == 500, "genesis box hits")
+	# Abyss fan + pull
+	var b6 := _apex_battle(["wolf", "rhino", "turtle", "fox"], [["bear", 5, 3], ["hyena", 5, 5]])
+	var f6 := _fused_unit(b6)
+	var hy6 := _by_id(b6, "hyena")
+	_check(b6.act_skill(f6, "abyss_dragoon_halberd", _by_id(b6, "bear")), "abyss ult fires")
+	_check(_by_id(b6, "bear").hp < 500, "abyss fan hits")
+	_check(hy6.pos.y < 5 or hy6.hp < 500, "abyss fan reaches/pulls flank")
+	# Overdrive: all tier4, atk+35%, action reset, final free, once only
+	f5.acted = true
+	var atk_before := b5.eff_atk(f5)
+	b5.apply_damage(null, f5, int(float(f5.max_hp) * 0.75))
+	_check(f5.overdrive_unlocked and not f5.acted and f5.has_status("overdrive"), "overdrive triggers at red HP")
+	_check(b5.eff_atk(f5) > atk_before * 1.3, "overdrive atk +35%")
+	_check(b5.skill_list(f5).has("genesis_final") and int(b5.skill_info(f5, "genesis_final").cost) == 0, "final skill unlocked free")
+	f5.en = 0
+	_check(b5.can_use_skill(f5, "genesis_final"), "final skill usable at 0 EN")
+	_check(b5.skill_shape_tiles(f5, "genesis_final", Vector2i(6, 3)).size() == 25, "genesis final 5x5")
+	# generic quad (existing four-beast god) also overdrives
+	var b7 := _apex_battle(["tiger", "wolf", "eagle", "rhino"], [["bear", 8, 3]])
+	var f7 := _fused_unit(b7)
+	b7.apply_damage(null, f7, int(float(f7.max_hp) * 0.8))
+	_check(f7.overdrive_unlocked and b7.skill_list(f7).has("quad_final"), "all tier4 overdrive")
+	# enemy apex AI fires shaped ult
+	var be := _battle(["pair", "triple"], ["tiger"], [["hyena", 5, 3], ["scorpion", 6, 3], ["bear", 7, 3]])
+	var ef := be.make_fused([_by_id(be, "hyena"), _by_id(be, "scorpion"), _by_id(be, "bear")], _by_id(be, "hyena"), true)
+	for id2: String in ["hyena", "scorpion", "bear"]:
+		be.units.erase(_by_id(be, id2))
+	ef.pos = Vector2i(6, 3)
+	ef.skills = ["primordial_tyrant_cannon"]
+	ef.en = 10
+	ef.max_en = 10
+	be.units.append(ef)
+	be.phase = "enemy"
+	var tiger := _by_id(be, "tiger")
+	tiger.pos = Vector2i(3, 3)
+	var thp := tiger.hp
+	be._ai_act(ef)
+	_check(tiger.hp < thp, "enemy AI uses shaped ultimate")
 
 func _test_cas_balance() -> void:
 	# Rule 1a: a Tier-2 pair fusion inherits each source unit's CAS set

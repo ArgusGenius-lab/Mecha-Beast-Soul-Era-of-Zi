@@ -59,6 +59,9 @@ var fusion_color := Color("ffd24a")
 var fusion_ring := "double"
 var fusion_emblem := ""
 var alive := true
+var shield_hp := 0  # absorb shield from apex ultimates
+var overdrive_used := false  # red-HP burst, once per battle (tier-4 apex)
+var overdrive_unlocked := false  # final skill unlocked after overdrive
 
 func is_fused() -> bool:
 	return is_fusion_unit and parts.size() >= 2
