@@ -284,6 +284,37 @@ static func strike_fx_for_skill(skill_id: String) -> String:
 static func is_ultimate_skill(skill_id: String) -> bool:
 	return ULTIMATE_SKILLS.has(skill_id)
 
+# Ultimate tier extras dispatch by fusion_tier/form only (never by name or
+# skill list), so every triple (prehistoric) and quad (humanoid) form --
+# including the 2026-12-18 redesigned 9+2 -- gets the same staging, and
+# pair ultimates stay distinct from both.
+static func ult_beam_width(tier: int) -> float:
+	return 2.5 if tier >= 3 else 1.0
+
+static func ult_has_energy_cracks(tier: int) -> bool:
+	return tier == 3
+
+static func ult_has_starfield(tier: int) -> bool:
+	return tier >= 4
+
+static func ult_has_impact_frame(tier: int) -> bool:
+	return tier >= 4
+
+static func ult_shape_fx_tiles(tier: int, target: Vector2i, aoe: int, cols: int, rows: int) -> Array:
+	## Visual-only battlefield shape for tier 3/4 ultimates whose skill has
+	## no gameplay "shape" (the redesigned triples/quads): the target tile,
+	## plus its cross neighbours when the form splashes (aoe >= 1). Skills
+	## with a real shape keep using their exact shape tiles instead.
+	if tier < 3:
+		return []
+	var tiles: Array = [target]
+	if aoe >= 1:
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var t := target + d
+			if t.x >= 0 and t.y >= 0 and t.x < cols and t.y < rows:
+				tiles.append(t)
+	return tiles
+
 # Terrain colour grading: tile art is pulled toward one warm, muted palette
 # so river/mountain/forest sit in the same scene as the plain instead of
 # reading as saturated stickers. Modulate multipliers only; art unchanged.
@@ -629,11 +660,17 @@ func on_event(kind: String, data: Dictionary) -> void:
 						"style": style,
 						"tier": u2.fusion_tier if u2 != null else 1,
 						"dur": banner_dur, "block": true})
-					if u2 != null and str(GameData.skill_def(skill_id).get("shape", "")) != "":
-						_add_fx({"kind": "shape_fx", "style": style, "color": col,
-							"tiles": state.skill_shape_tiles(u2, skill_id, data.to),
-							"from": center_of(data.from), "to": center_of(data.to),
-							"delay": _hit_delay, "dur": 0.7 / sp})
+					if u2 != null:
+						var shape_tiles: Array = []
+						if str(GameData.skill_def(skill_id).get("shape", "")) != "":
+							shape_tiles = state.skill_shape_tiles(u2, skill_id, data.to)
+						else:
+							shape_tiles = ult_shape_fx_tiles(u2.fusion_tier, data.to, u2.aoe, state.cols, state.rows.size())
+						if not shape_tiles.is_empty():
+							_add_fx({"kind": "shape_fx", "style": style, "color": col,
+								"tiles": shape_tiles,
+								"from": center_of(data.from), "to": center_of(data.to),
+								"delay": _hit_delay, "dur": 0.7 / sp})
 					_add_fx({"kind": "strike", "style": style, "a": center_of(data.from),
 						"b": center_of(data.to), "color": col, "grand": true,
 						"delay": _hit_delay, "dur": 0.65 / sp, "block": true})
@@ -1962,6 +1999,11 @@ func _draw_shape_fx(e: Dictionary, k: float) -> void:
 			"barrage", "blast":
 				draw_arc(c, tile_size * 0.34 * fade, 0, TAU, 28, Color(col.lerp(Color.WHITE, 0.4), fade), 4.0)
 				draw_circle(c, 6.0 * fade, Color(1, 1, 1, fade))
+			_:
+				# redesigned triple/quad styles (slash/claw/ram/cannon/howl):
+				# energy ring + core over each shape tile
+				draw_arc(c, tile_size * 0.38 * fade, 0, TAU, 28, Color(col.lerp(Color.WHITE, 0.4), fade), 4.5)
+				draw_circle(c, 7.0 * fade, Color(1, 1, 1, fade))
 	if style == "beam":
 		var a: Vector2 = e.from
 		var b: Vector2 = e.to
@@ -2064,7 +2106,7 @@ func _draw_ult_banners(font: Font) -> void:
 			var head := from.lerp(to, travel)
 			var fade := 1.0 - clampf((k - 0.60) / 0.22, 0.0, 1.0)
 			if fade > 0.01:
-				var beam_w:= 2.5 if int(e.get("tier", 1)) >= 3 else 1.0
+				var beam_w:= ult_beam_width(int(e.get("tier", 1)))
 				draw_line(from, head, Color(col, 0.35 * alpha * fade), 17.0 * beam_w)
 				draw_line(from, head, Color(col.lerp(Color.WHITE, 0.45), 0.95 * alpha * fade), 6.0 * beam_w)
 				draw_circle(head, 13.0, Color(1, 1, 1, alpha * fade))
@@ -2087,7 +2129,7 @@ func _draw_ult_banners(font: Font) -> void:
 					draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.34 * alpha * (1.0 - ik2 / 0.35)))
 		# --- tier extras: T3 energy cracks, T4 starfield + impact frame
 		var tier:= int(e.get("tier", 1))
-		if not red and tier == 3 and phase in ["charge", "strike", "impact"]:
+		if not red and ult_has_energy_cracks(tier) and phase in ["charge", "strike", "impact"]:
 			var ck2:= clampf((k - 0.2) / 0.5, 0.0, 1.0)
 			for i in range(9):
 				var base:= atk_home + Vector2(dir * psz * 0.2, psz * 0.42)
@@ -2097,12 +2139,12 @@ func _draw_ult_banners(font: Font) -> void:
 					var nxt:= pnt + Vector2(cos(ang3 + sin(float(i * 3 + seg) * 2.1) * 0.5) * dir, absf(sin(ang3)) * 0.6 + 0.25) * psz * 0.16 * ck2
 					draw_line(pnt, nxt, Color(col.lerp(Color.WHITE, 0.4), 0.85 * alpha), 3.0)
 					pnt = nxt
-		if not red and tier >= 4:
+		if not red and ult_has_starfield(tier):
 			for i in range(36):
 				var sx:= fmod(float(i) * 173.0 + _time * (900.0 + float(i % 5) * 160.0), size.x + 160.0) - 80.0
 				var sy:= fmod(float(i) * 97.0, size.y)
 				draw_line(Vector2(sx, sy), Vector2(sx - dir * (60.0 + float(i % 4) * 30.0), sy), Color(1, 1, 1, 0.35 * alpha), 2.0)
-			if k >= 0.60 and k < 0.667:
+			if ult_has_impact_frame(tier) and k >= 0.60 and k < 0.667:
 				# 0.12s black/white high-contrast impact frame (freeze flash)
 				draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.92))
 				_draw_portrait(e.get("attacker", {}), atk_pos, psz * atk_scale, Color(0, 0, 0, 1), enemy)

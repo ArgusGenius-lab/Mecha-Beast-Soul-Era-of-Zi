@@ -131,7 +131,7 @@ func _test_data() -> void:
 	for i in range(ids.size()):
 		for j in range(i + 1, ids.size()):
 			_check(GameData.PAIR_NAMES.has(GameData.fusion_key([ids[i], ids[j]])), "pair name %s %s" % [ids[i], ids[j]])
-	_check(GameData.fusion_name(["tiger", "wolf", "eagle"]) == "天翔獸王", "triple name")
+	_check(GameData.fusion_name(["tiger", "wolf", "eagle"]) == "劍齒天翔虎皇", "triple name")
 	_check(GameData.fusion_name(["wolf", "tiger"]) == I18n.t("fusion.tiger+wolf"), "pair name order independent")
 	# equipment series: data-driven, fallback never null
 	var series_ids := GameData.series_list()
@@ -723,7 +723,7 @@ func _test_fusion() -> void:
 	_check(tri != null and tri.part_count() == 3 and tri.aoe >= 1, "triple colossus")
 	_check(tri.fusion_tier == 3 and tri.footprint == Vector2i(2, 2) and b6.occupied_cells(tri).size() == 4, "triple tier3 occupies 2x2")
 	_check(tri.pos == Vector2i(2, 1) and b6.unit_at(Vector2i(3, 2)) == tri, "triple lands on leader anchor covering 2x2")
-	_check(tri.display_name == "天翔獸王", "triple name")
+	_check(tri.display_name == "劍齒天翔虎皇", "triple name")
 	_check(wolf != null and eagle != null and rhino != null, "refs")
 
 func _test_size_tiers() -> void:
@@ -1007,6 +1007,31 @@ func _test_battle_feel() -> void:
 	var enemy_fx := BattleView.fusion_fx_color(true, Color("35d0ff"))
 	_check(enemy_fx.r > 0.8 and enemy_fx.r > enemy_fx.g and enemy_fx.r > enemy_fx.b, "enemy fusion fx renders red")
 	_check(BattleView.fusion_fx_color(false, Color("35d0ff")) == Color("35d0ff"), "player fusion fx keeps element color")
+	# FX dispatch covers EVERY form by tier/form, incl. redesigned 9+2:
+	# triple=prehistoric colossus staging + cracks + thick beam,
+	# quad=humanoid apex page + starfield + impact frame, pair distinct.
+	var form_counts := {"beast_evolution": 0, "prehistoric": 0, "humanoid": 0}
+	for fkey: String in GameData.FUSIONS:
+		var fids: Array = fkey.split("+")
+		var fspec := GameData.fusion_spec(fids)
+		var ftier := int(fspec.get("fusion_tier", 0))
+		var fform := str(fspec.get("form", ""))
+		form_counts[fform] = int(form_counts.get(fform, 0)) + 1
+		var want_style := "pair" if ftier == 2 else ("colossus" if ftier == 3 else "apex")
+		_check(BattleView.fusion_fx_style(ftier) == want_style, "fusion fx style by tier " + fkey)
+		_check(BattleView.ult_has_energy_cracks(ftier) == (fform == "prehistoric"), "ult cracks only prehistoric " + fkey)
+		_check(BattleView.ult_has_starfield(ftier) == (fform == "humanoid"), "ult starfield only humanoid " + fkey)
+		_check(BattleView.ult_has_impact_frame(ftier) == (fform == "humanoid"), "ult impact frame only humanoid " + fkey)
+		_check(BattleView.ult_beam_width(ftier) > 1.0 if ftier >= 3 else BattleView.ult_beam_width(ftier) == 1.0, "ult beam width by tier " + fkey)
+		var shape_tiles := BattleView.ult_shape_fx_tiles(ftier, Vector2i(5, 4), int(fspec.get("aoe", 0)), 12, 9)
+		_check(not shape_tiles.is_empty() if ftier >= 3 else shape_tiles.is_empty(), "ult shape fx coverage " + fkey)
+		var excl := str((fspec.get("skills", [""]) as Array)[0])
+		_check(BattleView.is_ultimate_skill(excl), "exclusive skill is ultimate " + fkey)
+		_check(BattleView.strike_fx_for_skill(excl) != "flash", "exclusive skill strike style " + fkey)
+	_check(int(form_counts.beast_evolution) == 15 and int(form_counts.prehistoric) == 13 and int(form_counts.humanoid) == 4, "form counts 15/13/4")
+	_check(BattleView.fusion_seconds(3, false) == 1.65 and BattleView.fusion_seconds(4, false) == 2.0, "tier3/4 fusion fx seconds")
+	_check(BattleView.ult_shape_fx_tiles(3, Vector2i(0, 0), 1, 12, 9).size() == 3, "shape fx tiles clip at board edge")
+	_check(BattleView.ult_shape_fx_tiles(4, Vector2i(5, 4), 0, 12, 9).size() == 1, "shape fx single tile without aoe")
 	_check(BattleView.RAISED_WALL_COLOR.r > 0.3 and BattleView.RAISED_WALL_COLOR.r > BattleView.RAISED_WALL_COLOR.b, "raised wall is warm rock, not black")
 	_check(BattleView.RAISED_SKIRT_COLOR.a < 0.8 and BattleView.RAISED_SKIRT_FADE.a < BattleView.RAISED_SKIRT_COLOR.a, "foothill skirt fades into plain")
 	_check(BattleView.FOREST_TREE_LAYERS == 3, "forest drawn in three depth rows")
@@ -1074,6 +1099,32 @@ func _test_fusion_transform() -> void:
 	_check((espec.skills as Array).size() >= 2, "enemy fusion spec skills")
 	# all 32 dedicated fusion forms: complete, localized, mutually distinct
 	_check(GameData.FUSIONS.size() == 32, "32 dedicated fusion forms")
+	# form taxonomy: pair=beast_evolution, triple=prehistoric, quad=humanoid
+	for key2: String in GameData.FUSIONS:
+		var want_form := "beast_evolution" if key2.count("+") == 1 else ("prehistoric" if key2.count("+") == 2 else "humanoid")
+		_check(str((GameData.FUSIONS[key2] as Dictionary).get("form", "")) == want_form, "fusion form " + key2)
+		_check(GameData.fusion_form(key2.split("+")) == want_form, "fusion_form helper " + key2)
+	_check(str(GameData.fusion_spec(["tiger", "eagle", "rhino"]).get("form", "")) == "prehistoric", "generated triple form prehistoric")
+	_check(str(GameData.fusion_spec(["tiger", "wolf", "rhino", "fox"]).get("form", "")) == "humanoid", "generated quad form humanoid")
+	_check(str(GameData.fusion_spec(["bear", "croc"], true).get("form", "")) == "beast_evolution", "generated pair form beast_evolution")
+	# 2026-12-18 redesign: old 9 triples + 2 quads renamed, keys kept
+	var renamed := {
+		"tiger+wolf+eagle": "劍齒天翔虎皇",
+		"tiger+rhino+turtle": "熔岩甲龍皇",
+		"wolf+eagle+fox": "始祖光翼鳥皇",
+		"wolf+rhino+turtle": "太古恐狼皇",
+		"eagle+turtle+fox": "海翼蛇頸龍皇",
+		"tiger+eagle+fox": "紅蓮小盜龍皇",
+		"tiger+wolf+turtle": "霧牙巨鬣獸皇",
+		"tiger+eagle+turtle": "天雷棘龍皇",
+		"wolf+eagle+turtle": "嵐潮巨鯊皇",
+		"tiger+wolf+eagle+rhino": "Zi・四象聖騎士",
+		"tiger+wolf+eagle+turtle": "Zi・蒼穹天騎士",
+	}
+	for rkey: String in renamed:
+		_check(I18n.has_key("fusion." + rkey), "renamed fusion name key " + rkey)
+		_check(GameData.fusion_name(rkey.split("+")) == str(renamed[rkey]), "renamed fusion name " + rkey)
+		_check(str((GameData.FUSIONS[rkey] as Dictionary).get("name", "")) == str(renamed[rkey]), "renamed fusion data name " + rkey)
 	var seen_skills := {}
 	var seen_stats := {}
 	var seen_art := {}

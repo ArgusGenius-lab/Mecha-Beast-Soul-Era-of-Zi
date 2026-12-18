@@ -172,7 +172,7 @@ unit.seconds, 秒, 秒, s, 秒間, 초
 unit.turns, 回合, 回合, turns, ターン, 턴
 {n}系列,{n}系列,{n}系列,{n} Series,{n}シリーズ,{n} 시리즈
 　[{n}系列],　[{n}系列],　[{n}系列],　[{n} Series],　[{n}シリーズ],　[{n} 시리즈]
-三機合體,三機合體,三机合体,Triple Fusion,三機合体,3기 합체
+三機合體・史前巨獸,三機合體・史前巨獸,三机合体・史前巨兽,Triple Fusion · Prehistoric Beast,三機合体・史前巨獣,3기 합체 · 선사 거수
 作戰地圖,作戰地圖,作战地图,TACTICAL MAP,作戦マップ,작전 지도
 作戰失敗,作戰失敗,作战失败,Mission Failed,作戦失敗,작전 실패
 作戰成功,作戰成功,作战成功,Mission Complete,作戦成功,작전 성공
@@ -196,14 +196,14 @@ Elemental reactions {c} / {d}","合体発見 {a} / {b}
 同伴加入:,同伴加入:,同伴加入:,Ally joined:,仲間加入:,동료 합류:
 同系列 3 件裝備(武裝、裝甲、模組)可啟動全裝合體加成。,同系列 3 件裝備(武裝、裝甲、模組)可啟動全裝合體加成。,同系列 3 件装备(武装、装甲、模组)可启动全装合体加成。,"Equipping 3 pieces from the same set (weapon, armor, module) activates the Full-Set Fusion bonus.",同じシリーズの装備を3点（武装・装甲・モジュール）揃えると、全装合体ボーナスが発動する。,"같은 시리즈 장비 3개(무장, 장갑, 모듈)를 장착하면 풀세트 합체 보너스가 활성화됩니다."
 單機遊戲 ・ 滑鼠操作 ・ 進度自動儲存於本機,單機遊戲 ・ 滑鼠操作 ・ 進度自動儲存於本機,单机游戏 ・ 鼠标操作 ・ 进度自动保存于本机,Single-player ・ Mouse controls ・ Progress auto-saved locally,シングルプレイ ・ マウス操作 ・ 進行状況は自動でローカル保存,싱글 플레이 ・ 마우스 조작 ・ 진행 상황은 로컬에 자동 저장
-四機合體,四機合體,四机合体,Quad Fusion,四機合体,4기 합체
+四機合體・人型騎士,四機合體・人型騎士,四机合体・人型骑士,Quad Fusion · Humanoid Knight,四機合体・人型騎士,4기 합체 · 인형 기사
 回合 {t}　擊破 {k}　損失 {l}　合體 {f}　連攜 {c}　元素反應 {r},回合 {t}　擊破 {k}　損失 {l}　合體 {f}　連攜 {c}　元素反應 {r},回合 {t}　击破 {k}　损失 {l}　合体 {f}　连携 {c}　元素反应 {r},Turn {t}　Defeated {k}　Lost {l}　Fusions {f}　Combos {c}　Elemental Reactions {r},ターン {t}　撃破 {k}　損失 {l}　合体 {f}　連携 {c}　元素反応 {r},턴 {t}　격파 {k}　손실 {l}　합체 {f}　연계 {c}　원소 반응 {r}
 圖鑑,圖鑑,图鉴,CODEX,図鑑,도감
 尚未發現。在戰鬥中嘗試看看!,尚未發現。在戰鬥中嘗試看看!,尚未发现。在战斗中试试看!,Not discovered. Try it in battle!,未発見。戦場で試してみよう！,아직 발견되지 않았습니다. 전투에서 시도해 보세요!
 屬性相剋,屬性相剋,属性相克,Elemental Advantages,属性の相性,속성 상성
 已通關・評價 {r}・{n} 回合,已通關・評價 {r}・{n} 回合,已通关・评价 {r}・{n} 回合,Cleared ・ Rank {r} ・ {n} turns,クリア済み・評価 {r}・{n}ターン,클리어・평가 {r}・{n}턴
 技能:,技能:,技能:,Skills:,スキル：,스킬:
-"提示:任意三機以上的組合也能合體,沒有專屬名稱的會顯示為「獸王巨像」。","提示:任意三機以上的組合也能合體,沒有專屬名稱的會顯示為「獸王巨像」。","提示:任意三机以上的组合也能合体,没有专属名称的会显示为「兽王巨像」。","Tip: Any combination of three or more mechs can also fuse. Those without a unique name will be shown as ""Beast King Colossus"".",ヒント：3機以上の組み合わせならどれでも合体可能。専用名がない場合は「獣王巨像」と表示される。,팁: 3기 이상의 조합은 어떤 것이든 합체할 수 있습니다. 전용 이름이 없으면 「수왕 거상」으로 표시됩니다.
+"提示:任意三機以上的組合也能合體,沒有專屬名稱的三機顯示為「史前巨獸」、四機顯示為「究極騎士」。","提示:任意三機以上的組合也能合體,沒有專屬名稱的三機顯示為「史前巨獸」、四機顯示為「究極騎士」。","提示:任意三机以上的组合也能合体,没有专属名称的三机显示为「史前巨兽」、四机显示为「究极骑士」。","Tip: Any combination of three or more mechs can also fuse. Unnamed triples show as ""Prehistoric Beast"", quads as ""Ultimate Zi Knight"".",ヒント：3機以上の組み合わせならどれでも合体可能。専用名がない三機は「史前巨獣」、四機は「究極騎士」と表示される。,"팁: 3기 이상의 조합은 어떤 것이든 합체할 수 있습니다. 전용 이름이 없는 3기는 「선사 거수」, 4기는 「궁극 기사」로 표시됩니다."
 "操作:左鍵選取/確認,右鍵或 Esc 取消。藍色格可移動,紅框為可攻擊目標。","操作:左鍵選取/確認,右鍵或 Esc 取消。藍色格可移動,紅框為可攻擊目標。","操作:左键选取/确认,右键或 Esc 取消。蓝色格可移动,红框为可攻击目标。","Controls: Left-click to select/confirm, right-click or Esc to cancel. Blue tiles are move destinations; red outlines mark attackable targets.",操作：左クリックで選択／決定、右クリックまたはEscでキャンセル。青いマスは移動可能、赤枠は攻撃可能な対象だ。,"조작: 왼쪽 클릭으로 선택/확인, 오른쪽 클릭 또는 Esc로 취소. 파란 칸은 이동 가능, 빨간 테두리는 공격 가능한 대상입니다."
 放入兩個道具,放入兩個道具,放入两个道具,Place two items,アイテムを2つ入れよう,아이템 두 개를 넣으세요
 "放棄作戰,返回營地","放棄作戰,返回營地","放弃作战,返回营地",Abandon mission and return to camp,作戦を放棄してキャンプへ戻る,작전을 포기하고 캠프로 돌아가기
@@ -245,7 +245,7 @@ Elemental reactions {c} / {d}","合体発見 {a} / {b}
 配方集,配方集,配方集,Recipe Book,レシピ集,레시피 목록
 重新開始本關,重新開始本關,重新开始本关,Restart Stage,ステージを最初からやり直す,스테이지 다시 시작
 隱藏配方需要自行嘗試組合才會解鎖。,隱藏配方需要自行嘗試組合才會解鎖。,隐藏配方需要自行尝试组合才会解锁。,Hidden recipes are unlocked by experimenting with combinations yourself.,隠しレシピは、自分で組み合わせを試すことで解放される。,숨겨진 레시피는 직접 조합을 시도해야 해금됩니다.
-雙機合體,雙機合體,双机合体,Dual Fusion,双機合体,2기 합체
+雙機合體・獸型進化,雙機合體・獸型進化,双机合体・兽型进化,Dual Fusion · Beast Evolution,双機合体・獣型進化,2기 합체 · 수형 진화
 首次通關獎勵:,首次通關獎勵:,首次通关奖励:,First-clear reward:,初回クリア報酬：,최초 클리어 보상:
 魂石,魂石,魂石,SOUL STONE,ソウルストーン,혼석
 魂石解放(能量 2),魂石解放(能量 2),魂石解放(能量 2),Soul Stone Release (Energy 2),魂石解放（エネルギー2）,혼석 해방(에너지 2)
@@ -265,10 +265,10 @@ fusion.tiger+eagle,炎翼天虎,炎翼天虎,Flamewing Tiger,炎翼天虎（え�
 fusion.tiger+rhino,熔岩重獸,熔岩重兽,Lava Behemoth,溶岩重獣,용암 중수
 fusion.tiger+turtle,蒸汽鐵獸,蒸汽铁兽,Steam Iron Beast,蒸気鉄獣,증기 철수
 fusion.tiger+fox,九尾炎虎,九尾炎虎,Nine-Tail Inferno,九尾炎虎（きゅうびえんこ）,구미 화호
-unit.hyena,unit.hyena,影鬣狗,Shadow Hyena,影鬣ハイエナ,그림자 하이에나
-unit.scorpion,unit.scorpion,毒蝎,Venom Scorpion,毒蠍スコーピオン,독전갈
-unit.bear,unit.bear,暴走熊,Riot Bear,暴走ベア,폭주 베어
-unit.croc,unit.croc,沼鳄,Marsh Croc,沼鰐クロック,늪 악어
+unit.hyena,暗影鬣狗,影鬣狗,Shadow Hyena,影鬣ハイエナ,그림자 하이에나
+unit.scorpion,劇毒蠍,毒蝎,Venom Scorpion,毒蠍スコーピオン,독전갈
+unit.bear,暴走熊,暴走熊,Riot Bear,暴走ベア,폭주 베어
+unit.croc,沼澤鱷,沼鳄,Marsh Croc,沼鰐クロック,늪 악어
 指揮中心 - AI 試煉塔,指揮中心 - AI 試煉塔,指挥中心 - AI 试炼塔,Command Center - AI Trial Tower,司令部 - AI試練塔,지휘 본부 - AI 시련탑
 指揮中心 - 線上 PVP,指揮中心 - 線上 PVP,指挥中心 - 线上 PVP,Command Center - Online PVP,司令部 - オンラインPVP,지휘 본부 - 온라인 PVP
 在這裡管理獸魂機體、準備戰役，並探索未來的對戰模式。所有入口都會保留清楚的功能邊界，現階段的線上內容不會被誤標為已完成。,在這裡管理獸魂機體、準備戰役，並探索未來的對戰模式。所有入口都會保留清楚的功能邊界，現階段的線上內容不會被誤標為已完成。,在这里管理兽魂机体、准备战役，并探索未来的对战模式。所有入口都会保留清楚的功能边界，现阶段的线上内容不会被误标为已完成。,"Manage beast mechs, prepare missions, and explore future modes. Online features are not live yet.",獣機を整備し、戦役に備え、未来の対戦モードを探れ。オンライン機能は未開放だ。,수혼 기체를 관리하고 작전을 준비하세요. 온라인 기능은 아직 열리지 않았습니다.
@@ -365,9 +365,9 @@ slot.weapon,武裝,武装,Weapon,武装,무장
 slot.armor,裝甲,装甲,Armor,装甲,장갑
 slot.module,模組,模组,Module,モジュール,모듈
 feature.combo,連攜,连携,Combo,コンボ,연계
-feature.pair,雙機合體,双机合体,Pair Fusion,二機合体,2기 합체
-feature.triple,三機合體,三机合体,Triple Fusion,三機合体,3기 합체
-feature.quad,四機合體,四机合体,Quad Fusion,四機合体,4기 합체
+feature.pair,雙機合體・獸型進化,双机合体・兽型进化,Pair Fusion · Beast Evolution,二機合体・獣型進化,2기 합체 · 수형 진화
+feature.triple,三機合體・史前巨獸,三机合体・史前巨兽,Triple Fusion · Prehistoric Beast,三機合体・史前巨獣,3기 합체 · 선사 거수
+feature.quad,四機合體・人型騎士,四机合体・人型骑士,Quad Fusion · Humanoid Knight,四機合体・人型騎士,4기 합체 · 인형 기사
 feature.zones,元素格與反應,元素格与反应,Element Zones & Reactions,属性ゾーンと反応,원소 지대와 반응
 feature.terrain,地形共鳴・能量晶,地形共鸣・能量晶,Terrain Resonance & Crystals,地形共鳴・エネルギー結晶,지형 공명 · 에너지 결정
 feature.awaken,魂石解放,魂石解放,Soul Awakening,ソウル解放,소울 해방
@@ -414,7 +414,7 @@ stage.s1.summary,在荒原與叛軍的偵察部隊交戰。學習基本操作與
 stage.s2.summary,峽谷中有水與岩漿交錯。解鎖【雙機合體】與【戰場元素合成】。,峡谷中有水与岩浆交错。解锁【双机合体】与【战场元素合成】。,Water and magma cross the canyon. Unlock dual fusion and battlefield elemental synthesis.,峡谷に水とマグマが交差する。双機合体と戦場元素合成を解禁。,협곡에 물과 마그마가 교차한다. 2기 합체와 전장 원소 합성을 해금한다.
 stage.s3.summary,佔領高地據點。解鎖【地形融合】、能量晶注入與【魂石解放】。,占领高地据点。解锁【地形融合】、能量晶注入与【魂石解放】。,"Capture the highland outpost. Unlock terrain fusion, crystal infusion, and soul release.",高地拠点を占領せよ。地形融合、結晶注入、ソウル解放を解禁。,"고지 거점을 점령하라. 지형 융합, 결정 주입, 혼석 해방을 해금한다."
 stage.s4.summary,"鋼牙鱷王盤踞沼澤。解鎖【三機合體】,敵人也會發動【敵方合體】!","钢牙鳄王盘踞沼泽。解锁【三机合体】,敌人也会发动【敌方合体】!",Ironjaw Croc King rules the marsh. Unlock triple fusion—enemies can fuse too!,鉄牙鰐王が沼地を支配する。三機合体を解禁、敵軍も合体する！,"철턱 악어왕이 늪을 지배한다. 3기 합체 해금, 적도 합체한다!"
-stage.s5.summary,"最終決戰。全部合體系統解放,包含四機合體【究極獸神】。","最终决战。全部合体系统解放,包含四机合体【究极兽神】。","Final battle. All fusion systems unlock, including the four-unit Ultimate Beast God.",最終決戦。全合体システム解放、四機合体【究極獣神】も登場。,"최종 결전. 모든 합체 시스템 해금, 4기 합체 【궁극수신】 등장."
+stage.s5.summary,"最終決戰。全部合體系統解放,包含四機合體。","最终决战。全部合体系统解放,包含四机合体。","Final battle. All fusion systems unlock, including the four-unit Ultimate Zi Knight.",最終決戦。全合体システム解放、四機合体も登場。,"최종 결전. 모든 합체 시스템 해금, 4기 합체 등장."
 stage.s1.goal,殲滅所有敵機,歼灭所有敌机,Destroy all enemy units,敵機を全滅させろ,모든 적 기체를 격파하라
 stage.s2.goal,殲滅所有敵機,歼灭所有敌机,Destroy all enemy units,敵機を全滅させろ,모든 적 기체를 격파하라
 stage.s3.goal,讓任一機體連續兩回合停留在據點(發光平台)上,让任一机体连续两回合停留在据点(发光平台)上,Hold the outpost (glowing platform) for two consecutive turns.,いずれかの機体を拠点（発光台）に2ターン連続で留めろ,아군 기체 하나를 거점(빛나는 플랫폼)에 2턴 연속 유지하라
@@ -481,8 +481,8 @@ stage.s3.tip.0,"站在與自己屬性相同的地形上,會獲得【地形共鳴
 stage.s3.tip.1,踩上能量晶可獲得能量晶;兩顆可為機體注入強化。,踩上能量晶可获得能量晶;两颗可为机体注入强化。,Step on energy crystals to collect them; two crystals can infuse a unit.,エネルギー結晶を踏むと取得。2個で機体を強化できる。,에너지 결정을 밟으면 획득합니다. 두 개로 기체를 강화할 수 있습니다.
 stage.s3.tip.2,"營地可將魂石融合到機體,戰鬥中使用【解放】進入強化形態。","营地可将魂石融合到机体,战斗中使用【解放】进入强化形态。",Fuse soul stones into units at camp; use Awaken in battle to enter enhanced form.,キャンプでソウルを機体に融合し、戦場で「解放」すると強化形態へ。,캠프에서 혼석을 기체에 융합하고 전투에서 해방을 사용해 강화 형태로 진입합니다.
 stage.s4.tip.0,"敵人頭上出現【合體中】標記時,在下一回合前擊破或暈眩其中一台就能打斷。","敌人头上出现【合体中】标记时,在下一回合前击破或晕眩其中一台就能打断。","When Fusion appears above an enemy, defeat or stun one unit before next turn to interrupt it.",敵上に「合体中」が出たら、次ターンまでに撃破かスタンで阻止。,적 위에 합체 중 표식이 나타나면 다음 턴 전 격파하거나 기절시켜 중단하세요.
-stage.s4.tip.1,"三台以上友軍相鄰即可組成巨像,攻擊會波及周圍。","三台以上友军相邻即可组成巨像,攻击会波及周围。",Three or more adjacent allies can form a colossus whose attacks splash nearby units.,3機以上の味方が隣接すれば巨像を組み、周囲にも攻撃できる。,아군 3기 이상이 인접하면 거수를 이루어 주변에도 공격합니다.
-stage.s5.tip.0,四台機體相鄰可組成究極獸神。,四台机体相邻可组成究极兽神。,Four adjacent units can form the Ultimate Beast God.,4機が隣接すると究極獣神を形成できる。,4기체가 인접하면 궁극수신을 만들 수 있습니다.
+stage.s4.tip.1,"三台以上友軍相鄰即可組成史前巨獸,攻擊會波及周圍。","三台以上友军相邻即可组成史前巨兽,攻击会波及周围。",Three or more adjacent allies can form a prehistoric beast whose attacks splash nearby units.,3機以上の味方が隣接すれば史前巨獣を組み、周囲にも攻撃できる。,아군 3기 이상이 인접하면 선사 거수를 이루어 주변에도 공격합니다.
+stage.s5.tip.0,四台機體相鄰可組成究極騎士。,四台机体相邻可组成究极骑士。,Four adjacent units can form the Ultimate Zi Knight.,4機が隣接すると究極騎士を形成できる。,4기체가 인접하면 궁극 기사를 만들 수 있습니다.
 stage.s5.tip.1,"裝備整套同系列可啟動【全裝合體】,先在營地合成吧。","装备整套同系列可启动【全装合体】,先在营地合成吧。",Complete matching equipment sets to activate Full-Set Fusion at camp.,同系列装備を揃えると全装合体が発動。キャンプで合成しよう。,같은 계열 장비를 모두 갖추면 전장비 합체가 발동합니다. 캠프에서 합성하세요.
 ui.objective,目標：{value},目标：{value},Objective: {value},目標：{value},목표: {value}
 skill.fusion_strike,合體必殺,合体必杀,Fusion Finisher,合体必殺,합체 필살기
@@ -493,15 +493,15 @@ ui.combo_with,與 {name}　【{combo}】,与 {name}　【{combo}】,With {name} 
 fx.core_capture,核心掠奪／覆寫完成,核心掠夺／覆写完成,CORE CAPTURED / OVERWRITE COMPLETE,コア強奪／上書き完了,코어 탈취 / 덮어쓰기 완료
 fusion.enemy_generic,融合・{name},融合・{name},Fused {name},融合・{name},융합 {name}
 fusion.enemy_unknown,融合怪獸,融合怪兽,Fused Beast,融合怪獣,융합 괴수
-fusion.colossus,獸王巨像・{element},兽王巨像・{element},Beast King Colossus · {element},獣王巨像・{element},수왕 거상 · {element}
-fusion.quad_generic,究極獸神,究极兽神,Ultimate Beast God,究極獣神,궁극수신
-fusion.tiger+wolf+eagle,天翔獸王,天翔兽王,Skysoaring Beast King,天翔獣王,천상 수왕
-fusion.tiger+rhino+turtle,玄炎山嶽,玄炎山岳,Obsidian Flame Mountain,玄炎山嶽,현염 산악
-fusion.wolf+eagle+fox,嵐光神獸,岚光神兽,Stormlight Divine Beast,嵐光神獣,람광 신수
-fusion.wolf+rhino+turtle,蒼嶽狼王,苍岳狼王,Azure Peak Wolf King,蒼嶽狼王,창악 늑대왕
-fusion.eagle+turtle+fox,聖潮天翼,圣潮天翼,Sacred Tide Skywing,聖潮天翼,성조 천익
-fusion.tiger+eagle+fox,紅蓮聖雀,红莲圣雀,Crimson Lotus Phoenix,紅蓮聖雀,홍련 성작
-fusion.tiger+wolf+eagle+rhino,四象獸神,四象兽神,Four Symbols Beast God,四象獣神,사상 수신
+fusion.colossus,史前巨獸・{element},史前巨兽・{element},Prehistoric Beast · {element},史前巨獣・{element},선사 거수 · {element}
+fusion.quad_generic,究極騎士,究极骑士,Ultimate Zi Knight,究極騎士,궁극 기사
+fusion.tiger+wolf+eagle,劍齒天翔虎皇,剑齿天翔虎皇,Sabertooth Sky Tiger King,剣歯天翔虎皇,검치 천상 호황
+fusion.tiger+rhino+turtle,熔岩甲龍皇,熔岩甲龙皇,Lava Ankylosaur King,溶岩甲龍皇,용암 갑룡황
+fusion.wolf+eagle+fox,始祖光翼鳥皇,始祖光翼鸟皇,Archaeopteryx Lightwing King,始祖光翼鳥皇,시조 광익 조황
+fusion.wolf+rhino+turtle,太古恐狼皇,太古恐狼皇,Primordial Direwolf King,太古恐狼皇,태고 공랑황
+fusion.eagle+turtle+fox,海翼蛇頸龍皇,海翼蛇颈龙皇,Plesiosaur Tidewing King,海翼蛇頸龍皇,해익 사경룡황
+fusion.tiger+eagle+fox,紅蓮小盜龍皇,红莲小盗龙皇,Crimson Raptor King,紅蓮小盗龍皇,홍련 소도룡황
+fusion.tiger+wolf+eagle+rhino,Zi・四象聖騎士,Zi・四象圣骑士,Zi Four Symbols Paladin,Zi・四象聖騎士,Zi・사상 성기사
 fusion.wolf+eagle,嵐翼雷狼,岚翼雷狼,Stormwing Thunder Wolf,嵐翼雷狼,람익 뇌랑
 fusion.wolf+rhino,沙暴戰狼,沙暴战狼,Sandstorm War Wolf,砂嵐戦狼,모래폭풍 전랑
 fusion.wolf+turtle,冰霜浪狼,冰霜浪狼,Frostwave Wolf,氷霜浪狼,서리 파도 늑대
@@ -586,14 +586,14 @@ ui.fusion_cooldown.desc,合體系統冷卻中，{turns} 回合後可再次合體
 skill.fusion_core_burst,雙核爆裂,双核爆裂,Twin-Core Burst,双核爆裂,쌍핵 폭발
 skill.fusion_core_burst.desc,雙機合體專屬技，雙核心同時爆發並在目標格留下元素。,双机合体专属技，双核心同时爆发并在目标格留下元素。,"A twin-fusion exclusive: both cores detonate at once, leaving an element on the target tile.",双機合体専用技。双コアが同時に爆発し、対象マスに元素を残す。,2기 합체 전용기. 두 코어가 동시에 폭발하며 대상 칸에 원소를 남긴다.
 skill.colossus_slam,巨像崩擊,巨像崩击,Colossus Slam,巨像崩撃,거상 붕격
-skill.colossus_slam.desc,三機巨像專屬技，以壓倒性質量崩擊目標並使其暈眩。,三机巨像专属技，以压倒性质量崩击目标并使其眩晕。,A triple-colossus exclusive: overwhelming mass slams the target and stuns it.,三機巨像専用技。圧倒的質量で対象を叩き潰し、気絶させる。,3기 거상 전용기. 압도적인 질량으로 대상을 붕격해 기절시킨다.
+skill.colossus_slam.desc,三機史前巨獸專屬技，以壓倒性質量崩擊目標並使其暈眩。,三机史前巨兽专属技，以压倒性质量崩击目标并使其眩晕。,A prehistoric-beast exclusive: overwhelming mass slams the target and stuns it.,三機史前巨獣専用技。圧倒的質量で対象を叩き潰し、気絶させる。,3기 선사 거수 전용기. 압도적인 질량으로 대상을 붕격해 기절시킨다.
 skill.beast_god_judgment,獸神裁決,兽神裁决,Beast God Judgment,獣神裁決,수신 재결
-skill.beast_god_judgment.desc,四機獸神專屬技，四象之力匯聚的裁決一擊。,四机兽神专属技，四象之力汇聚的裁决一击。,A quad Beast God exclusive: the four symbols converge into one judgment strike.,四機獣神専用技。四象の力を束ねた裁きの一撃。,4기 수신 전용기. 사상의 힘이 모인 재결의 일격.
+skill.beast_god_judgment.desc,四機人型騎士專屬技，四象之力匯聚的裁決一擊。,四机人型骑士专属技，四象之力汇聚的裁决一击。,A humanoid-knight exclusive: the four symbols converge into one judgment strike.,四機人型騎士専用技。四象の力を束ねた裁きの一撃。,4기 인형 기사 전용기. 사상의 힘이 모인 재결의 일격.
 fx.fusion_transform,合體變身・{name},合体变身・{name},FUSION TRANSFORM: {name},合体変身・{name},합체 변신 · {name}
-fusion.tiger+wolf+turtle,霧牙獵王,雾牙猎王,Mistfang Rex,霧牙猟王,안개송곳니 헌터 킹
-fusion.tiger+eagle+turtle,天雷炎壘,天雷炎垒,Skyforge Bastion,天雷炎塁,천뢰 염루
-fusion.wolf+eagle+turtle,嵐潮天狼,岚潮天狼,Stormtide Skywolf,嵐潮天狼,람조 천랑
-fusion.tiger+wolf+eagle+turtle,蒼穹獸神,苍穹兽神,Celestial Beast God,蒼穹獣神,창궁 수신
+fusion.tiger+wolf+turtle,霧牙巨鬣獸皇,雾牙巨鬣兽皇,Mistfang Hyaenodon King,霧牙巨鬣獣皇,안개송곳니 거렵수황
+fusion.tiger+eagle+turtle,天雷棘龍皇,天雷棘龙皇,Thunder Spinosaurus King,天雷棘龍皇,천뢰 극룡황
+fusion.wolf+eagle+turtle,嵐潮巨鯊皇,岚潮巨鲨皇,Stormtide Megalodon King,嵐潮巨鮫皇,람조 거상어황
+fusion.tiger+wolf+eagle+turtle,Zi・蒼穹天騎士,Zi・苍穹天骑士,Zi Celestial Sky Knight,Zi・蒼穹天騎士,Zi・창궁 천기사
 fusion.tiger+wolf.role,突擊爆發型,突击爆发型,Assault Burst,突撃バースト型,돌격 폭발형
 fusion.tiger+eagle.role,空戰爆發型,空战爆发型,Aerial Burst,空戦バースト型,공중 폭발형
 fusion.tiger+rhino.role,熔岩重裝型,熔岩重装型,Magma Heavy,溶岩重装型,용암 중장형
@@ -609,17 +609,17 @@ fusion.eagle+fox.role,聖雷狙擊型,圣雷狙击型,Holy Thunder Sniper,聖雷
 fusion.rhino+turtle.role,玄武要塞型,玄武要塞型,Basalt Fortress,玄武フォートレス型,현무 요새형
 fusion.rhino+fox.role,光岩守護型,光岩守护型,Lightrock Guardian,光岩ガーディアン型,광암 수호형
 fusion.turtle+fox.role,月潮支援型,月潮支援型,Moontide Support,月潮サポート型,월조 지원형
-fusion.tiger+wolf+eagle.role,天翔突擊型,天翔突击型,Skysoaring Assault,天翔アサルト型,천상 돌격형
-fusion.tiger+rhino+turtle.role,玄炎要塞型,玄炎要塞型,Obsidian Fortress,玄炎フォートレス型,현염 요새형
-fusion.wolf+eagle+fox.role,嵐光幻舞型,岚光幻舞型,Stormlight Mirage,嵐光ミラージュ型,람광 환무형
-fusion.wolf+rhino+turtle.role,蒼嶽重裝型,苍岳重装型,Azure Peak Heavy,蒼嶽ヘビー型,창악 중장형
-fusion.eagle+turtle+fox.role,聖潮支援型,圣潮支援型,Sacred Tide Support,聖潮サポート型,성조 지원형
-fusion.tiger+eagle+fox.role,紅蓮空戰型,红莲空战型,Crimson Lotus Aerial,紅蓮エアリアル型,홍련 공중형
-fusion.tiger+wolf+turtle.role,霧牙機動坦克型,雾牙机动坦克型,Mistfang Mobile Tank,霧牙モバイルタンク型,안개송곳니 기동 탱크형
-fusion.tiger+eagle+turtle.role,天雷要塞型,天雷要塞型,Skyforge Fortress,天雷フォートレス型,천뢰 요새형
-fusion.wolf+eagle+turtle.role,嵐潮控場型,岚潮控场型,Stormtide Control,嵐潮コントロール型,람조 제어형
-fusion.tiger+wolf+eagle+rhino.role,四象獸神型,四象兽神型,Four Symbols Beast God,四象獣神型,사상 수신형
-fusion.tiger+wolf+eagle+turtle.role,蒼穹獸神型,苍穹兽神型,Celestial Beast God,蒼穹獣神型,창궁 수신형
+fusion.tiger+wolf+eagle.role,史前巨獸・天翔突擊型,史前巨兽・天翔突击型,Prehistoric Beast · Sky Assault,史前巨獣・天翔アサルト型,선사 거수 · 천상 돌격형
+fusion.tiger+rhino+turtle.role,史前巨獸・熔岩要塞型,史前巨兽・熔岩要塞型,Prehistoric Beast · Magma Fortress,史前巨獣・溶岩フォートレス型,선사 거수 · 용암 요새형
+fusion.wolf+eagle+fox.role,史前巨獸・光翼幻舞型,史前巨兽・光翼幻舞型,Prehistoric Beast · Lightwing Mirage,史前巨獣・光翼ミラージュ型,선사 거수 · 광익 환무형
+fusion.wolf+rhino+turtle.role,史前巨獸・恐狼重裝型,史前巨兽・恐狼重装型,Prehistoric Beast · Direwolf Heavy,史前巨獣・恐狼ヘビー型,선사 거수 · 공랑 중장형
+fusion.eagle+turtle+fox.role,史前巨獸・海翼支援型,史前巨兽・海翼支援型,Prehistoric Beast · Tidewing Support,史前巨獣・海翼サポート型,선사 거수 · 해익 지원형
+fusion.tiger+eagle+fox.role,史前巨獸・紅蓮空戰型,史前巨兽・红莲空战型,Prehistoric Beast · Crimson Aerial,史前巨獣・紅蓮エアリアル型,선사 거수 · 홍련 공중형
+fusion.tiger+wolf+turtle.role,史前巨獸・霧牙機動型,史前巨兽・雾牙机动型,Prehistoric Beast · Mistfang Mobile,史前巨獣・霧牙モバイル型,선사 거수 · 안개송곳니 기동형
+fusion.tiger+eagle+turtle.role,史前巨獸・天雷要塞型,史前巨兽・天雷要塞型,Prehistoric Beast · Skyforge Fortress,史前巨獣・天雷フォートレス型,선사 거수 · 천뢰 요새형
+fusion.wolf+eagle+turtle.role,史前巨獸・嵐潮控場型,史前巨兽・岚潮控场型,Prehistoric Beast · Stormtide Control,史前巨獣・嵐潮コントロール型,선사 거수 · 람조 제어형
+fusion.tiger+wolf+eagle+rhino.role,人型騎士・四象聖騎型,人型骑士・四象圣骑型,Humanoid Knight · Four Symbols Paladin,人型騎士・四象聖騎型,인형 기사 · 사상 성기형
+fusion.tiger+wolf+eagle+turtle.role,人型騎士・蒼穹天騎型,人型骑士・苍穹天骑型,Humanoid Knight · Celestial Sky Knight,人型騎士・蒼穹天騎型,인형 기사 · 창궁 천기형
 skill.flamewing_dive,炎翼天翔,炎翼天翔,Flamewing Dive,炎翼天翔,염익 천상
 skill.flamewing_dive.desc,炎翼天虎專屬技，自高空俯衝並使目標暈眩，留下火焰。,炎翼天虎专属技，自高空俯冲并使目标晕眩，留下火焰。,Flamewing Tiger exclusive: a blazing dive that stuns and leaves fire.,炎翼天虎専用技。高空から急降下して気絶させ、炎を残す。,염익 호랑이 전용기. 고공에서 급강하해 기절시키고 화염을 남긴다.
 skill.magma_siege,熔岩攻城,熔岩攻城,Magma Siege,溶岩攻城,용암 공성
@@ -649,25 +649,25 @@ skill.radiant_ram.desc,光岩守護者專屬技，光岩衝角撞擊目標並留
 skill.moontide_mist,月潮幻霧,月潮幻雾,Moontide Mist,月潮幻霧,월조 환무
 skill.moontide_mist.desc,月潮靈狐專屬技，月潮幻霧使目標視障並弱化。,月潮灵狐专属技，月潮幻雾使目标视障并弱化。,Moontide Spirit Fox exclusive: moonlit mist blinds and weakens.,月潮霊狐専用技。月潮の幻霧が視界を奪い弱化させる。,월조 영호 전용기. 월조의 환무가 시야를 빼앗고 약화시킨다.
 skill.skysoaring_rend,天翔裂界,天翔裂界,Skysoaring Rend,天翔裂界,천상 열계
-skill.skysoaring_rend.desc,天翔獸王專屬技，自蒼穹裂界一擊使目標暈眩，留下火焰。,天翔兽王专属技，自苍穹裂界一击使目标晕眩，留下火焰。,Skysoaring Beast King exclusive: a sky-rending strike that stuns.,天翔獣王専用技。蒼穹から裂界の一撃で気絶させる。,천상 수왕 전용기. 창궁에서 열계의 일격으로 기절시킨다.
+skill.skysoaring_rend.desc,劍齒天翔虎皇專屬技，自蒼穹裂界一擊使目標暈眩，留下火焰。,剑齿天翔虎皇专属技，自苍穹裂界一击使目标晕眩，留下火焰。,Sabertooth Sky Tiger King exclusive: a sky-rending strike that stuns.,剣歯天翔虎皇専用技。蒼穹から裂界の一撃で気絶させる。,검치 천상 호황 전용기. 창궁에서 열계의 일격으로 기절시킨다.
 skill.obsidian_eruption,玄炎噴發,玄炎喷发,Obsidian Eruption,玄炎噴火,현염 분화
-skill.obsidian_eruption.desc,玄炎山嶽專屬技，山嶽噴發灼燒目標並留下熔岩。,玄炎山岳专属技，山岳喷发灼烧目标并留下熔岩。,Obsidian Flame Mountain exclusive: a volcanic eruption that burns.,玄炎山嶽専用技。山嶽の噴火が対象を焼く。,현염 산악 전용기. 산악 분화가 대상을 태운다.
+skill.obsidian_eruption.desc,熔岩甲龍皇專屬技，山嶽噴發灼燒目標並留下熔岩。,熔岩甲龙皇专属技，山岳喷发灼烧目标并留下熔岩。,Lava Ankylosaur King exclusive: a volcanic eruption that burns.,溶岩甲龍皇専用技。山嶽の噴火が対象を焼く。,용암 갑룡황 전용기. 산악 분화가 대상을 태운다.
 skill.stormlight_mirage,嵐光幻舞,岚光幻舞,Stormlight Mirage Dance,嵐光幻舞,람광 환무
-skill.stormlight_mirage.desc,嵐光神獸專屬技，嵐光三連幻舞並使目標弱化。,岚光神兽专属技，岚光三连幻舞并使目标弱化。,Stormlight Divine Beast exclusive: a triple mirage dance that weakens.,嵐光神獣専用技。嵐光の三連幻舞で弱化させる。,람광 신수 전용기. 람광 3연 환무로 약화시킨다.
+skill.stormlight_mirage.desc,始祖光翼鳥皇專屬技，嵐光三連幻舞並使目標弱化。,始祖光翼鸟皇专属技，岚光三连幻舞并使目标弱化。,Archaeopteryx Lightwing King exclusive: a triple mirage dance that weakens.,始祖光翼鳥皇専用技。嵐光の三連幻舞で弱化させる。,시조 광익 조황 전용기. 람광 3연 환무로 약화시킨다.
 skill.azure_peak_crush,蒼嶽崩擊,苍岳崩击,Azure Peak Crush,蒼嶽崩撃,창악 붕격
-skill.azure_peak_crush.desc,蒼嶽狼王專屬技，蒼嶽之重崩擊目標並使其暈眩。,苍岳狼王专属技，苍岳之重崩击目标并使其晕眩。,Azure Peak Wolf King exclusive: mountain-weight crush that stuns.,蒼嶽狼王専用技。蒼嶽の重みで崩撃し気絶させる。,창악 늑대왕 전용기. 창악의 무게로 붕격해 기절시킨다.
+skill.azure_peak_crush.desc,太古恐狼皇專屬技，蒼嶽之重崩擊目標並使其暈眩。,太古恐狼皇专属技，苍岳之重崩击目标并使其晕眩。,Primordial Direwolf King exclusive: mountain-weight crush that stuns.,太古恐狼皇専用技。蒼嶽の重みで崩撃し気絶させる。,태고 공랑황 전용기. 창악의 무게로 붕격해 기절시킨다.
 skill.sacred_tide_rain,聖潮天雨,圣潮天雨,Sacred Tide Rain,聖潮天雨,성조 천우
-skill.sacred_tide_rain.desc,聖潮天翼專屬技，聖潮之雨使目標視障，留下水元素。,圣潮天翼专属技，圣潮之雨使目标视障，留下水元素。,Sacred Tide Skywing exclusive: sacred rain blinds the target.,聖潮天翼専用技。聖潮の雨が視界を奪う。,성조 천익 전용기. 성조의 비가 시야를 빼앗는다.
+skill.sacred_tide_rain.desc,海翼蛇頸龍皇專屬技，聖潮之雨使目標視障，留下水元素。,海翼蛇颈龙皇专属技，圣潮之雨使目标视障，留下水元素。,Plesiosaur Tidewing King exclusive: sacred rain blinds the target.,海翼蛇頸龍皇専用技。聖潮の雨が視界を奪う。,해익 사경룡황 전용기. 성조의 비가 시야를 빼앗는다.
 skill.crimson_lotus_bloom,紅蓮綻放,红莲绽放,Crimson Lotus Bloom,紅蓮開花,홍련 개화
-skill.crimson_lotus_bloom.desc,紅蓮聖雀專屬技，紅蓮綻放的爆炎灼燒目標，留下火焰。,红莲圣雀专属技，红莲绽放的爆炎灼烧目标，留下火焰。,Crimson Lotus Phoenix exclusive: a blooming inferno that burns.,紅蓮聖雀専用技。紅蓮の爆炎が対象を焼く。,홍련 성작 전용기. 홍련의 폭염이 대상을 태운다.
+skill.crimson_lotus_bloom.desc,紅蓮小盜龍皇專屬技，紅蓮綻放的爆炎灼燒目標，留下火焰。,红莲小盗龙皇专属技，红莲绽放的爆炎灼烧目标，留下火焰。,Crimson Raptor King exclusive: a blooming inferno that burns.,紅蓮小盗龍皇専用技。紅蓮の爆炎が対象を焼く。,홍련 소도룡황 전용기. 홍련의 폭염이 대상을 태운다.
 skill.mistfang_rend,霧牙裂潮,雾牙裂潮,Mistfang Tide Rend,霧牙裂潮,안개송곳니 열조
-skill.mistfang_rend.desc,霧牙獵王專屬技，霧中雙牙裂潮並使目標弱化，留下水元素。,雾牙猎王专属技，雾中双牙裂潮并使目标弱化，留下水元素。,Mistfang Rex exclusive: twin fangs rend the tide and weaken.,霧牙猟王専用技。霧中の双牙が潮を裂き弱化させる。,안개송곳니 헌터 킹 전용기. 안개 속 쌍송곳니가 조수를 가르고 약화시킨다.
+skill.mistfang_rend.desc,霧牙巨鬣獸皇專屬技，霧中雙牙裂潮並使目標弱化，留下水元素。,雾牙巨鬣兽皇专属技，雾中双牙裂潮并使目标弱化，留下水元素。,Mistfang Hyaenodon King exclusive: twin fangs rend the tide and weaken.,霧牙巨鬣獣皇専用技。霧中の双牙が潮を裂き弱化させる。,안개송곳니 거렵수황 전용기. 안개 속 쌍송곳니가 조수를 가르고 약화시킨다.
 skill.skyforge_barrage,天雷齊射,天雷齐射,Skyforge Barrage,天雷斉射,천뢰 일제사격
-skill.skyforge_barrage.desc,天雷炎壘專屬技，天雷齊射使目標暈眩，留下雷元素。,天雷炎垒专属技，天雷齐射使目标晕眩，留下雷元素。,Skyforge Bastion exclusive: a thunder barrage that stuns.,天雷炎塁専用技。天雷の斉射で気絶させる。,천뢰 염루 전용기. 천뢰 일제사격으로 기절시킨다.
+skill.skyforge_barrage.desc,天雷棘龍皇專屬技，天雷齊射使目標暈眩，留下雷元素。,天雷棘龙皇专属技，天雷齐射使目标晕眩，留下雷元素。,Thunder Spinosaurus King exclusive: a thunder barrage that stuns.,天雷棘龍皇専用技。天雷の斉射で気絶させる。,천뢰 극룡황 전용기. 천뢰 일제사격으로 기절시킨다.
 skill.stormtide_howl,嵐潮天嚎,岚潮天嚎,Stormtide Howl,嵐潮天嚎,람조 천효
-skill.stormtide_howl.desc,嵐潮天狼專屬技，嵐潮天嚎使目標減速，留下水元素。,岚潮天狼专属技，岚潮天嚎使目标减速，留下水元素。,Stormtide Skywolf exclusive: a stormtide howl that slows.,嵐潮天狼専用技。嵐潮の天嚎で減速させる。,람조 천랑 전용기. 람조의 울음으로 감속시킨다.
+skill.stormtide_howl.desc,嵐潮巨鯊皇專屬技，嵐潮天嚎使目標減速，留下水元素。,岚潮巨鲨皇专属技，岚潮天嚎使目标减速，留下水元素。,Stormtide Megalodon King exclusive: a stormtide howl that slows.,嵐潮巨鮫皇専用技。嵐潮の天嚎で減速させる。,람조 거상어황 전용기. 람조의 울음으로 감속시킨다.
 skill.celestial_judgment,蒼穹裁決,苍穹裁决,Celestial Judgment,蒼穹裁決,창궁 재결
-skill.celestial_judgment.desc,蒼穹獸神專屬技，蒼穹之力裁決目標並使其暈眩，留下光元素。,苍穹兽神专属技，苍穹之力裁决目标并使其晕眩，留下光元素。,Celestial Beast God exclusive: heaven's judgment stuns the target.,蒼穹獣神専用技。蒼穹の裁きで気絶させる。,창궁 수신 전용기. 창궁의 재결로 기절시킨다.
+skill.celestial_judgment.desc,Zi・蒼穹天騎士專屬技，蒼穹之力裁決目標並使其暈眩，留下光元素。,Zi・苍穹天骑士专属技，苍穹之力裁决目标并使其晕眩，留下光元素。,Zi Celestial Sky Knight exclusive: heaven's judgment stuns the target.,Zi・蒼穹天騎士専用技。蒼穹の裁きで気絶させる。,Zi・창궁 천기사 전용기. 창궁의 재결로 기절시킨다.
 skill.twinfang_overdrive.desc,雙牙獵王的專屬必殺，以雙核心撕裂目標並使其暈眩。,双牙猎王的专属必杀，以双核心撕裂目标并使其晕眩。,Twinfang Rex exclusive finisher: twin cores rend the target and stun it.,双牙猟王専用必殺。双コアで対象を裂き、気絶させる。,쌍아 헌터 킹 전용 필살기. 쌍코어로 대상을 가르고 기절시킨다.
 series.general.name,通用,通用,General,汎用,범용
 series.general.desc,"基礎通用武裝,不屬於任何套裝系列。","基础通用武装,不属于任何套装系列。",Standard general-purpose gear; not part of any set.,汎用の基礎武装。どのセットにも属さない。,범용 기본 장비. 어떤 세트에도 속하지 않는다.
@@ -752,7 +752,7 @@ battle.ammo_exhausted,彈藥耗盡：每場戰鬥限用 1 次。,弹药耗尽：
 登塔者啊，吾乃中層守護者『雙刀劍豪機神』。汝等的友軍，已是吾劍下的人質。,登塔者啊，吾乃中層守護者『雙刀劍豪機神』。汝等的友軍，已是吾劍下的人質。,登塔者啊，吾乃中层守护者『双刀剑豪机神』。汝等的友军，已是吾剑下的人质。,"Climbers, I am the mid-tower guardian, the Twin-Blade Swordmaster. Your ally is hostage to my blades.",登塔者よ、我は中層守護者『双刀剣豪機神』。汝らの友軍は既に我が剣の人質だ。,"등탑자여, 나는 중층 수호자 『쌍도 검호 기신』. 너희의 아군은 이미 내 검 아래 인질이다."
 護住友軍，壓制劍豪的連續追擊！雙劍再快，也快不過我們的羈絆——全員，極限連擊！,護住友軍，壓制劍豪的連續追擊！雙劍再快，也快不過我們的羈絆——全員，極限連擊！,护住友军，压制剑豪的连续追击！双剑再快，也快不过我们的羁绊——全员，极限连击！,"Protect our ally and break the Swordmaster's chained strikes! Twin blades can't outrun our bond—all units, limit combo!",友軍を守り、剣豪の連続追撃を制せ！双剣がどれほど速くとも、我々の絆には及ばない——全員、極限連撃！,"아군을 지키고 검호의 연속 추격을 제압하십시오! 쌍검이 아무리 빨라도 우리의 유대보다 빠를 수 없습니다——전원, 극한 연격!"
 漂亮的連擊……登塔者，汝等有資格窺見塔的上層。拿去吧，三機合體的進階圖鑑權限。,漂亮的連擊……登塔者，汝等有資格窺見塔的上層。拿去吧，三機合體的進階圖鑑權限。,漂亮的连击……登塔者，汝等有资格窺见塔的上层。拿去吧，三机合体的进阶图鉴权限。,"A splendid combo... Climbers, you are worthy of the upper tower. Take the advanced triple-fusion codex access.",見事な連撃……登塔者よ、汝らには塔の上層を窺う資格がある。受け取れ、三機合体の進階図鑑権限を。,"훌륭한 연격……등탑자여, 너희는 탑 상층을 엿볼 자격이 있다. 받아라, 3기 합체 고급 도감 권한을."
-友軍平安！三機合體進階圖鑑已解鎖，蒼嶽狼王與紅蓮聖雀的資料完整顯示了！,友軍平安！三機合體進階圖鑑已解鎖，蒼嶽狼王與紅蓮聖雀的資料完整顯示了！,友军平安！三机合体进阶图鉴已解锁，苍岳狼王与红莲圣雀的数据完整显示了！,Our ally is safe! Advanced triple-fusion codex unlocked—Azure Peak Wolf King and Crimson Lotus Phoenix data fully revealed!,友軍無事！三機合体進階図鑑が解放され、蒼嶽狼王と紅蓮聖雀のデータが完全表示された！,아군 무사! 3기 합체 고급 도감이 해금되어 창악 낭왕과 홍련 성작 데이터가 완전히 표시됩니다!
+友軍平安！三機合體進階圖鑑已解鎖，太古恐狼皇與紅蓮小盜龍皇的資料完整顯示了！,友軍平安！三機合體進階圖鑑已解鎖，太古恐狼皇與紅蓮小盜龍皇的資料完整顯示了！,友军平安！三机合体进阶图鉴已解锁，太古恐狼皇与红莲小盗龙皇的数据完整显示了！,Our ally is safe! Advanced triple-fusion codex unlocked—Primordial Direwolf King and Crimson Raptor King data fully revealed!,友軍無事！三機合体進階図鑑が解放され、太古恐狼皇と紅蓮小盗龍皇のデータが完全表示された！,아군 무사! 3기 합체 고급 도감이 해금되어 태고 공랑황과 홍련 소도룡황 데이터가 완전히 표시됩니다!
 中層突破。這座百層巨塔，我們一層一層打上去！,中層突破。這座百層巨塔，我們一層一層打上去！,中层突破。这座百层巨塔，我们一层一层打上去！,"Mid-tower cleared. This hundred-floor tower—we'll fight our way up, floor by floor!",中層突破。この百層巨塔を、一階ずつ攻め上がる！,중층 돌파. 이 백 층 거탑을 한 층씩 싸워 올라가겠습니다!
 守層領主,守層領主,守层领主,Floor Guardian,階層守護者,층 수호자
 stage.s6.name,星際訊號與浮空巨塔,星际信号与浮空巨塔,Stellar Signal & the Floating Tower,星間信号と浮遊巨塔,성간 신호와 부유 거탑
@@ -800,17 +800,17 @@ fx.sky_tower,艾恩核心塔 降臨,艾恩核心塔 降临,AINCORE TOWER DESCEND
 在絕對的機械軍團火力面前，單兵作戰只是送死——讓他們見識一下什麼叫真正的機械軍團指揮官！,在絕對的機械軍團火力面前，單兵作戰只是送死——讓他們見識一下什麼叫真正的機械軍團指揮官！,在绝对的机械军团火力面前，单兵作战只是送死——让他们见识一下什么叫真正的机械军团指挥官！,"Against the absolute firepower of a machine legion, fighting alone is suicide—show them what a true machine-legion commander looks like!",絶対的な機械軍団の火力の前では、単独作戦は死にに行くようなものだ——真の機械軍団指揮官を見せてやれ！,절대적인 기계 군단의 화력 앞에서 단독 작전은 자살행위다——진짜 기계 군단 지휘관이 무엇인지 보여줘라!
 這座塔的五十層以上，不是你們這些舊時代機體能踏足的領域……接下我的二刀流連斬吧！,這座塔的五十層以上，不是你們這些舊時代機體能踏足的領域……接下我的二刀流連斬吧！,这座塔的五十层以上，不是你们这些旧时代机体能踏足的领域……接下我的二刀流连斩吧！,Above this tower's fiftieth floor is no realm for old-era machines like you... Take my twin-blade chain slash!,この塔の五十階以上は、汝ら旧時代機体が踏み入れる領域ではない……我が二刀流連斬を受けよ！,이 탑의 50층 이상은 너희 같은 구시대 기체가 발을 들일 영역이 아니다……내 이도류 연참을 받아라!
 fusion.tiger+rhino+fox,太古滅世暴龍皇,太古灭世暴龙皇,Primordial Tyrant King,太古滅世暴龍皇,태고 멸세 폭룡황
-fusion.tiger+rhino+fox.role,滅世重炮型,灭世重炮型,Apocalypse Cannon,滅世重砲型,멸세 중포형
+fusion.tiger+rhino+fox.role,史前巨獸・滅世重炮型,史前巨兽・灭世重炮型,Prehistoric Beast · Apocalypse Cannon,史前巨獣・滅世重砲型,선사 거수 · 멸세 중포형
 fusion.rhino+turtle+fox,極地冰河猛獁神,极地冰河猛犸神,Glacial Mammoth God,極地氷河マンモス神,극지 빙하 매머드신
-fusion.rhino+turtle+fox.role,冰河要塞型,冰河要塞型,Glacial Fortress,氷河要塞型,빙하 요새형
+fusion.rhino+turtle+fox.role,史前巨獸・冰河要塞型,史前巨兽・冰河要塞型,Prehistoric Beast · Glacial Fortress,史前巨獣・氷河フォートレス型,선사 거수 · 빙하 요새형
 fusion.tiger+wolf+rhino,重裝三角戰車龍,重装三角战车龙,Triceratops Siege Dragon,重装三角戦車龍,중장 삼각 전차룡
-fusion.tiger+wolf+rhino.role,攻城衝鋒型,攻城冲锋型,Siege Charger,攻城突撃型,공성 돌격형
+fusion.tiger+wolf+rhino.role,史前巨獸・攻城衝鋒型,史前巨兽・攻城冲锋型,Prehistoric Beast · Siege Charger,史前巨獣・攻城突撃型,선사 거수 · 공성 돌격형
 fusion.eagle+rhino+fox,蒼穹風神翼龍王,苍穹风神翼龙王,Sky Pterosaur King,蒼穹風神翼龍王,창궁 풍신 익룡왕
-fusion.eagle+rhino+fox.role,風神空戰型,风神空战型,Sky Tempest,風神空戦型,풍신 공중전형
+fusion.eagle+rhino+fox.role,史前巨獸・風神空戰型,史前巨兽・风神空战型,Prehistoric Beast · Sky Tempest,史前巨獣・風神空戦型,선사 거수 · 풍신 공중전형
 fusion.tiger+eagle+rhino+fox,Zi・創世聖騎士,Zi・创世圣骑士,Zi Genesis Paladin,Zi・創世聖騎士,Zi・창세 성기사
-fusion.tiger+eagle+rhino+fox.role,創世聖騎型,创世圣骑型,Genesis Paladin,創世聖騎型,창세 성기사형
+fusion.tiger+eagle+rhino+fox.role,人型騎士・創世聖騎型,人型骑士・创世圣骑型,Humanoid Knight · Genesis Paladin,人型騎士・創世聖騎型,인형 기사 · 창세 성기형
 fusion.wolf+rhino+turtle+fox,Zi・深淵龍騎戰神,Zi・深渊龙骑战神,Zi Abyss Dragoon,Zi・深淵龍騎戦神,Zi・심연 용기 전신
-fusion.wolf+rhino+turtle+fox.role,深淵龍騎型,深渊龙骑型,Abyss Dragoon,深淵龍騎型,심연 용기형
+fusion.wolf+rhino+turtle+fox.role,人型騎士・深淵龍騎型,人型骑士・深渊龙骑型,Humanoid Knight · Abyss Dragoon,人型騎士・深淵龍騎型,인형 기사 · 심연 용기형
 skill.primordial_tyrant_cannon,太古・滅世荷電粒子炮,太古・灭世荷电粒子炮,Primordial World-Ender Particle Cannon,太古・滅世荷電粒子砲,태고・멸세 하전 입자포
 skill.primordial_tyrant_cannon.desc,太古滅世暴龍皇大絕招，前方1×6格直線貫穿光柱，無視40%防禦並破甲2回合。,太古灭世暴龙皇大绝招，前方1×6格直线贯穿光柱，无视40%防御并破甲2回合。,Primordial Tyrant King ultimate: a 1x6 piercing beam that ignores 40% DEF and breaks armor for 2 turns.,太古滅世暴龍皇の大技。前方1×6マス貫通光柱、防御40%無視＋破甲2ターン。,"태고 멸세 폭룡황 궁극기. 전방 1×6 관통 광선, 방어 40% 무시, 파갑 2턴."
 skill.glacial_mammoth_rampart,極地・絕對零度大地震,极地・绝对零度大地震,Polar Absolute-Zero Quake,極地・絶対零度大地震,극지・절대영도 대지진

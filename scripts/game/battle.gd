@@ -1435,6 +1435,7 @@ func make_fused(leaves: Array, leader: BattleUnit, enemy: bool, sources: Array =
 	var spec_fp: Array = spec.get("footprint", [1, 1])
 	f.footprint = Vector2i(maxi(1, int(spec_fp[0])), maxi(1, int(spec_fp[1])))
 	f.fusion_tier = clampi(int(spec.get("fusion_tier", GameData.fusion_tier_for_count(n))), 1, 4)
+	f.form = str(spec.get("form", GameData.form_for_count(n)))
 	f.scale = float(spec.get("scale", 1.22))
 	f.skills = (spec.get("skills", ["fusion_strike"]) as Array).duplicate()
 	f.aoe = int(spec.get("aoe", 0))

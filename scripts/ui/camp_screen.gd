@@ -620,7 +620,7 @@ func _codex_row(lst: VBoxContainer, title: String, sub: String, color: Color, kn
 	col.add_child(UiKit.wrap_label(sub if known else UiKit.T("尚未發現。在戰鬥中嘗試看看!"), 12, UiKit.MUTED))
 
 func _codex_fusions(lst: VBoxContainer) -> void:
-	for pair: Array in [[GameData.PAIR_NAMES, UiKit.T("雙機合體")], [GameData.TRIPLE_NAMES, UiKit.T("三機合體")], [GameData.QUAD_NAMES, UiKit.T("四機合體")]]:
+	for pair: Array in [[GameData.PAIR_NAMES, UiKit.T("雙機合體・獸型進化")], [GameData.TRIPLE_NAMES, UiKit.T("三機合體・史前巨獸")], [GameData.QUAD_NAMES, UiKit.T("四機合體・人型騎士")]]:
 		lst.add_child(UiKit.label(str(pair[1]), 16, UiKit.CYAN))
 		var table: Dictionary = pair[0]
 		for key: String in table:
@@ -636,7 +636,7 @@ func _codex_fusions(lst: VBoxContainer) -> void:
 				var skill_id := str((spec.get("skills", [""]) as Array)[0])
 				sub += "　" + GameData.fusion_role(ids) + "　" + GameData.skill_name(skill_id)
 			_codex_row(lst, GameData.fusion_name(ids), UiKit.T("ui.codex_triple_locked") if advanced_locked and not known else sub, spec.get("color", UiKit.ORANGE_HI), known, ids, str(spec.get("art_path", "")))
-	lst.add_child(UiKit.wrap_label(UiKit.T("提示:任意三機以上的組合也能合體,沒有專屬名稱的會顯示為「獸王巨像」。"), 12, UiKit.DIM))
+	lst.add_child(UiKit.wrap_label(UiKit.T("提示:任意三機以上的組合也能合體,沒有專屬名稱的三機顯示為「史前巨獸」、四機顯示為「究極騎士」。"), 12, UiKit.DIM))
 
 func _codex_reactions(lst: VBoxContainer) -> void:
 	for key: String in GameData.REACTIONS:
