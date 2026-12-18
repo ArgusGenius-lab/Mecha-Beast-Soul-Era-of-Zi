@@ -28,10 +28,12 @@ static func tex(path: String) -> Texture2D:
 	return t
 
 static func fusion_tex(stem: String) -> Texture2D:
-	# Portraits may live in assets/ai/ (twinfang) or assets/ (uploaded set).
-	var t := tex("res://assets/ai/%s.png" % stem)
+	# Canonical portraits live in assets/; assets/ai/ only holds twinfang.
+	# Prefer assets/ so stale duplicates in assets/ai/ can never shadow
+	# the current uploaded set.
+	var t := tex("res://assets/%s.png" % stem)
 	if t == null:
-		t = tex("res://assets/%s.png" % stem)
+		t = tex("res://assets/ai/%s.png" % stem)
 	return t
 
 static func unit_tex(id: String) -> Texture2D:

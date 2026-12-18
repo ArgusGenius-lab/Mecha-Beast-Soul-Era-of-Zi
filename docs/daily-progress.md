@@ -58,3 +58,8 @@ Chen 定案形態分類：二機＝獸型進化、三機＝史前巨獸、四機
 ## 2026-12-18 晚間：版權防護加強
 - 追加來源追蹤標記與版本標記，配合 LICENSE 與標題署名；不影響遊玩。
 - 檢查：五語 857 列零漏翻、Godot test PASS 2041、Web 匯出驗證通過。
+
+## 2026-12-18 20:52 立繪上傳完成與舊檔清理
+- Chen 上傳最終版立繪：遠端比對 `assets/` 31 張與 `assets/ai/fusion_twinfang_king.png` 大小全數吻合最終上傳版（32 張齊全）。
+- 修正 `UiKit.fusion_tex` 讀圖優先順序改為 `assets/` 優先、`assets/ai/` fallback，避免舊重複圖遮蔽最新版；清理 `assets/ai/` 重複合體舊圖。
+- 檢查：五語 857 列零漏翻、missingGlyphs=0、Godot test PASS 2041。
