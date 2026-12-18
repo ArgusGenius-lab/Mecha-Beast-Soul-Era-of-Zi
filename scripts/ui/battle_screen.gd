@@ -248,11 +248,13 @@ func _push_log(text: String) -> void:
 	_log_label.text = "\n".join(PackedStringArray(lines))
 
 func _wait_anim() -> void:
-	var guard := 0
+	# Time-based failsafe, not a frame count: the apex fusion cut-in runs
+	# 2.0s (4.0s at the slowest animation speed), which a 240-frame guard
+	# would cut short on a high-refresh display and unlock input mid-page.
+	var deadline := Time.get_ticks_msec() + 12000
 	await get_tree().process_frame
-	while view.is_animating() and guard < 240:
+	while view.is_animating() and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
-		guard += 1
 
 func _sleep(seconds: float) -> void:
 	await get_tree().create_timer(seconds / view.speed()).timeout
