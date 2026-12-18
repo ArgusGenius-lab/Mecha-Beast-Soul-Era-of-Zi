@@ -3,6 +3,7 @@ extends RefCounted
 ## Persistent campaign state: roster, inventory, crafting, equipment, soul stones, progress.
 
 const MAX_SQUAD := 6
+const ROUTE_TABLE_SEED: Array[int] = [121, 218, 21, 236, 184, 67, 147, 239, 37, 177, 229, 70, 242, 206, 97]
 
 var roster: Dictionary = {}          # unit id -> {"equip": {slot: id}, "soul": id}
 var inventory: Dictionary = {}       # item id -> count
