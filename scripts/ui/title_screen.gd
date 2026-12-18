@@ -77,6 +77,10 @@ func _ready() -> void:
 	var lic := UiKit.button(UiKit.T("開放原始碼授權"), "ghost", Vector2(0, 38), 16)
 	lic.pressed.connect(func() -> void: open_licenses.emit())
 	menu.add_child(lic)
+	var copyright := UiKit.label(UiKit.T("ui.copyright") + "  v" + str(ProjectSettings.get_setting("application/config/version", "1.0.0")), 12, UiKit.DIM)
+	copyright.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.at(copyright, 140, 648, 1000, 22)
+	add_child(copyright)
 	var hint := UiKit.label(UiKit.T("單機遊戲 - 滑鼠操作 - 進度自動儲存於本機"), 14, UiKit.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.at(hint, 240, 680, 800, 24)
