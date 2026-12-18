@@ -982,6 +982,17 @@ func _test_battle_feel() -> void:
 	var strip_br := BattleView.ult_cutin_rect(Vector2(1200, 720), 80.0, Vector2(1180, 700))
 	_check(strip_br.end.x <= 1200.0 and strip_br.end.y <= 720.0, "ult strip clamped at bottom-right attacker")
 	_check(BattleView.RAISED_WALL_PX >= 16.0 and BattleView.SUNKEN_BANK_PX >= 11.0, "armored terrain raised/sunken faces are pronounced")
+	# perf: particle budget cap + idle/dynamic redraw classification
+	var pv := BattleView.new()
+	_check(pv._particle_budget(40) > 0, "particle budget allows burst when idle")
+	pv._live_particles = BattleView.MAX_LIVE_PARTICLES
+	_check(pv._particle_budget(40) == 0, "particle budget blocks over cap")
+	pv._live_particles = BattleView.MAX_LIVE_PARTICLES - 5
+	_check(pv._particle_budget(40) == 5, "particle budget clamps to remaining room")
+	_check(not pv._is_dynamic(), "idle view is not dynamic (30fps ambient redraw)")
+	pv.fx.append({"t": 0.0, "dur": 1.0})
+	_check(pv._is_dynamic(), "active fx forces per-frame redraw")
+	pv.free()
 	# fusion fx tiers: style dispatch by fusion_tier, pair staging unchanged
 	_check(BattleView.fusion_fx_style(1) == "pair" and BattleView.fusion_fx_style(2) == "pair", "tier1/2 fusion fx is pair")
 	_check(BattleView.fusion_fx_style(3) == "colossus", "tier3 fusion fx is colossus")
