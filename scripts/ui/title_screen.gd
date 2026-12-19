@@ -39,8 +39,8 @@ func _ready() -> void:
 	UiKit.at(_fullscreen_button, 24, 18, 160, 44)
 	_fullscreen_button.pressed.connect(_toggle_fullscreen)
 	add_child(_fullscreen_button)
-	_fullscreen_notice = UiKit.wrap_label(UiKit.T("此瀏覽器無法開啟全螢幕，請使用 itch 頁面的全螢幕按鈕。"), 14, UiKit.ORANGE_HI)
-	UiKit.at(_fullscreen_notice, 24, 68, 340, 44)
+	_fullscreen_notice = UiKit.wrap_label(UiKit.T(UiKit.fullscreen_notice_key()), 15, UiKit.ORANGE_HI)
+	UiKit.at(_fullscreen_notice, 24, 68, 420, 72)
 	_fullscreen_notice.visible = false
 	add_child(_fullscreen_notice)
 	var emblem := UiKit.icon_rect(UiKit.tex("res://assets/ui/emblem_fuse.png"), Vector2(112, 112))
@@ -96,6 +96,11 @@ func _process(_delta: float) -> void:
 
 func _toggle_fullscreen() -> void:
 	var want := not UiKit.is_fullscreen()
+	if want and not UiKit.fullscreen_supported():
+		# e.g. iPhone Safari: explain immediately instead of doing nothing.
+		_fullscreen_notice.text = UiKit.T(UiKit.fullscreen_notice_key())
+		_fullscreen_notice.visible = true
+		return
 	UiKit.set_fullscreen(want)
 	_fullscreen_notice.visible = false
 	await get_tree().create_timer(0.5).timeout
