@@ -16,21 +16,23 @@
     :root { color-scheme: dark; font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif; }
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 100%; min-width: 0; height: 100%; min-height: 100%; overflow: hidden; overscroll-behavior: none; background: #071225; }
-    body { display: grid; place-items: center; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); touch-action: none; -webkit-user-select: none; user-select: none; }
+    body { display: grid; place-items: center; padding: 0; touch-action: none; -webkit-user-select: none; user-select: none; }
     #canvas { display: block; position: relative !important; inset: auto !important; width: min(100vw, calc(100vh * 16 / 9)) !important; height: min(100vh, calc(100vw * 9 / 16)) !important; max-width: 100% !important; max-height: 100% !important; aspect-ratio: 16 / 9; outline: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
     @supports (height: 100dvh) {
       #canvas { width: min(100vw, calc(100dvh * 16 / 9)) !important; height: min(100dvh, calc(100vw * 9 / 16)) !important; }
     }
     #loading { position: fixed; inset: 0; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); background: radial-gradient(circle at 50% 18%, #17345e 0, #0b1934 34%, #071225 74%); color: #f6f1e8; text-align: center; }
     #orientation-hint { display: none; position: fixed; z-index: 10; inset: 0; place-items: center; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); background: #071225f5; color: #f6f1e8; text-align: center; }
-    .orientation-panel { width: min(360px, 90vw); padding: 28px 24px; border: 1px solid #5b7697; border-radius: 18px; background: #0b1934; box-shadow: 0 22px 80px #0008; }
-    .orientation-icon { margin: 0 0 12px; color: #f4c36a; font-size: 52px; line-height: 1; }
-    .orientation-panel h2 { margin: 0 0 10px; color: #f4c36a; font-size: 24px; }
-    .orientation-panel p { margin: 0; color: #b9cbe0; font-size: 15px; line-height: 1.7; }
+    .orientation-panel { width: min(460px, 92vw); padding: 28px 24px; border: 1px solid #5b7697; border-radius: 18px; background: #0b1934; box-shadow: 0 22px 80px #0008; }
+    .orientation-icon { margin: 0 0 16px; color: #f4c36a; font-size: 88px; line-height: 1; }
+    .orientation-panel h2 { margin: 0 0 14px; color: #f4c36a; font-size: clamp(32px, 9vw, 48px); line-height: 1.25; }
+    .orientation-panel p { margin: 0; color: #b9cbe0; font-size: clamp(17px, 4.6vw, 21px); line-height: 1.7; }
     @media (orientation: portrait) and (max-width: 900px) {
       #canvas { visibility: hidden; }
       #orientation-hint { display: grid; }
     }
+    html.portrait #canvas { visibility: hidden; }
+    html.portrait #orientation-hint { display: grid; }
     .panel { width: min(440px, 92vw); padding: 28px 30px 26px; border: 1px solid #5b7697; border-radius: 18px; background: #071225e8; box-shadow: 0 22px 80px #0008; }
     .mark { width: 76px; height: 76px; margin: 0 auto 12px; border-radius: 20px; object-fit: cover; box-shadow: 0 0 0 5px #89d4d933, 0 10px 30px #0008; }
     h1 { margin: 0; color: #f4c36a; font-size: clamp(28px, 7vw, 46px); letter-spacing: .16em; text-indent: .16em; }
@@ -86,6 +88,29 @@
       const config = $GODOT_CONFIG;
       const threads = $GODOT_THREADS_ENABLED;
       const canvas = document.getElementById('canvas');
+      // Fit the canvas to the *visible* viewport at 16:9 and keep it fitted
+      // across rotation. Safari reports stale sizes right after rotating and
+      // its toolbars shrink the visible height, so CSS vw/vh alone left the
+      // game small and letterboxed (Chen iPhone 15 Pro screenshot); recompute
+      // from visualViewport on every resize and again shortly after rotation.
+      const fitCanvas = () => {
+        const vv = window.visualViewport;
+        const w = vv ? vv.width : window.innerWidth;
+        const h = vv ? vv.height : window.innerHeight;
+        document.documentElement.classList.toggle('portrait', h > w && w < 900);
+        const cw = Math.min(w, h * 16 / 9);
+        const ch = cw * 9 / 16;
+        canvas.style.setProperty('width', cw + 'px', 'important');
+        canvas.style.setProperty('height', ch + 'px', 'important');
+      };
+      fitCanvas();
+      window.addEventListener('resize', fitCanvas);
+      window.addEventListener('orientationchange', () => {
+        fitCanvas();
+        setTimeout(fitCanvas, 300);
+        setTimeout(fitCanvas, 900);
+      });
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', fitCanvas);
       const loading = document.getElementById('loading');
       const status = document.getElementById('loading-status');
       const progress = document.getElementById('loading-progress');
@@ -153,6 +178,7 @@
           requestAnimationFrame(() => requestAnimationFrame(() => {
             if (failed) return;
             loading.hidden = true;
+            fitCanvas();
             if (config['focusCanvas']) canvas.focus();
           }));
         } catch (error) { fail(error); }
