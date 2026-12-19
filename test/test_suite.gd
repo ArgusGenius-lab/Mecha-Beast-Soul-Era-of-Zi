@@ -1750,20 +1750,56 @@ func _test_pacing() -> void:
 	_check(c2.blueprint_unlocked("tiger+fox") and not c2.blueprint_unlocked("tiger+rhino+fox"), "advanced pairs after s5")
 	for i in range(5, 8):
 		c2.apply_victory(i, 8, {})
-	_check(c2.blueprint_unlocked("tiger+rhino+fox") and not c2.blueprint_unlocked("wolf+eagle+fox"), "first triples after s8")
+	_check(c2.blueprint_unlocked("tiger+rhino+fox") and c2.blueprint_unlocked("tiger+wolf+rhino") and not c2.blueprint_unlocked("wolf+eagle+fox") and not c2.blueprint_unlocked("eagle+rhino+fox"), "first 4 triples after s8, pterosaur held")
 	for i in range(8, 10):
 		c2.apply_victory(i, 8, {})
-	_check(c2.blueprint_unlocked("wolf+eagle+fox") and not c2.blueprint_unlocked("tiger+wolf+eagle+rhino"), "all triples after s10, quad preview")
-	_check(c2.unlocked_blueprints().size() == 28, "28 of 32 blueprints by s10")
+	_check(c2.blueprint_unlocked("wolf+eagle+fox") and c2.blueprint_unlocked("rhino+turtle+fox") and not c2.blueprint_unlocked("eagle+rhino+fox") and not c2.blueprint_unlocked("tiger+rhino+turtle") and not c2.blueprint_unlocked("tiger+wolf+eagle+rhino"), "8 triples after s10, 5 held for stage11")
+	_check(c2.unlocked_blueprints().size() == 23, "23 of 32 blueprints by s10 (15 pairs + 8 triples)")
 	# First-clear unlock preview hints (category level, data driven).
 	var prev1 := GameData.first_clear_unlock_preview(0)
 	_check(prev1.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_pair_blueprints" and int(h.params.n) == 8), "s1 preview: 8 pair blueprints")
 	var prev8 := GameData.first_clear_unlock_preview(7)
-	_check(prev8.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_triple_blueprints" and int(h.params.n) == 6), "s8 preview: 6 triple blueprints")
+	_check(prev8.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_triple_blueprints" and int(h.params.n) == 4), "s8 preview: 4 triple blueprints")
 	_check(prev8.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_recruit"), "s8 preview: recruit next stage")
 	var prev10 := GameData.first_clear_unlock_preview(9)
-	_check(prev10.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_triple_blueprints" and int(h.params.n) == 7), "s10 preview: 7 triple blueprints")
+	_check(prev10.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_triple_blueprints" and int(h.params.n) == 4), "s10 preview: 4 triple blueprints")
 	_check(prev10.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_codex"), "s10 preview: codex")
+	# Triple trim (Chen 2026-12-20): 3 apex + 5 standard open by s10,
+	# each base unit appears in exactly 4 of the 8; 5 held for stage 11.
+	var open_triples: Array = []
+	open_triples.append_array(GameData.BLUEPRINT_FIRST_TRIPLES)
+	open_triples.append_array(GameData.BLUEPRINT_SECOND_TRIPLES)
+	var apex_open := 0
+	var cover := {}
+	for key: String in open_triples:
+		if GameData.APEX_TRIPLES.has(key):
+			apex_open += 1
+		for id: String in key.split("+"):
+			cover[id] = int(cover.get(id, 0)) + 1
+	_check(open_triples.size() == 8 and apex_open == 3, "8 triples open, 3 apex")
+	_check(cover.size() == 6 and cover.values().all(func(v: Variant) -> bool: return int(v) == 4), "each base unit in 4 of 8 triples")
+	var held := 0
+	for key: String in GameData.TRIPLE_NAMES:
+		if GameData.blueprint_unlock_stage(key) == 0:
+			held += 1
+	_check(held == 5, "5 triples held for stage 11")
+	# Old save (pre-trim, no legacy_triples field) keeps unlocked triples;
+	# a post-trim save with the field present does not regain them.
+	var old_t := Campaign.new()
+	old_t.new_game()
+	var dt := old_t.to_dict()
+	dt.erase("legacy_triples")
+	dt["cleared"] = {"s8": {"turns": 9, "rank": "A"}, "s10": {"turns": 9, "rank": "A"}}
+	dt["unlocked"] = 9
+	var mig_t := Campaign.new()
+	_check(mig_t.from_dict(dt) and mig_t.blueprint_unlocked("eagle+rhino+fox") and mig_t.blueprint_unlocked("tiger+rhino+turtle"), "pre-trim save keeps all triples")
+	var new_t := Campaign.new()
+	new_t.new_game()
+	var dn := new_t.to_dict()
+	dn["cleared"] = {"s8": {"turns": 9, "rank": "A"}, "s10": {"turns": 9, "rank": "A"}}
+	dn["unlocked"] = 9
+	var mig_n := Campaign.new()
+	_check(mig_n.from_dict(dn) and not mig_n.blueprint_unlocked("eagle+rhino+fox") and mig_n.blueprint_unlocked("rhino+turtle+fox"), "post-trim save: held triples stay locked")
 	# Alert levels, bonus shards, badge. First clear never counts:
 	# Lv.1 at 3 replays (4th total clear), Lv.2 at 5 replays (6th total).
 	var c3 := Campaign.new()

@@ -657,7 +657,7 @@ func _codex_fusions(lst: VBoxContainer) -> void:
 			var locked_sub := UiKit.T("ui.blueprint_locked")
 			if advanced_locked:
 				var need := GameData.blueprint_unlock_stage(key)
-				locked_sub += "　" + (UiKit.T("ui.blueprint_quad_preview") if need == 0 else UiKit.T("ui.blueprint_unlock_stage", {"n": need}))
+				locked_sub += "　" + (UiKit.T("ui.blueprint_future_preview" if ids.size() == 3 else "ui.blueprint_quad_preview") if need == 0 else UiKit.T("ui.blueprint_unlock_stage", {"n": need}))
 			_codex_row(lst, GameData.fusion_name(ids), locked_sub if advanced_locked else sub, spec.get("color", UiKit.ORANGE_HI), known, ids, str(spec.get("art_path", "")), advanced_locked)
 	lst.add_child(UiKit.wrap_label(UiKit.T("提示:任意三機以上的組合也能合體,沒有專屬名稱的三機顯示為「史前巨獸」、四機顯示為「究極騎士」。"), 12, UiKit.DIM))
 

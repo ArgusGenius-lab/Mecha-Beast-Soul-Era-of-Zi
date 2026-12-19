@@ -593,10 +593,18 @@ const QUAD_NAMES := {
 	"tiger+eagle+rhino+fox": "Zi・創世聖騎士", "wolf+rhino+turtle+fox": "Zi・深淵龍騎戰神",
 }
 # Blueprint pacing (32 fusions): basic pairs at stage 2, advanced pairs at
-# stage 6, first prehistoric triples after clearing stage 8, the rest after
-# stage 10, humanoid quads preview-locked until stage 11 / AI Trial Tower.
+# stage 6, triple prehistoric beasts trimmed by Chen (2026-12-20) to 8 by
+# stage 10 -- 3 apex + 5 standard, chosen so each of the 6 base units
+# appears in exactly 4 of the 8. The other 5 triples stay preview-locked
+# until stage 11 adds new base units; humanoid quads likewise.
 const BLUEPRINT_BASIC_PAIRS: Array[String] = ["tiger+wolf", "tiger+eagle", "wolf+eagle", "tiger+turtle", "wolf+turtle", "eagle+turtle", "tiger+rhino", "wolf+rhino"]
-const BLUEPRINT_FIRST_TRIPLES: Array[String] = ["tiger+rhino+fox", "rhino+turtle+fox", "tiger+wolf+rhino", "eagle+rhino+fox", "tiger+wolf+eagle", "tiger+rhino+turtle"]
+# Apex triples (destruction-class ultimates); the pterosaur king is held
+# back for stage 11 so only 3 apex are open by stage 10.
+const APEX_TRIPLES: Array[String] = ["tiger+rhino+fox", "rhino+turtle+fox", "tiger+wolf+rhino", "eagle+rhino+fox"]
+# Stage-8 first batch: 2 apex (tyrant, triceratops) + 2 standard.
+const BLUEPRINT_FIRST_TRIPLES: Array[String] = ["tiger+rhino+fox", "tiger+wolf+rhino", "tiger+wolf+eagle", "wolf+rhino+turtle"]
+# Stage-10 second batch: 1 apex (mammoth) + 3 standard, completing the 8.
+const BLUEPRINT_SECOND_TRIPLES: Array[String] = ["rhino+turtle+fox", "wolf+eagle+fox", "eagle+turtle+fox", "tiger+eagle+turtle"]
 const RECRUIT_STAGE := {"turtle": 4, "rhino": 6, "fox": 8}  # 0-based stage index joined before battle
 
 ## Stage number (1-based) whose clear grants this blueprint; 0 = preview-locked
@@ -608,7 +616,7 @@ static func blueprint_unlock_stage(key: String) -> int:
 		return 5
 	if BLUEPRINT_FIRST_TRIPLES.has(key):
 		return 8
-	if TRIPLE_NAMES.has(key):
+	if BLUEPRINT_SECOND_TRIPLES.has(key):
 		return 10
 	return 0
 
