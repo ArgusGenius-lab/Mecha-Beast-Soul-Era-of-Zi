@@ -19,6 +19,7 @@ var codex_triple_advanced := false  # stage-10 reward: advanced triple-fusion co
 var clear_counts: Dictionary = {}    # stage id -> cumulative clears (AI alert)
 var conqueror_badges: Dictionary = {}  # stage id -> true (alert Lv.2 clear)
 var legacy_quad := false             # pre-pacing saves keep quad blueprints
+var legacy_triples: Dictionary = {}  # triples unlocked before the 8-by-stage-10 trim; never confiscated
 
 func new_game() -> void:
 	roster.clear()
@@ -33,6 +34,7 @@ func new_game() -> void:
 	clear_counts.clear()
 	conqueror_badges.clear()
 	legacy_quad = false
+	legacy_triples.clear()
 	unlocked = 0
 	for id: String in ["tiger", "wolf", "eagle"]:
 		roster[id] = {"equip": {}, "soul": ""}
@@ -202,7 +204,7 @@ func highest_cleared_stage() -> int:
 
 ## Blueprint pacing over all 32 fusions; progress never rolls back.
 func blueprint_unlocked(key: String) -> bool:
-	if codex_fusions.has(key):
+	if codex_fusions.has(key) or legacy_triples.has(key):
 		return true
 	var need := GameData.blueprint_unlock_stage(key)
 	if need == 0:
@@ -449,7 +451,7 @@ func to_dict() -> Dictionary:
 		"unlocked": unlocked, "squad": squad.duplicate(),
 		"codex_fusions": codex_fusions.duplicate(true), "codex_reactions": codex_reactions.duplicate(true),
 		"seen_tips": seen_tips.duplicate(true), "unlocked_armors": unlocked_armors.duplicate(true), "codex_triple_advanced": codex_triple_advanced,
-		"clear_counts": clear_counts.duplicate(true), "conqueror_badges": conqueror_badges.duplicate(true), "legacy_quad": legacy_quad,
+		"clear_counts": clear_counts.duplicate(true), "conqueror_badges": conqueror_badges.duplicate(true), "legacy_quad": legacy_quad, "legacy_triples": legacy_triples.duplicate(true),
 	}
 
 func from_dict(d: Dictionary) -> bool:
@@ -513,6 +515,22 @@ func from_dict(d: Dictionary) -> bool:
 	var cb: Variant = d.get("conqueror_badges", {})
 	if cb is Dictionary:
 		conqueror_badges = (cb as Dictionary).duplicate(true)
+	if d.has("legacy_triples"):
+		var lt: Variant = d.get("legacy_triples", {})
+		if lt is Dictionary:
+			for key: String in lt:
+				if GameData.TRIPLE_NAMES.has(key) and bool(lt[key]):
+					legacy_triples[key] = true
+	else:
+		# Save from before the triple trim (2026-12-20): triples already
+		# unlocked under the old pacing are kept, never confiscated --
+		# old stage-8 clear keeps its 6, old stage-10 clear keeps all 13.
+		if cleared.has("s10"):
+			for key: String in GameData.TRIPLE_NAMES:
+				legacy_triples[key] = true
+		elif cleared.has("s8"):
+			for key: String in ["tiger+rhino+fox", "rhino+turtle+fox", "tiger+wolf+rhino", "eagle+rhino+fox", "tiger+wolf+eagle", "tiger+rhino+turtle"]:
+				legacy_triples[key] = true
 	if d.has("legacy_quad"):
 		legacy_quad = bool(d.get("legacy_quad", false))
 	else:
