@@ -18,6 +18,8 @@ var _resource_label: Label
 var _language_button: Button
 var _fullscreen_button: Button
 var _fullscreen_notice: Label
+var _sub_label: Label
+var _back_button: Button
 
 func setup(c: Campaign, mode: String = "home") -> void:
 	campaign = c
@@ -45,26 +47,29 @@ func _ready() -> void:
 	hr.add_theme_constant_override("separation", 14)
 	head.add_child(hr)
 	_title = UiKit.label(UiKit.T("指揮中心 - Zi基地"), 25, UiKit.ORANGE_HI)
+	_title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_title.clip_text = true
 	hr.add_child(_title)
-	var sub := UiKit.label(UiKit.T("鋼鐵獸魂：Zi紀元"), 13, UiKit.MUTED)
-	hr.add_child(sub)
+	_sub_label = UiKit.label(UiKit.T("鋼鐵獸魂：Zi紀元"), 13, UiKit.MUTED)
+	_sub_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	hr.add_child(_sub_label)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hr.add_child(spacer)
 	_resource_label = UiKit.label(_resource_line(), 14, UiKit.TEXT)
 	hr.add_child(_resource_label)
-	_fullscreen_button = UiKit.button(UiKit.fullscreen_label(), "ghost", Vector2(140, 44), 15)
+	_fullscreen_button = UiKit.button(UiKit.fullscreen_label(), "ghost", Vector2(184, 44), 15)
 	_fullscreen_button.pressed.connect(_toggle_fullscreen)
 	hr.add_child(_fullscreen_button)
-	var back := UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(128, 38), 14)
-	back.pressed.connect(func() -> void:
+	_back_button = UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(140, 38), 14)
+	_back_button.pressed.connect(func() -> void:
 		campaign.save()
 		to_title.emit())
-	hr.add_child(back)
+	hr.add_child(_back_button)
 	_language_button = UiKit.button(I18n.locale_label(), "ghost", Vector2(108, 38), 14)
 	_language_button.pressed.connect(func() -> void:
-		I18n.cycle_locale()
-		language_changed.emit())
+		I18n.cycle_locale())
 	I18n.locale_changed.connect(_on_locale_changed)
 	hr.add_child(_language_button)
 
@@ -101,6 +106,12 @@ func _on_locale_changed(_locale: String) -> void:
 		_language_button.text = I18n.locale_label()
 	if is_instance_valid(_resource_label):
 		_resource_label.text = _resource_line()
+	if is_instance_valid(_sub_label):
+		_sub_label.text = UiKit.T("鋼鐵獸魂：Zi紀元")
+	if is_instance_valid(_back_button):
+		_back_button.text = UiKit.T("返回標題")
+	if is_instance_valid(_fullscreen_button):
+		_fullscreen_button.text = UiKit.fullscreen_label()
 	_refresh()
 
 func _resource_line() -> String:
