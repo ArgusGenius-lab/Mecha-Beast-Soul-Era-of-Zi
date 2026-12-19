@@ -219,9 +219,16 @@ func unlocked_blueprints() -> Dictionary:
 func clear_count(stage_index: int) -> int:
 	return int(clear_counts.get(str(GameData.stage(stage_index).id), 0))
 
-## AI alert level for the NEXT run: Lv.1 at 3 clears, Lv.2 at 5 clears.
+## Replay clears only: the first clear never counts toward AI alert
+## (Chen playtest 2026-12-19). Old saves keep their cumulative counts and
+## badges; the conversion is purely clear_count - 1, nothing rolls back.
+func replay_count(stage_index: int) -> int:
+	return maxi(0, clear_count(stage_index) - 1)
+
+## AI alert level for the NEXT run: Lv.1 at 3 replays, Lv.2 at 5 replays
+## (i.e. the 4th / 6th total clear triggers it).
 func alert_level(stage_index: int) -> int:
-	var n := clear_count(stage_index)
+	var n := replay_count(stage_index)
 	return 2 if n >= 5 else (1 if n >= 3 else 0)
 
 func has_badge(stage_index: int) -> bool:

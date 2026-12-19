@@ -1611,19 +1611,28 @@ func _test_pacing() -> void:
 		c2.apply_victory(i, 8, {})
 	_check(c2.blueprint_unlocked("wolf+eagle+fox") and not c2.blueprint_unlocked("tiger+wolf+eagle+rhino"), "all triples after s10, quad preview")
 	_check(c2.unlocked_blueprints().size() == 28, "28 of 32 blueprints by s10")
-	# Alert levels, bonus shards, badge.
+	# Alert levels, bonus shards, badge. First clear never counts:
+	# Lv.1 at 3 replays (4th total clear), Lv.2 at 5 replays (6th total).
 	var c3 := Campaign.new()
 	c3.new_game()
-	for i in range(3):
+	c3.apply_victory(0, 5, {})
+	_check(c3.clear_count(0) == 1 and c3.replay_count(0) == 0 and c3.alert_level(0) == 0, "first clear excluded from alert")
+	for i in range(2):
 		c3.apply_victory(0, 5, {})
-	_check(c3.clear_count(0) == 3 and c3.alert_level(0) == 1, "alert lv1 at 3 clears")
+	_check(c3.replay_count(0) == 2 and c3.alert_level(0) == 0, "no alert at 2 replays")
+	c3.apply_victory(0, 5, {})
+	_check(c3.clear_count(0) == 4 and c3.replay_count(0) == 3 and c3.alert_level(0) == 1, "alert lv1 at 3 replays")
 	var shards_before := c3.count("shard")
 	var out := c3.apply_victory(0, 5, {})
 	_check(int(out.alert_shards) >= 1 and c3.count("shard") > shards_before, "alert lv1 shard bonus")
+	_check(c3.replay_count(0) == 4 and c3.alert_level(0) == 1, "still lv1 at 4 replays")
 	c3.apply_victory(0, 5, {})
-	_check(c3.alert_level(0) == 2, "alert lv2 at 5 clears")
+	_check(c3.clear_count(0) == 6 and c3.replay_count(0) == 5 and c3.alert_level(0) == 2, "alert lv2 at 5 replays")
 	var out2 := c3.apply_victory(0, 5, {})
 	_check(bool(out2.badge_new) and c3.has_badge(0), "conqueror badge at lv2 clear")
+	# Early-stage balance for the 3-unit opening roster (Chen playtest).
+	_check(float(GameData.stage(0).enemy_scale) == 0.85 and float(GameData.stage(1).enemy_scale) == 0.8, "stage1-2 enemy scale eased")
+	_check(float(GameData.stage(2).enemy_scale) == 0.8 and float(GameData.stage(3).enemy_scale) == 0.75, "stage3-4 enemy scale eased")
 	# Legacy save: CAS kept, quad kept, counts seeded.
 	var old := Campaign.new()
 	old.new_game()
@@ -1639,6 +1648,13 @@ func _test_pacing() -> void:
 	_check(mig.is_armor_unlocked("cas_falcon_wing"), "legacy CAS kept")
 	_check(mig.legacy_quad and mig.blueprint_unlocked("tiger+wolf+eagle+rhino"), "legacy quad kept")
 	_check(mig.clear_count(4) == 1 and mig.roster.has("rhino"), "legacy counts + recruit migration")
+	_check(mig.replay_count(4) == 0 and mig.alert_level(4) == 0, "legacy first clear excluded")
+	var d2 := mig.to_dict()
+	d2["clear_counts"] = {"s1": 5}
+	d2["conqueror_badges"] = {"s1": true}
+	var mig2 := Campaign.new()
+	_check(mig2.from_dict(d2) and mig2.has_badge(0), "old badge never rolls back")
+	_check(mig2.replay_count(0) == 4 and mig2.alert_level(0) == 1, "old counts convert to replays")
 	# Battle: alert scaling + boss CAS + blueprint gating + dark fusion.
 	var b := BattleState.new()
 	b.setup(GameData.stage(1), _roster(["tiger", "wolf", "eagle"]), 7, {"alert_level": 1, "boss_cas": "cas_falcon_wing", "blueprints": {"tiger+wolf": true}})

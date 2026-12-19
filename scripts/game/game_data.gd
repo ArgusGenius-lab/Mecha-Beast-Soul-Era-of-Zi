@@ -740,7 +740,7 @@ const TERRAIN := {
 # --------------------------------------------------------------------------
 const STAGES: Array = [
 	{
-		"id": "s1", "name": "荒原遭遇", "goal": "annihilate", "deploy": 3,
+		"id": "s1", "enemy_scale": 0.85, "name": "荒原遭遇", "goal": "annihilate", "deploy": 3,
 		"summary": "在荒原與叛軍的偵察部隊交戰。學習基本操作與【連攜合體技】。",
 		"goal_text": "殲滅所有敵機",
 		"features": ["combo"],
@@ -761,7 +761,7 @@ const STAGES: Array = [
 		"tips": ["相鄰的兩台友軍可以發動【連攜】,兩機同時出擊,並引發元素反應。", "屬性相剋:火>風>地>雷>水>火,傷害 +25%。"],
 	},
 	{
-		"id": "s2", "name": "蒸氣峽谷", "goal": "annihilate", "deploy": 3,
+		"id": "s2", "enemy_scale": 0.8, "name": "蒸氣峽谷", "goal": "annihilate", "deploy": 3,
 		"summary": "峽谷中有水與岩漿交錯。解鎖【雙機合體】與【戰場元素合成】。",
 		"goal_text": "殲滅所有敵機",
 		"features": ["combo", "pair", "zones", "bridge"],
@@ -782,7 +782,7 @@ const STAGES: Array = [
 		"tips": ["技能會在目標格留下元素;兩種不同元素重疊就會產生【元素反應】。", "中央的【能量浮橋】是所有陸行機體都能通過的安全路線;水域則保留給蒼雷鷹作為捷徑。", "選擇相鄰友軍再按【合體】,兩機合為一體,數值大幅提升。"],
 	},
 	{
-		"id": "s3", "name": "晶石高地", "goal": "occupy", "deploy": 3,
+		"id": "s3", "enemy_scale": 0.8, "name": "晶石高地", "goal": "occupy", "deploy": 3,
 		"summary": "佔領高地據點。解鎖【地形融合】、能量晶注入與【魂石解放】。",
 		"goal_text": "讓任一機體連續兩回合停留在據點(發光平台)上",
 		"features": ["combo", "pair", "zones", "terrain", "awaken"],
@@ -804,7 +804,7 @@ const STAGES: Array = [
 		"tips": ["站在與自己屬性相同的地形上,會獲得【地形共鳴】:攻擊力 +25%。", "踩上能量晶可獲得能量晶;兩顆可為機體注入強化。", "營地可將魂石融合到機體,戰鬥中使用【解放】進入強化形態。"],
 	},
 	{
-		"id": "s4", "enemy_scale": 0.85, "name": "鐵顎沼澤", "goal": "boss", "deploy": 3,
+		"id": "s4", "enemy_scale": 0.75, "name": "鐵顎沼澤", "goal": "boss", "deploy": 3,
 		"summary": "鋼牙鱷王盤踞沼澤。敵人也會發動【敵方合體】,小心紫紅警告!",
 		"goal_text": "擊破首領「鋼牙鱷王」",
 		"features": ["combo", "pair", "zones", "terrain", "awaken", "enemy_fusion"],
