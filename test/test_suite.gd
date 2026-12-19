@@ -1522,6 +1522,48 @@ func _test_scenes() -> void:
 		await get_tree().process_frame
 	main.queue_free()
 	await get_tree().process_frame
+	# Sortie layout (Chen iPhone standalone): sortie button above the squad
+	# chips, chips in a 5-column vertical drag-scroll grid at original size,
+	# frames never overflow the compact content area (bottom cut-off bug).
+	UiKit.ui_scale_override = 1.15
+	var camp_campaign := Campaign.new()
+	camp_campaign.new_game()
+	for id: String in GameData.PLAYER_ORDER:
+		camp_campaign.roster[id] = {"equip": {}, "soul": ""}
+	var camp := CampScreen.new()
+	camp.setup(camp_campaign)
+	camp.open_tab("出擊")
+	add_child(camp)
+	for i in 4:
+		await get_tree().process_frame
+	var go_btn: Button = null
+	var chip_top := 1e9
+	var chip_count := 0
+	for node: Node in camp.find_children("*", "Button", true, false):
+		var b := node as Button
+		if b.text == UiKit.T("出擊!"):
+			go_btn = b
+		elif b.custom_minimum_size == Vector2(150, 64):
+			chip_count += 1
+			chip_top = minf(chip_top, b.get_global_rect().position.y)
+	_check(go_btn != null, "sortie button exists")
+	if go_btn != null:
+		var gr := go_btn.get_global_rect()
+		_check(gr.position.y + gr.size.y <= chip_top, "sortie button above squad chips")
+		_check(gr.position.y >= 0.0 and gr.position.y + gr.size.y <= 720.0, "sortie button fully visible")
+	_check(chip_count == 6, "sortie chips show all 6 units")
+	var grids := camp.find_children("*", "GridContainer", true, false)
+	_check(grids.size() == 1 and (grids[0] as GridContainer).columns == 5, "squad chips 5-column grid")
+	var scrolls := camp.find_children("*", "ScrollContainer", true, false)
+	var has_vertical := false
+	for node: Node in scrolls:
+		var sc := node as ScrollContainer
+		if sc.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED and sc.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED:
+			has_vertical = true
+	_check(has_vertical, "squad chips vertical drag scroll")
+	camp.queue_free()
+	await get_tree().process_frame
+	UiKit.ui_scale_override = 0.0
 
 func _test_season2() -> void:
 	_check(GameData.stage_count() == 10, "season2 stage count 10")

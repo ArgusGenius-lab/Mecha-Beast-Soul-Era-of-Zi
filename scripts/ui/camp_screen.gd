@@ -151,6 +151,9 @@ func _refresh_resources() -> void:
 
 func _frame(x: float, y: float, w: float, h: float) -> VBoxContainer:
 	var p := UiKit.panel(Color(0.07, 0.11, 0.19, 0.92), UiKit.BORDER, 8)
+	# 手機緊湊版內容區較矮（544），框架不可超出內容區，否則底部主按鈕被切掉。
+	if _content != null and _content.size.y > 0.0:
+		h = minf(h, _content.size.y - y)
 	UiKit.at(p, x, y, w, h)
 	_content.add_child(p)
 	var v := VBoxContainer.new()
@@ -811,10 +814,30 @@ func _build_sortie() -> void:
 	var captured_id := campaign.captured_unit(sel_stage)
 	if captured_id != "":
 		right.add_child(UiKit.wrap_label(UiKit.T("ui.captured_notice", {"name": GameData.unit_name(captured_id)}), 14, UiKit.BAD))
-	var chips := HFlowContainer.new()
+	# Chen 定案：出擊按鈕放在出擊編成機體列上方，手機橫向完整可見好按，
+	# 不再固定在內容底部被安全區/畫面下緣切掉。
+	var go := UiKit.button(UiKit.T("出擊!"), "primary", Vector2(0, 58), 26)
+	go.disabled = sel_stage > campaign.unlocked or campaign.squad.is_empty()
+	go.pressed.connect(func() -> void:
+		campaign.trim_squad(sel_stage)
+		campaign.save()
+		sortie.emit(sel_stage))
+	right.add_child(go)
+	# Chen 定案：機體列上下滑動、原本大小、一排約 5 隻往下排；
+	# 之後機體更多時垂直捲動（感應式 DragScroll），不左右滑。
+	var chips_scroll := DragScroll.new()
+	chips_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(chips_scroll)
+	var chips_margin := MarginContainer.new()
+	chips_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chips_margin.add_theme_constant_override("margin_right", 22)
+	chips_scroll.add_child(chips_margin)
+	var chips := GridContainer.new()
+	chips.columns = 5
+	chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chips.add_theme_constant_override("h_separation", 8)
 	chips.add_theme_constant_override("v_separation", 8)
-	right.add_child(chips)
+	chips_margin.add_child(chips)
 	for id: String in GameData.PLAYER_ORDER:
 		if not campaign.roster.has(id):
 			continue
@@ -837,13 +860,3 @@ func _build_sortie() -> void:
 		row.add_child(UiKit.icon_rect(UiKit.unit_tex(id), Vector2(48, 48)))
 		row.add_child(UiKit.label(GameData.unit_name(id) + ("　" + UiKit.T("ui.captured_tag") if id == captured_id else ""), 14, UiKit.BAD if id == captured_id else UiKit.TEXT))
 		chips.add_child(b)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.add_child(spacer)
-	var go := UiKit.button(UiKit.T("出擊!"), "primary", Vector2(0, 58), 26)
-	go.disabled = sel_stage > campaign.unlocked or campaign.squad.is_empty()
-	go.pressed.connect(func() -> void:
-		campaign.trim_squad(sel_stage)
-		campaign.save()
-		sortie.emit(sel_stage))
-	right.add_child(go)
