@@ -54,8 +54,9 @@ func _ready() -> void:
 		UiKit.full(solid)
 		add_child(solid)
 	# header
+	var compact := UiKit.ui_scale() > 1.0
 	var head := UiKit.panel(Color("0e1627"), UiKit.BORDER, 0)
-	UiKit.at(head, 0, 0, 1280, 60)
+	UiKit.at(head, 0, 0, 1280, 92 if compact else 60)
 	add_child(head)
 	var hr := HBoxContainer.new()
 	hr.add_theme_constant_override("separation", 14)
@@ -68,12 +69,14 @@ func _ready() -> void:
 	_res_box = HBoxContainer.new()
 	_res_box.add_theme_constant_override("separation", 14)
 	hr.add_child(_res_box)
-	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(108, 36), 14)
+	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(116, 72) if compact else Vector2(108, 44), 14)
+	UiKit.touch_button(language)
 	language.pressed.connect(func() -> void:
 		I18n.cycle_locale()
 		language.text = I18n.locale_label())
 	hr.add_child(language)
-	_back_button = UiKit.button(UiKit.T("返回指揮中心"), "ghost", Vector2(184, 36), 14)
+	_back_button = UiKit.button(UiKit.T("返回指揮中心"), "ghost", Vector2(196, 72) if compact else Vector2(184, 44), 14)
+	UiKit.touch_button(_back_button)
 	_back_button.pressed.connect(func() -> void:
 		campaign.save()
 		to_command_center.emit())
@@ -81,16 +84,17 @@ func _ready() -> void:
 	# tabs
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
-	UiKit.at(tabs, 16, 68, 800, 40)
+	UiKit.at(tabs, 16, 100 if compact else 68, 800, 56 if compact else 40)
 	add_child(tabs)
 	for t: String in TABS:
-		var b := UiKit.button(UiKit.T(t), "tab", Vector2(130, 38), 18)
+		var b := UiKit.button(UiKit.T(t), "tab", Vector2(150, 56) if compact else Vector2(130, 44), 18)
+		UiKit.touch_button(b)
 		b.pressed.connect(func() -> void: _switch(t))
 		tabs.add_child(b)
 		_tab_buttons[t] = b
 	I18n.locale_changed.connect(_on_locale_changed)
 	_content = Control.new()
-	UiKit.at(_content, 16, 114, 1248, 594)
+	UiKit.at(_content, 16, 164 if compact else 114, 1248, 544 if compact else 594)
 	add_child(_content)
 	_switch(tab)
 

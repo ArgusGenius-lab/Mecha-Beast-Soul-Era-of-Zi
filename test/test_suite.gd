@@ -1586,6 +1586,15 @@ func _test_season2() -> void:
 	_check(not UiKit.is_ios_web(), "not ios off-web")
 	_check(UiKit.fullscreen_notice_key() != "", "fullscreen notice key renders")
 	_check(UiKit.fullscreen_label() != "", "fullscreen label renders")
+	# Top-corner touch targets: press-activated and tall in viewport px, so a
+	# fingertip rolling slightly off does not cancel language/fullscreen taps.
+	UiKit.ui_scale_override = 1.15
+	var touch_btn := UiKit.touch_button(UiKit.button("x", "ghost", Vector2(88, 38)))
+	_check(touch_btn.action_mode == BaseButton.ACTION_MODE_BUTTON_PRESS, "touch button activates on press")
+	_check(touch_btn.custom_minimum_size.y >= 72.0, "touch button min height 72 viewport px")
+	_check(touch_btn.mouse_filter == Control.MOUSE_FILTER_STOP, "touch button stops pointer")
+	touch_btn.free()
+	UiKit.ui_scale_override = 0.0
 
 func _test_pacing() -> void:
 	# Recruits: turtle s5, rhino s7, fox s9 (joined before those battles).
