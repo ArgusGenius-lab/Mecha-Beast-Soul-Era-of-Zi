@@ -889,3 +889,11 @@ result.defeat_reason_wipe,敗因：我方全滅,败因：我方全灭,Defeat: sq
 result.defeat_reason_protected,敗因：受困友軍倒下,败因：受困友军倒下,Defeat: trapped ally lost,敗因：囚われの味方を失った,패배 원인: 갇힌 아군 상실
 result.defeat_reason_timeout,敗因：回合耗盡,败因：回合耗尽,Defeat: out of turns,敗因：ターン切れ,패배 원인: 턴 소진
 result.advice_protected,先護住受困友軍——重裝機體擋在她與敵軍之間，優先擊破能打到她的敵人，治療與護盾留給她。,先护住受困友军——重装机体挡在她与敌军之间，优先击破能打到她的敌人，治疗与护盾留给她。,"Protect the trapped ally first — park armor between her and the enemy, kill anything that can reach her, and save heals and shields for her.",まず囚われの味方を守れ——重装を盾にし、彼女を狙える敵から倒し、回復とシールドは彼女のために残せ。,"갇힌 아군부터 지키세요 — 중장갑으로 막고, 그녀를 노릴 수 있는 적부터 처치하며 회복과 보호막은 그녀에게 남기세요."
+ui.unlock_preview,小提示：首通本關可獲得 {items}。,小提示：首通本关可获得 {items}。,"Tip: first clear unlocks {items}.",ヒント：初回クリアで {items} を解放。,팁: 첫 클리어 시 {items} 해금.
+result.unlock_preview,首通解鎖：{items}。,首通解锁：{items}。,"First-clear unlocks: {items}.",初回クリア解放：{items}。,첫 클리어 해금: {items}.
+ui.unlock_preview_pair_blueprints,雙機合體藍圖 {n} 種,双机合体蓝图 {n} 种,{n} dual-fusion blueprints,二機合体設計図 {n} 種,2기 합체 설계도 {n}종
+ui.unlock_preview_triple_blueprints,三機史前巨獸合體藍圖 {n} 種,三机史前巨兽合体蓝图 {n} 种,{n} triple prehistoric-fusion blueprints,三機史前巨獣合体設計図 {n} 種,3기 선사 거수 합체 설계도 {n}종
+ui.unlock_preview_codex,三機合體進階圖鑑權限,三机合体进阶图鉴权限,advanced triple-fusion codex access,三機合体進階図鑑権限,3기 합체 고급 도감 권한
+ui.unlock_preview_recruit,新機體入隊,新机体入队,a new mech joins the squad,新機体が入隊,새 기체 합류
+ui.unlock_preview_next_stage,第 {n} 關開放,第 {n} 关开放,Stage {n} opens,第{n}話解放,{n}스테이지 개방
+ui.unlock_preview_shards,核心碎片 x{n},核心碎片 x{n},Core Shards x{n},コア破片 x{n},코어 파편 x{n}

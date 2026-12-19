@@ -90,6 +90,14 @@ func _ready() -> void:
 			v.add_child(UiKit.label(UiKit.T("result.armor_unlocked", {"name": GameData.item_name(armor_unlocked)}), 19, UiKit.GOLD))
 		if str(rw.get("codex_unlocked", "")) != "":
 			v.add_child(UiKit.label(UiKit.T("result.codex_unlocked"), 19, UiKit.GOLD))
+		if bool(rw.get("first", false)):
+			var hints: Array = []
+			for h: Dictionary in GameData.first_clear_unlock_preview(stage_index):
+				hints.append(UiKit.T(str(h.key), h.params))
+			if not hints.is_empty():
+				var hl := UiKit.wrap_label(UiKit.T("result.unlock_preview", {"items": "、".join(PackedStringArray(hints))}), 16, UiKit.CYAN)
+				hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				v.add_child(hl)
 		if int(rw.get("alert_shards", 0)) > 0:
 			v.add_child(UiKit.label(UiKit.T("result.alert_bonus", {"n": int(rw.alert_shards)}), 17, UiKit.ORANGE_HI))
 		if bool(rw.get("badge_new", false)):

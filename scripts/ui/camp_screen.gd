@@ -798,6 +798,12 @@ func _build_sortie() -> void:
 	right.add_child(UiKit.wrap_label(UiKit.T("ui.first_clear_reward", {"items": "、".join(PackedStringArray(rw))}), 13, UiKit.MUTED))
 	if str(st.get("codex_reward", "")) != "":
 		right.add_child(UiKit.label(UiKit.T("ui.codex_reward"), 14, UiKit.GOLD))
+	if not campaign.cleared.has(str(st.id)):
+		var hints: Array = []
+		for h: Dictionary in GameData.first_clear_unlock_preview(sel_stage):
+			hints.append(UiKit.T(str(h.key), h.params))
+		if not hints.is_empty():
+			right.add_child(UiKit.wrap_label(UiKit.T("ui.unlock_preview", {"items": "、".join(PackedStringArray(hints))}), 13, UiKit.CYAN))
 	if str(st.get("recruit_before", "")) != "" and not campaign.roster.has(str(st.recruit_before)):
 		right.add_child(UiKit.label(UiKit.T("ui.recruit_before", {"name": GameData.unit_name(str(st.recruit_before))}), 14, UiKit.CYAN))
 	var alv2 := campaign.alert_level(sel_stage)
