@@ -17,6 +17,7 @@ const LEGACY_CATALOG_PATH := "res://localization/zh-TW.json"
 var _catalog: Dictionary = {}
 var _csv_catalog: Dictionary = {}
 var _locale := "en"
+var _text_cache: Dictionary = {}
 
 func _ready() -> void:
 	_catalog = _load_catalog(LEGACY_CATALOG_PATH)
@@ -74,6 +75,7 @@ func _detect_locale() -> String:
 func _set_locale_internal(locale: String, persist: bool) -> void:
 	var next := locale if locale in SUPPORTED_LOCALES else "en"
 	_locale = next
+	_text_cache.clear()
 	TranslationServer.set_locale(next)
 	if persist and SaveStore.has_method("set_language_preference"):
 		SaveStore.set_language_preference(next)
@@ -97,10 +99,16 @@ func locale_label() -> String:
 	return t(str(LOCALE_LABEL_KEYS.get(_locale, "lang.en")))
 
 func text(key: String, replacements: Dictionary = {}) -> String:
-	var result := TranslationServer.translate(key)
-	if result.is_empty() or result == key:
-		var current: Dictionary = _csv_catalog.get(_locale, {})
-		result = str(current.get(key, _catalog.get(key, key)))
+	var result: String
+	if replacements.is_empty() and _text_cache.has(key):
+		result = str(_text_cache[key])
+	else:
+		result = TranslationServer.translate(key)
+		if result.is_empty() or result == key:
+			var current: Dictionary = _csv_catalog.get(_locale, {})
+			result = str(current.get(key, _catalog.get(key, key)))
+		if replacements.is_empty():
+			_text_cache[key] = result
 	for token: Variant in replacements:
 		result = result.replace("{%s}" % str(token), str(replacements[token]))
 	return result

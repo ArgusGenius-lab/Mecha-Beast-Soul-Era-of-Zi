@@ -158,7 +158,8 @@ static func style_button(b: Button, kind: String = "normal", size: int = 16) -> 
 	b.add_theme_color_override("font_disabled_color", Color("4a5b78"))
 	b.add_theme_font_size_override("font_size", scaled_size(size))
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.clip_text = false
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
