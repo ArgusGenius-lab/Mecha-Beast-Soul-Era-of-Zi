@@ -346,6 +346,40 @@ static func evaluate_rank(stage_index: int, turns: int, stats: Dictionary) -> Di
 		"survival": int(round(survival)), "technique": int(round(technique)),
 		"objective": int(round(objective)), "hp_ratio": hp_ratio, "advice": advice.slice(0, 2)}
 
+## First attempt at a stage = never cleared it. Defeat advice shows only
+## then; replay defeats get no tips (Chen, 2026-12-20).
+func is_first_attempt(stage_index: int) -> bool:
+	return not cleared.has(str(GameData.stage(stage_index).id))
+
+## Defeat advice keys (shared pool with B-rank advice), reason first:
+## wipe / protected ally lost / turn limit, then weakest areas. Max 3 shown.
+static func defeat_advice(stage_index: int, turns: int, stats: Dictionary) -> Array:
+	var stage := GameData.stage(stage_index)
+	var advice: Array = []
+	var add := func(key: String) -> void:
+		if not advice.has(key):
+			advice.append(key)
+	match str(stats.get("defeat_reason", "")):
+		"protected":
+			add.call("result.advice_protected")
+		"timeout":
+			add.call("result.advice_speed")
+		_:
+			add.call("result.advice_survival")
+	var max_hp := maxi(1, int(stats.get("player_max_hp", 0)))
+	var hp_ratio := clampf(1.0 - float(stats.get("damage_taken", 0)) / float(max_hp), 0.0, 1.0)
+	if int(stats.get("losses", 0)) > 0 or hp_ratio < 0.45:
+		add.call("result.advice_survival")
+	if (stage.get("features", []) as Array).has("pair"):
+		if int(stats.get("fusions", 0)) == 0:
+			add.call("result.advice_technique")
+	elif int(stats.get("combos", 0)) + int(stats.get("reactions", 0)) == 0:
+		add.call("result.advice_combo")
+	if turns > int(stage.get("par", 8)) + 2:
+		add.call("result.advice_speed")
+	add.call("result.advice_gear")
+	return advice.slice(0, 3)
+
 func apply_victory(stage_index: int, turns: int, discovered: Dictionary, stats: Dictionary = {}) -> Dictionary:
 	var stage := GameData.stage(stage_index)
 	var gained: Array = []

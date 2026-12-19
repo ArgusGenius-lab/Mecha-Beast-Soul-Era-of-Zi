@@ -29,7 +29,7 @@ var hold_turns := 0
 var next_uid := 1
 var enemy_queue: Array = []
 var rngen := RandomNumberGenerator.new()
-var stats := {"kills": 0, "losses": 0, "fusions": 0, "reactions": 0, "combos": 0, "turns": 1, "damage_taken": 0, "player_max_hp": 0, "enemy_total": 0}
+var stats := {"kills": 0, "losses": 0, "fusions": 0, "reactions": 0, "combos": 0, "turns": 1, "damage_taken": 0, "player_max_hp": 0, "enemy_total": 0, "defeat_reason": ""}
 var discovered := {"fusion": {}, "reaction": {}}
 ## Player-side fusion cooldown: set to FUSION_COOLDOWN_TURNS after fusing or
 ## splitting, decremented at the start of each player turn. Enemy fusion is exempt.
@@ -67,7 +67,7 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 	boss_cas = str(options.get("boss_cas", ""))
 	dark_fusions_used = 0
 	protected_lost = false
-	stats = {"kills": 0, "losses": 0, "fusions": 0, "reactions": 0, "combos": 0, "turns": 1, "damage_taken": 0, "player_max_hp": 0, "enemy_total": 0}
+	stats = {"kills": 0, "losses": 0, "fusions": 0, "reactions": 0, "combos": 0, "turns": 1, "damage_taken": 0, "player_max_hp": 0, "enemy_total": 0, "defeat_reason": ""}
 	var spawns: Array = stage_data.get("spawns", [])
 	for i in range(mini(roster.size(), spawns.size())):
 		var entry: Dictionary = roster[i]
@@ -734,6 +734,7 @@ func _finish_enemy_phase() -> void:
 	var limit := int(stage.get("turn_limit", 0))
 	if limit > 0 and turn > limit:
 		say(I18n.t("battle.time_out"))
+		stats.defeat_reason = "timeout"
 		_finish("defeat")
 		return
 	phase = "player"
@@ -750,9 +751,11 @@ func check_outcome() -> bool:
 			ally_down = true
 	if ally_down:
 		say(I18n.t("battle.protected_ally_lost"))
+		stats.defeat_reason = "protected"
 		_finish("defeat")
 		return true
 	if side_units("player").is_empty():
+		stats.defeat_reason = "wipe"
 		_finish("defeat")
 		return true
 	match goal:

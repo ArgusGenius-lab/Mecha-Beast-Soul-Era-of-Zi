@@ -1454,9 +1454,29 @@ func _test_rank() -> void:
 	var b := BattleState.new()
 	b.setup(GameData.stage(1), _roster(["tiger", "wolf", "eagle"]), 7, {})
 	_check(int(b.stats.player_max_hp) > 0 and int(b.stats.enemy_total) == 5, "battle stats track hp/enemies")
+	# Defeat advice by reason (first clear fail also gets tips).
+	var wipe_adv := Campaign.defeat_advice(1, 6, {"defeat_reason": "wipe", "damage_taken": 400, "player_max_hp": 400, "losses": 3, "fusions": 0})
+	_check(wipe_adv.size() >= 2 and str(wipe_adv[0]) == "result.advice_survival" and wipe_adv.has("result.advice_technique"), "defeat wipe advice")
+	var prot_adv := Campaign.defeat_advice(9, 3, {"defeat_reason": "protected", "damage_taken": 50, "player_max_hp": 600, "losses": 0, "fusions": 1})
+	_check(str(prot_adv[0]) == "result.advice_protected", "defeat protected advice first")
+	var time_adv := Campaign.defeat_advice(7, 15, {"defeat_reason": "timeout", "damage_taken": 100, "player_max_hp": 500, "losses": 0, "fusions": 1})
+	_check(str(time_adv[0]) == "result.advice_speed", "defeat timeout advice first")
+	var fc := Campaign.new()
+	fc.new_game()
+	_check(fc.is_first_attempt(1), "never cleared is first attempt")
+	fc.cleared["s2"] = {"turns": 8, "rank": "A", "score": 70}
+	_check(not fc.is_first_attempt(1), "cleared stage replay defeat gets no advice")
+	for k: String in ["result.defeat_reason_wipe", "result.defeat_reason_protected", "result.defeat_reason_timeout", "result.advice_protected"]:
+		_check(I18n.has_key(k), "defeat key " + k)
 	var tiger: BattleUnit = b.side_units("player")[0]
 	b.apply_damage(null, tiger, 30)
 	_check(int(b.stats.damage_taken) == 30, "battle stats track damage taken")
+	var b2 := BattleState.new()
+	b2.setup(GameData.stage(0), _roster(["tiger", "wolf", "eagle"]), 7, {})
+	for u: BattleUnit in b2.side_units("player").duplicate():
+		b2.apply_damage(null, u, 99999)
+	b2.check_outcome()
+	_check(b2.outcome == "defeat" and str(b2.stats.defeat_reason) == "wipe", "battle records wipe defeat reason")
 
 func _test_localization() -> void:
 	var keys: Array = I18n.catalog_keys()
