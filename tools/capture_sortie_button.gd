@@ -21,7 +21,7 @@ func _ready() -> void:
 		var b := node as Button
 		if b.text == UiKit.T("出擊!"):
 			go = b
-		elif b.custom_minimum_size == Vector2(150, 64):
+		elif b.custom_minimum_size == Vector2(0, 64):
 			chip_top = minf(chip_top, b.get_global_rect().position.y)
 	if go != null:
 		var r := go.get_global_rect()
