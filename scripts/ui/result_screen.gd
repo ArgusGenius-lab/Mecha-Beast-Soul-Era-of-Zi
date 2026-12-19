@@ -36,10 +36,10 @@ func _ready() -> void:
 	var win := result == "victory"
 	var st := GameData.stage(stage_index)
 	var p := UiKit.panel(Color(0.05, 0.09, 0.16, 0.94), UiKit.GOLD if win else UiKit.BAD, 12)
-	UiKit.at(p, 290, 70, 700, 590)
+	UiKit.at(p, 270, 46, 740, 628)
 	add_child(p)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 7)
 	p.add_child(v)
 	var head := UiKit.label(UiKit.T("作戰成功") if win else UiKit.T("作戰失敗"), 52, UiKit.GOLD if win else UiKit.BAD)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -57,10 +57,23 @@ func _ready() -> void:
 	v.add_child(HSeparator.new())
 	if win:
 		var rw: Dictionary = data.get("reward", {})
-		var rank := str(rw.get("rank", "C"))
-		var rl := UiKit.label(UiKit.T("評價 {r}", {"r": rank}), 40, UiKit.ORANGE_HI if rank != "S" else UiKit.GOLD)
+		var rank := str(rw.get("rank", "B"))
+		var ev: Dictionary = rw.get("eval", {})
+		var rl := UiKit.label(UiKit.T("result.rank_score", {"r": rank, "s": int(ev.get("score", 0))}), 40, UiKit.GOLD if rank == "S" else (UiKit.CYAN if rank == "A" else UiKit.ORANGE_HI))
 		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(rl)
+		if not ev.is_empty():
+			var bd := UiKit.wrap_label(UiKit.T("result.rank_breakdown", {
+				"speed": int(ev.get("speed", 0)), "survival": int(ev.get("survival", 0)),
+				"technique": int(ev.get("technique", 0)), "objective": int(ev.get("objective", 0)),
+				"par": int(ev.get("par", 0))}), 15, UiKit.MUTED)
+			bd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(bd)
+		if rank == "B":
+			for key: String in ev.get("advice", []):
+				var tip := UiKit.wrap_label(UiKit.T("result.advice_prefix") + UiKit.T(key), 16, UiKit.ORANGE_HI)
+				tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				v.add_child(tip)
 		v.add_child(UiKit.label(UiKit.T("獲得道具") if bool(rw.get("first", false)) else UiKit.T("重玩獎勵"), 18, UiKit.CYAN))
 		var grid := HFlowContainer.new()
 		grid.add_theme_constant_override("h_separation", 12)

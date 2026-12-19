@@ -1075,7 +1075,7 @@ func _on_outcome() -> void:
 	campaign.note_discoveries(state.discovered)
 	var data: Dictionary = {"stats": state.stats, "turns": state.turn}
 	if result == "victory":
-		data["reward"] = campaign.apply_victory(stage_index, state.turn, state.discovered)
+		data["reward"] = campaign.apply_victory(stage_index, state.turn, state.discovered, state.stats)
 	campaign.save()
 	_refresh_all()
 	await _banner(UiKit.T("作戰成功!") if result == "victory" else UiKit.T("作戰失敗…"), UiKit.GOLD if result == "victory" else UiKit.BAD)
