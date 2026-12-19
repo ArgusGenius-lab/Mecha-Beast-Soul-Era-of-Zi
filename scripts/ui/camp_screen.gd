@@ -794,7 +794,7 @@ func _build_sortie() -> void:
 	if str(st.get("recruit_before", "")) != "" and not campaign.roster.has(str(st.recruit_before)):
 		right.add_child(UiKit.label(UiKit.T("ui.recruit_before", {"name": GameData.unit_name(str(st.recruit_before))}), 14, UiKit.CYAN))
 	var alv2 := campaign.alert_level(sel_stage)
-	right.add_child(UiKit.label(UiKit.T("ui.alert_clears", {"n": campaign.clear_count(sel_stage)}) + "　" + (UiKit.T("ui.alert_level", {"lv": alv2}) if alv2 > 0 else UiKit.T("ui.alert_none")) + ("　★ " + UiKit.T("ui.conqueror_badge") if campaign.has_badge(sel_stage) else ""), 14, UiKit.BAD if alv2 >= 2 else (UiKit.ORANGE_HI if alv2 == 1 else UiKit.MUTED)))
+	right.add_child(UiKit.label(UiKit.T("ui.alert_clears", {"n": campaign.replay_count(sel_stage)}) + "　" + (UiKit.T("ui.alert_level", {"lv": alv2}) if alv2 > 0 else UiKit.T("ui.alert_none")) + ("　★ " + UiKit.T("ui.conqueror_badge") if campaign.has_badge(sel_stage) else ""), 14, UiKit.BAD if alv2 >= 2 else (UiKit.ORANGE_HI if alv2 == 1 else UiKit.MUTED)))
 	var feats: Array = []
 	var feat_names := {"combo": "feature.combo", "pair": "feature.pair", "triple": "feature.triple", "quad": "feature.quad", "zones": "feature.zones", "terrain": "feature.terrain", "awaken": "feature.awaken", "enemy_fusion": "feature.enemy_fusion"}
 	for f: String in st.features:
