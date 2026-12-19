@@ -292,7 +292,7 @@ static func is_ios_web() -> bool:
 ## -screen workaround, other browsers get the itch button hint.
 static func fullscreen_notice_key() -> String:
 	if is_ios_web() and not fullscreen_supported():
-		return "iPhone Safari 不支援網頁全螢幕。請將手機打橫遊玩，或點分享按鈕「加入主畫面」，再從主畫面圖示開啟，畫面會接近全螢幕。"
+		return "iPhone Safari 不支援網頁全螢幕。請將手機打橫遊玩，或點分享按鈕「加入主畫面」，再從主畫面圖示開啟，畫面會接近全螢幕。加入主畫面即可從桌面開啟遊戲。"
 	return "此瀏覽器無法開啟全螢幕，請使用 itch 頁面的全螢幕按鈕。"
 
 static func set_fullscreen(on: bool) -> void:

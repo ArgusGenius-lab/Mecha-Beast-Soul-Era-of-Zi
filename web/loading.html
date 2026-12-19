@@ -150,11 +150,11 @@
       // element fullscreen at all: show the add-to-home-screen hint instead
       // of pretending. Standalone (home-screen) launches skip both.
       const fsTexts = {
-        'zh-TW': '💡 iPhone 玩家請點選瀏覽器「分享」→「加入主畫面」即可開啟全螢幕遊玩！',
-        'zh-CN': '💡 iPhone 玩家请点选浏览器「分享」→「添加到主屏幕」即可开启全屏游玩！',
-        'en': '💡 iPhone players: tap Share > Add to Home Screen to play fullscreen!',
-        'ja': '💡 iPhoneの方は「共有」→「ホーム画面に追加」で全画面プレイできます！',
-        'ko': '💡 iPhone 플레이어: 공유 > 홈 화면에 추가를 누르면 전체화면으로 플레이할 수 있어요!'
+        'zh-TW': '💡 iPhone 玩家請點選瀏覽器「分享」→「加入主畫面」即可開啟全螢幕遊玩！加入主畫面即可從桌面開啟遊戲。',
+        'zh-CN': '💡 iPhone 玩家请点选浏览器「分享」→「添加到主屏幕」即可开启全屏游玩！添加到主屏幕即可从桌面打开游戏。',
+        'en': '💡 iPhone players: tap Share > Add to Home Screen to play fullscreen! Add it to your Home Screen to launch the game right from your desktop.',
+        'ja': '💡 iPhoneの方は「共有」→「ホーム画面に追加」で全画面プレイできます！ホーム画面に追加すれば、デスクトップから直接ゲームを起動できます。',
+        'ko': '💡 iPhone 플레이어: 공유 > 홈 화면에 추가를 누르면 전체화면으로 플레이할 수 있어요! 홈 화면에 추가하면 바탕화면에서 바로 게임을 실행할 수 있어요.'
       };
       const standalone = window.matchMedia('(display-mode: fullscreen)').matches ||
         window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
