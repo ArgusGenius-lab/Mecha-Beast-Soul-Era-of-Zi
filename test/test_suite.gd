@@ -1730,4 +1730,45 @@ func _test_drag_scroll() -> void:
 	await get_tree().process_frame
 	_check(first_btn.mouse_filter == Control.MOUSE_FILTER_STOP, "drag scroll: plain tap leaves buttons clickable")
 	_check(sc.scroll_vertical > 50, "drag scroll: tap does not reset scroll")
+	# Feel: slow sub-pixel drag must accumulate 1:1 (old per-event int
+	# rounding ate 0.4px steps entirely, making iPhone scrolling crawl).
+	sc.scroll_vertical = 0
+	var slow_down := InputEventMouseButton.new()
+	slow_down.button_index = MOUSE_BUTTON_LEFT
+	slow_down.pressed = true
+	slow_down.position = Vector2(100, 250)
+	sc._input(slow_down)
+	for step in range(1, 201):
+		var m := InputEventMouseMotion.new()
+		m.position = Vector2(100, 250.0 - step * 0.4)
+		m.button_mask = MOUSE_BUTTON_MASK_LEFT
+		sc._input(m)
+	var slow_up := InputEventMouseButton.new()
+	slow_up.button_index = MOUSE_BUTTON_LEFT
+	slow_up.pressed = false
+	slow_up.position = Vector2(100, 170)
+	sc._input(slow_up)
+	_check(absi(sc.scroll_vertical - 80) <= 1, "drag scroll: 80px slow drag scrolls 80px 1:1 (got %d)" % sc.scroll_vertical)
+	# Feel: a fast flick keeps gliding after release (inertia).
+	sc.scroll_vertical = 0
+	var flick_down := InputEventMouseButton.new()
+	flick_down.button_index = MOUSE_BUTTON_LEFT
+	flick_down.pressed = true
+	flick_down.position = Vector2(100, 280)
+	sc._input(flick_down)
+	for step in range(1, 9):
+		var m2 := InputEventMouseMotion.new()
+		m2.position = Vector2(100, 280 - step * 20)
+		m2.button_mask = MOUSE_BUTTON_MASK_LEFT
+		sc._input(m2)
+		await get_tree().process_frame
+	var at_release := sc.scroll_vertical
+	var flick_up := InputEventMouseButton.new()
+	flick_up.button_index = MOUSE_BUTTON_LEFT
+	flick_up.pressed = false
+	flick_up.position = Vector2(100, 120)
+	sc._input(flick_up)
+	for i in range(20):
+		await get_tree().process_frame
+	_check(sc.scroll_vertical > at_release + 10, "drag scroll: flick glides after release (%d -> %d)" % [at_release, sc.scroll_vertical])
 	sc.queue_free()
