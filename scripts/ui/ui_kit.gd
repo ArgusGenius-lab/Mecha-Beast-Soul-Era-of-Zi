@@ -17,6 +17,29 @@ const BAD := Color("ff5d6c")
 const GOLD := Color("ffd24a")
 
 static var _tex_cache: Dictionary = {}
+static var _ui_scale_cache := -1.0
+static var _ui_scale_ms := -10000
+
+## Small-height phones (iPhone Safari landscape with address bar, ~350-400px
+## visible height) shrink the 1280x720 canvas a lot, so UI text/buttons get
+## tiny. Scale fonts and touch targets up when the browser viewport height
+## (published by web/loading.html fitCanvas) is under 500px.
+static func ui_scale() -> float:
+	if _ui_scale_cache > 0.0 and Time.get_ticks_msec() - _ui_scale_ms < 1000:
+		return _ui_scale_cache
+	_ui_scale_ms = Time.get_ticks_msec()
+	_ui_scale_cache = 1.0
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		var js: Object = Engine.get_singleton("JavaScriptBridge")
+		var h := float(js.eval("(window.visualViewport ? window.visualViewport.height : window.innerHeight) || 720"))
+		if h > 0.0 and h < 380.0:
+			_ui_scale_cache = 1.3
+		elif h > 0.0 and h < 500.0:
+			_ui_scale_cache = 1.18
+	return _ui_scale_cache
+
+static func scaled_size(size: int) -> int:
+	return int(round(float(size) * ui_scale()))
 
 static func tex(path: String) -> Texture2D:
 	if _tex_cache.has(path):
@@ -86,7 +109,7 @@ static func panel(bg: Color = PANEL, border: Color = BORDER, radius: int = 8) ->
 static func label(text: String, size: int = 16, color: Color = TEXT) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", scaled_size(size))
 	l.add_theme_color_override("font_color", color)
 	# Keep localized text centered inside the available container width.
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -133,7 +156,7 @@ static func style_button(b: Button, kind: String = "normal", size: int = 16) -> 
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_pressed_color", Color.WHITE)
 	b.add_theme_color_override("font_disabled_color", Color("4a5b78"))
-	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_size_override("font_size", scaled_size(size))
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	b.focus_mode = Control.FOCUS_NONE
@@ -142,7 +165,10 @@ static func style_button(b: Button, kind: String = "normal", size: int = 16) -> 
 static func button(text: String, kind: String = "normal", min_size: Vector2 = Vector2(0, 36), size: int = 16) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = min_size
+	var ms := min_size
+	if ui_scale() > 1.0:
+		ms.y = maxf(ms.y * ui_scale(), 44.0)
+	b.custom_minimum_size = ms
 	style_button(b, kind, size)
 	return b
 
@@ -150,7 +176,7 @@ static func set_selected(b: Button, selected: bool, kind: String = "normal") -> 
 	if selected:
 		b.add_theme_stylebox_override("normal", box(Color("203455"), ORANGE, 6, 2))
 	else:
-		style_button(b, kind, b.get_theme_font_size("font_size"))
+		style_button(b, kind, int(round(float(b.get_theme_font_size("font_size")) / ui_scale())))
 
 static func bar(value: float, max_value: float, color: Color, size: Vector2 = Vector2(120, 10)) -> Control:
 	var c := Control.new()
@@ -203,8 +229,8 @@ static func rich(text: String, size: int = 14) -> RichTextLabel:
 	r.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	r.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	r.add_theme_font_size_override("normal_font_size", size)
-	r.add_theme_font_size_override("bold_font_size", size)
+	r.add_theme_font_size_override("normal_font_size", scaled_size(size))
+	r.add_theme_font_size_override("bold_font_size", scaled_size(size))
 	r.add_theme_color_override("default_color", TEXT)
 	r.text = text
 	return r

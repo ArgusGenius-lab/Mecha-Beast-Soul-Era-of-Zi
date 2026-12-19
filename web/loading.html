@@ -2,7 +2,19 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <link rel="manifest" href="./manifest.json">
+  <script>
+    // ZIP packages ship ./manifest.json (tools/package_web.sh). GitHub Pages
+    // builds cannot copy it (workflow is not writable by the GitHub App), so
+    // fall back to the manifest Godot's PWA export generates.
+    fetch('./manifest.json', { method: 'HEAD' }).then((r) => {
+      if (!r.ok) document.querySelector('link[rel="manifest"]').href = './index.manifest.json';
+    }).catch(() => {
+      document.querySelector('link[rel="manifest"]').href = './index.manifest.json';
+    });
+  </script>
+  <link rel="apple-touch-icon" href="./index.apple-touch-icon.png">
   <meta name="theme-color" content="#071225">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -47,8 +59,9 @@
     button:focus-visible { outline: 3px solid #8de2dc; outline-offset: 4px; }
     noscript { display: block; margin-top: 16px; color: #ffb4a8; }
     [hidden] { display: none !important; }
-    #fs-hint { position: fixed; z-index: 20; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(560px, 94vw); display: flex; gap: 10px; align-items: center; padding: 10px 14px; border: 1px solid #5b7697; border-radius: 12px; background: #0b1934ee; color: #e8eef7; font-size: 14px; line-height: 1.55; box-shadow: 0 12px 40px #000a; }
-    #fs-hint button { margin: 0; min-height: 36px; padding: 0 14px; flex: none; }
+    #fs-hint { position: fixed; z-index: 20; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); width: min(420px, 94vw); display: flex; gap: 10px; align-items: center; padding: 10px 14px; border: 1px solid #5b7697; border-radius: 12px; background: #0b1934ee; color: #e8eef7; font-size: 14px; line-height: 1.55; box-shadow: 0 12px 40px #000a; }
+    #fs-hint button { margin: 0; min-width: 44px; min-height: 44px; padding: 0 14px; flex: none; }
+    @media (max-height: 500px) { #fs-hint { font-size: 16px; padding: 12px 14px; } .panel { padding: 14px 20px; } h1 { font-size: 30px; } .mark { width: 48px; height: 48px; } button { min-height: 48px; font-size: 16px; } }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
 </head>
@@ -104,6 +117,7 @@
         const w = vv ? vv.width : window.innerWidth;
         const h = vv ? vv.height : window.innerHeight;
         document.documentElement.classList.toggle('portrait', h > w && w < 900);
+        window.__sbsViewportH = h; window.__sbsViewportW = w;
         const cw = Math.min(w, h * 16 / 9);
         const ch = cw * 9 / 16;
         canvas.style.setProperty('width', cw + 'px', 'important');
@@ -136,16 +150,19 @@
       // element fullscreen at all: show the add-to-home-screen hint instead
       // of pretending. Standalone (home-screen) launches skip both.
       const fsTexts = {
-        'zh-TW': '想要最大畫面：點「分享」→「加入主畫面」，再從主畫面圖示開啟，就沒有網址列、接近全螢幕。',
-        'zh-CN': '想要最大画面：点「分享」→「添加到主屏幕」，再从主屏幕图标打开，就没有地址栏、接近全屏。',
-        'en': 'For the biggest screen: tap Share > Add to Home Screen, then launch from that icon — no address bar, near fullscreen.',
-        'ja': '最大画面で遊ぶには：共有→「ホーム画面に追加」し、そのアイコンから起動するとアドレスバーなしのほぼ全画面になります。',
-        'ko': '가장 큰 화면으로 즐기려면: 공유 > ‘홈 화면에 추가’ 후 그 아이콘으로 실행하세요. 주소창 없이 거의 전체화면이 됩니다.'
+        'zh-TW': '💡 iPhone 玩家請點選瀏覽器「分享」→「加入主畫面」即可開啟全螢幕遊玩！',
+        'zh-CN': '💡 iPhone 玩家请点选浏览器「分享」→「添加到主屏幕」即可开启全屏游玩！',
+        'en': '💡 iPhone players: tap Share > Add to Home Screen to play fullscreen!',
+        'ja': '💡 iPhoneの方は「共有」→「ホーム画面に追加」で全画面プレイできます！',
+        'ko': '💡 iPhone 플레이어: 공유 > 홈 화면에 추가를 누르면 전체화면으로 플레이할 수 있어요!'
       };
       const standalone = window.matchMedia('(display-mode: fullscreen)').matches ||
         window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
       const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
       const isTouch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+      const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      let fsHintDismissed = false;
+      try { fsHintDismissed = localStorage.getItem('sbs-fs-hint-dismissed') === '1'; } catch (e) {}
       let fsTried = false;
       try { fsTried = sessionStorage.getItem('sbs-fs-tried') === '1'; } catch (e) {}
       const showFsHint = () => {
@@ -153,11 +170,10 @@
         document.getElementById('fs-hint-text').textContent = fsTexts[orientKey];
         hint.hidden = false;
         document.getElementById('fs-hint-close').addEventListener('click', (ev) => {
-          ev.stopPropagation(); hint.hidden = true;
+          ev.stopPropagation(); hint.hidden = true; try { localStorage.setItem('sbs-fs-hint-dismissed', '1'); } catch (e) {}
         }, { once: true });
-        setTimeout(() => { hint.hidden = true; }, 12000);
       };
-      if (!standalone && isTouch && !fsSupported && !fsTried) showFsHint();
+      if (!standalone && isIOS && !fsHintDismissed) showFsHint();
       document.addEventListener('pointerdown', () => {
         if (standalone || fsTried || !isTouch) return;
         fsTried = true;

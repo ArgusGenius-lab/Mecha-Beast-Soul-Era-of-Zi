@@ -1,0 +1,32 @@
+{
+  "name": "鋼鐵獸魂：Zi紀元",
+  "short_name": "鋼鐵獸魂",
+  "description": "動物機甲・戰棋・多重合體",
+  "lang": "zh-Hant",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "start_url": "./index.html",
+  "scope": "./",
+  "background_color": "#071225",
+  "theme_color": "#071225",
+  "icons": [
+    {
+      "src": "./index.512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./index.180x180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./index.144x144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
