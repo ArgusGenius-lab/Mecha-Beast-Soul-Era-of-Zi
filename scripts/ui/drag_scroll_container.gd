@@ -55,6 +55,10 @@ var _scroll_f := 0.0
 var _velocity := 0.0
 var _samples: Array = []
 var _saved_filters: Dictionary = {}
+var _scroll_dirty := false
+var _apply_count := 0  # test hook: applies must coalesce to <=1/frame
+var _button_cache: Array = []
+var _button_cache_count := -1
 
 
 func _ready() -> void:
@@ -86,6 +90,8 @@ func _max_scroll() -> float:
 
 
 func _apply_scroll() -> void:
+	_apply_count += 1
+	_scroll_dirty = false
 	var clamped := clampf(_scroll_f, 0.0, _max_scroll())
 	scroll_vertical = int(round(clamped))
 	# Rubber-band visual: shift content by the resisted overscroll.
@@ -103,6 +109,8 @@ func _gain_for(dy: float, dt_ms: int) -> float:
 
 
 func _begin(pos: Vector2) -> void:
+	if _scroll_dirty:
+		_apply_scroll()  # settle pending position before grabbing
 	_pressing = true
 	_dragging = false
 	_start_pos = pos
@@ -112,7 +120,7 @@ func _begin(pos: Vector2) -> void:
 		_scroll_f = float(scroll_vertical)
 	_velocity = 0.0
 	_samples.clear()
-	set_process(false)
+	set_process(_scroll_dirty)
 
 
 func _move(pos: Vector2) -> void:
@@ -139,10 +147,13 @@ func _apply_delta(dy: float, dt_ms: int) -> void:
 			(_scroll_f > _max_scroll() and delta > 0.0):
 		delta *= RUBBER_RESISTANCE
 	_scroll_f = clampf(_scroll_f + delta, -RUBBER_MAX, _max_scroll() + RUBBER_MAX)
-	_apply_scroll()
+	_scroll_dirty = true
+	set_process(true)  # applied once in _process, coalescing event bursts
 
 
 func _end() -> void:
+	if _scroll_dirty:
+		_apply_scroll()
 	if _dragging:
 		_restore_filters.call_deferred()
 		_start_fling()
@@ -211,7 +222,11 @@ func _out_of_bounds() -> bool:
 
 
 func _process(delta: float) -> void:
+	if _scroll_dirty:
+		_apply_scroll()
 	if delta <= 0.0 or _pressing:
+		if not _pressing and _velocity == 0.0 and not _out_of_bounds():
+			set_process(false)
 		return
 	if _out_of_bounds():
 		# Spring back to the edge.
@@ -248,7 +263,13 @@ func _point_on_scrollbar(pos: Vector2) -> bool:
 
 func _cancel_buttons() -> void:
 	_saved_filters.clear()
-	for node: Node in find_children("*", "BaseButton", true, false):
+	var count := get_child(0).get_child_count() if get_child_count() > 0 else 0
+	if _button_cache_count != count or _button_cache.is_empty():
+		_button_cache = find_children("*", "BaseButton", true, false)
+		_button_cache_count = count
+	for node: Node in _button_cache:
+		if not is_instance_valid(node):
+			continue
 		var b := node as BaseButton
 		_saved_filters[b] = b.mouse_filter
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -219,12 +219,25 @@ static func T(key: String, repl: Dictionary = {}) -> String:
 ## Fullscreen toggle (mobile / itch web play). On web this must run from a
 ## user gesture (button press); the itch embed also needs its fullscreen
 ## button enabled so the iframe carries allowfullscreen.
+# JavaScriptBridge.eval is a JS round-trip; title/command screens poll the
+# fullscreen label every frame, which caused visible lag on phones. Cache
+# capability/state queries briefly (state can only change via user action).
+static var _fs_cache_ms := -10000
+static var _fs_cache := false
+static var _fs_supported_cache := -1
+static var _ios_cache := -1
+
 static func is_fullscreen() -> bool:
 	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		var now := Time.get_ticks_msec()
+		if now - _fs_cache_ms < 500:
+			return _fs_cache
 		var js: Object = Engine.get_singleton("JavaScriptBridge")
 		# Also true when launched from the home screen as a PWA
 		# (display-mode fullscreen/standalone, no browser chrome).
-		return bool(js.eval("!!(document.fullscreenElement||document.webkitFullscreenElement||window.matchMedia('(display-mode: fullscreen)').matches||window.matchMedia('(display-mode: standalone)').matches||navigator.standalone)"))
+		_fs_cache = bool(js.eval("!!(document.fullscreenElement||document.webkitFullscreenElement||window.matchMedia('(display-mode: fullscreen)').matches||window.matchMedia('(display-mode: standalone)').matches||navigator.standalone)"))
+		_fs_cache_ms = now
+		return _fs_cache
 	var mode := DisplayServer.window_get_mode()
 	return mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 
@@ -233,14 +246,20 @@ static func is_fullscreen() -> bool:
 ## Detect capability up front so the button never pretends to work.
 static func fullscreen_supported() -> bool:
 	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		if _fs_supported_cache >= 0:
+			return _fs_supported_cache == 1
 		var js: Object = Engine.get_singleton("JavaScriptBridge")
-		return bool(js.eval("!!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)"))
+		_fs_supported_cache = 1 if bool(js.eval("!!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)")) else 0
+		return _fs_supported_cache == 1
 	return true
 
 static func is_ios_web() -> bool:
 	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		if _ios_cache >= 0:
+			return _ios_cache == 1
 		var js: Object = Engine.get_singleton("JavaScriptBridge")
-		return bool(js.eval("(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))"))
+		_ios_cache = 1 if bool(js.eval("(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))")) else 0
+		return _ios_cache == 1
 	return false
 
 ## Notice shown when fullscreen cannot open: iPhone gets the add-to-home
@@ -251,6 +270,7 @@ static func fullscreen_notice_key() -> String:
 	return "此瀏覽器無法開啟全螢幕，請使用 itch 頁面的全螢幕按鈕。"
 
 static func set_fullscreen(on: bool) -> void:
+	_fs_cache_ms = -10000  # force re-read after toggling
 	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
 		var js: Object = Engine.get_singleton("JavaScriptBridge")
 		if on:

@@ -47,6 +47,8 @@
     button:focus-visible { outline: 3px solid #8de2dc; outline-offset: 4px; }
     noscript { display: block; margin-top: 16px; color: #ffb4a8; }
     [hidden] { display: none !important; }
+    #fs-hint { position: fixed; z-index: 20; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(560px, 94vw); display: flex; gap: 10px; align-items: center; padding: 10px 14px; border: 1px solid #5b7697; border-radius: 12px; background: #0b1934ee; color: #e8eef7; font-size: 14px; line-height: 1.55; box-shadow: 0 12px 40px #000a; }
+    #fs-hint button { margin: 0; min-height: 36px; padding: 0 14px; flex: none; }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
 </head>
@@ -58,6 +60,10 @@
       <h2 id="orientation-title">請將手機打橫</h2>
       <p id="orientation-body">《鋼鐵獸魂：Zi紀元》採用 16:9 戰棋畫面。旋轉手機後即可完整顯示棋盤與操作面板。</p>
     </div>
+  </aside>
+  <aside id="fs-hint" hidden>
+    <span id="fs-hint-text"></span>
+    <button id="fs-hint-close" type="button">✕</button>
   </aside>
   <section id="loading" role="status" aria-live="polite">
     <div class="panel">
@@ -102,6 +108,14 @@
         const ch = cw * 9 / 16;
         canvas.style.setProperty('width', cw + 'px', 'important');
         canvas.style.setProperty('height', ch + 'px', 'important');
+        // Center inside the *visible* rect: Safari's tab/address bars eat
+        // height in landscape, so the largest 16:9 box is height-limited
+        // and side bars remain until the bars are gone (home-screen launch
+        // on iPhone, real fullscreen elsewhere). Never stretch past 16:9.
+        canvas.style.setProperty('position', 'fixed', 'important');
+        canvas.style.setProperty('left', ((vv ? vv.offsetLeft : 0) + (w - cw) / 2) + 'px', 'important');
+        canvas.style.setProperty('top', ((vv ? vv.offsetTop : 0) + (h - ch) / 2) + 'px', 'important');
+        canvas.style.setProperty('margin', '0', 'important');
       };
       fitCanvas();
       window.addEventListener('resize', fitCanvas);
@@ -110,7 +124,59 @@
         setTimeout(fitCanvas, 300);
         setTimeout(fitCanvas, 900);
       });
-      if (window.visualViewport) window.visualViewport.addEventListener('resize', fitCanvas);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', fitCanvas);
+        window.visualViewport.addEventListener('scroll', fitCanvas);
+      }
+      document.addEventListener('fullscreenchange', () => { fitCanvas(); setTimeout(fitCanvas, 300); });
+      document.addEventListener('webkitfullscreenchange', () => { fitCanvas(); setTimeout(fitCanvas, 300); });
+      // Biggest-screen path: browsers require a user gesture for
+      // fullscreen, so the first tap anywhere tries fullscreen + landscape
+      // lock once per session (Android/desktop/iPad). iPhone Safari has no
+      // element fullscreen at all: show the add-to-home-screen hint instead
+      // of pretending. Standalone (home-screen) launches skip both.
+      const fsTexts = {
+        'zh-TW': '想要最大畫面：點「分享」→「加入主畫面」，再從主畫面圖示開啟，就沒有網址列、接近全螢幕。',
+        'zh-CN': '想要最大画面：点「分享」→「添加到主屏幕」，再从主屏幕图标打开，就没有地址栏、接近全屏。',
+        'en': 'For the biggest screen: tap Share > Add to Home Screen, then launch from that icon — no address bar, near fullscreen.',
+        'ja': '最大画面で遊ぶには：共有→「ホーム画面に追加」し、そのアイコンから起動するとアドレスバーなしのほぼ全画面になります。',
+        'ko': '가장 큰 화면으로 즐기려면: 공유 > ‘홈 화면에 추가’ 후 그 아이콘으로 실행하세요. 주소창 없이 거의 전체화면이 됩니다.'
+      };
+      const standalone = window.matchMedia('(display-mode: fullscreen)').matches ||
+        window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+      const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+      const isTouch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+      let fsTried = false;
+      try { fsTried = sessionStorage.getItem('sbs-fs-tried') === '1'; } catch (e) {}
+      const showFsHint = () => {
+        const hint = document.getElementById('fs-hint');
+        document.getElementById('fs-hint-text').textContent = fsTexts[orientKey];
+        hint.hidden = false;
+        document.getElementById('fs-hint-close').addEventListener('click', (ev) => {
+          ev.stopPropagation(); hint.hidden = true;
+        }, { once: true });
+        setTimeout(() => { hint.hidden = true; }, 12000);
+      };
+      if (!standalone && isTouch && !fsSupported && !fsTried) showFsHint();
+      document.addEventListener('pointerdown', () => {
+        if (standalone || fsTried || !isTouch) return;
+        fsTried = true;
+        try { sessionStorage.setItem('sbs-fs-tried', '1'); } catch (e) {}
+        if (!fsSupported) return;  // iPhone: hint above is the honest path
+        if (document.fullscreenElement || document.webkitFullscreenElement) return;
+        const el = document.documentElement;
+        const lock = () => { try {
+          if (screen.orientation && screen.orientation.lock) {
+            const q = screen.orientation.lock('landscape');
+            if (q && q.catch) q.catch(() => {});
+          } } catch (e) {} };
+        try {
+          const req = el.requestFullscreen || el.webkitRequestFullscreen;
+          const pr = req.call(el);
+          if (pr && pr.then) pr.then(() => { lock(); fitCanvas(); }).catch(() => {});
+          else { lock(); fitCanvas(); }
+        } catch (e) {}
+      }, { capture: true });
       const loading = document.getElementById('loading');
       const status = document.getElementById('loading-status');
       const progress = document.getElementById('loading-progress');
