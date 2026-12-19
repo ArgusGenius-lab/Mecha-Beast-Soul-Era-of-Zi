@@ -222,25 +222,51 @@ static func T(key: String, repl: Dictionary = {}) -> String:
 static func is_fullscreen() -> bool:
 	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
 		var js: Object = Engine.get_singleton("JavaScriptBridge")
-		return bool(js.eval("!!document.fullscreenElement"))
+		# Also true when launched from the home screen as a PWA
+		# (display-mode fullscreen/standalone, no browser chrome).
+		return bool(js.eval("!!(document.fullscreenElement||document.webkitFullscreenElement||window.matchMedia('(display-mode: fullscreen)').matches||window.matchMedia('(display-mode: standalone)').matches||navigator.standalone)"))
 	var mode := DisplayServer.window_get_mode()
 	return mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+## iPhone Safari has no element fullscreen API at all (only <video>), and
+## no orientation.lock either; iPad Safari has the webkit-prefixed variant.
+## Detect capability up front so the button never pretends to work.
+static func fullscreen_supported() -> bool:
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		var js: Object = Engine.get_singleton("JavaScriptBridge")
+		return bool(js.eval("!!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)"))
+	return true
+
+static func is_ios_web() -> bool:
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		var js: Object = Engine.get_singleton("JavaScriptBridge")
+		return bool(js.eval("(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))"))
+	return false
+
+## Notice shown when fullscreen cannot open: iPhone gets the add-to-home
+## -screen workaround, other browsers get the itch button hint.
+static func fullscreen_notice_key() -> String:
+	if is_ios_web() and not fullscreen_supported():
+		return "iPhone Safari 不支援網頁全螢幕。請將手機打橫遊玩，或點分享按鈕「加入主畫面」，再從主畫面圖示開啟，畫面會接近全螢幕。"
+	return "此瀏覽器無法開啟全螢幕，請使用 itch 頁面的全螢幕按鈕。"
 
 static func set_fullscreen(on: bool) -> void:
 	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
 		var js: Object = Engine.get_singleton("JavaScriptBridge")
 		if on:
-			# Enter fullscreen, then try to lock landscape on phones.
-			# Orientation lock is best-effort: unsupported browsers just
-			# keep the rotate hint, never an error.
-			js.eval("(function(){var el=document.documentElement;var lock=function(){try{if(screen.orientation&&screen.orientation.lock){var q=screen.orientation.lock('landscape');if(q&&q.catch)q.catch(function(){});}}catch(e){}};var p=el.requestFullscreen?el.requestFullscreen():null;if(p&&p.then){p.then(lock).catch(function(){});}else{lock();}})()")
+			# Enter fullscreen (standard + webkit prefix for iPad Safari),
+			# then try to lock landscape on phones. Orientation lock is
+			# best-effort: unsupported browsers just keep the rotate hint.
+			js.eval("(function(){var el=document.documentElement;var lock=function(){try{if(screen.orientation&&screen.orientation.lock){var q=screen.orientation.lock('landscape');if(q&&q.catch)q.catch(function(){});}}catch(e){}};var req=el.requestFullscreen||el.webkitRequestFullscreen;if(!req)return;var p;try{p=req.call(el);}catch(e){return;}if(p&&p.then){p.then(lock).catch(function(){});}else{lock();}})()")
 		else:
-			js.eval("(function(){try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();}catch(e){} if(document.exitFullscreen)document.exitFullscreen();})()")
+			js.eval("(function(){try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();}catch(e){} if(document.exitFullscreen)document.exitFullscreen();else if(document.webkitExitFullscreen)document.webkitExitFullscreen();})()")
 		return
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
 
 static func fullscreen_label() -> String:
-	return T("全螢幕：開") if is_fullscreen() else T("全螢幕：關")
+	if is_fullscreen():
+		return T("全螢幕：開")
+	return T("全螢幕：關") if fullscreen_supported() else T("全螢幕：不支援")
 
 static func stat_line(u: BattleUnit) -> String:
 	return T("攻 {a}  防 {d}  移 {m}  射 {r}", {"a": u.atk, "d": u.def, "m": u.mov, "r": u.rng})

@@ -17,6 +17,7 @@ var _title: Label
 var _resource_label: Label
 var _language_button: Button
 var _fullscreen_button: Button
+var _fullscreen_notice: Label
 
 func setup(c: Campaign, mode: String = "home") -> void:
 	campaign = c
@@ -53,8 +54,7 @@ func _ready() -> void:
 	_resource_label = UiKit.label(_resource_line(), 14, UiKit.TEXT)
 	hr.add_child(_resource_label)
 	_fullscreen_button = UiKit.button(UiKit.fullscreen_label(), "ghost", Vector2(140, 44), 15)
-	_fullscreen_button.pressed.connect(func() -> void:
-		UiKit.set_fullscreen(not UiKit.is_fullscreen()))
+	_fullscreen_button.pressed.connect(_toggle_fullscreen)
 	hr.add_child(_fullscreen_button)
 	var back := UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(128, 38), 14)
 	back.pressed.connect(func() -> void:
@@ -71,7 +71,24 @@ func _ready() -> void:
 	_content = Control.new()
 	UiKit.at(_content, 24, 84, 1232, 612)
 	add_child(_content)
+	_fullscreen_notice = UiKit.wrap_label(UiKit.T(UiKit.fullscreen_notice_key()), 15, UiKit.ORANGE_HI)
+	UiKit.at(_fullscreen_notice, 640, 68, 616, 60)
+	_fullscreen_notice.visible = false
+	add_child(_fullscreen_notice)
 	_refresh()
+
+func _toggle_fullscreen() -> void:
+	var want := not UiKit.is_fullscreen()
+	if want and not UiKit.fullscreen_supported():
+		_fullscreen_notice.text = UiKit.T(UiKit.fullscreen_notice_key())
+		_fullscreen_notice.visible = true
+		return
+	UiKit.set_fullscreen(want)
+	_fullscreen_notice.visible = false
+	await get_tree().create_timer(0.5).timeout
+	if want and not UiKit.is_fullscreen() and is_instance_valid(_fullscreen_notice):
+		_fullscreen_notice.text = UiKit.T(UiKit.fullscreen_notice_key())
+		_fullscreen_notice.visible = true
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(_fullscreen_button):

@@ -1578,6 +1578,11 @@ func _test_season2() -> void:
 	# Fullscreen toggle labels exist in the catalog (mobile / itch play).
 	_check(I18n.has_key("全螢幕：開") and I18n.has_key("全螢幕：關"), "fullscreen toggle keys")
 	_check(I18n.has_key("此瀏覽器無法開啟全螢幕，請使用 itch 頁面的全螢幕按鈕。"), "fullscreen fallback key")
+	_check(I18n.has_key("全螢幕：不支援"), "fullscreen unsupported label key")
+	_check(I18n.has_key("iPhone Safari 不支援網頁全螢幕。請將手機打橫遊玩，或點分享按鈕「加入主畫面」，再從主畫面圖示開啟，畫面會接近全螢幕。"), "ios fullscreen notice key")
+	_check(UiKit.fullscreen_supported(), "fullscreen supported off-web")
+	_check(not UiKit.is_ios_web(), "not ios off-web")
+	_check(UiKit.fullscreen_notice_key() != "", "fullscreen notice key renders")
 	_check(UiKit.fullscreen_label() != "", "fullscreen label renders")
 
 func _test_pacing() -> void:
