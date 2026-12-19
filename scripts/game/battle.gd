@@ -39,6 +39,7 @@ var blueprints: Dictionary = {}  # unlocked fusion keys; empty = unrestricted (t
 var alert_level := 0             # AI alert replay level 0/1/2
 var boss_cas := ""               # CAS worn by the boss at alert Lv.1+
 var dark_fusions_used := 0       # alert Lv.2 dark pair fusions this battle
+var protected_lost := false      # trapped ally fell (kill() removes it from units)
 var _undo: Dictionary = {}
 
 # ----------------------------------------------------------------------------
@@ -65,6 +66,7 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 	alert_level = clampi(int(options.get("alert_level", 0)), 0, 2)
 	boss_cas = str(options.get("boss_cas", ""))
 	dark_fusions_used = 0
+	protected_lost = false
 	var spawns: Array = stage_data.get("spawns", [])
 	for i in range(mini(roster.size(), spawns.size())):
 		var entry: Dictionary = roster[i]
@@ -80,6 +82,17 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 		next_uid += 1
 		al.pos = Vector2i(int(a[1]), int(a[2]))
 		al.protected_ally = true
+		# Captured-ally tuning from stage data (s10 fox: moved closer to the
+		# player line with a phantom shield so turn 1 is survivable).
+		if a.size() > 3 and a[3] is Dictionary:
+			var buff: Dictionary = a[3]
+			if buff.has("hp"):
+				al.max_hp = int(buff.hp)
+				al.hp = al.max_hp
+			if buff.has("def"):
+				al.def = int(buff.def)
+			al.shield_hp = int(buff.get("shield", 0))
+			al.regen = int(buff.get("regen", 0))
 		al.display_name = I18n.t("battle.protected_ally", {"name": al.display_name})
 		units.append(al)
 	for e: Array in stage_data.get("enemies", []):
@@ -528,6 +541,8 @@ func kill(u: BattleUnit, _src: BattleUnit = null) -> void:
 	if not u.alive:
 		return
 	u.alive = false
+	if u.protected_ally:
+		protected_lost = true
 	units.erase(u)
 	for entry: Dictionary in u.cas_loadout:
 		_record_cas_detached(str(entry.owner_id), str(entry.item_id), u.side, u.pos, u.display_name)
@@ -723,11 +738,14 @@ func _finish_enemy_phase() -> void:
 func check_outcome() -> bool:
 	if outcome != "":
 		return true
+	var ally_down := protected_lost
 	for u: BattleUnit in units:
 		if u.protected_ally and not u.alive:
-			say(I18n.t("battle.protected_ally_lost"))
-			_finish("defeat")
-			return true
+			ally_down = true
+	if ally_down:
+		say(I18n.t("battle.protected_ally_lost"))
+		_finish("defeat")
+		return true
 	if side_units("player").is_empty():
 		_finish("defeat")
 		return true
