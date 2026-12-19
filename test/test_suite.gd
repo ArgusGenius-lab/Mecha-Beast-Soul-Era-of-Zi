@@ -1755,6 +1755,15 @@ func _test_pacing() -> void:
 		c2.apply_victory(i, 8, {})
 	_check(c2.blueprint_unlocked("wolf+eagle+fox") and not c2.blueprint_unlocked("tiger+wolf+eagle+rhino"), "all triples after s10, quad preview")
 	_check(c2.unlocked_blueprints().size() == 28, "28 of 32 blueprints by s10")
+	# First-clear unlock preview hints (category level, data driven).
+	var prev1 := GameData.first_clear_unlock_preview(0)
+	_check(prev1.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_pair_blueprints" and int(h.params.n) == 8), "s1 preview: 8 pair blueprints")
+	var prev8 := GameData.first_clear_unlock_preview(7)
+	_check(prev8.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_triple_blueprints" and int(h.params.n) == 6), "s8 preview: 6 triple blueprints")
+	_check(prev8.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_recruit"), "s8 preview: recruit next stage")
+	var prev10 := GameData.first_clear_unlock_preview(9)
+	_check(prev10.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_triple_blueprints" and int(h.params.n) == 7), "s10 preview: 7 triple blueprints")
+	_check(prev10.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_codex"), "s10 preview: codex")
 	# Alert levels, bonus shards, badge. First clear never counts:
 	# Lv.1 at 3 replays (4th total clear), Lv.2 at 5 replays (6th total).
 	var c3 := Campaign.new()

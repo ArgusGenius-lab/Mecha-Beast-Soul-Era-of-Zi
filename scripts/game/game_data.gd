@@ -612,6 +612,37 @@ static func blueprint_unlock_stage(key: String) -> int:
 		return 10
 	return 0
 
+## Data-driven first-clear unlock preview: category-level hints only, so
+## locked blueprint/recruit names stay hidden until they are obtained.
+## Returns [{key, params}] translation entries for the sortie/result UI.
+static func first_clear_unlock_preview(stage_index: int) -> Array:
+	var out: Array = []
+	var stage_no := stage_index + 1
+	var pairs := 0
+	for key: String in PAIR_NAMES:
+		if blueprint_unlock_stage(key) == stage_no:
+			pairs += 1
+	if pairs > 0:
+		out.append({"key": "ui.unlock_preview_pair_blueprints", "params": {"n": pairs}})
+	var triples := 0
+	for key: String in TRIPLE_NAMES:
+		if blueprint_unlock_stage(key) == stage_no:
+			triples += 1
+	if triples > 0:
+		out.append({"key": "ui.unlock_preview_triple_blueprints", "params": {"n": triples}})
+	var st := stage(stage_index)
+	if str(st.get("codex_reward", "")) != "":
+		out.append({"key": "ui.unlock_preview_codex", "params": {}})
+	if stage_index + 1 < stage_count():
+		var nxt := stage(stage_index + 1)
+		if str(nxt.get("recruit_before", "")) != "":
+			out.append({"key": "ui.unlock_preview_recruit", "params": {}})
+		out.append({"key": "ui.unlock_preview_next_stage", "params": {"n": stage_no + 1}})
+	var shards := int((st.get("reward", {}) as Dictionary).get("shard", 0))
+	if shards > 0:
+		out.append({"key": "ui.unlock_preview_shards", "params": {"n": shards}})
+	return out
+
 const ENEMY_PAIR_NAMES := {
 	"hyena+hyena": "雙頭暗影犬", "hyena+scorpion": "毒牙鬣蠍", "bear+hyena": "狂暴鬣熊", "scorpion+scorpion": "雙尾毒蠍王",
 	"bear+scorpion": "重砲熊蠍", "croc+hyena": "沼澤獵犬", "croc+scorpion": "劇毒鱷蠍", "bear+bear": "雙熊巨獸", "bear+croc": "鋼鐵熊鱷", "croc+croc": "雙顎鱷王",
