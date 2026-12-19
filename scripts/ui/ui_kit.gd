@@ -18,13 +18,22 @@ const GOLD := Color("ffd24a")
 
 static var _tex_cache: Dictionary = {}
 static var _ui_scale_cache := -1.0
+## Test/capture hook: >0 forces ui_scale (simulating a small phone viewport
+## on desktop). Production code never sets it.
+static var ui_scale_override := 0.0
 static var _ui_scale_ms := -10000
 
-## Small-height phones (iPhone Safari landscape with address bar, ~350-400px
-## visible height) shrink the 1280x720 canvas a lot, so UI text/buttons get
-## tiny. Scale fonts and touch targets up when the browser viewport height
-## (published by web/loading.html fitCanvas) is under 500px.
+## Small-height phones (iPhone Safari landscape with address/tab bars,
+## ~240-400px visible height) shrink the 1280x720 canvas a lot, so UI
+## text/buttons get tiny. Scale fonts and touch targets up a little when
+## the browser viewport height is under 500px. Keep the bump modest
+## (1.08/1.15, was 1.18/1.3): the layout is fixed 1280x720, so aggressive
+## font scaling only crowds/clips long English strings (Chen 2026-12-19
+## iPhone screenshot: header text looked squeezed). The canvas itself is
+## never stretched; it stays 16:9 fitted to the visible height.
 static func ui_scale() -> float:
+	if ui_scale_override > 0.0:
+		return ui_scale_override
 	if _ui_scale_cache > 0.0 and Time.get_ticks_msec() - _ui_scale_ms < 1000:
 		return _ui_scale_cache
 	_ui_scale_ms = Time.get_ticks_msec()
@@ -33,9 +42,9 @@ static func ui_scale() -> float:
 		var js: Object = Engine.get_singleton("JavaScriptBridge")
 		var h := float(js.eval("(window.visualViewport ? window.visualViewport.height : window.innerHeight) || 720"))
 		if h > 0.0 and h < 380.0:
-			_ui_scale_cache = 1.3
+			_ui_scale_cache = 1.15
 		elif h > 0.0 and h < 500.0:
-			_ui_scale_cache = 1.18
+			_ui_scale_cache = 1.08
 	return _ui_scale_cache
 
 static func scaled_size(size: int) -> int:

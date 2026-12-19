@@ -43,31 +43,41 @@ func _ready() -> void:
 	var head := UiKit.panel(Color("0b1424"), UiKit.BORDER, 0)
 	UiKit.at(head, 0, 0, 1280, 64)
 	add_child(head)
+	# Compact header on small-height phones (ui_scale > 1): the fixed
+	# 1280-wide header cannot fit title + subtitle + long English resource
+	# line + 3 buttons at enlarged fonts, which squeezed/clipped text in
+	# Chen's iPhone screenshot. Drop the subtitle, shrink title/resource
+	# fonts and button widths so nothing is compressed or cut off.
+	var compact := UiKit.ui_scale() > 1.0
 	var hr := HBoxContainer.new()
-	hr.add_theme_constant_override("separation", 14)
+	hr.add_theme_constant_override("separation", 8 if compact else 14)
 	head.add_child(hr)
-	_title = UiKit.label(UiKit.T("指揮中心 - Zi基地"), 25, UiKit.ORANGE_HI)
+	_title = UiKit.label(UiKit.T("指揮中心 - Zi基地"), 21 if compact else 25, UiKit.ORANGE_HI)
 	_title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_title.clip_text = true
+	_title.clip_text = false
 	hr.add_child(_title)
 	_sub_label = UiKit.label(UiKit.T("鋼鐵獸魂：Zi紀元"), 13, UiKit.MUTED)
 	_sub_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_sub_label.visible = not compact
 	hr.add_child(_sub_label)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hr.add_child(spacer)
-	_resource_label = UiKit.label(_resource_line(), 14, UiKit.TEXT)
+	_resource_label = UiKit.label(_resource_line(), 12 if compact else 14, UiKit.TEXT)
+	_resource_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_resource_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_resource_label.clip_text = false
 	hr.add_child(_resource_label)
-	_fullscreen_button = UiKit.button(UiKit.fullscreen_label(), "ghost", Vector2(184, 44), 15)
+	_fullscreen_button = UiKit.button(UiKit.fullscreen_label(), "ghost", Vector2(158, 44) if compact else Vector2(184, 44), 13 if compact else 15)
 	_fullscreen_button.pressed.connect(_toggle_fullscreen)
 	hr.add_child(_fullscreen_button)
-	_back_button = UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(140, 38), 14)
+	_back_button = UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(112, 38) if compact else Vector2(140, 38), 13 if compact else 14)
 	_back_button.pressed.connect(func() -> void:
 		campaign.save()
 		to_title.emit())
 	hr.add_child(_back_button)
-	_language_button = UiKit.button(I18n.locale_label(), "ghost", Vector2(108, 38), 14)
+	_language_button = UiKit.button(I18n.locale_label(), "ghost", Vector2(88, 38) if compact else Vector2(108, 38), 13 if compact else 14)
 	_language_button.pressed.connect(func() -> void:
 		I18n.cycle_locale())
 	I18n.locale_changed.connect(_on_locale_changed)
