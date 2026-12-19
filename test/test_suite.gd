@@ -1839,6 +1839,7 @@ func _test_drag_scroll() -> void:
 		emu.position = Vector2(100, 280 - step * 20)
 		emu.button_mask = MOUSE_BUTTON_MASK_LEFT
 		sc._input(emu)
+	await get_tree().process_frame
 	var touch_scroll := sc.scroll_vertical
 	_check(touch_scroll > 190, "drag scroll: touch swipe gain beats 1:1 (160px swipe -> %d)" % touch_scroll)
 	var touch_up := InputEventScreenTouch.new()
@@ -1860,6 +1861,7 @@ func _test_drag_scroll() -> void:
 		rd.index = 0
 		rd.position = Vector2(100, 100 + step * 20)
 		sc._input(rd)
+	await get_tree().process_frame
 	_check(sc.scroll_vertical == 0 and v.position.y > 5.0, "drag scroll: rubber band overscroll visual (offset %.1f)" % v.position.y)
 	var rb_up := InputEventScreenTouch.new()
 	rb_up.index = 0
@@ -1891,4 +1893,28 @@ func _test_drag_scroll() -> void:
 	for i in range(20):
 		await get_tree().process_frame
 	_check(sc.scroll_vertical > at_release + 10, "drag scroll: flick glides after release (%d -> %d)" % [at_release, sc.scroll_vertical])
+	# Lag guard: a burst of drag events inside one frame must coalesce into
+	# a single scroll apply (each apply relayouts/redraws the whole list).
+	for i in range(60):
+		await get_tree().process_frame
+	sc.scroll_vertical = 0
+	var burst_down := InputEventScreenTouch.new()
+	burst_down.index = 0
+	burst_down.pressed = true
+	burst_down.position = Vector2(100, 280)
+	sc._input(burst_down)
+	var applies_before := sc._apply_count
+	for step in range(1, 41):
+		var bd := InputEventScreenDrag.new()
+		bd.index = 0
+		bd.position = Vector2(100, 280 - step * 4)
+		sc._input(bd)
+	_check(sc._apply_count == applies_before, "drag scroll: event burst coalesced, no per-event apply (%d)" % (sc._apply_count - applies_before))
+	await get_tree().process_frame
+	_check(sc._apply_count - applies_before <= 1 and sc.scroll_vertical > 100, "drag scroll: burst applied once next frame (applies %d, scroll %d)" % [sc._apply_count - applies_before, sc.scroll_vertical])
+	var burst_up := InputEventScreenTouch.new()
+	burst_up.index = 0
+	burst_up.pressed = false
+	burst_up.position = Vector2(100, 120)
+	sc._input(burst_up)
 	sc.queue_free()
