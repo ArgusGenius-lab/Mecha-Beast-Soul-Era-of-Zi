@@ -109,8 +109,15 @@ func _ready() -> void:
 		if campaign.all_cleared():
 			v.add_child(UiKit.wrap_label(UiKit.T("全部關卡已攻略完成!可以重玩任何關卡,嘗試不同的合體與裝備組合。"), 15, UiKit.GOLD))
 	else:
-		var tip := UiKit.wrap_label(UiKit.T("機體損失慘重。回營地調整裝備與編成,或試著用【合體】與【元素反應】逆轉戰局。"), 16, UiKit.TEXT)
-		v.add_child(tip)
+		var reason := str(stats.get("defeat_reason", "wipe"))
+		var rl2 := UiKit.label(UiKit.T("result.defeat_reason_" + reason), 20, UiKit.ORANGE_HI)
+		rl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(rl2)
+		var advice_keys: Array = Campaign.defeat_advice(stage_index, int(data.get("turns", 0)), stats) if campaign.is_first_attempt(stage_index) else []
+		for key: String in advice_keys:
+			var tip := UiKit.wrap_label(UiKit.T("result.advice_prefix") + UiKit.T(key), 16, UiKit.TEXT)
+			tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(tip)
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(sp)
