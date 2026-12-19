@@ -8,7 +8,7 @@ const ROUTE_TABLE_SEED: Array[int] = [121, 218, 21, 236, 184, 67, 147, 239, 37, 
 var roster: Dictionary = {}          # unit id -> {"equip": {slot: id}, "soul": id}
 var inventory: Dictionary = {}       # item id -> count
 var known_recipes: Dictionary = {}   # "a|b" -> true (crafted at least once)
-var cleared: Dictionary = {}         # stage id -> {"turns": n, "rank": "S"}
+var cleared: Dictionary = {}         # stage id -> {"turns": n, "rank": "S/A/B", "score": n} (best)
 var unlocked := 0                    # highest selectable stage index
 var squad: Array = []                # ordered unit ids chosen to deploy
 var codex_fusions: Dictionary = {}
@@ -297,7 +297,56 @@ func battle_roster(stage_index: int) -> Array:
 	return out
 
 # ---- progress ---------------------------------------------------------------------
-func apply_victory(stage_index: int, turns: int, discovered: Dictionary) -> Dictionary:
+## Clear rank S/A/B (highest S, lowest B), 100 pts: speed 35 (turns vs
+## stage par), survival 35 (damage taken vs deployed max HP, -5 per unit
+## lost), technique 20 (fusions/combos/reactions), objective 10 (goal
+## completion quality). S >= 85, A >= 60, else B. Calibrated so a typical
+## first clear lands in A; S needs fast + healthy + technique together.
+static func evaluate_rank(stage_index: int, turns: int, stats: Dictionary) -> Dictionary:
+	var stage := GameData.stage(stage_index)
+	var par := int(stage.get("par", 8 + stage_index))
+	var speed := clampf(35.0 - maxf(0.0, float(turns - (par - 2))) * 3.5, 0.0, 35.0)
+	var max_hp := maxi(1, int(stats.get("player_max_hp", 0)))
+	var hp_ratio := clampf(1.0 - float(stats.get("damage_taken", 0)) / float(max_hp), 0.0, 1.0)
+	var losses := int(stats.get("losses", 0))
+	var survival := clampf(35.0 * pow(hp_ratio, 0.8) - 5.0 * float(losses), 0.0, 35.0)
+	var fusions := int(stats.get("fusions", 0))
+	var combos := int(stats.get("combos", 0))
+	var reactions := int(stats.get("reactions", 0))
+	var technique := 0.0
+	if (stage.get("features", []) as Array).has("pair"):
+		technique = minf(14.0, [0.0, 8.0, 12.0, 14.0][mini(fusions, 3)]) + minf(3.0, 1.5 * combos) + minf(3.0, 1.5 * reactions)
+	else:
+		technique = minf(10.0, 3.5 * combos) + minf(10.0, 3.5 * reactions)
+	technique = minf(20.0, technique)
+	var enemy_total := maxi(1, int(stats.get("enemy_total", 1)))
+	var kill_ratio := clampf(float(stats.get("kills", 0)) / float(enemy_total), 0.0, 1.0)
+	var objective := 10.0
+	if str(stage.get("goal", "")) == "boss":
+		objective = 6.0 + 4.0 * kill_ratio
+	var score := int(round(speed + survival + technique + objective))
+	var rank := "B"
+	if score >= 85:
+		rank = "S"
+	elif score >= 60:
+		rank = "A"
+	# B-rank advice keys, weakest areas first (max 2 shown).
+	var advice: Array = []
+	if losses > 0 or hp_ratio < 0.45:
+		advice.append("result.advice_survival")
+	if turns > par + 2:
+		advice.append("result.advice_speed")
+	if technique < 8.0:
+		advice.append("result.advice_technique" if (stage.get("features", []) as Array).has("pair") else "result.advice_combo")
+	if objective < 8.0:
+		advice.append("result.advice_objective")
+	if advice.size() < 2:
+		advice.append("result.advice_gear")
+	return {"rank": rank, "score": score, "par": par, "speed": int(round(speed)),
+		"survival": int(round(survival)), "technique": int(round(technique)),
+		"objective": int(round(objective)), "hp_ratio": hp_ratio, "advice": advice.slice(0, 2)}
+
+func apply_victory(stage_index: int, turns: int, discovered: Dictionary, stats: Dictionary = {}) -> Dictionary:
 	var stage := GameData.stage(stage_index)
 	var gained: Array = []
 	var first := not cleared.has(str(stage.id))
@@ -335,23 +384,20 @@ func apply_victory(stage_index: int, turns: int, discovered: Dictionary) -> Dict
 			conqueror_badges[str(stage.id)] = true
 			badge_new = true
 	clear_counts[str(stage.id)] = clear_count(stage_index) + 1
-	var rank := "C"
-	var par := int(stage.get("par", 8 + stage_index * 2))
-	if turns <= par:
-		rank = "S"
-	elif turns <= par + 3:
-		rank = "A"
-	elif turns <= par + 7:
-		rank = "B"
+	var eval := evaluate_rank(stage_index, turns, stats)
+	var rank := str(eval.rank)
+	# Keep the best evaluation per stage (old saves without score keep
+	# their rank until a scored clear beats the legacy baseline).
 	var prev: Dictionary = cleared.get(str(stage.id), {})
-	if prev.is_empty() or turns < int(prev.get("turns", 999)):
-		cleared[str(stage.id)] = {"turns": turns, "rank": rank}
+	var prev_score := int(prev.get("score", {"S": 85, "A": 60, "B": 0, "C": 0}.get(str(prev.get("rank", "B")), 0)))
+	if prev.is_empty() or int(eval.score) >= prev_score:
+		cleared[str(stage.id)] = {"turns": turns, "rank": rank, "score": int(eval.score)}
 	unlocked = maxi(unlocked, mini(stage_index + 1, GameData.stage_count() - 1))
 	for k: String in (discovered.get("fusion", {}) as Dictionary):
 		codex_fusions[k] = true
 	for k: String in (discovered.get("reaction", {}) as Dictionary):
 		codex_reactions[k] = true
-	return {"gained": gained, "recruited": recruited, "rank": rank, "first": first, "armor_unlocked": armor_unlocked, "codex_unlocked": codex_unlocked, "alert_level": alert, "alert_shards": alert_shards, "badge_new": badge_new, "clear_count": clear_count(stage_index)}
+	return {"gained": gained, "recruited": recruited, "rank": rank, "eval": eval, "first": first, "armor_unlocked": armor_unlocked, "codex_unlocked": codex_unlocked, "alert_level": alert, "alert_shards": alert_shards, "badge_new": badge_new, "clear_count": clear_count(stage_index)}
 
 func note_discoveries(discovered: Dictionary) -> void:
 	for k: String in (discovered.get("fusion", {}) as Dictionary):
@@ -407,6 +453,11 @@ func from_dict(d: Dictionary) -> bool:
 		var v: Variant = d.get(key, {})
 		if v is Dictionary:
 			set(key, (v as Dictionary).duplicate(true))
+	for id: String in cleared:
+		var entry: Dictionary = cleared[id]
+		if str(entry.get("rank", "B")) not in ["S", "A", "B"]:
+			entry["rank"] = "B"  # legacy C rank folds into the S/A/B scale
+			cleared[id] = entry
 	codex_triple_advanced = bool(d.get("codex_triple_advanced", false))
 	unlocked = clampi(int(d.get("unlocked", 0)), 0, GameData.stage_count() - 1)
 	# Season-2 migration: old saves that cleared stage 5 (or later reward

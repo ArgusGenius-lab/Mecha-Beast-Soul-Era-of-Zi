@@ -740,7 +740,7 @@ const TERRAIN := {
 # --------------------------------------------------------------------------
 const STAGES: Array = [
 	{
-		"id": "s1", "enemy_scale": 0.85, "replay_enemy_scale": 1.0, "name": "荒原遭遇", "goal": "annihilate", "deploy": 3,
+		"id": "s1", "enemy_scale": 0.85, "replay_enemy_scale": 1.0, "name": "荒原遭遇", "goal": "annihilate", "deploy": 3, "par": 6,
 		"summary": "在荒原與叛軍的偵察部隊交戰。學習基本操作與【連攜合體技】。",
 		"goal_text": "殲滅所有敵機",
 		"features": ["combo"],
@@ -761,7 +761,7 @@ const STAGES: Array = [
 		"tips": ["相鄰的兩台友軍可以發動【連攜】,兩機同時出擊,並引發元素反應。", "屬性相剋:火>風>地>雷>水>火,傷害 +25%。"],
 	},
 	{
-		"id": "s2", "enemy_scale": 0.8, "replay_enemy_scale": 1.0, "name": "蒸氣峽谷", "goal": "annihilate", "deploy": 3,
+		"id": "s2", "enemy_scale": 0.8, "replay_enemy_scale": 1.0, "name": "蒸氣峽谷", "goal": "annihilate", "deploy": 3, "par": 8,
 		"summary": "峽谷中有水與岩漿交錯。解鎖【雙機合體】與【戰場元素合成】。",
 		"goal_text": "殲滅所有敵機",
 		"features": ["combo", "pair", "zones", "bridge"],
@@ -782,7 +782,7 @@ const STAGES: Array = [
 		"tips": ["技能會在目標格留下元素;兩種不同元素重疊就會產生【元素反應】。", "中央的【能量浮橋】是所有陸行機體都能通過的安全路線;水域則保留給蒼雷鷹作為捷徑。", "選擇相鄰友軍再按【合體】,兩機合為一體,數值大幅提升。"],
 	},
 	{
-		"id": "s3", "enemy_scale": 0.8, "replay_enemy_scale": 1.0, "name": "晶石高地", "goal": "occupy", "deploy": 3,
+		"id": "s3", "enemy_scale": 0.8, "replay_enemy_scale": 1.0, "name": "晶石高地", "goal": "occupy", "deploy": 3, "par": 9,
 		"summary": "佔領高地據點。解鎖【地形融合】、能量晶注入與【魂石解放】。",
 		"goal_text": "讓任一機體連續兩回合停留在據點(發光平台)上",
 		"features": ["combo", "pair", "zones", "terrain", "awaken"],
@@ -804,7 +804,7 @@ const STAGES: Array = [
 		"tips": ["站在與自己屬性相同的地形上,會獲得【地形共鳴】:攻擊力 +25%。", "踩上能量晶可獲得能量晶;兩顆可為機體注入強化。", "營地可將魂石融合到機體,戰鬥中使用【解放】進入強化形態。"],
 	},
 	{
-		"id": "s4", "enemy_scale": 0.75, "replay_enemy_scale": 0.9, "name": "鐵顎沼澤", "goal": "boss", "deploy": 3,
+		"id": "s4", "enemy_scale": 0.75, "replay_enemy_scale": 0.9, "name": "鐵顎沼澤", "goal": "boss", "deploy": 3, "par": 9,
 		"summary": "鋼牙鱷王盤踞沼澤。敵人也會發動【敵方合體】,小心紫紅警告!",
 		"goal_text": "擊破首領「鋼牙鱷王」",
 		"features": ["combo", "pair", "zones", "terrain", "awaken", "enemy_fusion"],
@@ -825,7 +825,7 @@ const STAGES: Array = [
 		"tips": ["敵人頭上出現【合體中】標記時,在下一回合前擊破或暈眩其中一台就能打斷。", "三機合體藍圖將於第8關首通後開放;先以雙機合體與連攜擊破首領。"],
 	},
 	{
-		"id": "s5", "enemy_scale": 0.7, "replay_enemy_scale": 0.85, "name": "暴君王座", "goal": "boss", "deploy": 4, "recruit_before": "turtle",
+		"id": "s5", "enemy_scale": 0.7, "replay_enemy_scale": 0.85, "name": "暴君王座", "goal": "boss", "deploy": 4, "par": 10, "recruit_before": "turtle",
 		"summary": "暴君熊皇盤踞王座,玄龜加入隊伍。集結四機之力,迎戰第一季最終首領。",
 		"goal_text": "擊破首領「暴君熊皇」",
 		"features": ["combo", "pair", "zones", "terrain", "awaken", "enemy_fusion"],
@@ -846,7 +846,7 @@ const STAGES: Array = [
 		"tips": ["玄龜的支援與水炮能穩住前線;雙機合體是本關主力。", "裝備整套同系列可啟動【全裝合體】,先在營地合成吧。"],
 	},
 	{
-		"id": "s6", "enemy_scale": 0.8, "replay_enemy_scale": 0.95, "name": "星際訊號與浮空巨塔", "goal": "annihilate", "deploy": 4, "par": 12,
+		"id": "s6", "enemy_scale": 0.8, "replay_enemy_scale": 0.95, "name": "星際訊號與浮空巨塔", "goal": "annihilate", "deploy": 4, "par": 11,
 		"summary": "仰攻百層浮空要塞『艾恩核心塔』,擊退空降機械軍團。",
 		"goal_text": "擊退空降機械軍團",
 		"features": ["combo", "pair", "zones", "terrain", "awaken", "enemy_fusion"],
@@ -857,7 +857,7 @@ const STAGES: Array = [
 		"tips": ["空降槍騎與風暴機械鳥皆為飛行單位,先以遠程與合體技削減數量。"],
 	},
 	{
-		"id": "s7", "enemy_scale": 0.85, "replay_enemy_scale": 1.05, "name": "高空風暴與蒼穹突襲", "goal": "annihilate", "deploy": 5, "recruit_before": "rhino", "par": 12,
+		"id": "s7", "enemy_scale": 0.85, "replay_enemy_scale": 1.05, "name": "高空風暴與蒼穹突襲", "goal": "annihilate", "deploy": 5, "recruit_before": "rhino", "par": 11,
 		"summary": "穿越斷橋與深淵,奪下制空權,突破飛行機械鳥群的遠程騷擾。",
 		"goal_text": "殲滅飛行機械鳥群並突破深淵",
 		"features": ["combo", "pair", "zones", "terrain", "awaken", "enemy_fusion"],
@@ -868,7 +868,7 @@ const STAGES: Array = [
 		"tips": ["中央浮橋是陸行機體的命脈;飛行敵軍會隔著深淵遠程騷擾。"],
 	},
 	{
-		"id": "s8", "enemy_scale": 0.8, "replay_enemy_scale": 0.95, "name": "鋼鐵防線的炮火洗禮", "goal": "annihilate", "deploy": 5, "par": 12, "turn_limit": 14,
+		"id": "s8", "enemy_scale": 0.8, "replay_enemy_scale": 0.95, "name": "鋼鐵防線的炮火洗禮", "goal": "annihilate", "deploy": 5, "par": 11, "turn_limit": 14,
 		"summary": "限時突破自動防禦砲塔與重裝盾衛組成的火力封鎖線。",
 		"goal_text": "12回合內殲滅防線守軍",
 		"features": ["combo", "pair", "triple", "zones", "terrain", "awaken", "enemy_fusion"],
@@ -879,7 +879,7 @@ const STAGES: Array = [
 		"tips": ["砲塔射程長但無法移動;用盾衛擋線的空隙切入,或以合體必殺快速拆塔。"],
 	},
 	{
-		"id": "s9", "enemy_scale": 0.85, "replay_enemy_scale": 1.05, "name": "迷霧迴廊的暗殺者", "goal": "annihilate", "deploy": 6, "recruit_before": "fox", "par": 12,
+		"id": "s9", "enemy_scale": 0.85, "replay_enemy_scale": 1.05, "name": "迷霧迴廊的暗殺者", "goal": "annihilate", "deploy": 6, "recruit_before": "fox", "par": 11,
 		"summary": "深入塔內暗影迷宮,提防高閃避光學迷彩機械豹的伏擊。",
 		"goal_text": "殲滅迷霧迴廊的暗殺者",
 		"features": ["combo", "pair", "triple", "zones", "terrain", "awaken", "enemy_fusion"],
@@ -890,7 +890,7 @@ const STAGES: Array = [
 		"tips": ["機械豹在森林、廢墟與山地閃避率大增;把它們逼到開闊地或用必中範圍技處理。"],
 	},
 	{
-		"id": "s10", "enemy_scale": 0.85, "replay_enemy_scale": 1.0, "name": "雙劍流光與極限連擊", "goal": "boss", "deploy": 5, "par": 13, "captured": "fox",
+		"id": "s10", "enemy_scale": 0.85, "replay_enemy_scale": 1.0, "name": "雙劍流光與極限連擊", "goal": "boss", "deploy": 5, "par": 12, "captured": "fox",
 		"summary": "幻狐在迷霧迴廊後被劍豪機神俘獲!對決中層守護者『雙刀劍豪機神』,救援幻狐並擊破領主。",
 		"goal_text": "擊破雙刀劍豪機神,且被俘的幻狐必須存活",
 		"features": ["combo", "pair", "triple", "zones", "terrain", "awaken", "enemy_fusion"],

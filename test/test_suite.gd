@@ -37,6 +37,7 @@ func _run() -> void:
 	_test_campaign()
 	_test_season2()
 	_test_pacing()
+	_test_rank()
 	_test_localization()
 	_test_tuning()
 	_test_assets()
@@ -1415,6 +1416,47 @@ func _test_campaign() -> void:
 	# squad
 	c4.trim_squad(0)
 	_check(c4.squad.size() <= 3, "squad limit")
+
+func _test_rank() -> void:
+	# S/A/B only (highest S, lowest B), weighted score, not all S.
+	var par2 := int(GameData.stage(1).par)
+	var excellent := Campaign.evaluate_rank(1, par2 - 2, {"damage_taken": 60, "player_max_hp": 400, "losses": 0, "fusions": 2, "combos": 2, "reactions": 2, "kills": 5, "enemy_total": 5})
+	_check(str(excellent.rank) == "S" and int(excellent.score) >= 85, "rank excellent is S")
+	var typical := Campaign.evaluate_rank(1, par2, {"damage_taken": 160, "player_max_hp": 400, "losses": 0, "fusions": 1, "combos": 1, "reactions": 1, "kills": 5, "enemy_total": 5})
+	_check(str(typical.rank) == "A", "rank typical first clear is A not S")
+	var poor := Campaign.evaluate_rank(1, par2 + 5, {"damage_taken": 300, "player_max_hp": 400, "losses": 1, "fusions": 0, "combos": 0, "reactions": 0, "kills": 5, "enemy_total": 5})
+	_check(str(poor.rank) == "B" and (poor.advice as Array).size() == 2, "rank poor is B with advice")
+	_check(str((poor.advice as Array)[0]) == "result.advice_survival", "B advice targets weakest area")
+	# Distribution across stages/scenarios must not be all S.
+	var ranks := {}
+	for i in range(GameData.stage_count()):
+		var par := int(GameData.stage(i).par)
+		for sc: Array in [[par - 2, 0.15, 2], [par, 0.4, 1], [par + 2, 0.55, 1], [par + 5, 0.75, 0]]:
+			var ev := Campaign.evaluate_rank(i, int(sc[0]), {"damage_taken": int(400.0 * float(sc[1])), "player_max_hp": 400, "losses": 1 if float(sc[1]) > 0.7 else 0, "fusions": int(sc[2]), "combos": int(sc[2]), "reactions": int(sc[2]), "kills": 5, "enemy_total": 6})
+			ranks[str(ev.rank)] = int(ranks.get(str(ev.rank), 0)) + 1
+			_check(str(ev.rank) in ["S", "A", "B"], "rank within S/A/B")
+	_check(int(ranks.get("S", 0)) > 0 and int(ranks.get("A", 0)) > 0 and int(ranks.get("B", 0)) > 0, "rank distribution has S A B")
+	print("[rank-sim] distribution S=%d A=%d B=%d of 40 scenarios" % [int(ranks.get("S", 0)), int(ranks.get("A", 0)), int(ranks.get("B", 0))])
+	# Best rank kept; legacy C folds to B; old save survives.
+	var c := Campaign.new()
+	c.new_game()
+	c.apply_victory(1, par2 + 5, {}, {"damage_taken": 300, "player_max_hp": 400, "losses": 1, "kills": 5, "enemy_total": 5})
+	_check(str((c.cleared.s2 as Dictionary).rank) == "B", "best rank stored B")
+	c.apply_victory(1, par2 - 2, {}, {"damage_taken": 60, "player_max_hp": 400, "fusions": 2, "combos": 2, "reactions": 2, "kills": 5, "enemy_total": 5})
+	_check(str((c.cleared.s2 as Dictionary).rank) == "S", "best rank improves to S")
+	c.apply_victory(1, par2 + 5, {}, {"damage_taken": 300, "player_max_hp": 400, "losses": 1, "kills": 5, "enemy_total": 5})
+	_check(str((c.cleared.s2 as Dictionary).rank) == "S", "best rank never downgrades")
+	var d := c.to_dict()
+	d["cleared"] = {"s1": {"turns": 12, "rank": "C"}}
+	var mig := Campaign.new()
+	_check(mig.from_dict(d) and str((mig.cleared.s1 as Dictionary).rank) == "B", "legacy C rank folds to B")
+	# Battle tracks damage taken / deployed HP for scoring.
+	var b := BattleState.new()
+	b.setup(GameData.stage(1), _roster(["tiger", "wolf", "eagle"]), 7, {})
+	_check(int(b.stats.player_max_hp) > 0 and int(b.stats.enemy_total) == 5, "battle stats track hp/enemies")
+	var tiger: BattleUnit = b.side_units("player")[0]
+	b.apply_damage(null, tiger, 30)
+	_check(int(b.stats.damage_taken) == 30, "battle stats track damage taken")
 
 func _test_localization() -> void:
 	var keys: Array = I18n.catalog_keys()

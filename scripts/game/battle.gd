@@ -29,7 +29,7 @@ var hold_turns := 0
 var next_uid := 1
 var enemy_queue: Array = []
 var rngen := RandomNumberGenerator.new()
-var stats := {"kills": 0, "losses": 0, "fusions": 0, "reactions": 0, "combos": 0, "turns": 1}
+var stats := {"kills": 0, "losses": 0, "fusions": 0, "reactions": 0, "combos": 0, "turns": 1, "damage_taken": 0, "player_max_hp": 0, "enemy_total": 0}
 var discovered := {"fusion": {}, "reaction": {}}
 ## Player-side fusion cooldown: set to FUSION_COOLDOWN_TURNS after fusing or
 ## splitting, decremented at the start of each player turn. Enemy fusion is exempt.
@@ -67,6 +67,7 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 	boss_cas = str(options.get("boss_cas", ""))
 	dark_fusions_used = 0
 	protected_lost = false
+	stats = {"kills": 0, "losses": 0, "fusions": 0, "reactions": 0, "combos": 0, "turns": 1, "damage_taken": 0, "player_max_hp": 0, "enemy_total": 0}
 	var spawns: Array = stage_data.get("spawns", [])
 	for i in range(mini(roster.size(), spawns.size())):
 		var entry: Dictionary = roster[i]
@@ -76,6 +77,8 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 		var sp: Array = spawns[i]
 		u.pos = Vector2i(int(sp[0]), int(sp[1]))
 		units.append(u)
+	for u: BattleUnit in side_units("player"):
+		stats.player_max_hp = int(stats.player_max_hp) + u.max_hp
 	for a: Array in stage_data.get("allies", []):
 		var al := BattleUnit.build(str(a[0]), "player")
 		al.uid = next_uid
@@ -101,6 +104,7 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 		next_uid += 1
 		en.pos = Vector2i(int(e[1]), int(e[2]))
 		units.append(en)
+	stats.enemy_total = side_units("enemy").size()
 	var escale := float(options.get("enemy_scale", stage_data.get("enemy_scale", 1.0)))
 	if escale != 1.0:
 		for u: BattleUnit in side_units("enemy"):
@@ -500,6 +504,8 @@ func apply_damage(src: BattleUnit, target: BattleUnit, amount: int) -> void:
 		event.emit("shield_absorb", {"uid": target.uid, "amount": absorbed, "pos": target.pos})
 		if target.shield_hp <= 0:
 			target.status.erase("shield")
+	if target.side == "player" and not target.protected_ally:
+		stats.damage_taken = int(stats.damage_taken) + mini(remaining, maxi(0, target.hp))
 	target.hp -= remaining
 	event.emit("damage", {"uid": target.uid, "amount": remaining, "pos": target.pos, "side": target.side})
 	if target.hp <= 0:
