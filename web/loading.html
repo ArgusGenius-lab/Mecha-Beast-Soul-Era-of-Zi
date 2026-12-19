@@ -4,6 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <link rel="manifest" href="./manifest.json">
+  <script>
+    // ZIP packages ship ./manifest.json (tools/package_web.sh). GitHub Pages
+    // builds cannot copy it (workflow is not writable by the GitHub App), so
+    // fall back to the manifest Godot's PWA export generates.
+    fetch('./manifest.json', { method: 'HEAD' }).then((r) => {
+      if (!r.ok) document.querySelector('link[rel="manifest"]').href = './index.manifest.json';
+    }).catch(() => {
+      document.querySelector('link[rel="manifest"]').href = './index.manifest.json';
+    });
+  </script>
   <link rel="apple-touch-icon" href="./index.apple-touch-icon.png">
   <meta name="theme-color" content="#071225">
   <meta name="mobile-web-app-capable" content="yes">
