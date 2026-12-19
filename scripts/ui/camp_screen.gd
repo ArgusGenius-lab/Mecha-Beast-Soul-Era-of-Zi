@@ -823,8 +823,8 @@ func _build_sortie() -> void:
 		campaign.save()
 		sortie.emit(sel_stage))
 	right.add_child(go)
-	# Chen 定案：機體列上下滑動、原本大小、一排約 5 隻往下排；
-	# 之後機體更多時垂直捲動（感應式 DragScroll），不左右滑。
+	# Chen 定案：機體列上下滑動、一排 5 隻往下排；格寬依容器寬
+	# 平均分配（含間距）等寬填滿整排，手機/電腦都不溢出。
 	var chips_scroll := DragScroll.new()
 	chips_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(chips_scroll)
@@ -838,11 +838,14 @@ func _build_sortie() -> void:
 	chips.add_theme_constant_override("h_separation", 8)
 	chips.add_theme_constant_override("v_separation", 8)
 	chips_margin.add_child(chips)
+	var chip_count := 0
 	for id: String in GameData.PLAYER_ORDER:
 		if not campaign.roster.has(id):
 			continue
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(150, 64)
+		# 等寬自適應：不寫死格寬，5 欄平均分容器寬，任何尺寸不溢出。
+		b.custom_minimum_size = Vector2(0, 64)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UiKit.style_button(b, "normal")
 		UiKit.set_selected(b, campaign.squad.has(id), "normal")
 		if id == captured_id:
@@ -853,10 +856,25 @@ func _build_sortie() -> void:
 			_refresh())
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		UiKit.full(row)
 		row.offset_left = 6
+		row.offset_right = -6
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(row)
 		row.add_child(UiKit.icon_rect(UiKit.unit_tex(id), Vector2(48, 48)))
-		row.add_child(UiKit.label(GameData.unit_name(id) + ("　" + UiKit.T("ui.captured_tag") if id == captured_id else ""), 14, UiKit.BAD if id == captured_id else UiKit.TEXT))
+		var name_lbl := UiKit.label(GameData.unit_name(id) + ("　" + UiKit.T("ui.captured_tag") if id == captured_id else ""), 14, UiKit.BAD if id == captured_id else UiKit.TEXT)
+		name_lbl.clip_text = true
+		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		row.add_child(name_lbl)
 		chips.add_child(b)
+		chip_count += 1
+	# 補隱形佔位到 5 的倍數：機體不足一排時格子仍各佔 1/5 平均寬，
+	# 不會被拉寬；整排寬 = 容器寬，任何尺寸不溢出。
+	while chip_count % 5 != 0:
+		var spacer := Control.new()
+		spacer.custom_minimum_size = Vector2(0, 64)
+		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chips.add_child(spacer)
+		chip_count += 1

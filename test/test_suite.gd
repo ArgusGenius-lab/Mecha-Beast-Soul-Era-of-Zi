@@ -1555,12 +1555,14 @@ func _test_scenes() -> void:
 	var go_btn: Button = null
 	var chip_top := 1e9
 	var chip_count := 0
+	var chip_rects: Array[Rect2] = []
 	for node: Node in camp.find_children("*", "Button", true, false):
 		var b := node as Button
 		if b.text == UiKit.T("出擊!"):
 			go_btn = b
-		elif b.custom_minimum_size == Vector2(150, 64):
+		elif b.custom_minimum_size == Vector2(0, 64) and b.size_flags_horizontal == Control.SIZE_EXPAND_FILL:
 			chip_count += 1
+			chip_rects.append(b.get_global_rect())
 			chip_top = minf(chip_top, b.get_global_rect().position.y)
 	_check(go_btn != null, "sortie button exists")
 	if go_btn != null:
@@ -1568,6 +1570,19 @@ func _test_scenes() -> void:
 		_check(gr.position.y + gr.size.y <= chip_top, "sortie button above squad chips")
 		_check(gr.position.y >= 0.0 and gr.position.y + gr.size.y <= 720.0, "sortie button fully visible")
 	_check(chip_count == 6, "sortie chips show all 6 units")
+	# 5 欄等寬平均分配：同排格寬一致、整排不超出畫面寬（手機/桌面皆然，
+	# viewport 固定 1280 等比縮放，格寬隨容器平均分不寫死）。
+	if chip_rects.size() >= 5:
+		var w0 := chip_rects[0].size.x
+		var equal_w := true
+		var row_right := 0.0
+		for i in range(5):
+			if absf(chip_rects[i].size.x - w0) > 1.5:
+				equal_w = false
+			row_right = maxf(row_right, chip_rects[i].position.x + chip_rects[i].size.x)
+		_check(equal_w, "squad chips equal width across row")
+		_check(row_right <= 1280.0, "squad chips row within screen width")
+		_check(chip_rects[5].position.y > chip_rects[0].position.y, "6th chip wraps to next row")
 	var grids := camp.find_children("*", "GridContainer", true, false)
 	_check(grids.size() == 1 and (grids[0] as GridContainer).columns == 5, "squad chips 5-column grid")
 	var scrolls := camp.find_children("*", "ScrollContainer", true, false)
