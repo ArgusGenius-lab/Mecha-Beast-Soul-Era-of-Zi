@@ -235,11 +235,18 @@ func has_badge(stage_index: int) -> bool:
 	return bool(conqueror_badges.get(str(GameData.stage(stage_index).id), false))
 
 # ---- squad ------------------------------------------------------------------------
+## Unit captured for this stage (s10: fox joined at s9, then captured by the
+## Swordmaster). It cannot deploy; it appears as the trapped ally instead.
+## Same rule for old saves that already own the fox: no duplicate recruit,
+## rescue reward is core shards (see apply_victory).
+func captured_unit(stage_index: int) -> String:
+	return str(GameData.stage(stage_index).get("captured", ""))
+
 func deploy_limit(stage_index: int) -> int:
 	return mini(MAX_SQUAD, int(GameData.stage(stage_index).get("deploy", 3)))
 
 func toggle_squad(unit_id: String, stage_index: int) -> bool:
-	if not roster.has(unit_id):
+	if not roster.has(unit_id) or unit_id == captured_unit(stage_index):
 		return false
 	if squad.has(unit_id):
 		if squad.size() <= 1:
@@ -253,13 +260,18 @@ func toggle_squad(unit_id: String, stage_index: int) -> bool:
 
 func trim_squad(stage_index: int) -> void:
 	var limit := deploy_limit(stage_index)
+	var captured := captured_unit(stage_index)
 	var clean: Array = []
+	var removed_captured := false
 	for id: Variant in squad:
+		if str(id) == captured:
+			removed_captured = true
+			continue
 		if roster.has(str(id)) and clean.size() < limit:
 			clean.append(str(id))
-	if clean.is_empty():
+	if clean.is_empty() or removed_captured:
 		for id: String in GameData.PLAYER_ORDER:
-			if roster.has(id) and clean.size() < limit:
+			if id != captured and roster.has(id) and not clean.has(id) and clean.size() < limit:
 				clean.append(id)
 	squad = clean
 
@@ -293,6 +305,11 @@ func apply_victory(stage_index: int, turns: int, discovered: Dictionary) -> Dict
 	if first and str(stage.get("codex_reward", "")) == "triple_advanced" and not codex_triple_advanced:
 		codex_triple_advanced = true
 		codex_unlocked = "triple_advanced"
+	# Rescue reward: the captured unit is already on the roster (joined at
+	# s9 / old save), so first clear pays core shards instead of a recruit.
+	if first and str(stage.get("captured", "")) != "":
+		add_item("shard", 3)
+		gained.append(["shard", 3])
 	var recruited := ensure_recruit(stage_index)
 	var alert := alert_level(stage_index)
 	var alert_shards := 0

@@ -1655,6 +1655,45 @@ func _test_pacing() -> void:
 	var mig2 := Campaign.new()
 	_check(mig2.from_dict(d2) and mig2.has_badge(0), "old badge never rolls back")
 	_check(mig2.replay_count(0) == 4 and mig2.alert_level(0) == 1, "old counts convert to replays")
+	# Stage 10 captured fox: joined at s9, captured for s10 rescue.
+	var c10 := Campaign.new()
+	c10.new_game()
+	for id: String in ["turtle", "rhino", "fox"]:
+		c10.roster[id] = {"equip": {}, "soul": ""}
+	c10.squad = ["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]
+	_check(c10.captured_unit(9) == "fox" and not c10.toggle_squad("fox", 9), "captured fox cannot deploy s10")
+	var roster10 := c10.battle_roster(9)
+	var ids10: Array = []
+	for e: Dictionary in roster10:
+		ids10.append(str(e.id))
+	_check(roster10.size() == 5 and not ids10.has("fox"), "s10 deploys 5 without fox")
+	var shards10 := c10.count("shard")
+	var out10 := c10.apply_victory(9, 10, {})
+	_check(c10.roster.size() == 6 and c10.count("shard") >= shards10 + 3, "rescue pays shards, no duplicate fox")
+	# Protected fox survives enemy turn 1 even if the player idles, and
+	# real lethal damage now triggers defeat (kill removes from units).
+	var b10 := BattleState.new()
+	b10.setup(GameData.stage(9), roster10, 7, {"blueprints": c10.unlocked_blueprints()})
+	var fox10: BattleUnit = null
+	for u: BattleUnit in b10.side_units("player"):
+		if u.protected_ally:
+			fox10 = u
+	_check(fox10 != null and fox10.pos == Vector2i(5, 4) and fox10.max_hp == 200 and fox10.shield_hp == 60, "captured fox buffed and closer")
+	b10.end_player_phase()
+	var g10 := 0
+	while b10.phase == "enemy" and b10.outcome == "" and g10 < 40:
+		g10 += 1
+		if not b10.enemy_step():
+			break
+	_check(b10.outcome == "" and fox10.alive, "captured fox survives turn 1 idle")
+	var b10b := BattleState.new()
+	b10b.setup(GameData.stage(9), roster10, 7, {})
+	var fox10b: BattleUnit = null
+	for u: BattleUnit in b10b.side_units("player"):
+		if u.protected_ally:
+			fox10b = u
+	b10b.apply_damage(null, fox10b, 9999)
+	_check(b10b.check_outcome() and b10b.outcome == "defeat", "protected ally death defeats via real damage")
 	# Battle: alert scaling + boss CAS + blueprint gating + dark fusion.
 	var b := BattleState.new()
 	b.setup(GameData.stage(1), _roster(["tiger", "wolf", "eagle"]), 7, {"alert_level": 1, "boss_cas": "cas_falcon_wing", "blueprints": {"tiger+wolf": true}})

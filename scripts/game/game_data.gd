@@ -890,16 +890,16 @@ const STAGES: Array = [
 		"tips": ["機械豹在森林、廢墟與山地閃避率大增;把它們逼到開闊地或用必中範圍技處理。"],
 	},
 	{
-		"id": "s10", "name": "雙劍流光與極限連擊", "goal": "boss", "deploy": 6, "par": 13,
-		"summary": "對決中層守護者『雙刀劍豪機神』,保護受困友軍並擊破領主。",
-		"goal_text": "擊破雙刀劍豪機神,且受困友軍必須存活",
+		"id": "s10", "enemy_scale": 0.85, "name": "雙劍流光與極限連擊", "goal": "boss", "deploy": 5, "par": 13, "captured": "fox",
+		"summary": "幻狐在迷霧迴廊後被劍豪機神俘獲!對決中層守護者『雙刀劍豪機神』,救援幻狐並擊破領主。",
+		"goal_text": "擊破雙刀劍豪機神,且被俘的幻狐必須存活",
 		"features": ["combo", "pair", "triple", "zones", "terrain", "awaken", "enemy_fusion"],
 		"map": ["c...#.....#...c","..m....c....m..","....f.....f....",".#.....B.....#.","......c.c......",".#.....B.....#.","....f.....f....","..m....c....m..","c...#.....#...c"],
 		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
-		"allies": [["fox",7,4]],
+		"allies": [["fox",5,4,{"hp":200,"def":35,"shield":60,"regen":4}]],
 		"enemies": [["boss_swordsman",11,3],["shadow_panther",9,1],["shadow_panther",9,7],["orbital_lancer",10,4],["storm_raptor",13,2],["storm_raptor",13,6],["aegis_guard",12,4]],
 		"reward": {"alloy":6,"crystal":4,"cell":4,"shard":4}, "codex_reward": "triple_advanced",
-		"tips": ["劍豪機神攻擊後會連續追擊;受困友軍倒下即作戰失敗,先派機體護衛中央。"],
+		"tips": ["幻狐被俘無法出擊,其幻光護盾能撐住首波攻勢;劍豪機神攻擊後會連續追擊,先派機體護衛中央救援。"],
 	},
 ]
 

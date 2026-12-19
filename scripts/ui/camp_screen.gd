@@ -803,6 +803,9 @@ func _build_sortie() -> void:
 	right.add_child(HSeparator.new())
 	var limit := campaign.deploy_limit(sel_stage)
 	right.add_child(UiKit.label(UiKit.T("ui.deploy_count", {"count": campaign.squad.size(), "limit": limit}), 16, UiKit.CYAN))
+	var captured_id := campaign.captured_unit(sel_stage)
+	if captured_id != "":
+		right.add_child(UiKit.wrap_label(UiKit.T("ui.captured_notice", {"name": GameData.unit_name(captured_id)}), 14, UiKit.BAD))
 	var chips := HFlowContainer.new()
 	chips.add_theme_constant_override("h_separation", 8)
 	chips.add_theme_constant_override("v_separation", 8)
@@ -814,6 +817,8 @@ func _build_sortie() -> void:
 		b.custom_minimum_size = Vector2(150, 64)
 		UiKit.style_button(b, "normal")
 		UiKit.set_selected(b, campaign.squad.has(id), "normal")
+		if id == captured_id:
+			b.disabled = true
 		b.pressed.connect(func() -> void:
 			campaign.toggle_squad(id, sel_stage)
 			campaign.save()
@@ -825,7 +830,7 @@ func _build_sortie() -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(row)
 		row.add_child(UiKit.icon_rect(UiKit.unit_tex(id), Vector2(48, 48)))
-		row.add_child(UiKit.label(GameData.unit_name(id), 14, UiKit.TEXT))
+		row.add_child(UiKit.label(GameData.unit_name(id) + ("　" + UiKit.T("ui.captured_tag") if id == captured_id else ""), 14, UiKit.BAD if id == captured_id else UiKit.TEXT))
 		chips.add_child(b)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
