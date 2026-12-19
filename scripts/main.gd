@@ -7,6 +7,7 @@ var screen_name := ""
 var current_screen: Node = null
 var campaign: Campaign = null
 var stage_index := 0
+var _screen_cache: Dictionary = {} # reuse hub screens: rebuilding CJK labels is the phone screen-switch lag
 
 func _ready() -> void:
 	UiKit.full(self)
@@ -18,9 +19,10 @@ func _ready() -> void:
 	show_title()
 
 func _swap(name_: String, node: Node) -> void:
-	if current_screen != null:
+	if current_screen != null and current_screen != node:
 		remove_child(current_screen)
-		current_screen.queue_free()
+		if not _screen_cache.values().has(current_screen):
+			current_screen.queue_free()
 	current_screen = node
 	screen_name = name_
 	add_child(node)
@@ -46,26 +48,35 @@ func continue_campaign() -> void:
 func show_command_center(mode: String = "home") -> void:
 	if campaign == null:
 		campaign = Campaign.load_saved()
-	var s := CommandCenter.new()
+	var cached: bool = _screen_cache.has("command_center")
+	var s: CommandCenter = _screen_cache.get("command_center", CommandCenter.new())
+	_screen_cache["command_center"] = s
 	s.setup(campaign, mode)
-	s.open_campaign.connect(func() -> void: show_camp("出擊"))
-	s.open_loadout.connect(func() -> void: show_camp("編成"))
-	s.open_forge.connect(func() -> void: show_camp("合成爐"))
-	s.open_ai_challenge.connect(func() -> void: show_command_center("ai"))
-	s.open_pvp.connect(func() -> void: show_command_center("pvp"))
-	s.to_title.connect(show_title)
-	s.language_changed.connect(func() -> void: show_command_center(s.panel_mode))
+	if not cached:
+		s.open_campaign.connect(func() -> void: show_camp("出擊"))
+		s.open_loadout.connect(func() -> void: show_camp("編成"))
+		s.open_forge.connect(func() -> void: show_camp("合成爐"))
+		s.open_ai_challenge.connect(func() -> void: show_command_center("ai"))
+		s.open_pvp.connect(func() -> void: show_command_center("pvp"))
+		s.to_title.connect(show_title)
 	_swap("command_center", s)
+	if cached:
+		s._on_locale_changed("") # refresh header + content in place
 
 func show_camp(initial_tab: String = "編成") -> void:
 	if campaign == null:
 		campaign = Campaign.load_saved()
-	var s := CampScreen.new()
+	var cached: bool = _screen_cache.has("camp")
+	var s: CampScreen = _screen_cache.get("camp", CampScreen.new())
+	_screen_cache["camp"] = s
 	s.setup(campaign)
 	s.open_tab(initial_tab)
-	s.sortie.connect(start_battle)
-	s.to_command_center.connect(show_command_center)
+	if not cached:
+		s.sortie.connect(start_battle)
+		s.to_command_center.connect(show_command_center)
 	_swap("camp", s)
+	if cached:
+		s._switch(s.tab)
 
 func start_battle(index: int) -> void:
 	if campaign == null:

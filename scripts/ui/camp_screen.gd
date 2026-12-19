@@ -69,13 +69,13 @@ func _ready() -> void:
 	_res_box = HBoxContainer.new()
 	_res_box.add_theme_constant_override("separation", 14)
 	hr.add_child(_res_box)
-	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(116, 72) if compact else Vector2(108, 44), 14)
+	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(100, 56) if compact else Vector2(108, 44), 14)
 	UiKit.touch_button(language)
 	language.pressed.connect(func() -> void:
 		I18n.cycle_locale()
 		language.text = I18n.locale_label())
 	hr.add_child(language)
-	_back_button = UiKit.button(UiKit.T("返回指揮中心"), "ghost", Vector2(196, 72) if compact else Vector2(184, 44), 14)
+	_back_button = UiKit.button(UiKit.T("返回指揮中心"), "ghost", Vector2(168, 56) if compact else Vector2(184, 44), 14)
 	UiKit.touch_button(_back_button)
 	_back_button.pressed.connect(func() -> void:
 		campaign.save()

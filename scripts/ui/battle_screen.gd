@@ -126,11 +126,11 @@ func _build() -> void:
 	_res_label = UiKit.label("", 15, UiKit.CYAN)
 	row.add_child(_res_label)
 	var compact := UiKit.ui_scale() > 1.0
-	var help_btn := UiKit.button(UiKit.T("說明"), "normal", Vector2(104, 60) if compact else Vector2(72, 44))
+	var help_btn := UiKit.button(UiKit.T("說明"), "normal", Vector2(92, 52) if compact else Vector2(72, 44))
 	UiKit.touch_button(help_btn, 60.0)
 	help_btn.pressed.connect(func() -> void: _show_briefing(false))
 	row.add_child(help_btn)
-	var menu_btn := UiKit.button(UiKit.T("暫停"), "normal", Vector2(104, 60) if compact else Vector2(72, 44))
+	var menu_btn := UiKit.button(UiKit.T("暫停"), "normal", Vector2(92, 52) if compact else Vector2(72, 44))
 	UiKit.touch_button(menu_btn, 60.0)
 	menu_btn.pressed.connect(_open_pause)
 	row.add_child(menu_btn)
@@ -836,7 +836,7 @@ func _on_end_pressed() -> void:
 		var more := state.enemy_step()
 		_refresh_top()
 		await _wait_anim()
-		await _sleep(0.12)
+		await _sleep(0.3)
 		if not more:
 			break
 	await _wait_anim()

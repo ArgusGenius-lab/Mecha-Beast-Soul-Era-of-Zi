@@ -17,6 +17,7 @@ const BAD := Color("ff5d6c")
 const GOLD := Color("ffd24a")
 
 static var _tex_cache: Dictionary = {}
+static var _box_cache: Dictionary = {} # styleboxes are immutable once built; sharing cuts screen-rebuild cost on phones
 static var _ui_scale_cache := -1.0
 ## Test/capture hook: >0 forces ui_scale (simulating a small phone viewport
 ## on desktop). Production code never sets it.
@@ -98,6 +99,9 @@ static func element_tex(id: String) -> Texture2D:
 	return tex("res://assets/icons/el_%s.png" % id)
 
 static func box(bg: Color, border: Color = BORDER, radius: int = 6, bw: int = 1) -> StyleBoxFlat:
+	var key := "%s|%s|%d|%d" % [bg.to_html(), border.to_html(), radius, bw]
+	if _box_cache.has(key):
+		return _box_cache[key]
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.border_color = border
@@ -108,6 +112,7 @@ static func box(bg: Color, border: Color = BORDER, radius: int = 6, bw: int = 1)
 	s.content_margin_right = 10
 	s.content_margin_top = 6
 	s.content_margin_bottom = 6
+	_box_cache[key] = s
 	return s
 
 static func panel(bg: Color = PANEL, border: Color = BORDER, radius: int = 8) -> PanelContainer:
@@ -167,7 +172,7 @@ static func style_button(b: Button, kind: String = "normal", size: int = 16) -> 
 	b.add_theme_color_override("font_disabled_color", Color("4a5b78"))
 	b.add_theme_font_size_override("font_size", scaled_size(size))
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.autowrap_mode = TextServer.AUTOWRAP_OFF # word-smart CJK line breaking per button made screen rebuilds lag on phones
 	b.clip_text = false
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -180,7 +185,7 @@ static func button(text: String, kind: String = "normal", min_size: Vector2 = Ve
 		# 1280x720 is shown at roughly half size on a phone, so a 44px
 		# viewport button is only ~21 CSS px under the finger. Header
 		# controls need a much taller viewport target to feel responsive.
-		ms.y = maxf(ms.y * ui_scale(), 64.0)
+		ms.y = maxf(ms.y, 56.0) # compact sizes already account for phone scale
 	b.custom_minimum_size = ms
 	style_button(b, kind, size)
 	return b
@@ -194,7 +199,7 @@ static func touch_button(b: Button, min_height: float = 0.0) -> Button:
 	b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	b.mouse_filter = Control.MOUSE_FILTER_STOP
 	if ui_scale() > 1.0:
-		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, min_height if min_height > 0.0 else 72.0)
+		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, min_height if min_height > 0.0 else 56.0)
 	else:
 		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 44.0)
 	return b
@@ -279,6 +284,8 @@ static var _fs_cache_ms := -10000
 static var _fs_cache := false
 static var _fs_supported_cache := -1
 static var _ios_cache := -1
+static var _standalone_cache := -1
+static var standalone_override := -1 # test hook: 0/1 forces is_standalone()
 
 static func is_fullscreen() -> bool:
 	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
@@ -305,6 +312,19 @@ static func fullscreen_supported() -> bool:
 		_fs_supported_cache = 1 if bool(js.eval("!!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)")) else 0
 		return _fs_supported_cache == 1
 	return true
+
+## Launched from home screen (PWA standalone/fullscreen display mode):
+## already chromeless, so fullscreen buttons are hidden (Chen 2026-12-19).
+static func is_standalone() -> bool:
+	if standalone_override >= 0:
+		return standalone_override == 1
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		if _standalone_cache >= 0:
+			return _standalone_cache == 1
+		var js: Object = Engine.get_singleton("JavaScriptBridge")
+		_standalone_cache = 1 if bool(js.eval("!!(window.matchMedia('(display-mode: fullscreen)').matches||window.matchMedia('(display-mode: standalone)').matches||navigator.standalone)")) else 0
+		return _standalone_cache == 1
+	return false
 
 static func is_ios_web() -> bool:
 	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
