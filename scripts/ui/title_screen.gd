@@ -28,19 +28,22 @@ func _ready() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.full(shade)
 	add_child(shade)
-	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(132, 38), 15)
-	UiKit.at(language, 1124, 18, 132, 38)
+	var compact := UiKit.ui_scale() > 1.0
+	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(160, 72) if compact else Vector2(132, 44), 15)
+	UiKit.touch_button(language)
+	UiKit.at(language, 1096, 12, 160, 72) if compact else UiKit.at(language, 1124, 18, 132, 44)
 	language.pressed.connect(func() -> void:
 		I18n.cycle_locale()
 		language.text = I18n.locale_label()
 		language_changed.emit())
 	add_child(language)
-	_fullscreen_button = UiKit.button(UiKit.fullscreen_label(), "ghost", Vector2(160, 44), 16)
-	UiKit.at(_fullscreen_button, 24, 18, 160, 44)
+	_fullscreen_button = UiKit.button(UiKit.fullscreen_label(), "ghost", Vector2(208, 72) if compact else Vector2(184, 44), 16)
+	UiKit.touch_button(_fullscreen_button)
+	UiKit.at(_fullscreen_button, 24, 12, 208, 72) if compact else UiKit.at(_fullscreen_button, 24, 18, 184, 44)
 	_fullscreen_button.pressed.connect(_toggle_fullscreen)
 	add_child(_fullscreen_button)
 	_fullscreen_notice = UiKit.wrap_label(UiKit.T(UiKit.fullscreen_notice_key()), 15, UiKit.ORANGE_HI)
-	UiKit.at(_fullscreen_notice, 24, 68, 420, 72)
+	UiKit.at(_fullscreen_notice, 24, 92 if compact else 68, 420, 72)
 	_fullscreen_notice.visible = false
 	add_child(_fullscreen_notice)
 	var emblem := UiKit.icon_rect(UiKit.tex("res://assets/ui/emblem_fuse.png"), Vector2(112, 112))

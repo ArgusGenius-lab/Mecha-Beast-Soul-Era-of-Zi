@@ -40,8 +40,9 @@ func _ready() -> void:
 	UiKit.full(shade)
 	add_child(shade)
 
+	var compact_head := UiKit.ui_scale() > 1.0
 	var head := UiKit.panel(Color("0b1424"), UiKit.BORDER, 0)
-	UiKit.at(head, 0, 0, 1280, 64)
+	UiKit.at(head, 0, 0, 1280, 92 if compact_head else 64)
 	add_child(head)
 	# Compact header on small-height phones (ui_scale > 1): the fixed
 	# 1280-wide header cannot fit title + subtitle + long English resource
@@ -69,25 +70,28 @@ func _ready() -> void:
 	_resource_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_resource_label.clip_text = false
 	hr.add_child(_resource_label)
-	_fullscreen_button = UiKit.button(UiKit.fullscreen_label(), "ghost", Vector2(158, 44) if compact else Vector2(184, 44), 13 if compact else 15)
+	_fullscreen_button = UiKit.button(UiKit.fullscreen_label(), "ghost", Vector2(176, 72) if compact else Vector2(184, 44), 13 if compact else 15)
+	UiKit.touch_button(_fullscreen_button)
 	_fullscreen_button.pressed.connect(_toggle_fullscreen)
 	hr.add_child(_fullscreen_button)
-	_back_button = UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(112, 38) if compact else Vector2(140, 38), 13 if compact else 14)
+	_back_button = UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(128, 72) if compact else Vector2(140, 44), 13 if compact else 14)
+	UiKit.touch_button(_back_button)
 	_back_button.pressed.connect(func() -> void:
 		campaign.save()
 		to_title.emit())
 	hr.add_child(_back_button)
-	_language_button = UiKit.button(I18n.locale_label(), "ghost", Vector2(88, 38) if compact else Vector2(108, 38), 13 if compact else 14)
+	_language_button = UiKit.button(I18n.locale_label(), "ghost", Vector2(116, 72) if compact else Vector2(108, 44), 13 if compact else 14)
+	UiKit.touch_button(_language_button)
 	_language_button.pressed.connect(func() -> void:
 		I18n.cycle_locale())
 	I18n.locale_changed.connect(_on_locale_changed)
 	hr.add_child(_language_button)
 
 	_content = Control.new()
-	UiKit.at(_content, 24, 84, 1232, 612)
+	UiKit.at(_content, 24, 104 if compact else 84, 1232, 592 if compact else 612)
 	add_child(_content)
 	_fullscreen_notice = UiKit.wrap_label(UiKit.T(UiKit.fullscreen_notice_key()), 15, UiKit.ORANGE_HI)
-	UiKit.at(_fullscreen_notice, 640, 68, 616, 60)
+	UiKit.at(_fullscreen_notice, 640, 92 if compact else 68, 616, 60)
 	_fullscreen_notice.visible = false
 	add_child(_fullscreen_notice)
 	_refresh()

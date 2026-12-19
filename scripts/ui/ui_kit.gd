@@ -177,9 +177,26 @@ static func button(text: String, kind: String = "normal", min_size: Vector2 = Ve
 	b.text = text
 	var ms := min_size
 	if ui_scale() > 1.0:
-		ms.y = maxf(ms.y * ui_scale(), 44.0)
+		# 1280x720 is shown at roughly half size on a phone, so a 44px
+		# viewport button is only ~21 CSS px under the finger. Header
+		# controls need a much taller viewport target to feel responsive.
+		ms.y = maxf(ms.y * ui_scale(), 64.0)
 	b.custom_minimum_size = ms
 	style_button(b, kind, size)
+	return b
+
+## Make a fixed header/top-corner button respond on touch-down instead of
+## release. The default release action is cancelled when a fingertip rolls
+## a few pixels off a small button, which Chen reported as the top-right
+## language/fullscreen squares feeling unresponsive. Only use this outside
+## drag-scroll lists, where press activation would break swipe scrolling.
+static func touch_button(b: Button, min_height: float = 0.0) -> Button:
+	b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	if ui_scale() > 1.0:
+		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, min_height if min_height > 0.0 else 72.0)
+	else:
+		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 44.0)
 	return b
 
 static func set_selected(b: Button, selected: bool, kind: String = "normal") -> void:
