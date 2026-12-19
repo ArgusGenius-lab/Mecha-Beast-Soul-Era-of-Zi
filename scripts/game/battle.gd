@@ -101,7 +101,7 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 		next_uid += 1
 		en.pos = Vector2i(int(e[1]), int(e[2]))
 		units.append(en)
-	var escale := float(stage_data.get("enemy_scale", 1.0))
+	var escale := float(options.get("enemy_scale", stage_data.get("enemy_scale", 1.0)))
 	if escale != 1.0:
 		for u: BattleUnit in side_units("enemy"):
 			u.max_hp = maxi(1, int(round(float(u.max_hp) * escale)))

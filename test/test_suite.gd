@@ -1694,6 +1694,24 @@ func _test_pacing() -> void:
 			fox10b = u
 	b10b.apply_damage(null, fox10b, 9999)
 	_check(b10b.check_outcome() and b10b.outcome == "defeat", "protected ally death defeats via real damage")
+	# Difficulty gradient: first clear eased, replay restored + alert stack.
+	var cg := Campaign.new()
+	cg.new_game()
+	_check(not cg.is_replay(1) and cg.enemy_scale_for(1) == 0.8, "first clear eased scale")
+	cg.apply_victory(1, 8, {})
+	_check(cg.is_replay(1) and cg.enemy_scale_for(1) == 1.0, "replay restored scale")
+	var gradient_ok := true
+	for i in range(GameData.stage_count()):
+		var stg := GameData.stage(i)
+		if float(stg.replay_enemy_scale) <= float(stg.enemy_scale):
+			gradient_ok = false
+	_check(gradient_ok, "every stage replay harder than first clear")
+	var bg := BattleState.new()
+	bg.setup(GameData.stage(1), _roster(["tiger", "wolf", "eagle"]), 7, {"enemy_scale": cg.enemy_scale_for(1)})
+	var bear_hp := 0
+	for u: BattleUnit in bg.side_units("enemy"):
+		bear_hp = maxi(bear_hp, u.max_hp)
+	_check(bear_hp == 160, "replay battle uses restored enemy hp")
 	# Battle: alert scaling + boss CAS + blueprint gating + dark fusion.
 	var b := BattleState.new()
 	b.setup(GameData.stage(1), _roster(["tiger", "wolf", "eagle"]), 7, {"alert_level": 1, "boss_cas": "cas_falcon_wing", "blueprints": {"tiger+wolf": true}})

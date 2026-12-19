@@ -231,6 +231,18 @@ func alert_level(stage_index: int) -> int:
 	var n := replay_count(stage_index)
 	return 2 if n >= 5 else (1 if n >= 3 else 0)
 
+## Difficulty gradient (Chen 2026-12-19): first clear is eased so new
+## players progress lightly; replays restore full strength and stack the
+## AI alert bonus on top, so farming stays a real challenge.
+func is_replay(stage_index: int) -> bool:
+	return cleared.has(str(GameData.stage(stage_index).id))
+
+func enemy_scale_for(stage_index: int) -> float:
+	var st := GameData.stage(stage_index)
+	if is_replay(stage_index):
+		return float(st.get("replay_enemy_scale", st.get("enemy_scale", 1.0)))
+	return float(st.get("enemy_scale", 1.0))
+
 func has_badge(stage_index: int) -> bool:
 	return bool(conqueror_badges.get(str(GameData.stage(stage_index).id), false))
 
