@@ -6,6 +6,8 @@ signal sortie(stage_index: int)
 signal to_title
 signal to_command_center
 
+const DragScroll := preload("res://scripts/ui/drag_scroll_container.gd")
+
 const TABS := ["編成", "合成爐", "圖鑑", "出擊"]
 
 var campaign: Campaign
@@ -153,14 +155,20 @@ func _frame(x: float, y: float, w: float, h: float) -> VBoxContainer:
 	return v
 
 func _scroll_in(parent: Control) -> VBoxContainer:
-	var sc := ScrollContainer.new()
+	# DragScrollContainer: finger drag scrolls even when the drag starts on
+	# a button row (plain ScrollContainer cannot, see drag_scroll_container.gd).
+	var sc := DragScroll.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	parent.add_child(sc)
+	# Right margin so the wide touch scrollbar does not cover row text.
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_right", 22)
+	sc.add_child(margin)
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 6)
-	sc.add_child(v)
+	margin.add_child(v)
 	return v
 
 # ======================================================================================
@@ -379,15 +387,18 @@ func _build_forge() -> void:
 	var inv := _frame(0, 0, 440, 594)
 	inv.add_child(UiKit.label(UiKit.T("倉庫"), 18, UiKit.CYAN))
 	inv.add_child(UiKit.wrap_label(UiKit.T("點選兩個道具放進合成爐。素材、裝備、魂石都可以合成。"), 12, UiKit.MUTED))
-	var sc := ScrollContainer.new()
+	var sc := DragScroll.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	inv.add_child(sc)
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_right", 22)
+	sc.add_child(margin)
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
-	sc.add_child(grid)
+	margin.add_child(grid)
 	var all: Array = []
 	for kind: String in ["material", "equip", "soul"]:
 		all.append_array(campaign.items_of_kind(kind))
@@ -729,6 +740,7 @@ func _codex_sets(lst: VBoxContainer) -> void:
 func _build_sortie() -> void:
 	var left := _frame(0, 0, 360, 594)
 	left.add_child(UiKit.label(UiKit.T("作戰地圖"), 18, UiKit.CYAN))
+	var stage_list := _scroll_in(left)
 	for i in range(GameData.stage_count()):
 		var st := GameData.stage(i)
 		var locked := i > campaign.unlocked
@@ -767,7 +779,7 @@ func _build_sortie() -> void:
 				status = UiKit.T("未攻略")
 				sc = UiKit.ORANGE_HI
 		col.add_child(UiKit.label(status, 13, sc))
-		left.add_child(b)
+		stage_list.add_child(b)
 	var right := _frame(370, 0, 878, 594)
 	var st := GameData.stage(sel_stage)
 	right.add_child(UiKit.label(UiKit.T("ui.stage_title", {"i": sel_stage + 1, "n": GameData.stage_name(st)}), 28, UiKit.ORANGE_HI))
