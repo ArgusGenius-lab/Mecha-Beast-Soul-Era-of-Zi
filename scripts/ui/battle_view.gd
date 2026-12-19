@@ -1756,6 +1756,16 @@ func _unit_pos(u: BattleUnit) -> Vector2:
 		p += (v.lunge as Vector2) * k
 	return p
 
+func _draw_argus_badge(c: Vector2, art_size: float, mod: Color) -> void:
+	var t := ArgusEmblem.tex()
+	if t == null:
+		return
+	var bs := clampf(art_size * 0.30, 13.0, 36.0)
+	var ctr := c + Vector2(art_size * 0.36, art_size * 0.36)
+	draw_circle(ctr, bs * 0.5, Color(0.02, 0.03, 0.07, 0.82 * mod.a))
+	draw_arc(ctr, bs * 0.48, 0, TAU, 28, Color(UiKit.ORANGE_HI, 0.9 * mod.a), 1.4)
+	draw_texture_rect(t, Rect2(ctr - Vector2.ONE * bs * 0.36, Vector2.ONE * bs * 0.72), false, Color(1, 1, 1, mod.a))
+
 func _draw_sprite(id_tex: String, c: Vector2, size: float, mod: Color) -> void:
 	var t := UiKit.tex("res://assets/units/%s.png" % id_tex)
 	if t != null:
@@ -1823,6 +1833,7 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	else:
 		var sz := art_sz * pop
 		_draw_fusion_unit(u, mech_c, sz, mod, {}) if fused else _draw_sprite(u.tex, mech_c, sz, mod)
+		_draw_argus_badge(mech_c, sz, mod)
 	# hp bar: rides above the portrait at every tier (tier 2+ included);
 	# a 2x2 body gets a 1.6-tile-wide bar above its art.
 	var bw := hp_bar_width(tile_size, u.footprint)
@@ -2292,6 +2303,7 @@ func _draw_portrait(p: Dictionary, c: Vector2, sz: float, mod: Color, flip: bool
 			_draw_sprite(str(parts[i]), c + Vector2(side * sz * 0.32, sz * 0.14), sz * 0.58,
 				Color(m.r, m.g, m.b, m.a * 0.92))
 		_draw_sprite(str(p.get("tex", "")), c, sz, m)
+	_draw_argus_badge(c, sz, m)
 	if flip:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

@@ -411,7 +411,12 @@ func _refresh_info() -> void:
 		if u.fusion_art != "":
 			t = UiKit.fusion_tex(u.fusion_art)
 		if t != null:
-			portrait.draw_texture_rect(t, Rect2(Vector2(2, 2), Vector2(80, 80)), false, u.tint if u.boss else Color.WHITE))
+			portrait.draw_texture_rect(t, Rect2(Vector2(2, 2), Vector2(80, 80)), false, u.tint if u.boss else Color.WHITE)
+			var bt := ArgusEmblem.tex()
+			if bt != null:
+				portrait.draw_circle(Vector2(70, 70), 12.0, Color(0.02, 0.03, 0.07, 0.82))
+				portrait.draw_arc(Vector2(70, 70), 11.5, 0, TAU, 24, Color(UiKit.ORANGE_HI, 0.9), 1.2)
+				portrait.draw_texture_rect(bt, Rect2(Vector2(61, 61), Vector2(18, 18)), false))
 	var names := VBoxContainer.new()
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	names.add_theme_constant_override("separation", 1)

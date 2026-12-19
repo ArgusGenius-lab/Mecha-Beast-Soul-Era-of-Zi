@@ -1555,6 +1555,9 @@ func _test_assets() -> void:
 		_check(UiKit.item_tex(id) != null, "equip icon " + id)
 	for id: String in GameData.SOULS:
 		_check(ResourceLoader.exists("res://assets/icons/soul_%s.png" % id), "soul icon " + id)
+	_check(ArgusEmblem.tex() != null, "argus emblem embedded texture decodes")
+	_check(UiKit.emblem_badge(24.0) != null, "argus emblem badge builds")
+	_check(UiKit.unit_icon(UiKit.unit_tex("tiger"), Vector2(56, 56)).get_child_count() == 2, "unit icon carries emblem badge")
 
 func _test_scenes() -> void:
 	var packed := load("res://scenes/main.tscn") as PackedScene

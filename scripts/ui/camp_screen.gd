@@ -208,7 +208,7 @@ func _build_squad() -> void:
 		row.offset_bottom = -4
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(row)
-		row.add_child(UiKit.icon_rect(UiKit.unit_tex(id), Vector2(54, 54)))
+		row.add_child(UiKit.unit_icon(UiKit.unit_tex(id), Vector2(54, 54)))
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 0)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -247,7 +247,12 @@ func _unit_detail(box: VBoxContainer) -> void:
 		port.draw_rect(Rect2(Vector2.ZERO, port.size), UiKit.BORDER, false, 1.0)
 		var t := UiKit.unit_tex(id)
 		if t != null:
-			port.draw_texture_rect(t, Rect2(Vector2(5, 5), Vector2(180, 180)), false))
+			port.draw_texture_rect(t, Rect2(Vector2(5, 5), Vector2(180, 180)), false)
+			var bt := ArgusEmblem.tex()
+			if bt != null:
+				port.draw_circle(Vector2(164, 164), 22.0, Color(0.02, 0.03, 0.07, 0.82))
+				port.draw_arc(Vector2(164, 164), 21.0, 0, TAU, 32, Color(UiKit.ORANGE_HI, 0.9), 1.5)
+				port.draw_texture_rect(bt, Rect2(Vector2(148, 148), Vector2(32, 32)), false))
 	top.add_child(port)
 	var stats := VBoxContainer.new()
 	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -626,10 +631,10 @@ func _codex_row(lst: VBoxContainer, title: String, sub: String, color: Color, kn
 	p.add_child(row)
 	var portrait: Texture2D = UiKit.tex(art_path) if known and art_path != "" else null
 	if portrait != null:
-		row.add_child(UiKit.icon_rect(portrait, Vector2(56, 56)))
+		row.add_child(UiKit.unit_icon(portrait, Vector2(56, 56)))
 	else:
 		for id: Variant in ids:
-			row.add_child(UiKit.icon_rect(UiKit.unit_tex(str(id)) if known else null, Vector2(40, 40)))
+			row.add_child(UiKit.unit_icon(UiKit.unit_tex(str(id)) if known else null, Vector2(40, 40)))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -868,7 +873,7 @@ func _build_sortie() -> void:
 		row.offset_right = -6
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(row)
-		row.add_child(UiKit.icon_rect(UiKit.unit_tex(id), Vector2(48, 48)))
+		row.add_child(UiKit.unit_icon(UiKit.unit_tex(id), Vector2(48, 48)))
 		var name_lbl := UiKit.label(GameData.unit_name(id) + ("　" + UiKit.T("ui.captured_tag") if id == captured_id else ""), 14, UiKit.BAD if id == captured_id else UiKit.TEXT)
 		name_lbl.clip_text = true
 		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

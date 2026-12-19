@@ -233,6 +233,35 @@ static func icon_rect(t: Texture2D, size: Vector2) -> TextureRect:
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
 
+## Argus creator emblem badge overlaid on unit art (Chen 2026-12-20):
+## runtime overlay only, original portraits and hidden marks untouched.
+static func emblem_badge(size: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(size, size)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void:
+		var ctr := c.size * 0.5
+		c.draw_circle(ctr, size * 0.5, Color(0.02, 0.03, 0.07, 0.82))
+		c.draw_arc(ctr, size * 0.48, 0, TAU, 32, Color(ORANGE_HI, 0.9), 1.5)
+		var t := ArgusEmblem.tex()
+		if t != null:
+			c.draw_texture_rect(t, Rect2(ctr - Vector2.ONE * size * 0.36, Vector2.ONE * size * 0.72), false))
+	return c
+
+static func unit_icon(t: Texture2D, size: Vector2) -> Control:
+	var wrap := Control.new()
+	wrap.custom_minimum_size = size
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var r := icon_rect(t, size)
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	wrap.add_child(r)
+	if t != null:
+		var bs := clampf(size.x * 0.34, 14.0, 30.0)
+		var badge := emblem_badge(bs)
+		badge.position = Vector2(size.x - bs, size.y - bs)
+		wrap.add_child(badge)
+	return wrap
+
 static func clear(node: Node) -> void:
 	for c in node.get_children():
 		node.remove_child(c)
