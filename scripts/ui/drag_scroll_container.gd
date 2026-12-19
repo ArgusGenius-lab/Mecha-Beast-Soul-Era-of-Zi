@@ -1,5 +1,5 @@
 extends ScrollContainer
-## ScrollContainer with finger/mouse drag scrolling.
+## ScrollContainer with native-feel swipe scrolling for phones.
 ##
 ## Godot's ScrollContainer only scrolls via wheel or its scrollbar; a touch
 ## drag that starts on a child Button is consumed by the button, so lists of
@@ -10,30 +10,47 @@ extends ScrollContainer
 ## ignore the pointer so the release at the end of the drag does not also
 ## activate the button under the finger. A plain tap (no drag) is untouched.
 ##
-## Feel (Chen iPhone report: slow, heavy scrolling):
-## - 1:1 tracking in viewport units. Event positions already arrive in
-##   viewport coordinates (canvas_items stretch), so applying the raw delta
-##   moves the content exactly as far on screen as the finger moved.
-## - Float accumulation: the old code rounded every motion event's delta to
-##   an int, so slow drags made of sub-pixel events lost most of their
-##   distance (0.4px events rounded to 0). Now deltas accumulate as float
-##   and only the applied scroll position is rounded.
-## - Small 6px takeover threshold, and the threshold distance itself is
-##   applied on takeover, so there is no dead zone.
-## - Inertia: release velocity (sampled over the last ~100ms) keeps the
-##   list gliding with exponential decay, like native iOS lists.
+## Swipe feel (Chen iPhone 15 Pro reports, rounds 1-3):
+## - Raw touch first: InputEventScreenTouch/Drag are handled directly
+##   instead of relying on emulate_mouse_from_touch, which adds a frame of
+##   latency and coalesces motion on iOS Safari. Emulated mouse events are
+##   ignored by this container while a touch is active (buttons still get
+##   them, so taps keep working). Desktop mouse drag still works.
+## - Speed-sensitive gain ("感應加速"): the game viewport is 1280x720 but
+##   an iPhone in landscape shows it ~700x390 CSS px, so a strict 1:1 drag
+##   moves the list only ~390px per full-screen swipe and feels slow.
+##   Slow precise drags use 1.2x, fast swipes ramp up to 2.1x.
+## - Float accumulation: sub-pixel motion events are not rounded away.
+## - 4px takeover threshold, threshold distance applied on takeover.
+## - iOS-like inertia: release velocity sampled over the last ~90ms,
+##   exponential decay lambda 2.0 (iOS lists ~2.0; the old 3.4 stopped
+##   almost immediately), max fling 6500 viewport px/s.
+## - Rubber band: dragging past either end resists at 0.35x and springs
+##   back on release; a fling into the edge bounces softly instead of
+##   stopping dead.
+## - touch-action: none is set on body/canvas in web/loading.html and
+##   site/index.html, so Safari does not intercept the swipe for page
+##   scroll/zoom; events reach the canvas unimpeded.
 
-const DRAG_THRESHOLD := 6.0
-const FLING_MIN_SPEED := 80.0
-const FLING_MAX_SPEED := 4200.0
-const FLING_DECAY := 3.4
-const FLING_STOP_SPEED := 18.0
-const VELOCITY_WINDOW_MS := 110
+const DRAG_THRESHOLD := 4.0
+const GAIN_SLOW := 1.2
+const GAIN_FAST := 2.1
+const GAIN_RAMP_SPEED := 2600.0  # viewport px/s where gain reaches GAIN_FAST
+const FLING_MIN_SPEED := 50.0
+const FLING_MAX_SPEED := 6500.0
+const FLING_DECAY := 2.0
+const FLING_STOP_SPEED := 14.0
+const VELOCITY_WINDOW_MS := 90
+const RUBBER_RESISTANCE := 0.35
+const RUBBER_MAX := 140.0
+const SPRING_RATE := 14.0
 
 var _pressing := false
 var _dragging := false
+var _touch_active := false
 var _start_pos := Vector2.ZERO
 var _last_pos := Vector2.ZERO
+var _last_event_ms := 0
 var _scroll_f := 0.0
 var _velocity := 0.0
 var _samples: Array = []
@@ -69,48 +86,103 @@ func _max_scroll() -> float:
 
 
 func _apply_scroll() -> void:
-	_scroll_f = clampf(_scroll_f, 0.0, _max_scroll())
-	scroll_vertical = int(round(_scroll_f))
+	var clamped := clampf(_scroll_f, 0.0, _max_scroll())
+	scroll_vertical = int(round(clamped))
+	# Rubber-band visual: shift content by the resisted overscroll.
+	var excess := _scroll_f - clamped
+	if get_child_count() > 0:
+		var content := get_child(0) as Control
+		if content != null:
+			content.position.y = -excess
+
+
+func _gain_for(dy: float, dt_ms: int) -> float:
+	var speed := absf(dy) / maxf(float(dt_ms), 4.0) * 1000.0
+	var t := clampf(speed / GAIN_RAMP_SPEED, 0.0, 1.0)
+	return lerpf(GAIN_SLOW, GAIN_FAST, t)
+
+
+func _begin(pos: Vector2) -> void:
+	_pressing = true
+	_dragging = false
+	_start_pos = pos
+	_last_pos = pos
+	_last_event_ms = Time.get_ticks_msec()
+	if not _out_of_bounds() and _velocity == 0.0:
+		_scroll_f = float(scroll_vertical)
+	_velocity = 0.0
+	_samples.clear()
+	set_process(false)
+
+
+func _move(pos: Vector2) -> void:
+	var now := Time.get_ticks_msec()
+	var dt_ms := now - _last_event_ms
+	if not _dragging and pos.distance_to(_start_pos) > DRAG_THRESHOLD:
+		_dragging = true
+		_cancel_buttons()
+		_apply_delta(pos.y - _start_pos.y, dt_ms)
+		_record_sample()
+	elif _dragging:
+		_apply_delta(pos.y - _last_pos.y, dt_ms)
+		_record_sample()
+	if _dragging:
+		get_viewport().set_input_as_handled()
+	_last_pos = pos
+	_last_event_ms = now
+
+
+func _apply_delta(dy: float, dt_ms: int) -> void:
+	var delta := -dy * _gain_for(dy, dt_ms)
+	# Resist when already past an edge (rubber band).
+	if (_scroll_f < 0.0 and delta < 0.0) or \
+			(_scroll_f > _max_scroll() and delta > 0.0):
+		delta *= RUBBER_RESISTANCE
+	_scroll_f = clampf(_scroll_f + delta, -RUBBER_MAX, _max_scroll() + RUBBER_MAX)
+	_apply_scroll()
+
+
+func _end() -> void:
+	if _dragging:
+		_restore_filters.call_deferred()
+		_start_fling()
+	_pressing = false
+	_dragging = false
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.index != 0:
+			return
+		if st.pressed:
+			if _point_inside(st.position) and not _point_on_scrollbar(st.position):
+				_touch_active = true
+				_begin(st.position)
+		else:
+			if _touch_active:
+				_touch_active = false
+				_end()
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		if sd.index == 0 and _pressing and _touch_active:
+			_move(sd.position)
+	elif event is InputEventMouseButton:
+		if _touch_active:
+			return  # emulated from the touch we already handle
 		var mb := event as InputEventMouseButton
 		if mb.button_index != MOUSE_BUTTON_LEFT:
 			return
 		if mb.pressed:
 			if _point_inside(mb.position) and not _point_on_scrollbar(mb.position):
-				_pressing = true
-				_dragging = false
-				_start_pos = mb.position
-				_last_pos = mb.position
-				_scroll_f = float(scroll_vertical)
-				_velocity = 0.0
-				_samples.clear()
-				set_process(false)
-		else:
-			if _dragging:
-				_restore_filters.call_deferred()
-				_start_fling()
-			_pressing = false
-			_dragging = false
-	elif event is InputEventMouseMotion and _pressing:
+				_begin(mb.position)
+		elif _pressing:
+			_end()
+	elif event is InputEventMouseMotion and _pressing and not _touch_active:
 		var mm := event as InputEventMouseMotion
 		if (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) == 0:
 			return
-		if not _dragging and mm.position.distance_to(_start_pos) > DRAG_THRESHOLD:
-			_dragging = true
-			_cancel_buttons()
-			_scroll_f -= (mm.position.y - _start_pos.y)
-			_apply_scroll()
-			_record_sample()
-		elif _dragging:
-			_scroll_f -= (mm.position.y - _last_pos.y)
-			_apply_scroll()
-			_record_sample()
-		if _dragging:
-			get_viewport().set_input_as_handled()
-		_last_pos = mm.position
+		_move(mm.position)
 
 
 func _record_sample() -> void:
@@ -130,20 +202,39 @@ func _start_fling() -> void:
 			_velocity = clampf((float(last[1]) - float(first[1])) / dt,
 					-FLING_MAX_SPEED, FLING_MAX_SPEED)
 	_samples.clear()
-	if absf(_velocity) >= FLING_MIN_SPEED:
+	if absf(_velocity) >= FLING_MIN_SPEED or _out_of_bounds():
 		set_process(true)
 
 
+func _out_of_bounds() -> bool:
+	return _scroll_f < 0.0 or _scroll_f > _max_scroll()
+
+
 func _process(delta: float) -> void:
-	if delta <= 0.0:
+	if delta <= 0.0 or _pressing:
 		return
-	var target := _scroll_f + _velocity * delta
-	_scroll_f = target
-	_apply_scroll()
+	if _out_of_bounds():
+		# Spring back to the edge.
+		var target := clampf(_scroll_f, 0.0, _max_scroll())
+		_scroll_f = lerpf(_scroll_f, target, 1.0 - exp(-SPRING_RATE * delta))
+		if absf(_scroll_f - target) < 0.5:
+			_scroll_f = target
+			_velocity = 0.0
+			set_process(false)
+		_apply_scroll()
+		return
+	_scroll_f += _velocity * delta
 	_velocity *= exp(-FLING_DECAY * delta)
-	if target < 0.0 or target > _max_scroll() or absf(_velocity) < FLING_STOP_SPEED:
+	if _out_of_bounds():
+		# Soft bounce: keep a little overscroll, kill most velocity;
+		# the spring above pulls it back next frames.
+		_scroll_f = clampf(_scroll_f, -RUBBER_MAX * 0.5,
+				_max_scroll() + RUBBER_MAX * 0.5)
+		_velocity *= 0.2
+	elif absf(_velocity) < FLING_STOP_SPEED:
 		_velocity = 0.0
 		set_process(false)
+	_apply_scroll()
 
 
 func _point_inside(pos: Vector2) -> bool:

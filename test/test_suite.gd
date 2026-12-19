@@ -1821,7 +1821,54 @@ func _test_drag_scroll() -> void:
 	slow_up.pressed = false
 	slow_up.position = Vector2(100, 170)
 	sc._input(slow_up)
-	_check(absi(sc.scroll_vertical - 80) <= 1, "drag scroll: 80px slow drag scrolls 80px 1:1 (got %d)" % sc.scroll_vertical)
+	_check(sc.scroll_vertical >= 90 and sc.scroll_vertical <= 130, "drag scroll: 80px slow drag accumulates with gain (got %d)" % sc.scroll_vertical)
+	# Feel: raw touch swipe (not mouse emulation) scrolls with speed gain,
+	# and emulated mouse events during the touch do not double-scroll.
+	sc.scroll_vertical = 0
+	var touch_down := InputEventScreenTouch.new()
+	touch_down.index = 0
+	touch_down.pressed = true
+	touch_down.position = Vector2(100, 280)
+	sc._input(touch_down)
+	for step in range(1, 9):
+		var td := InputEventScreenDrag.new()
+		td.index = 0
+		td.position = Vector2(100, 280 - step * 20)
+		sc._input(td)
+		var emu := InputEventMouseMotion.new()
+		emu.position = Vector2(100, 280 - step * 20)
+		emu.button_mask = MOUSE_BUTTON_MASK_LEFT
+		sc._input(emu)
+	var touch_scroll := sc.scroll_vertical
+	_check(touch_scroll > 190, "drag scroll: touch swipe gain beats 1:1 (160px swipe -> %d)" % touch_scroll)
+	var touch_up := InputEventScreenTouch.new()
+	touch_up.index = 0
+	touch_up.pressed = false
+	touch_up.position = Vector2(100, 120)
+	sc._input(touch_up)
+	# Feel: rubber band at the top resists and springs back to 0.
+	for i in range(60):
+		await get_tree().process_frame
+	sc.scroll_vertical = 0
+	var rb_down := InputEventScreenTouch.new()
+	rb_down.index = 0
+	rb_down.pressed = true
+	rb_down.position = Vector2(100, 100)
+	sc._input(rb_down)
+	for step in range(1, 6):
+		var rd := InputEventScreenDrag.new()
+		rd.index = 0
+		rd.position = Vector2(100, 100 + step * 20)
+		sc._input(rd)
+	_check(sc.scroll_vertical == 0 and v.position.y > 5.0, "drag scroll: rubber band overscroll visual (offset %.1f)" % v.position.y)
+	var rb_up := InputEventScreenTouch.new()
+	rb_up.index = 0
+	rb_up.pressed = false
+	rb_up.position = Vector2(100, 200)
+	sc._input(rb_up)
+	for i in range(60):
+		await get_tree().process_frame
+	_check(absf(v.position.y) < 1.0, "drag scroll: rubber band springs back (offset %.1f)" % v.position.y)
 	# Feel: a fast flick keeps gliding after release (inertia).
 	sc.scroll_vertical = 0
 	var flick_down := InputEventMouseButton.new()
