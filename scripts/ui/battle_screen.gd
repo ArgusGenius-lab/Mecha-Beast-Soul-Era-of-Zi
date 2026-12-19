@@ -1,5 +1,6 @@
 class_name BattleScreen
 extends Control
+const DragScroll := preload("res://scripts/ui/drag_scroll_container.gd")
 ## The battle HUD and input flow: select -> move -> choose an action -> pick a target.
 
 signal finished(result: String, data: Dictionary)
@@ -163,9 +164,8 @@ func _build() -> void:
 	_panel_info.custom_minimum_size = Vector2(0, 214)
 	sv.add_child(_panel_info)
 	sv.add_child(HSeparator.new())
-	var scroll := ScrollContainer.new()
+	var scroll := DragScroll.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sv.add_child(scroll)
 	_panel_actions = VBoxContainer.new()
 	_panel_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL

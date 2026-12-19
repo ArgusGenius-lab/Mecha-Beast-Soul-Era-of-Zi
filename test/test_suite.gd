@@ -1,4 +1,5 @@
 extends Node
+const DragScroll := preload("res://scripts/ui/drag_scroll_container.gd")
 ## Headless verification of the tactics rules, data integrity, crafting and localization.
 
 var _failures := PackedStringArray()
@@ -40,6 +41,7 @@ func _run() -> void:
 	_test_tuning()
 	_test_assets()
 	await _test_scenes()
+	await _test_drag_scroll()
 	_restore()
 	if _failures.is_empty():
 		print("[game-generic-tests] PASS: %d checks" % _checks)
@@ -1667,3 +1669,65 @@ func _test_pacing() -> void:
 		if u2.is_fused():
 			dark = u2
 	_check(dark != null and dark.tint == Color("c44aff"), "dark fusion purple tint")
+
+# ----------------------------------------------------------------------------
+func _test_drag_scroll() -> void:
+	# Finger drag starting on a button row must scroll the list (forge recipe
+	# book on iPhone) without activating the button; a plain tap still clicks.
+	var sc := DragScroll.new()
+	sc.position = Vector2.ZERO
+	sc.size = Vector2(300, 300)
+	add_child(sc)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(v)
+	var clicked := [0]
+	for i in range(20):
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 54)
+		b.text = "row %d" % i
+		b.pressed.connect(func() -> void: clicked[0] += 1)
+		v.add_child(b)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(sc.get_v_scroll_bar().max_value > 300.0, "drag scroll: content taller than viewport")
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = Vector2(100, 250)
+	sc._input(press)
+	await get_tree().process_frame
+	for step in range(1, 11):
+		var motion := InputEventMouseMotion.new()
+		motion.position = Vector2(100, 250 - step * 15)
+		motion.relative = Vector2(0, -15)
+		motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+		sc._input(motion)
+		await get_tree().process_frame
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	release.position = Vector2(100, 100)
+	sc._input(release)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(sc.scroll_vertical > 50, "drag scroll: finger drag on button row scrolls (got %d)" % sc.scroll_vertical)
+	_check(clicked[0] == 0, "drag scroll: drag-end release does not click a button")
+	# plain tap (press+release, no drag) must not touch button input;
+	# headless window is 0x0 so GUI click injection is not usable here.
+	var first_btn := v.get_child(0) as Button
+	_check(first_btn.mouse_filter == Control.MOUSE_FILTER_STOP, "drag scroll: button input restored after drag")
+	var tap_down := InputEventMouseButton.new()
+	tap_down.button_index = MOUSE_BUTTON_LEFT
+	tap_down.pressed = true
+	tap_down.position = Vector2(100, 30)
+	sc._input(tap_down)
+	var tap_up := InputEventMouseButton.new()
+	tap_up.button_index = MOUSE_BUTTON_LEFT
+	tap_up.pressed = false
+	tap_up.position = Vector2(100, 30)
+	sc._input(tap_up)
+	await get_tree().process_frame
+	_check(first_btn.mouse_filter == Control.MOUSE_FILTER_STOP, "drag scroll: plain tap leaves buttons clickable")
+	_check(sc.scroll_vertical > 50, "drag scroll: tap does not reset scroll")
+	sc.queue_free()
