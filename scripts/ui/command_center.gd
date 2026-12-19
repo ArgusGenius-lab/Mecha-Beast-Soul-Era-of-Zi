@@ -70,17 +70,18 @@ func _ready() -> void:
 	_resource_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_resource_label.clip_text = false
 	hr.add_child(_resource_label)
-	_fullscreen_button = UiKit.button(UiKit.fullscreen_label(), "ghost", Vector2(176, 72) if compact else Vector2(184, 44), 13 if compact else 15)
+	_fullscreen_button = UiKit.button(UiKit.fullscreen_label(), "ghost", Vector2(152, 56) if compact else Vector2(184, 44), 13 if compact else 15)
 	UiKit.touch_button(_fullscreen_button)
+	_fullscreen_button.visible = not UiKit.is_standalone()
 	_fullscreen_button.pressed.connect(_toggle_fullscreen)
 	hr.add_child(_fullscreen_button)
-	_back_button = UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(128, 72) if compact else Vector2(140, 44), 13 if compact else 14)
+	_back_button = UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(112, 56) if compact else Vector2(140, 44), 13 if compact else 14)
 	UiKit.touch_button(_back_button)
 	_back_button.pressed.connect(func() -> void:
 		campaign.save()
 		to_title.emit())
 	hr.add_child(_back_button)
-	_language_button = UiKit.button(I18n.locale_label(), "ghost", Vector2(116, 72) if compact else Vector2(108, 44), 13 if compact else 14)
+	_language_button = UiKit.button(I18n.locale_label(), "ghost", Vector2(100, 56) if compact else Vector2(108, 44), 13 if compact else 14)
 	UiKit.touch_button(_language_button)
 	_language_button.pressed.connect(func() -> void:
 		I18n.cycle_locale())

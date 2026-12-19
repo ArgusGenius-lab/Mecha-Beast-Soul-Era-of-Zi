@@ -372,6 +372,14 @@ var _cam_shake_t := 0.0
 var _cam_shake_dur := 0.0
 var _cam_tween: Tween = null
 var _hit_delay := 0.0  # ultimate banner: hold hit feedback until the strike lands
+# Action sequencing (Chen 2026-12-19): enemy AI resolves move+attack in one
+# logic step, so both events arrive together and the strike used to play
+# while the unit was still walking. Queue attack/hit feedback until the
+# walk finishes, exactly like a player's separate move then attack actions.
+var _move_until: Dictionary = {} # uid -> _time when its walk animation ends
+var _pending_events: Array = []  # {at, kind, data} sequenced combat events
+var _last_attack_at := -10.0
+var _replaying := false
 # --- perf: static terrain cache (Chen 2026-12-18 lag report) ---------------
 # The armored terrain is ~5 procedural passes per tile; redrawing it every
 # frame cost thousands of draw calls. Static passes render once into a
@@ -493,6 +501,8 @@ func clear_marks() -> void:
 	queue_redraw()
 
 func is_animating() -> bool:
+	if not _pending_events.is_empty():
+		return true
 	for k: Variant in vis:
 		var v: Dictionary = vis[k]
 		if bool(v.moving) or float(v.lunge_t) > 0.0:
@@ -679,6 +689,29 @@ func _spawn_explosion(pos: Vector2) -> void:
 # ---- events -----------------------------------------------------------------
 func on_event(kind: String, data: Dictionary) -> void:
 	var sp := speed()
+	if _replaying:
+		pass # sequenced event already waited its turn
+	elif kind == "move":
+		var tiles0: Array = data.get("path", [])
+		var steps := maxi(0, tiles0.size() - 1)
+		if steps == 0 and data.has("from") and data.has("to"):
+			steps = absi(int(data.to.x) - int(data.from.x)) + absi(int(data.to.y) - int(data.from.y))
+		_move_until[int(data.uid)] = _time + float(steps) * MOVE_SECONDS_PER_TILE / sp
+	elif kind in ["attack", "skill", "combo"]:
+		# Wait for the walk (plus a readable beat), and space chained
+		# strikes (boss chase) so each hit lands separately.
+		var at := maxf(_time, float(_move_until.get(int(data.uid), 0.0)) + 0.14 / sp)
+		at = maxf(at, _last_attack_at + 0.5 / sp)
+		_last_attack_at = at
+		if at > _time + 0.001:
+			_pending_events.append({"at": at, "kind": kind, "data": data})
+			return
+	elif kind in ["damage", "defeat", "reaction", "status", "heal", "resist", "overdrive", "evade", "crit", "shield_absorb", "zone"]:
+		# Hit feedback lands with the strike, not with the logic step.
+		var hit_at := _last_attack_at + 0.2 / sp
+		if hit_at > _time + 0.001:
+			_pending_events.append({"at": hit_at, "kind": kind, "data": data})
+			return
 	match kind:
 		"move":
 			var u := state.get_unit(int(data.uid))
@@ -919,6 +952,16 @@ func _portrait_of(u: BattleUnit) -> Dictionary:
 # ---- update -----------------------------------------------------------------
 func _process(delta: float) -> void:
 	_time += delta
+	if not _pending_events.is_empty():
+		var due: Array = []
+		var keep: Array = []
+		for e: Dictionary in _pending_events:
+			(due if float(e.at) <= _time else keep).append(e)
+		_pending_events = keep
+		for e: Dictionary in due:
+			_replaying = true
+			on_event(str(e.kind), e.data)
+			_replaying = false
 	if state == null:
 		return
 	var sp := speed()

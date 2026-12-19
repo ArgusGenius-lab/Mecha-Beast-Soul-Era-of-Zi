@@ -957,6 +957,22 @@ func _test_battle_feel() -> void:
 		if not BattleView.UNIT_STRIKE_FX.has(uid):
 			all_units_classified = false
 	_check(all_units_classified, "every unit has a normal-attack fx style")
+	# enemy action sequencing: move+attack arrive together, strike must wait for walk
+	var seq_view := BattleView.new()
+	add_child(seq_view)
+	seq_view.set_state(b)
+	var hyena := _by_id(b, "hyena")
+	seq_view.on_event("move", {"uid": hyena.uid, "from": Vector2i(9, 7), "to": Vector2i(5, 7), "path": [Vector2i(9, 7), Vector2i(8, 7), Vector2i(7, 7), Vector2i(6, 7), Vector2i(5, 7)]})
+	seq_view.on_event("attack", {"uid": hyena.uid, "from": Vector2i(5, 7), "to": tiger.pos, "unit_id": "hyena", "element": "wind", "side": "enemy", "fused": false})
+	seq_view.on_event("damage", {"uid": tiger.uid, "amount": 10, "pos": tiger.pos, "side": "player"})
+	_check(seq_view._pending_events.size() == 2, "enemy strike+damage queued until walk ends")
+	_check(seq_view.is_animating(), "queued enemy action counts as animating")
+	seq_view._process(0.55)
+	_check(seq_view._pending_events.size() == 1, "strike dispatched after arrival, damage still queued")
+	seq_view._process(0.3)
+	_check(seq_view._pending_events.is_empty(), "queued strike dispatched after walk")
+	seq_view.queue_free()
+	_check(UiKit.box(UiKit.PANEL, UiKit.BORDER, 8) == UiKit.box(UiKit.PANEL, UiKit.BORDER, 8), "stylebox cache shared for screen rebuilds")
 	_check(BattleView.is_ultimate_skill("fusion_strike"), "fusion strike is ultimate")
 	_check(BattleView.is_ultimate_skill("twinfang_overdrive"), "fusion exclusive skill is ultimate")
 	_check(BattleView.is_ultimate_skill("charged_particle_cannon"), "particle cannon is ultimate")
@@ -1633,7 +1649,7 @@ func _test_season2() -> void:
 	UiKit.ui_scale_override = 1.15
 	var touch_btn := UiKit.touch_button(UiKit.button("x", "ghost", Vector2(88, 38)))
 	_check(touch_btn.action_mode == BaseButton.ACTION_MODE_BUTTON_PRESS, "touch button activates on press")
-	_check(touch_btn.custom_minimum_size.y >= 72.0, "touch button min height 72 viewport px")
+	_check(touch_btn.custom_minimum_size.y >= 56.0, "touch button min height 56 viewport px")
 	_check(touch_btn.mouse_filter == Control.MOUSE_FILTER_STOP, "touch button stops pointer")
 	touch_btn.free()
 	UiKit.ui_scale_override = 0.0
