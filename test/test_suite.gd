@@ -1917,4 +1917,73 @@ func _test_drag_scroll() -> void:
 	burst_up.pressed = false
 	burst_up.position = Vector2(100, 120)
 	sc._input(burst_up)
+	# Boundary regression (Chen iPhone screenshot): scrolling to the very
+	# bottom left the scrollbar at the end but the content showing the top
+	# rows again. Content offset must track the full scroll position.
+	for i in range(90):
+		await get_tree().process_frame
+	var max_scroll := sc.get_v_scroll_bar().max_value - sc.get_v_scroll_bar().page
+	_check(max_scroll > 100.0, "drag scroll: boundary test has scrollable range (%.0f)" % max_scroll)
+	# Slow drag all the way to the bottom, into rubber-band overscroll.
+	sc.scroll_vertical = 0
+	var bot_down := InputEventScreenTouch.new()
+	bot_down.index = 0
+	bot_down.pressed = true
+	bot_down.position = Vector2(100, 280)
+	sc._input(bot_down)
+	for step in range(1, 121):
+		var bd2 := InputEventScreenDrag.new()
+		bd2.index = 0
+		bd2.position = Vector2(100, 280 - step * 10)
+		sc._input(bd2)
+	await get_tree().process_frame
+	_check(sc.scroll_vertical >= int(round(max_scroll)) - 1, "drag scroll: slow drag reaches bottom (scroll %d, max %.0f)" % [sc.scroll_vertical, max_scroll])
+	_check(v.position.y <= -max_scroll + 1.0 and v.position.y >= -max_scroll - 150.0, "drag scroll: bottom content offset in sync, not back at top (offset %.1f, max %.0f)" % [v.position.y, max_scroll])
+	var bot_up := InputEventScreenTouch.new()
+	bot_up.index = 0
+	bot_up.pressed = false
+	bot_up.position = Vector2(100, -920)
+	sc._input(bot_up)
+	for i in range(90):
+		await get_tree().process_frame
+	_check(sc.scroll_vertical >= int(round(max_scroll)) - 1 and absf(v.position.y + max_scroll) < 1.5, "drag scroll: bottom spring settles in sync (scroll %d, offset %.1f)" % [sc.scroll_vertical, v.position.y])
+	# Fast flick flinging into the bottom edge must settle in sync too.
+	sc.scroll_vertical = 0
+	await get_tree().process_frame
+	var fling_down := InputEventScreenTouch.new()
+	fling_down.index = 0
+	fling_down.pressed = true
+	fling_down.position = Vector2(100, 280)
+	sc._input(fling_down)
+	for step in range(1, 13):
+		var fd := InputEventScreenDrag.new()
+		fd.index = 0
+		fd.position = Vector2(100, 280 - step * 20)
+		sc._input(fd)
+		await get_tree().process_frame
+	var fling_up := InputEventScreenTouch.new()
+	fling_up.index = 0
+	fling_up.pressed = false
+	fling_up.position = Vector2(100, 40)
+	sc._input(fling_up)
+	for i in range(240):
+		await get_tree().process_frame
+	_check(sc.scroll_vertical >= int(round(max_scroll)) - 1 and absf(v.position.y + max_scroll) < 1.5, "drag scroll: fling into bottom settles in sync (scroll %d, offset %.1f)" % [sc.scroll_vertical, v.position.y])
+	# Grabbing mid-spring and releasing without a drag resumes the spring.
+	sc._scroll_f = max_scroll + 80.0
+	sc._apply_scroll()
+	sc.set_process(true)
+	var grab_down := InputEventScreenTouch.new()
+	grab_down.index = 0
+	grab_down.pressed = true
+	grab_down.position = Vector2(100, 150)
+	sc._input(grab_down)
+	var grab_up := InputEventScreenTouch.new()
+	grab_up.index = 0
+	grab_up.pressed = false
+	grab_up.position = Vector2(100, 150)
+	sc._input(grab_up)
+	for i in range(90):
+		await get_tree().process_frame
+	_check(absf(v.position.y + max_scroll) < 1.5, "drag scroll: grab-release mid-spring still settles (offset %.1f)" % v.position.y)
 	sc.queue_free()

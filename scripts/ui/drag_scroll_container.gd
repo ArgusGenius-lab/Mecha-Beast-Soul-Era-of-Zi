@@ -66,6 +66,7 @@ func _ready() -> void:
 	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	follow_focus = false
 	set_process(false)
+	child_entered_tree.connect(_on_child_entered_tree)
 	var bar := get_v_scroll_bar()
 	bar.custom_minimum_size.x = 18.0
 	var grabber := StyleBoxFlat.new()
@@ -89,17 +90,49 @@ func _max_scroll() -> float:
 	return maxf(0.0, bar.max_value - bar.page)
 
 
+func _on_child_entered_tree(node: Node) -> void:
+	# Content is usually added after _ready; watch it so a rebuild/shrink
+	# cannot leave _scroll_f (and the manual content offset) past the new
+	# bottom while the scrollbar shows the clamped position.
+	if get_child_count() == 0 or node != get_child(0):
+		return
+	var content := node as Control
+	if content != null and not content.resized.is_connected(_on_content_resized):
+		content.resized.connect(_on_content_resized)
+
+
+func _on_content_resized() -> void:
+	if _pressing or _velocity != 0.0:
+		_scroll_f = clampf(_scroll_f, -RUBBER_MAX, _max_scroll() + RUBBER_MAX)
+		_scroll_dirty = true
+		set_process(true)
+	else:
+		# Idle: the engine owns scroll_vertical (wheel/scrollbar/restore and
+		# its own clamping on shrink); resync the float state to it.
+		_scroll_f = clampf(float(scroll_vertical), 0.0, _max_scroll())
+		_apply_scroll()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and is_inside_tree():
+		_on_content_resized.call_deferred()
+
+
 func _apply_scroll() -> void:
 	_apply_count += 1
 	_scroll_dirty = false
 	var clamped := clampf(_scroll_f, 0.0, _max_scroll())
 	scroll_vertical = int(round(clamped))
-	# Rubber-band visual: shift content by the resisted overscroll.
-	var excess := _scroll_f - clamped
+	# Content offset must be the FULL scroll position, not just the
+	# rubber-band excess: ScrollContainer positions its child at
+	# -scroll_vertical, so writing only -excess here snapped the content
+	# back to the top rows while the scrollbar stayed at the bottom
+	# (Chen iPhone screenshot, recipe book scrolled to the end).
+	# -_scroll_f covers both: clamped part + resisted overscroll.
 	if get_child_count() > 0:
 		var content := get_child(0) as Control
 		if content != null:
-			content.position.y = -excess
+			content.position.y = -_scroll_f
 
 
 func _gain_for(dy: float, dt_ms: int) -> float:
@@ -116,11 +149,18 @@ func _begin(pos: Vector2) -> void:
 	_start_pos = pos
 	_last_pos = pos
 	_last_event_ms = Time.get_ticks_msec()
-	if not _out_of_bounds() and _velocity == 0.0:
-		_scroll_f = float(scroll_vertical)
+	# Grabbing mid-fling/spring keeps the float position; otherwise resync
+	# to the engine value (wheel, scrollbar drag, restored scroll, or a
+	# content shrink that clamped scroll_vertical while _scroll_f was
+	# stale past the new bottom).
+	var actively_moving := is_processing() and (_velocity != 0.0 or _out_of_bounds())
+	if not actively_moving:
+		_scroll_f = clampf(float(scroll_vertical), 0.0, _max_scroll())
+	else:
+		_scroll_f = clampf(_scroll_f, -RUBBER_MAX, _max_scroll() + RUBBER_MAX)
 	_velocity = 0.0
 	_samples.clear()
-	set_process(_scroll_dirty)
+	set_process(false)
 
 
 func _move(pos: Vector2) -> void:
@@ -157,6 +197,10 @@ func _end() -> void:
 	if _dragging:
 		_restore_filters.call_deferred()
 		_start_fling()
+	elif _out_of_bounds():
+		# Grabbed the list mid-spring and released without dragging:
+		# resume the spring instead of leaving content stuck overscrolled.
+		set_process(true)
 	_pressing = false
 	_dragging = false
 
