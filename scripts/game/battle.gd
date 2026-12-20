@@ -8,8 +8,15 @@ signal event(kind: String, data: Dictionary)
 const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const FUSE_ATK := {2: 0.72, 3: 0.62, 4: 0.55}
 const FUSE_DEF := {2: 0.65, 3: 0.6, 4: 0.55}
-const FUSE_TURNS := {2: 3, 3: 3, 4: 2}
-const FUSION_COOLDOWN_TURNS := 2
+## Fusion limits are tiered by part count (Chen 2026-12-20): a pair is
+## the flexible workhorse (longest duration, shortest cooldown), a triple
+## trades time for power, and a quad is a short, expensive burst.
+const FUSION_RULES := {
+	2: {"duration": 4, "cooldown": 1},
+	3: {"duration": 3, "cooldown": 2},
+	4: {"duration": 2, "cooldown": 3},
+}
+const FUSE_TURNS := {2: 4, 3: 3, 4: 2}
 const OVERHEAT_EVADE_PENALTY := 0.50
 const OVERHEAT_DAMAGE_MULT := 1.25
 
@@ -31,8 +38,9 @@ var enemy_queue: Array = []
 var rngen := RandomNumberGenerator.new()
 var stats := {"kills": 0, "losses": 0, "fusions": 0, "reactions": 0, "combos": 0, "turns": 1, "damage_taken": 0, "player_max_hp": 0, "enemy_total": 0, "defeat_reason": ""}
 var discovered := {"fusion": {}, "reaction": {}}
-## Player-side fusion cooldown: set to FUSION_COOLDOWN_TURNS after fusing or
-## splitting, decremented at the start of each player turn. Enemy fusion is exempt.
+## Player-side fusion cooldown: set from FUSION_RULES by part count after
+## fusing or splitting, decremented at the start of each player turn.
+## Enemy fusion is exempt.
 var fusion_cooldown := 0
 var detached_cas: Array = []  # [{unit_id, item_id, side}] CAS returned to inventory (Tier-3/4 fusion, owner down/absent)
 var blueprints: Dictionary = {}  # unlocked fusion keys; empty = unrestricted (tests)
@@ -670,6 +678,8 @@ func begin_turn(side: String) -> void:
 			if u.fuse_turns <= 0:
 				split(u, false, true)
 				say(I18n.t("battle.fusion_expired"))
+			elif u.fuse_turns == 1:
+				say(fusion_split_warning(u))
 
 func end_turn(side: String) -> void:
 	for u: BattleUnit in side_units(side):
@@ -1229,6 +1239,64 @@ func act_combo(u: BattleUnit, p: BattleUnit, target: BattleUnit) -> bool:
 func _leaves(u: BattleUnit) -> Array:
 	return u.parts.duplicate() if u.is_fused() else [u]
 
+static func fusion_rule(count: int) -> Dictionary:
+	return FUSION_RULES.get(clampi(count, 2, 4), FUSION_RULES[2])
+
+static func fusion_duration(count: int) -> int:
+	return int(fusion_rule(count).duration)
+
+static func fusion_cooldown_for(count: int) -> int:
+	return int(fusion_rule(count).cooldown)
+
+## True when splitting here next turn would be awkward or harmful: some
+## part has no safe legal landing cell inside the surrounding 3x3 (deep
+## water for a land part, ruins, crowding), or the body stands on hazard
+## terrain / a damaging element zone. Drives the red last-turn warning.
+func fusion_split_danger(u: BattleUnit) -> bool:
+	if u == null or not u.is_fused():
+		return false
+	var body := occupied_cells(u)
+	for cell: Vector2i in body:
+		if terrain(cell).has("hazard"):
+			return true
+		if zones.has(cell):
+			var zd: Dictionary = GameData.ZONES.get(str((zones[cell] as Dictionary).type), {})
+			if int(zd.get("dmg", 0)) > 0 or zd.has("status"):
+				return true
+	var safe_cells := 0
+	for y in range(rows.size()):
+		for x in range(cols):
+			var p := Vector2i(x, y)
+			if _split_ring(p, body) > 1 or bool(terrain(p).block) or terrain(p).has("hazard"):
+				continue
+			var occ := unit_at(p)
+			if occ != null and occ != u:
+				continue
+			safe_cells += 1
+	if safe_cells < u.part_count():
+		return true
+	for leaf: BattleUnit in u.parts:
+		var ok := false
+		for y in range(rows.size()):
+			for x in range(cols):
+				var p := Vector2i(x, y)
+				if _split_ring(p, body) <= 1 and not bool(terrain(p).block) \
+						and not terrain(p).has("hazard") and can_traverse_terrain(leaf, p):
+					var occ := unit_at(p)
+					if occ == null or occ == u:
+						ok = true
+		if not ok:
+			return true
+	return false
+
+## Last-turn split warning for the UI/log: "" when not on the final turn.
+func fusion_split_warning(u: BattleUnit) -> String:
+	if u == null or not u.is_fused() or u.side != "player" or u.fuse_turns != 1:
+		return ""
+	if fusion_split_danger(u):
+		return I18n.t("battle.fusion_split_warning_danger", {"name": u.display_name})
+	return I18n.t("battle.fusion_split_warning", {"name": u.display_name})
+
 func _max_parts() -> int:
 	if has_feature("quad"):
 		return 4
@@ -1290,6 +1358,7 @@ func fusion_options(u: BattleUnit) -> Array:
 		out.append({"partners": chosen, "name": GameData.fusion_name(ids), "total": total, "ids": ids,
 			"anchor": anchor, "fusion_tier": int(spec.get("fusion_tier", total)),
 			"footprint": _spec_footprint(spec),
+			"duration": fusion_duration(total), "cooldown": fusion_cooldown_for(total),
 			"cas_inherit": cas_preview.inherit, "cas_detach": cas_preview.detach})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.total) < int(b.total))
 	return out
@@ -1561,7 +1630,7 @@ func make_fused(leaves: Array, leader: BattleUnit, enemy: bool, sources: Array =
 	if enemy:
 		f.fuse_turns = 0
 	else:
-		f.fuse_turns = int(FUSE_TURNS[mini(n, 4)]) + fb + int(_tune("gameplay.fusion.duration_bonus", 0.0))
+		f.fuse_turns = fusion_duration(n) + fb + int(_tune("gameplay.fusion.duration_bonus", 0.0))
 	# Per-battle CAS limits travel with the form: full-salvo ammo and the
 	# cloak's first-strike crit must not reset by fusing or splitting.
 	for src: BattleUnit in src_units:
@@ -1635,7 +1704,7 @@ func act_fuse(u: BattleUnit, partners: Array) -> bool:
 	units.append(f)
 	_undo.erase(u.uid)
 	stats.fusions = int(stats.fusions) + 1
-	fusion_cooldown = FUSION_COOLDOWN_TURNS
+	fusion_cooldown = fusion_cooldown_for(leaves.size())
 	var key := GameData.fusion_key(leaves.map(func(x: BattleUnit) -> String: return x.base_id))
 	discovered.fusion[key] = true
 	event.emit("fuse", _fusion_event_data(f, leaves, false))
@@ -1727,7 +1796,7 @@ func split(f: BattleUnit, forced: bool, auto: bool = false) -> void:
 	if not f.is_fused():
 		return
 	if f.side == "player":
-		fusion_cooldown = FUSION_COOLDOWN_TURNS
+		fusion_cooldown = fusion_cooldown_for(f.part_count())
 	# Per-battle CAS limits spent in fused form stay spent on the leaves.
 	for leaf: BattleUnit in f.parts:
 		for skill_id: String in f.skill_uses:
