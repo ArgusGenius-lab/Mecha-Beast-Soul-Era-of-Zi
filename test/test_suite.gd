@@ -1470,6 +1470,17 @@ func _test_zone_visuals() -> void:
 	_check(BattleView.ruin_art_variant(false, true, false) == "v", "ruin art v link")
 	_check(BattleView.ruin_art_variant(true, true, true) == "core", "ruin art 2x2 core")
 	_check(BattleView.ruin_art_variant(true, true, false) == "single", "ruin art cross single")
+	# Ruin scene stretch (Chen correction): one scene elongated over
+	# the cluster, never the 1-tile motif repeated per cell.
+	_check(BattleView.ruin_scene_stretch(Vector2i(1, 1)) == Vector2.ONE, "ruin scene 1 tile full feel")
+	var st2 := BattleView.ruin_scene_stretch(Vector2i(2, 1))
+	_check(st2.x > 1.4 and st2.y > 1.0 and st2.x > st2.y, "ruin scene 2 tiles elongated")
+	var st3 := BattleView.ruin_scene_stretch(Vector2i(3, 1))
+	_check(st3.x > st2.x, "ruin scene 3 tiles longer")
+	var stv := BattleView.ruin_scene_stretch(Vector2i(1, 2))
+	_check(stv.y > stv.x and is_equal_approx(stv.y, st2.x), "ruin scene vertical elongated")
+	var st4 := BattleView.ruin_scene_stretch(Vector2i(2, 2))
+	_check(st4.x > st2.x and is_equal_approx(st4.x, st4.y), "ruin scene 2x2 grows both axes")
 
 func _test_enemy_ai() -> void:
 	var b := _battle(["combo"], ["tiger", "wolf"], [["hyena", 6, 1], ["scorpion", 9, 7]])
