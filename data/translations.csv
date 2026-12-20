@@ -551,6 +551,7 @@ zone.shock,感電,感电,Electrified,感電,감전
 zone.mud,泥沼,泥沼,Mud,泥沼,진흙탕
 zone.sand,沙塵,沙尘,Sandstorm,砂塵,모래바람
 zone.magnet,磁場,磁场,Magnetic Field,磁場,자기장
+zone.light,光場,光场,Light Field,光場,빛 지대
 移動消耗 {cost},移動消耗 {cost},移动消耗 {cost},Move cost {cost},移動コスト {cost},이동 소모 {cost}
 不可通行,不可通行,不可通行,Impassable,通行不可,통행 불가
 屬性：{name}（同屬性機體停留可獲得地形共鳴）,屬性：{name}（同屬性機體停留可獲得地形共鳴）,属性：{name}（同属性机体停留可获得地形共鸣）,Element: {name} (same-element units gain Terrain Resonance here),属性：{name}（同属性機は地形共鳴を得る）,속성: {name} (같은 속성 기체는 지형 공명을 얻는다)

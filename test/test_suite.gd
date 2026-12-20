@@ -32,6 +32,7 @@ func _run() -> void:
 	await _test_fusion_transform()
 	_test_combo_and_reactions()
 	_test_zones_and_terrain()
+	_test_zone_visuals()
 	_test_enemy_ai()
 	_test_enemy_fusion()
 	_test_victory()
@@ -1328,6 +1329,20 @@ func _test_zones_and_terrain() -> void:
 	_check(b2.eff_atk(wolf) > float(plain_before), "resonance raises attack")
 	b2.crystals = 2
 	_check(b2.can_infuse(tg) or tg.acted, "infuse available")
+
+func _test_zone_visuals() -> void:
+	# Persistent ground effects are visual only: motif + ring per zone type,
+	# burning ground ringed red, no written label on the tile.
+	var expect := {"fire": "flame", "lava": "flame", "water": "ice_wave",
+		"wind": "swirl", "sand": "swirl", "thunder": "arc", "shock": "arc",
+		"magnet": "arc", "earth": "rock", "steam": "mist", "mud": "mud", "light": "rays"}
+	for ztype: String in expect:
+		var style := BattleView.zone_visual_style(ztype)
+		_check(str(style.motif) == str(expect[ztype]), "zone motif " + ztype)
+		_check(GameData.ZONES.has(ztype), "zone data " + ztype)
+	_check((BattleView.zone_visual_style("fire").ring as Color).r > 0.9, "burning ring red")
+	_check((BattleView.zone_visual_style("water").ring as Color).b > 0.9, "ice ring blue")
+	_check((BattleView.zone_visual_style("thunder").ring as Color).g > 0.8, "thunder ring yellow")
 
 func _test_enemy_ai() -> void:
 	var b := _battle(["combo"], ["tiger", "wolf"], [["hyena", 6, 1], ["scorpion", 9, 7]])

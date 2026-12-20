@@ -801,6 +801,7 @@ const ZONES := {
 	"mud": {"name": "泥沼", "color": Color("8a6a3a"), "status": "slow"},
 	"sand": {"name": "沙塵", "color": Color("d9b878"), "status": "blind"},
 	"magnet": {"name": "磁場", "color": Color("b48cff"), "status": "silence"},
+	"light": {"name": "光場", "color": Color("ffe98a"), "base": true},
 }
 
 static func status_name(id: String) -> String:
