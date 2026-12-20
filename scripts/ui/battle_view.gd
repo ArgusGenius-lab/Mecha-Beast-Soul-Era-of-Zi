@@ -17,7 +17,7 @@ const FUSION_ZOOM := 1.15
 const FUSION_SECONDS := 1.35
 # --- battlefield visual polish (pure drawing layer; no logic/coordinate change)
 const RAISED_TERRAIN: Array[String] = ["mountain", "ruin", "crystal"]
-const SUNKEN_TERRAIN: Array[String] = ["water", "lava"]
+const SUNKEN_TERRAIN: Array[String] = ["water", "shallow_water", "lava"]
 const FLIGHT_LIFT_PX := 10.0        # flying sprite lift over flat terrain
 const FLIGHT_LIFT_RAISED_PX := 20.0 # flying sprite lift over raised terrain
 const HOVER_BOB_PX := 3.0
@@ -363,7 +363,8 @@ static func ult_shape_fx_tiles(tier: int, target: Vector2i, aoe: int, cols: int,
 # reading as saturated stickers. Modulate multipliers only; art unchanged.
 const TERRAIN_GRADE := {
 	"plain": Color(1.0, 0.98, 0.90),
-	"water": Color(0.42, 0.66, 0.82),
+	"water": Color(0.22, 0.42, 0.68),
+	"shallow_water": Color(0.62, 0.78, 0.55),
 	"forest": Color(0.56, 0.79, 0.54),
 	"mountain": Color(1.04, 0.94, 0.80),
 	"ruin": Color(1.0, 0.91, 0.78),
@@ -1255,7 +1256,7 @@ func _draw_terrain_static() -> void:
 			var terr := state.terrain(tile)
 			var tid := str(terr.id)
 			var r := _tile_rect(tile)
-			var t := UiKit.tex("res://assets/tiles/t_%s.png" % tid)
+			var t := UiKit.tex("res://assets/tiles/t_%s.png" % str(terr.get("art", tid)))
 			if t != null:
 				# Crop the tile art's baked-in border so same-terrain regions
 				# merge into one surface instead of a grid of framed squares.
@@ -1314,17 +1315,18 @@ func _draw_terrain_harmony(tile: Vector2i) -> void:
 				corner + Vector2(-cd.x * leg * 0.55, 0), corner + Vector2(0, -cd.y * leg * 0.55)]),
 				Color(0.64, 0.58, 0.38, 0.38))
 	match tid:
-		"water":
+		"water", "shallow_water":
 			# Depth shading: interior water deeper, shore water shallower,
 			# with a sandy band + foam line where the river meets land.
 			var land_dirs: Array = []
 			for dir: Vector2i in dirs:
 				var nid := _terrain_id(tile + dir)
-				if nid != "" and nid != "water" and nid != "bridge":
+				if nid != "" and nid != "water" and nid != "shallow_water" and nid != "bridge":
 					land_dirs.append(dir)
-			var depth_a := 0.38 if land_dirs.is_empty() else 0.18
-			draw_rect(r, Color(0.02, 0.16, 0.28, depth_a))
-			draw_circle(c, tile_size * 0.34, Color(0.02, 0.20, 0.34, 0.16))
+			var shallow := tid == "shallow_water"
+			var depth_a := (0.10 if land_dirs.is_empty() else 0.05) if shallow else (0.52 if land_dirs.is_empty() else 0.34)
+			draw_rect(r, Color(0.38, 0.48, 0.26, depth_a + 0.22) if shallow else Color(0.01, 0.10, 0.26, depth_a))
+			draw_circle(c, tile_size * 0.34, Color(0.45, 0.55, 0.30, 0.28) if shallow else Color(0.0, 0.08, 0.22, 0.30))
 			for dir: Vector2i in land_dirs:
 				var inward := -Vector2(dir)
 				var a: Vector2
@@ -1543,17 +1545,17 @@ func _draw_terrain_armor(tile: Vector2i) -> void:
 				var ang := TAU * float(i) / 6.0
 				var rp3 := c + Vector2(cos(ang) * tile_size * 0.46, tile_size * 0.40 + sin(ang) * tile_size * 0.10)
 				draw_circle(rp3, _px(2.0), Color(0.16, 0.18, 0.22, 0.8))
-		"water":
-			# Sunken energy channel: dark inset basin, steel rails with glow
+		"water", "shallow_water":
+			# Sunken energy channel (deep) / bright ford (shallow): dark inset basin, steel rails with glow
 			# strips along land edges, flow chevrons pointing downstream.
 			var basin := r.grow(-tile_size * 0.07)
-			draw_rect(basin, Color(0.02, 0.20, 0.36, 0.42))
+			draw_rect(basin, Color(0.36, 0.46, 0.24, 0.38) if tid == "shallow_water" else Color(0.01, 0.12, 0.32, 0.55))
 			draw_line(basin.position, Vector2(basin.end.x, basin.position.y), Color(0, 0, 0, 0.35), _px(2.6))
 			draw_line(basin.position, Vector2(basin.position.x, basin.end.y), Color(0, 0, 0, 0.28), _px(2.6))
 			draw_line(Vector2(basin.position.x, basin.end.y), basin.end, Color(0.75, 0.95, 1.0, 0.30), _px(2.0))
 			for dir: Vector2i in dirs:
 				var nid := _terrain_id(tile + dir)
-				if nid == "" or nid == "water" or nid == "bridge":
+				if tid == "shallow_water" or nid == "" or nid == "water" or nid == "shallow_water" or nid == "bridge":
 					continue
 				var a: Vector2
 				var b: Vector2
@@ -1658,10 +1660,10 @@ func _draw_terrain_edges(tile: Vector2i) -> void:
 			# Sunken shore: ~8px dark inner bank with a soft inner shadow,
 			# so water/lava sit below the surrounding land.
 			var bank := _px(SUNKEN_BANK_PX)
-			var bank_col := Color(0.58, 0.50, 0.33, 0.62) if tid == "water" else Color(0.01, 0.03, 0.06, 0.42)
+			var bank_col := Color(0.58, 0.50, 0.33, 0.62) if tid in ["water", "shallow_water"] else Color(0.01, 0.03, 0.06, 0.42)
 			draw_colored_polygon(PackedVector2Array([a, b, b + inward * bank, a + inward * bank]), bank_col)
 			draw_colored_polygon(PackedVector2Array([a + inward * bank * 0.45, b + inward * bank * 0.45,
-				b + inward * bank, a + inward * bank]), Color(0.05, 0.22, 0.30, 0.30) if tid == "water" else Color(0.20, 0.08, 0.05, 0.35))
+				b + inward * bank, a + inward * bank]), Color(0.05, 0.22, 0.30, 0.30) if tid in ["water", "shallow_water"] else Color(0.20, 0.08, 0.05, 0.35))
 			draw_line(a, b, Color(0.42, 0.36, 0.24, 0.40), _px(1.6))
 		elif elev > 0 and terrain_elevation(n_id) <= 0:
 			if dir == Vector2i(0, 1):
@@ -1713,7 +1715,7 @@ func _draw_terrain_fx(tile: Vector2i) -> void:
 	var phase := float(tile.x * 7 + tile.y * 13)
 	var t := 0.0 if reduced() else _time
 	match tid:
-		"water":
+		"water", "shallow_water":
 			# Drifting ripple highlights: two sine wave lines sliding slowly.
 			for row in range(2):
 				var base_y := r.position.y + tile_size * (0.32 + 0.34 * float(row))
@@ -1722,10 +1724,24 @@ func _draw_terrain_fx(tile: Vector2i) -> void:
 					var fx := float(i) / 8.0
 					var wave := sin(fx * TAU * 1.4 + t * 1.5 + phase + float(row) * 1.7) * _px(2.2)
 					pts.append(Vector2(r.position.x + fx * tile_size, base_y + wave))
-				draw_polyline(pts, Color(0.75, 0.95, 1.0, 0.34), _px(1.7), true)
+				draw_polyline(pts, Color(0.80, 0.90, 0.60, 0.45) if tid == "shallow_water" else Color(0.55, 0.85, 1.0, 0.30), _px(1.7), true)
 			var glint := 0.5 + 0.5 * sin(t * 2.0 + phase * 2.0)
 			draw_circle(c + Vector2(sin(phase) * tile_size * 0.22, -tile_size * 0.12), _px(2.4),
 				Color(1, 1, 1, 0.20 + 0.30 * glint))
+			if tid == "shallow_water":
+				# Marsh shallows (Chen): reed tufts + rising mud bubbles.
+				for i in range(3):
+					var rx := r.position.x + tile_size * (0.18 + 0.32 * float(i)) + (_tile_hash(tile, 310.0 + float(i)) - 0.5) * tile_size * 0.12
+					var ry := r.end.y - tile_size * (0.14 + 0.18 * _tile_hash(tile, 320.0 + float(i)))
+					var sway2 := sin(t * 1.6 + phase + float(i) * 1.3) * _px(2.0)
+					for blade in range(3):
+						var lean := (float(blade) - 1.0) * _px(4.0) + sway2
+						draw_line(Vector2(rx, ry), Vector2(rx + lean, ry - tile_size * 0.42), Color(0.35, 0.58, 0.25, 0.95), _px(2.4))
+					draw_circle(Vector2(rx + sway2, ry - tile_size * 0.42), _px(2.8), Color(0.55, 0.42, 0.22, 0.9))
+				for i in range(2):
+					var rise := fmod(t * 0.25 + _tile_hash(tile, 330.0 + float(i)), 1.0)
+					var bx := c.x + (_tile_hash(tile, 340.0 + float(i)) - 0.5) * tile_size * 0.6
+					draw_arc(Vector2(bx, r.end.y - rise * tile_size * 0.7), _px(2.0 + 2.0 * rise), 0.0, TAU, 12, Color(0.65, 0.72, 0.45, 0.55 * (1.0 - rise)), _px(1.4))
 		"lava":
 			# Breathing molten glow plus a few capped rising sparks.
 			var pulse := 0.5 + 0.5 * sin(t * 1.9 + phase)

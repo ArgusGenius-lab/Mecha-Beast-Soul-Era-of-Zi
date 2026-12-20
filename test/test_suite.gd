@@ -120,6 +120,32 @@ func _test_data() -> void:
 			seen[key] = true
 		_check(rows.size() == GameData.stage_height(st), "map height helper " + str(st.id))
 		_check(GameData.stage_width(st) >= 12, "map width helper " + str(st.id))
+	# deployment legality: spawns must suit a plain land unit (Chen s4-in-water),
+	# enemies/allies must suit their own access over the whole footprint.
+	for i2 in range(GameData.stage_count()):
+		var st2 := GameData.stage(i2)
+		for sp2: Array in st2.spawns:
+			var tt := GameData.terrain_at(st2.map, int(sp2[0]), int(sp2[1]))
+			_check((tt.tags as Array).has("land") and not bool(tt.block), "spawn land-legal " + str(st2.id))
+		for e2: Array in st2.enemies:
+			var ed := GameData.unit_def(str(e2[0]))
+			var fp: Array = ed.get("footprint", [1, 1])
+			for dx in range(int(fp[0])):
+				for dy in range(int(fp[1])):
+					var et := GameData.terrain_at(st2.map, int(e2[1]) + dx, int(e2[2]) + dy)
+					var ok := bool(ed.get("flying", false)) or (ed.get("terrain_access", ["land"]) as Array).has("all")
+					for tag: Variant in et.tags:
+						if (ed.get("terrain_access", ["land"]) as Array).has(str(tag)):
+							ok = true
+					_check(ok and not bool(et.block), "enemy deploy legal " + str(st2.id) + " " + str(e2[0]))
+	_check(GameData.terrain_at(GameData.stage(3).map, 0, 3).id == "shallow_water", "s4 spawn in shallow water")
+	_check(GameData.terrain_at(GameData.stage(1).map, 4, 3).id == "water", "s2 river is deep water")
+	_check(GameData.terrain_at(GameData.stage(6).map, 4, 0).id == "water", "s7 chasm is deep water")
+	var s4_battle := BattleState.new()
+	s4_battle.setup(GameData.stage(3), _roster(["tiger"]))
+	_check(s4_battle.can_traverse_terrain(_by_id(s4_battle, "tiger"), Vector2i(0, 3)), "land unit can stand in shallow water")
+	_check(s4_battle.move_cost(_by_id(s4_battle, "tiger"), Vector2i(0, 3)) == 2, "shallow water move cost 2")
+	_check(BattleView.terrain_grade("shallow_water").r > BattleView.terrain_grade("water").r, "shallow graded brighter than deep")
 	_check(GameData.terrain_at(GameData.stage(1).map, 4, 4).id == "bridge", "s2 has safe bridge route")
 	var s2_battle := BattleState.new()
 	s2_battle.setup(GameData.stage(1), _roster(["tiger"]))
