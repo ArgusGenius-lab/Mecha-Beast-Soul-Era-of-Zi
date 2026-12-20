@@ -1481,6 +1481,12 @@ func _test_zone_visuals() -> void:
 	_check(stv.y > stv.x and is_equal_approx(stv.y, st2.x), "ruin scene vertical elongated")
 	var st4 := BattleView.ruin_scene_stretch(Vector2i(2, 2))
 	_check(st4.x > st2.x and is_equal_approx(st4.x, st4.y), "ruin scene 2x2 grows both axes")
+	# Link shapes (Chen 2026-12-20): single / pair / L3 / quad only.
+	_check(BattleView.cluster_shape([Vector2i(0, 0)], Vector2i(1, 1)) == "single", "shape single")
+	_check(BattleView.cluster_shape([Vector2i(0, 0), Vector2i(1, 0)], Vector2i(2, 1)) == "pair", "shape pair")
+	_check(BattleView.cluster_shape([Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)], Vector2i(2, 2)) == "l3", "shape L3")
+	_check(BattleView.cluster_shape([Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], Vector2i(2, 2)) == "quad", "shape quad")
+	_check(BattleView.cluster_shape([Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], Vector2i(3, 1)) == "cluster", "shape straight3 fallback")
 
 func _test_enemy_ai() -> void:
 	var b := _battle(["combo"], ["tiger", "wolf"], [["hyena", 6, 1], ["scorpion", 9, 7]])
