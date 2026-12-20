@@ -26,6 +26,25 @@ const RAISED_WALL_PX := 16.0 # armored raised front face (Chen: stronger凹凸)
 const SUNKEN_BANK_PX := 11.0 # sunken channel inner wall
 const PLAYER_RING := Color("35e0ff")
 const ENEMY_RING := Color("ff2e3e")
+# Mountain terrain (Chen 2026-12-20): three distinct peak rows per tile,
+# back row paler/smaller, front row larger/darker, every summit snow-capped.
+const MOUNTAIN_PEAK_ROWS := 3
+const MOUNTAIN_SNOW_CAP_FRACTION := 0.27
+
+static func mountain_peak_rows() -> Array:
+	## Row layout in tile fractions: base_y, peak x positions, half width,
+	## height and tone. Kept data-driven so the three-row rule is testable.
+	return [
+		# Feet stay inside the tile (Chen 2026-12-20: never spill past the
+		# cell); only the back summits rise a little above the top edge
+		# for the raised feel.
+		{"base_y": 0.42, "xs": [0.30, 0.70], "half_w": 0.27,
+			"height": 0.50, "tone": 0.70},
+		{"base_y": 0.68, "xs": [0.21, 0.50, 0.79], "half_w": 0.20,
+			"height": 0.46, "tone": 0.87},
+		{"base_y": 0.97, "xs": [0.30, 0.70], "half_w": 0.27,
+			"height": 0.52, "tone": 1.0},
+	]
 
 static func terrain_elevation(terrain_id: String) -> int:
 	## 1 = raised (mountain/ruin/crystal), -1 = sunken (water/lava), 0 = flat.
@@ -1421,22 +1440,36 @@ func _draw_terrain_harmony(tile: Vector2i) -> void:
 						a.lerp(b, t1) + inward * (sand + _px(1.5)),
 						Color(0.85, 0.96, 0.98, 0.55), _px(1.8))
 		"mountain":
-			# 2.5D model feel: layered peaks (back ridge, main peak, front
-			# shoulder) with warm sunlit NW / shaded SE faces, snow caps and
+			# 2.5D model feel: three rows of layered peaks with warm
+			# sunlit NW / shaded SE faces, white snow caps and
 			# moss, standing on a rock-and-grass skirt that melts into the
 			# plain. No black shadow block under the mountain.
 			draw_rect(r, Color(0.85, 0.68, 0.45, 0.08))
 			# foothill skirt: concentric warm ellipses fading into the plain
 			for layer in range(3):
-				var grow := 1.0 + float(layer) * 0.14
+				var grow := 1.0 + float(layer) * 0.07
 				draw_colored_polygon(_ellipse_points(c + Vector2(0, tile_size * 0.40),
-					tile_size * 0.54 * grow, tile_size * 0.17 * grow, 36),
+					tile_size * 0.42 * grow, tile_size * 0.15 * grow, 36),
 					Color(RAISED_SKIRT_COLOR, 0.34 - float(layer) * 0.10))
-			var jitter := (_tile_hash(tile, 1.0) - 0.5) * tile_size * 0.14
-			# back ridge (smaller, paler, higher), main peak, front shoulder
-			_draw_peak(c + Vector2(-tile_size * 0.26 + jitter, -tile_size * 0.10), tile_size * 0.32, tile_size * 0.44, 0.78)
-			_draw_peak(c + Vector2(tile_size * 0.24 - jitter, -tile_size * 0.06), tile_size * 0.28, tile_size * 0.40, 0.86)
-			_draw_peak(c + Vector2(jitter, tile_size * 0.04), tile_size * 0.48, tile_size * 0.72, 1.0)
+			var jitter := (_tile_hash(tile, 1.0) - 0.5) * tile_size * 0.06
+			# Three rows of peaks (Chen 2026-12-20): pale back row, offset
+			# middle row, larger front row -- depth reads at a glance and
+			# every summit carries a white snow cap (see _draw_peak).
+			for row_i in range(MOUNTAIN_PEAK_ROWS):
+				var row: Dictionary = mountain_peak_rows()[row_i]
+				for peak_i in range((row.xs as Array).size()):
+					var vary := 0.92 + 0.16 * _tile_hash(tile,
+						980.0 + float(row_i * 10 + peak_i))
+					var base := Vector2(
+						r.position.x + tile_size * float(row.xs[peak_i])
+							+ jitter * (1.0 if peak_i % 2 == 0 else -1.0),
+						r.position.y + tile_size * float(row.base_y))
+					var half_w := tile_size * float(row.half_w) * vary
+					# Hard clamp: peak feet never leave the tile.
+					base.x = clampf(base.x, r.position.x + half_w + _px(1.0),
+						r.end.x - half_w - _px(1.0))
+					_draw_peak(base, half_w,
+						tile_size * float(row.height) * vary, float(row.tone))
 			for i in range(7):
 				var mp := r.position + Vector2(_tile_hash(tile, 10.0 + float(i)) * tile_size,
 					tile_size * (0.68 + 0.28 * _tile_hash(tile, 20.0 + float(i))))
@@ -1531,7 +1564,7 @@ func _draw_peak(base_c: Vector2, half_w: float, height: float, tone: float) -> v
 	var ridge := base_c + Vector2(half_w * 0.10, -height * 0.06)
 	var lit := Color(0.52, 0.42, 0.32).lerp(Color(0.80, 0.74, 0.62), 1.0 - tone)
 	var shade := Color(0.32, 0.25, 0.19).lerp(Color(0.62, 0.55, 0.45), 1.0 - tone)
-	draw_colored_polygon(_ellipse_points(base_c + Vector2(0, _px(2.0)), half_w * 1.12, half_w * 0.30, 32),
+	draw_colored_polygon(_ellipse_points(base_c + Vector2(0, _px(2.0)), half_w * 0.98, half_w * 0.28, 32),
 		Color(RAISED_SKIRT_COLOR, 0.30 * tone))
 	draw_colored_polygon(PackedVector2Array([foot_l, apex, ridge]), Color(lit, 0.96))
 	draw_colored_polygon(PackedVector2Array([apex, foot_r, ridge]), Color(shade, 0.96))
@@ -1540,12 +1573,24 @@ func _draw_peak(base_c: Vector2, half_w: float, height: float, tone: float) -> v
 		var f := float(i) / 4.0
 		draw_line(apex.lerp(foot_l, f), apex.lerp(ridge, f), Color(0.45, 0.36, 0.25, 0.28), _px(1.3))
 		draw_line(apex.lerp(ridge, f), apex.lerp(foot_r, f), Color(0.40, 0.32, 0.23, 0.30), _px(1.3))
-	# snow cap
-	var cap := height * 0.24
+	# Snow cap (Chen 2026-12-20: white like snow on the summit). The cap
+	# polygon includes the apex itself, with a jagged lower snowline and a
+	# faint blue shadow on the SE side so it reads as snow, not a sticker.
+	var cap := height * MOUNTAIN_SNOW_CAP_FRACTION
+	var snow_l := apex.lerp(foot_l, MOUNTAIN_SNOW_CAP_FRACTION)
+	var snow_r := apex.lerp(foot_r, MOUNTAIN_SNOW_CAP_FRACTION)
 	draw_colored_polygon(PackedVector2Array([
-		apex + Vector2(-half_w * 0.20, cap), apex + Vector2(half_w * 0.20, cap),
-		apex + Vector2(half_w * 0.08, cap * 1.35), apex + Vector2(0, cap * 1.05),
-		apex + Vector2(-half_w * 0.09, cap * 1.4)]), Color(0.97, 0.98, 0.99, 0.92 * tone))
+		apex, snow_r,
+		apex + Vector2(half_w * 0.16, cap * 1.18),
+		apex + Vector2(half_w * 0.05, cap * 0.92),
+		apex + Vector2(-half_w * 0.06, cap * 1.24),
+		apex + Vector2(-half_w * 0.17, cap * 0.96),
+		snow_l]), Color(0.98, 0.99, 1.0, 0.97))
+	draw_colored_polygon(PackedVector2Array([
+		apex, snow_r,
+		apex + Vector2(half_w * 0.16, cap * 1.18),
+		apex + Vector2(half_w * 0.05, cap * 0.92)]),
+		Color(0.78, 0.86, 0.96, 0.55))
 	draw_line(foot_l, apex, Color(1, 1, 1, 0.28 * tone), _px(1.4))
 
 func _draw_tree(base: Vector2, crown_r: float, tone: float, sway: float) -> void:

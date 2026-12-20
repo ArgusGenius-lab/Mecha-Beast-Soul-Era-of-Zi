@@ -1487,6 +1487,20 @@ func _test_zone_visuals() -> void:
 	_check(BattleView.cluster_shape([Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)], Vector2i(2, 2)) == "l3", "shape L3")
 	_check(BattleView.cluster_shape([Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], Vector2i(2, 2)) == "quad", "shape quad")
 	_check(BattleView.cluster_shape([Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)], Vector2i(3, 1)) == "cluster", "shape straight3 fallback")
+	# Mountain: three peak rows, back-to-front, snow-capped (Chen 2026-12-20).
+	var mrows := BattleView.mountain_peak_rows()
+	_check(mrows.size() == 3 and BattleView.MOUNTAIN_PEAK_ROWS == 3, "mountain three rows")
+	_check(float(mrows[0].base_y) < float(mrows[1].base_y)
+		and float(mrows[1].base_y) < float(mrows[2].base_y), "mountain rows back to front")
+	_check(float(mrows[0].tone) < float(mrows[2].tone), "mountain front row darker")
+	_check(BattleView.MOUNTAIN_SNOW_CAP_FRACTION >= 0.25, "mountain snow cap visible")
+	for mrow: Dictionary in mrows:
+		for mx: float in mrow.xs:
+			_check(mx - float(mrow.half_w) >= 0.0 and mx + float(mrow.half_w) <= 1.0,
+				"mountain feet inside tile")
+	_check(float(mrows[0].base_y) - float(mrows[0].height) < 0.0
+		and float(mrows[0].base_y) - float(mrows[0].height) > -0.12,
+		"mountain summit rises slightly above tile")
 
 func _test_enemy_ai() -> void:
 	var b := _battle(["combo"], ["tiger", "wolf"], [["hyena", 6, 1], ["scorpion", 9, 7]])
