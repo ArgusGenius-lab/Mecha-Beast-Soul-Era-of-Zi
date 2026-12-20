@@ -145,7 +145,7 @@ func _test_data() -> void:
 	s4_battle.setup(GameData.stage(3), _roster(["tiger"]))
 	_check(s4_battle.can_traverse_terrain(_by_id(s4_battle, "tiger"), Vector2i(0, 3)), "land unit can stand in shallow water")
 	_check(s4_battle.move_cost(_by_id(s4_battle, "tiger"), Vector2i(0, 3)) == 2, "shallow water move cost 2")
-	_check(BattleView.terrain_grade("shallow_water").r > BattleView.terrain_grade("water").r, "shallow graded brighter than deep")
+	_check(BattleView.terrain_grade("shallow_water").b < BattleView.terrain_grade("shallow_water").r and BattleView.terrain_grade("shallow_water").g < 0.5, "marsh graded dark mud green-brown, not flowing water")
 	_check(GameData.terrain_at(GameData.stage(1).map, 4, 4).id == "bridge", "s2 has safe bridge route")
 	var s2_battle := BattleState.new()
 	s2_battle.setup(GameData.stage(1), _roster(["tiger"]))
