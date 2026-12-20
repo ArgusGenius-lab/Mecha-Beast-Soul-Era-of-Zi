@@ -1758,17 +1758,144 @@ func _draw_terrain_fx(tile: Vector2i) -> void:
 				draw_circle(c + off, tile_size * 0.20, Color(0.25, 0.65, 0.32, 0.13))
 				draw_circle(c + off + Vector2(-_px(3.0), -_px(3.0)), tile_size * 0.11, Color(0.55, 0.90, 0.50, 0.10))
 
-func _draw_zones(font: Font) -> void:
+static func zone_visual_style(zone_type: String) -> Dictionary:
+	# Chen 2026-12-20: persistent terrain effects read as ground effects,
+	# never as written labels. Each zone gets a motif + ring colour.
+	match zone_type:
+		"fire", "lava": return {"motif": "flame", "ring": Color("ff2b1c")}
+		"water": return {"motif": "ice_wave", "ring": Color("2f9dff")}
+		"wind", "sand": return {"motif": "swirl", "ring": Color("57e0a0") if zone_type == "wind" else Color("e8c46a")}
+		"thunder", "shock", "magnet": return {"motif": "arc", "ring": Color("ffd93b") if zone_type != "magnet" else Color("b48cff")}
+		"earth": return {"motif": "rock", "ring": Color("c9954f")}
+		"steam": return {"motif": "mist", "ring": Color("d9e6f2")}
+		"mud": return {"motif": "mud", "ring": Color("9a7440")}
+		"light": return {"motif": "rays", "ring": Color("ffe98a")}
+		_: return {"motif": "rays", "ring": Color.WHITE}
+
+func _draw_zones(_font: Font) -> void:
+	# Ground motif + element ring + turn pips (no text). Animation rides
+	# the existing ambient redraw throttle (~30fps idle); reduced motion
+	# freezes the phase. Few primitives per tile, no particles spawned.
+	var t := 0.0 if reduced() else _time
 	for p: Vector2i in state.zones:
 		var z: Dictionary = state.zones[p]
-		var info: Dictionary = GameData.ZONES.get(str(z.type), {})
-		var c: Color = info.get("color", Color.WHITE)
-		var r := Rect2(center_of(p) - Vector2(tile_size, tile_size) * 0.5, Vector2(tile_size, tile_size))
-		var pulse := 0.28 + 0.1 * sin(_time * 3.0 + float(p.x + p.y))
-		draw_colored_polygon(cell_polygon(p, 2.0), Color(c, pulse))
-		draw_polyline(cell_polygon(p, 2.0), Color(c, 0.9), 2.0, true)
-		draw_string(font, r.position + Vector2(4, 14), GameData.zone_name(str(z.type)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.95))
-		draw_string(font, r.position + Vector2(tile_size - 16, tile_size - 4), str(int(z.turns)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.8))
+		var ztype := str(z.type)
+		var info: Dictionary = GameData.ZONES.get(ztype, {})
+		var style := zone_visual_style(ztype)
+		var c: Color = info.get("color", style.ring)
+		var ring: Color = style.ring
+		var ctr := center_of(p)
+		var phase := float(p.x * 7 + p.y * 13)
+		var pulse := 0.5 + 0.5 * sin(t * 3.0 + phase)
+		var turns := maxi(1, int(z.turns))
+		var strength := clampf(0.55 + 0.22 * float(turns), 0.55, 1.0)
+		draw_colored_polygon(cell_polygon(p, 2.0), Color(c, (0.14 + 0.08 * pulse) * strength))
+		# Element ring hugging the tile (red for burning ground) + inner ring.
+		draw_polyline(cell_polygon(p, 2.5), Color(ring, 0.95 * strength), _px(3.0), true)
+		draw_polyline(_ellipse_points(ctr + Vector2(0, tile_size * 0.10), tile_size * 0.40, tile_size * 0.30, 36),
+			Color(ring, (0.35 + 0.30 * pulse) * strength), _px(2.0), true)
+		match str(style.motif):
+			"flame": _zone_flames(ctr, phase, t, strength)
+			"ice_wave": _zone_ice_wave(ctr, phase, t, strength)
+			"swirl": _zone_swirl(ctr, phase, t, ring, strength)
+			"arc": _zone_arcs(ctr, phase, t, ring, strength)
+			"rock": _zone_rocks(ctr, phase, strength)
+			"mist": _zone_mist(ctr, phase, t, strength)
+			"mud": _zone_mud(ctr, phase, t, strength)
+			_: _zone_rays(ctr, phase, t, strength)
+		# Remaining turns as pips along the bottom edge, brighter = longer.
+		var pips := mini(turns, 4)
+		for i in range(pips):
+			var px := ctr.x + (float(i) - float(pips - 1) * 0.5) * _px(11.0)
+			draw_circle(Vector2(px, ctr.y + tile_size * 0.40), _px(3.2), Color(ring, 0.95))
+			draw_circle(Vector2(px, ctr.y + tile_size * 0.40), _px(1.4), Color(1, 1, 1, 0.9))
+
+func _zone_flames(ctr: Vector2, phase: float, t: float, strength: float) -> void:
+	for i in range(3):
+		var fx := ctr.x + (float(i) - 1.0) * tile_size * 0.26
+		var flick := 0.82 + 0.28 * sin(t * 7.0 + phase + float(i) * 2.1)
+		var h := tile_size * 0.42 * flick * (1.0 if i == 1 else 0.72)
+		var w := tile_size * 0.13
+		var base := ctr.y + tile_size * 0.30
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(fx - w, base), Vector2(fx - w * 0.35, base - h * 0.55),
+			Vector2(fx + sin(t * 5.0 + phase + float(i)) * _px(3.0), base - h),
+			Vector2(fx + w * 0.4, base - h * 0.5), Vector2(fx + w, base)]),
+			Color(1.0, 0.32, 0.08, 0.82 * strength))
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(fx - w * 0.5, base), Vector2(fx, base - h * 0.62), Vector2(fx + w * 0.5, base)]),
+			Color(1.0, 0.78, 0.25, 0.9 * strength))
+
+func _zone_ice_wave(ctr: Vector2, phase: float, t: float, strength: float) -> void:
+	for row in range(2):
+		var pts := PackedVector2Array()
+		for i in range(9):
+			var k := float(i) / 8.0
+			pts.append(ctr + Vector2((k - 0.5) * tile_size * 0.72,
+				(float(row) - 0.5) * tile_size * 0.30 + sin(k * TAU * 1.5 + t * 2.6 + phase) * _px(3.0)))
+		draw_polyline(pts, Color(0.45, 0.85, 1.0, 0.85 * strength), _px(2.6), true)
+	for i in range(3):
+		var sx := ctr.x + (float(i) - 1.0) * tile_size * 0.28
+		var sh := tile_size * (0.30 if i == 1 else 0.20)
+		var base := ctr.y + tile_size * 0.30
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(sx - _px(6.0), base), Vector2(sx, base - sh), Vector2(sx + _px(6.0), base)]),
+			Color(0.75, 0.95, 1.0, 0.75 * strength))
+
+func _zone_swirl(ctr: Vector2, phase: float, t: float, ring: Color, strength: float) -> void:
+	for arm in range(2):
+		var pts := PackedVector2Array()
+		for i in range(13):
+			var k := float(i) / 12.0
+			var ang := phase + t * 2.2 + float(arm) * PI + k * PI * 1.35
+			pts.append(ctr + Vector2(cos(ang), sin(ang) * 0.72) * tile_size * (0.08 + 0.30 * k))
+		draw_polyline(pts, Color(ring, 0.8 * strength), _px(2.6), true)
+
+func _zone_arcs(ctr: Vector2, phase: float, t: float, ring: Color, strength: float) -> void:
+	for i in range(3):
+		var x0 := ctr.x + (float(i) - 1.0) * tile_size * 0.28
+		var jitter := sin(t * 11.0 + phase + float(i) * 3.7) * _px(4.0)
+		draw_polyline(PackedVector2Array([
+			Vector2(x0 + _px(5.0), ctr.y - tile_size * 0.30),
+			Vector2(x0 - _px(4.0) + jitter, ctr.y - tile_size * 0.08),
+			Vector2(x0 + _px(4.0), ctr.y + tile_size * 0.04),
+			Vector2(x0 - _px(5.0) - jitter, ctr.y + tile_size * 0.30)]),
+			Color(ring, 0.9 * strength), _px(2.6), true)
+
+func _zone_rocks(ctr: Vector2, phase: float, strength: float) -> void:
+	for i in range(3):
+		var rx := ctr.x + (float(i) - 1.0) * tile_size * 0.28
+		var rh := tile_size * (0.30 if i == 1 else 0.20)
+		var base := ctr.y + tile_size * 0.30
+		var lean := sin(phase + float(i) * 2.0) * _px(3.0)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(rx - _px(9.0), base), Vector2(rx - _px(4.0), base - rh * 0.7),
+			Vector2(rx + lean, base - rh), Vector2(rx + _px(8.0), base - rh * 0.45),
+			Vector2(rx + _px(10.0), base)]), Color(0.62, 0.46, 0.30, 0.85 * strength))
+
+func _zone_mist(ctr: Vector2, phase: float, t: float, strength: float) -> void:
+	for i in range(4):
+		var drift := sin(t * 1.4 + phase + float(i) * 1.7) * _px(5.0)
+		var mp := ctr + Vector2((float(i % 2) - 0.5) * tile_size * 0.42 + drift,
+			(float(i / 2) - 0.5) * tile_size * 0.34)
+		draw_circle(mp, tile_size * 0.17, Color(0.92, 0.96, 1.0, 0.30 * strength))
+		draw_circle(mp + Vector2(_px(6.0), -_px(4.0)), tile_size * 0.11, Color(1, 1, 1, 0.26 * strength))
+
+func _zone_mud(ctr: Vector2, phase: float, t: float, strength: float) -> void:
+	draw_colored_polygon(_ellipse_points(ctr + Vector2(0, tile_size * 0.08), tile_size * 0.38, tile_size * 0.26, 32),
+		Color(0.36, 0.26, 0.15, 0.55 * strength))
+	for i in range(3):
+		var bp := ctr + Vector2((float(i) - 1.0) * tile_size * 0.24,
+			sin(t * 2.0 + phase + float(i) * 2.2) * _px(3.0))
+		draw_arc(bp, _px(5.0 + float(i)), 0, TAU, 18, Color(0.85, 0.70, 0.45, 0.8 * strength), _px(1.8))
+
+func _zone_rays(ctr: Vector2, phase: float, t: float, strength: float) -> void:
+	for i in range(4):
+		var ang := phase * 0.1 + t * 0.8 + float(i) * PI * 0.5
+		var dir := Vector2(cos(ang), sin(ang) * 0.75)
+		draw_line(ctr + dir * tile_size * 0.10, ctr + dir * tile_size * 0.36,
+			Color(1.0, 0.92, 0.55, 0.85 * strength), _px(2.6), true)
+	draw_circle(ctr, _px(5.0), Color(1.0, 0.96, 0.70, 0.9 * strength))
 
 func _draw_marks() -> void:
 	for p: Vector2i in fills:
