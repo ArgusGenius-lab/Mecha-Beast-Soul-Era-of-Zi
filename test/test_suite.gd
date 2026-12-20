@@ -762,6 +762,66 @@ func _test_fusion() -> void:
 	for i in range(f3.fuse_turns):
 		b3.begin_turn("player")
 	_check(_by_id(b3, "tiger") != null and not _by_id(b3, "tiger").is_fused(), "auto split on timeout")
+	# split landing over deep water: a flying fusion expires above deep
+	# water; the land part must claim the shore cell inside the 3x3 and
+	# the flying part may stay over the water (Chen 2026-12-20).
+	var bd := _battle(["pair"], ["tiger", "eagle"], [["hyena", 11, 8]])
+	_check(bd.act_fuse(_by_id(bd, "tiger"), [_by_id(bd, "eagle")]), "flying pair fusion for deep-water split")
+	var fd: BattleUnit = null
+	for u: BattleUnit in bd.units:
+		if u.is_fused():
+			fd = u
+	_check(fd != null and fd.flying, "tiger+eagle fusion flies")
+	var drows: Array = []
+	for y in range(bd.rows.size()):
+		drows.append("..wwwwwwwwww")
+	bd.rows = drows
+	fd.pos = Vector2i(2, 4)
+	fd.fuse_turns = 1
+	bd.begin_turn("player")
+	var dt := _by_id(bd, "tiger")
+	var de := _by_id(bd, "eagle")
+	_check(dt != null and de != null, "deep-water expiry restores both parts")
+	_check(dt.pos == Vector2i(1, 4), "land part lands on shore inside 3x3, not deep water")
+	_check(de.pos == Vector2i(2, 4), "flying part may stay over deep water")
+	_check(bd.can_traverse_terrain(dt, dt.pos) and bd.can_traverse_terrain(de, de.pos), "deep-water split cells legal for each part")
+	# 3x3 has no legal cell for the land part: search expands to the far
+	# shore instead of dropping it in deep water; manual split, same rule.
+	var bx := _battle(["pair"], ["tiger", "eagle"], [["hyena", 0, 8]])
+	bx.act_fuse(_by_id(bx, "tiger"), [_by_id(bx, "eagle")])
+	var fx: BattleUnit = null
+	for u2: BattleUnit in bx.units:
+		if u2.is_fused():
+			fx = u2
+	var xrows: Array = []
+	for y2 in range(bx.rows.size()):
+		xrows.append("wwwwwwwwwww.")
+	bx.rows = xrows
+	fx.pos = Vector2i(5, 4)
+	fx.acted = false
+	_check(bx.act_split(fx), "manual split over deep water")
+	_check(_by_id(bx, "tiger").pos.x == 11, "land part expands beyond 3x3 to far shore")
+	_check(maxi(absi(_by_id(bx, "eagle").pos.x - 5), absi(_by_id(bx, "eagle").pos.y - 4)) <= 1, "flying part stays inside 3x3")
+	# diagonal cell inside the 3x3 beats a straight cell two tiles away,
+	# and nobody is released inside blocking ruin terrain.
+	var bg := _battle(["pair"], ["tiger", "eagle"], [["hyena", 0, 8]])
+	bg.act_fuse(_by_id(bg, "tiger"), [_by_id(bg, "eagle")])
+	var fg: BattleUnit = null
+	for u3: BattleUnit in bg.units:
+		if u3.is_fused():
+			fg = u3
+	var grows: Array = []
+	for y3 in range(bg.rows.size()):
+		grows.append("............")
+	grows[4] = "....w#w....."
+	grows[3] = ".....w......"
+	grows[5] = ".....w......"
+	bg.rows = grows
+	fg.pos = Vector2i(5, 4)
+	fg.acted = false
+	_check(bg.act_split(fg), "split beside ruin")
+	_check(_by_id(bg, "tiger").pos != Vector2i(5, 4) and _by_id(bg, "eagle").pos != Vector2i(5, 4), "no part released inside ruin")
+	_check(maxi(absi(_by_id(bg, "tiger").pos.x - 5), absi(_by_id(bg, "tiger").pos.y - 4)) <= 1, "land part uses diagonal inside 3x3")
 	# quad fusion
 	var b4 := _battle(["combo", "pair", "triple", "quad"], ["tiger", "wolf", "eagle", "rhino"], [["hyena", 9, 7]])
 	var o4 := b4.fusion_options(_by_id(b4, "tiger"))
