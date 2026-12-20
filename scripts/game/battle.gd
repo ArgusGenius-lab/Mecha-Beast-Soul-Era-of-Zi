@@ -243,12 +243,18 @@ static func footprint_dist(a_fp: Vector2i, a_anchor: Vector2i, b_fp: Vector2i, b
 func terrain(p: Vector2i) -> Dictionary:
 	return GameData.terrain_at(rows, p.x, p.y)
 
-func can_traverse_spec(access: Array, flying: bool, p: Vector2i) -> bool:
+func can_traverse_spec(access: Array, flying: bool, p: Vector2i, footprint: Vector2i = Vector2i.ONE) -> bool:
 	if not in_bounds(p):
+		return false
+	var t := terrain(p)
+	# Chen 2026-12-20: a 2x2 body (triple/quad fusion or colossus) may
+	# never stand on forbidden terrain (ruin/block), even when flying or
+	# all-terrain. Flight only waives ordinary terrain access; a 1x1
+	# flyer may still hover over a ruin.
+	if bool(t.get("block", false)) and maxi(1, footprint.x) * maxi(1, footprint.y) > 1:
 		return false
 	if flying or access.has("all"):
 		return true
-	var t := terrain(p)
 	if bool(t.get("block", false)):
 		return false
 	var tags: Array = t.get("tags", ["land"] if not bool(t.get("block", false)) else [])
@@ -260,14 +266,14 @@ func can_traverse_spec(access: Array, flying: bool, p: Vector2i) -> bool:
 func can_traverse_terrain(u: BattleUnit, p: Vector2i) -> bool:
 	if u == null:
 		return false
-	return can_traverse_spec(u.terrain_access, u.flying, p)
+	return can_traverse_spec(u.terrain_access, u.flying, p, u.footprint)
 
 ## True when every footprint cell at `anchor` is in bounds, traversable for
 ## the given access/flying spec, and free of other alive units (`exclude`
 ## holds the units being merged, whose cells are being vacated).
 func can_place_footprint(footprint: Vector2i, anchor: Vector2i, access: Array, flying: bool, exclude: Array = []) -> bool:
 	for cell: Vector2i in cells_for(footprint, anchor):
-		if not can_traverse_spec(access, flying, cell):
+		if not can_traverse_spec(access, flying, cell, footprint):
 			return false
 		var occ := unit_at(cell)
 		if occ != null and not exclude.has(occ):
@@ -442,6 +448,11 @@ func find_path(u: BattleUnit, to: Vector2i) -> Array:
 	return path
 
 func targets_in_range(u: BattleUnit, from: Vector2i, rng_value: int, hostile: bool = true) -> Array:
+	# A hypothetical attack stance must itself be a legal footprint:
+	# every covered cell traversable (2x2 never on forbidden terrain)
+	# and free of other units.
+	if from != u.pos and (not _footprint_traversable(u, from) or not footprint_free(u, from)):
+		return []
 	var out: Array = []
 	for t: BattleUnit in units:
 		if not t.alive:
@@ -838,7 +849,7 @@ func act_move(u: BattleUnit, to: Vector2i) -> bool:
 	return true
 
 func can_undo(u: BattleUnit) -> bool:
-	return can_act(u) and u.moved and _undo.has(u.uid) and bool((_undo[u.uid] as Dictionary).ok) and footprint_free(u, (_undo[u.uid] as Dictionary).pos)
+	return can_act(u) and u.moved and _undo.has(u.uid) and bool((_undo[u.uid] as Dictionary).ok) and footprint_free(u, (_undo[u.uid] as Dictionary).pos) and _footprint_traversable(u, (_undo[u.uid] as Dictionary).pos)
 
 func act_undo_move(u: BattleUnit) -> bool:
 	if not can_undo(u):
@@ -2009,7 +2020,7 @@ func _cost_field(sources: Array, u: BattleUnit) -> Dictionary:
 			var n := cur + d
 			if not in_bounds(n):
 				continue
-			if not can_traverse_terrain(u, n):
+			if not _footprint_traversable(u, n):
 				continue
 			var nd := int(best[cur]) + move_cost(u, n)
 			if not best.has(n) or nd < int(best[n]):

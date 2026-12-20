@@ -1025,6 +1025,48 @@ func _test_size_tiers() -> void:
 	for o: Dictionary in bm.fusion_options(colossus):
 		quad_ok = quad_ok or int(o.total) == 4
 	_check(quad_ok, "chain fusion connects through 2x2 body cells")
+	# --- 2x2 forbidden terrain: flying triple/quad never stands on a ruin ---
+	# (Chen 2026-12-20: 3+ fusion footprint cells must all be legal, so
+	# movement is restricted around forbidden tiles even for flyers.)
+	var rrows: Array = bm.rows.duplicate()
+	rrows[2] = "....#......."
+	rrows[5] = ".....#......"
+	bm.rows = rrows
+	_check(colossus.flying and colossus.footprint == Vector2i(2, 2), "ruin test uses flying 2x2 triple")
+	_check(not bm.can_place_footprint(Vector2i(2, 2), Vector2i(4, 4), ["all"], true), "flying 2x2 cannot be placed covering a ruin")
+	_check(bm.can_place_footprint(Vector2i.ONE, Vector2i(5, 5), ["all"], true), "1x1 flyer may still hover over a ruin")
+	var ruin_reach := bm.reachable(colossus)
+	var reach_covers_ruin := false
+	for anchor2: Vector2i in ruin_reach:
+		for cell4: Vector2i in bm.occupied_cells(colossus, anchor2):
+			if bool(bm.terrain(cell4).block):
+				reach_covers_ruin = true
+	_check(not reach_covers_ruin, "flying 2x2 reachable anchors never cover forbidden terrain")
+	_check(not ruin_reach.has(Vector2i(4, 4)) and bm.find_path(colossus, Vector2i(4, 4)).is_empty(), "no move path onto a ruin-covering anchor")
+	_check(not bm.act_move(colossus, Vector2i(4, 4)) and colossus.pos == Vector2i(2, 2), "act_move cannot put 2x2 on a ruin")
+	_check(bm.targets_in_range(colossus, Vector2i(4, 4), 3).is_empty(), "attack stance covering a ruin is illegal")
+	_check(bm._displace(colossus, colossus, Vector2i(1, 0), 1) and colossus.pos == Vector2i(2, 2), "knockback/pull cannot push 2x2 onto a ruin")
+	# fusion landing shifts off a ruin instead of covering it
+	var br := _battle(["pair", "triple"], ["tiger", "wolf", "eagle"], [["hyena", 0, 8]])
+	var brrows: Array = br.rows.duplicate()
+	brrows[6] = "......#....."
+	br.rows = brrows
+	_by_id(br, "tiger").pos = Vector2i(5, 5)
+	_by_id(br, "wolf").pos = Vector2i(6, 5)
+	_by_id(br, "eagle").pos = Vector2i(5, 6)
+	var ruin_anchor := br.fusion_anchor([_by_id(br, "tiger"), _by_id(br, "wolf"), _by_id(br, "eagle")],
+		_by_id(br, "tiger"), [_by_id(br, "tiger"), _by_id(br, "wolf"), _by_id(br, "eagle")])
+	_check(ruin_anchor == Vector2i(4, 5), "flying triple fusion anchor shifts off ruin cell")
+	_check(br.act_fuse(_by_id(br, "tiger"), [_by_id(br, "wolf"), _by_id(br, "eagle")]), "triple fusion beside ruin executes")
+	var ruin_fused: BattleUnit = null
+	for u2: BattleUnit in br.units:
+		if u2.is_fused():
+			ruin_fused = u2
+	var fused_on_ruin := false
+	if ruin_fused != null:
+		for cell5: Vector2i in br.occupied_cells(ruin_fused):
+			fused_on_ruin = fused_on_ruin or bool(br.terrain(cell5).block)
+	_check(ruin_fused != null and not fused_on_ruin, "fused 2x2 body covers no forbidden cell")
 	# --- enemy bodies block a 2x2 passage entirely ---
 	var bw2 := _battle(["pair", "triple"], ["tiger", "wolf", "rhino"], [["hyena", 5, 3]])
 	var wrows: Array = []
