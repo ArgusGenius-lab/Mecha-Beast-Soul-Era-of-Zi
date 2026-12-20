@@ -1465,6 +1465,11 @@ func _test_zone_visuals() -> void:
 		_check(BattleView.terrain_links_connected(tid), "terrain links " + tid)
 	_check(not BattleView.terrain_links_connected(""), "terrain links empty")
 	_check(bool(GameData.TERRAIN["#"].block), "satellite ruin impassable")
+	_check(BattleView.ruin_art_variant(false, false, false) == "single", "ruin art single")
+	_check(BattleView.ruin_art_variant(true, false, false) == "h", "ruin art h link")
+	_check(BattleView.ruin_art_variant(false, true, false) == "v", "ruin art v link")
+	_check(BattleView.ruin_art_variant(true, true, true) == "core", "ruin art 2x2 core")
+	_check(BattleView.ruin_art_variant(true, true, false) == "single", "ruin art cross single")
 
 func _test_enemy_ai() -> void:
 	var b := _battle(["combo"], ["tiger", "wolf"], [["hyena", 6, 1], ["scorpion", 9, 7]])

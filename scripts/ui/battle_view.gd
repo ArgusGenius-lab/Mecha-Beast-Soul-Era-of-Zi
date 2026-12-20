@@ -1265,7 +1265,37 @@ func _draw_terrain_static() -> void:
 			var tid := str(terr.id)
 			var r := _tile_rect(tile)
 			var t := UiKit.tex("res://assets/tiles/t_%s.png" % str(terr.get("art", tid)))
-			if t != null:
+			if tid == "ruin" and _ruin_has_art():
+				# Example-style satellite wreck art. A rectangular connected
+				# cluster gets ONE big wreck spanning its tiles (2/3/4-tile
+				# connected feel); irregular clusters draw per tile.
+				var cluster := _ruin_cluster(tile)
+				var box: Rect2i = cluster.box
+				if bool(cluster.full) and int(cluster.count) > 1:
+					if tile == Vector2i(cluster.anchor):
+						var variant := ruin_art_variant(box.size.x > box.size.y,
+							box.size.y > box.size.x, box.size.x >= 2 and box.size.y >= 2)
+						var ct := UiKit.tex(str(RUIN_ART[variant]))
+						if ct == null:
+							ct = UiKit.tex(str(RUIN_ART["single"]))
+						var span := Rect2(_tile_rect(box.position).position,
+							Vector2(box.size) * tile_size)
+						var cts := ct.get_size()
+						# aspect-correct centre crop: never squash the wreck
+						var aspect := span.size.x / span.size.y
+						var src := Rect2(cts * 0.06, cts * 0.88)
+						if aspect > 1.0:
+							src.size.y = src.size.x / aspect
+							src.position.y = (cts.y - src.size.y) * 0.5
+						elif aspect < 1.0:
+							src.size.x = src.size.y * aspect
+							src.position.x = (cts.x - src.size.x) * 0.5
+						draw_texture_rect_region(ct, span, src, Color(1.0, 0.99, 0.96))
+				else:
+					var rt := _ruin_art_tex(tile)
+					var rts := rt.get_size()
+					draw_texture_rect_region(rt, r, Rect2(rts * 0.16, rts * 0.68), Color(1.0, 0.99, 0.96))
+			elif t != null:
 				# Crop the tile art's baked-in border so same-terrain regions
 				# merge into one surface instead of a grid of framed squares.
 				var ts := t.get_size()
@@ -1309,6 +1339,8 @@ func _tile_hash(tile: Vector2i, salt: float) -> float:
 
 func _draw_terrain_harmony(tile: Vector2i) -> void:
 	var tid := _terrain_id(tile)
+	if tid == "ruin" and _ruin_has_art():
+		return # satellite art already carries crater/cracks/particles
 	var r := _tile_rect(tile)
 	var c := center_of(tile)
 	var dirs: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
@@ -1463,7 +1495,7 @@ func _draw_terrain_harmony(tile: Vector2i) -> void:
 			# glowing vents where unknown particles jet from underground
 			for vi in range(2):
 				var vp := c + Vector2(tile_size * (-0.28 if vi == 0 else 0.30), tile_size * (0.30 if vi == 0 else 0.34))
-				var vcol := Color(0.72, 0.40, 1.0) if vi == 0 else Color(0.30, 0.95, 1.0)
+				var vcol := Color(0.62, 0.22, 1.0) if vi == 0 else Color(0.38, 0.10, 0.72)
 				draw_colored_polygon(_ellipse_points(vp, tile_size * 0.13, tile_size * 0.055, 24),
 					Color(vcol, 0.30))
 				for seg in range(3):
@@ -1574,13 +1606,13 @@ func _armor_plate(r: Rect2, tint: Color, glow: Color, tile: Vector2i, inset_frac
 		var sx := pr.position.x + pr.size.x * (0.30 + 0.40 * _tile_hash(tile, 202.0))
 		draw_line(Vector2(sx, pr.position.y + _px(3.0)), Vector2(sx, pr.end.y - _px(3.0)), Color(glow, 0.16 + 0.14 * pulse), _px(1.6))
 
-func _draw_satellite_wreck(tile: Vector2i, r: Rect2, c: Vector2) -> void:
+func _draw_satellite_wreck(tile: Vector2i, r: Rect2, c: Vector2, scale_ts: float = -1.0) -> void:
 	## Chen 2026-12-20: crashed-satellite ruin -- tilted bus half-buried in
 	## its crater, bent dish, broken solar wing stabbed into the ground,
 	## debris and cables. Lit NW / shaded SE faces + cast shadow = 3D and
 	## clearly impassable; particle jets (fx pass) explain why.
 	var flip := 1.0 if _tile_hash(tile, 640.0) > 0.5 else -1.0
-	var ts := tile_size
+	var ts := tile_size if scale_ts < 0.0 else scale_ts
 	# cast shadow to the SE
 	draw_colored_polygon(_ellipse_points(c + Vector2(ts * 0.14, ts * 0.36), ts * 0.46, ts * 0.14, 32),
 		Color(0.02, 0.02, 0.04, 0.55))
@@ -1657,8 +1689,64 @@ func _draw_satellite_wreck(tile: Vector2i, r: Rect2, c: Vector2) -> void:
 			dp + Vector2(ds * 0.3, -ds * 0.8)]),
 			Color(0.55, 0.62, 0.72, 0.95) if i % 2 == 0 else Color(0.85, 0.62, 0.22, 0.9))
 
+func _draw_ruin_art_overlay(tile: Vector2i) -> void:
+	## Chen 2026-12-20 follow-up over the example-style art: floor cracked
+	## wider, purple-black particle vents, and a raised broken rim around
+	## the cluster perimeter so impassable reads at a glance.
+	var r := _tile_rect(tile)
+	var c := center_of(tile)
+	var ts := tile_size
+	# wide branching cracks: black fissure with purple glow core
+	for i in range(4):
+		var cp := r.position + Vector2(ts * (0.16 + 0.68 * _tile_hash(tile, 710.0 + float(i))),
+			ts * (0.18 + 0.64 * _tile_hash(tile, 720.0 + float(i))))
+		for seg in range(4):
+			var nxt := cp + Vector2((_tile_hash(tile, 730.0 + float(i * 4 + seg)) - 0.5) * ts * 0.42,
+				(_tile_hash(tile, 740.0 + float(i * 4 + seg)) - 0.38) * ts * 0.30)
+			draw_line(cp, nxt, Color(0.02, 0.01, 0.05, 0.72), _px(3.6))
+			draw_line(cp, nxt, Color(0.55, 0.18, 0.95, 0.75), _px(1.6))
+			cp = nxt
+	# purple-black vent mouths where the particles jet out
+	for vi in range(2):
+		var vp := c + Vector2(ts * (-0.28 if vi == 0 else 0.30), ts * (0.30 if vi == 0 else 0.34))
+		draw_colored_polygon(_ellipse_points(vp, ts * 0.17, ts * 0.075, 26), Color(0.03, 0.01, 0.08, 0.92))
+		draw_arc(vp, ts * 0.15, PI * 1.05, PI * 1.95, 20, Color(0.72, 0.35, 1.0, 0.95), _px(2.6))
+		draw_arc(vp + Vector2(0, _px(2.0)), ts * 0.15, PI * 0.08, PI * 0.92, 20, Color(0.10, 0.04, 0.20, 0.95), _px(3.2))
+	# raised perimeter: only where the cluster meets passable ground --
+	# lit broken lip on NW edges, deep cast shadow on SE edges.
+	var dirs: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	for dir: Vector2i in dirs:
+		if _terrain_id(tile + dir) == "ruin":
+			continue
+		var a: Vector2
+		var b: Vector2
+		if dir == Vector2i(1, 0):
+			a = Vector2(r.end.x, r.position.y); b = r.end
+		elif dir == Vector2i(-1, 0):
+			a = r.position; b = Vector2(r.position.x, r.end.y)
+		elif dir == Vector2i(0, 1):
+			a = Vector2(r.position.x, r.end.y); b = r.end
+		else:
+			a = r.position; b = Vector2(r.end.x, r.position.y)
+		var inward := -Vector2(dir)
+		# broken segments, never a neat frame: raised rubble lip
+		for seg_i in range(3):
+			var f0 := float(seg_i) / 3.0 + 0.04 + _tile_hash(tile, 750.0 + float(seg_i)) * 0.05
+			var f1 := f0 + 0.20 + _tile_hash(tile, 760.0 + float(seg_i)) * 0.08
+			var sa := a.lerp(b, f0)
+			var sb := a.lerp(b, f1)
+			if dir.x + dir.y < 0: # north/west: sunlit raised lip
+				draw_line(sa + inward * _px(2.5), sb + inward * _px(2.5), Color(0.92, 0.80, 0.62, 0.90), _px(4.0))
+				draw_line(sa + inward * _px(6.0), sb + inward * _px(6.0), Color(0.30, 0.22, 0.16, 0.80), _px(2.8))
+			else: # south/east: tall shadowed face dropping to the plain
+				draw_line(sa + inward * _px(3.5), sb + inward * _px(3.5), Color(0.05, 0.03, 0.08, 0.92), _px(6.5))
+				draw_line(sa + inward * _px(8.0), sb + inward * _px(8.0), Color(0.45, 0.20, 0.80, 0.50), _px(2.0))
+
 func _draw_terrain_armor(tile: Vector2i) -> void:
 	var tid := _terrain_id(tile)
+	if tid == "ruin" and _ruin_has_art():
+		_draw_ruin_art_overlay(tile)
+		return
 	var r := _tile_rect(tile)
 	var c := center_of(tile)
 	var dirs: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
@@ -1752,7 +1840,19 @@ func _draw_terrain_armor(tile: Vector2i) -> void:
 				draw_arc(crown, tile_size * 0.12, PI * 0.1, PI * 0.8, 16, Color(0.08, 0.20, 0.10, 0.45), _px(2.0))
 				draw_circle(crown, _px(2.6), Color(0.70, 1.0, 0.60, 0.75))
 		"ruin":
-			_draw_satellite_wreck(tile, r, c)
+			# Cracked floor + raised rim + purple-black vents (Chen), then
+			# one big wreck spanning a rectangular connected cluster.
+			_draw_ruin_art_overlay(tile)
+			var cluster := _ruin_cluster(tile)
+			var box: Rect2i = cluster.box
+			if bool(cluster.full) and int(cluster.count) > 1:
+				if tile == Vector2i(cluster.anchor):
+					var span := Rect2(_tile_rect(box.position).position,
+						Vector2(box.size) * tile_size)
+					var wreck_ts := tile_size * minf(1.0 + 0.38 * float(int(cluster.count) - 1), 1.9)
+					_draw_satellite_wreck(tile, span, span.get_center(), wreck_ts)
+			else:
+				_draw_satellite_wreck(tile, r, c)
 		"lava":
 			# Sunken molten basin: cooled crust plates with glowing seams
 			# below a dark inner rim, so it sits凹 under the deck.
@@ -1782,10 +1882,81 @@ static func terrain_links_connected(terrain_id: String) -> bool:
 	return terrain_id in ["ruin", "water", "shallow_water", "forest",
 		"mountain", "lava", "bridge", "crystal", "base", "plain"]
 
+## Chen 2026-12-20 example art: crashed-satellite ruin tiles generated in
+## the style of his reference (half-buried satellite, purple/cyan particle
+## cracks, 3D rock). Art-first with procedural fallback: when the uploaded
+## PNGs are absent the drawn crater/satellite below still renders.
+const RUIN_ART := {
+	"single": "res://assets/tiles/t_ruin_satellite.png",
+	"h": "res://assets/tiles/t_ruin_satellite_h.png",
+	"v": "res://assets/tiles/t_ruin_satellite_v.png",
+	"core": "res://assets/tiles/t_ruin_satellite_core.png",
+}
+
+static func ruin_art_variant(has_h: bool, has_v: bool, in_2x2: bool) -> String:
+	## Connected clusters pick the matching link art so 2/3/4-tile wrecks
+	## read as one crash site (Chen: connected feel for every terrain).
+	if in_2x2:
+		return "core"
+	if has_h and not has_v:
+		return "h"
+	if has_v and not has_h:
+		return "v"
+	return "single"
+
+func _ruin_art_tex(tile: Vector2i) -> Texture2D:
+	var has_h := _terrain_id(tile + Vector2i(1, 0)) == "ruin" or _terrain_id(tile + Vector2i(-1, 0)) == "ruin"
+	var has_v := _terrain_id(tile + Vector2i(0, 1)) == "ruin" or _terrain_id(tile + Vector2i(0, -1)) == "ruin"
+	var in_2x2 := false
+	for o: Vector2i in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
+		var a := tile + o
+		if _terrain_id(a) == "ruin" and _terrain_id(a + Vector2i(1, 0)) == "ruin" \
+				and _terrain_id(a + Vector2i(0, 1)) == "ruin" and _terrain_id(a + Vector2i(1, 1)) == "ruin":
+			in_2x2 = true
+	var t := UiKit.tex(str(RUIN_ART[ruin_art_variant(has_h, has_v, in_2x2)]))
+	if t == null:
+		t = UiKit.tex(str(RUIN_ART["single"]))
+	return t
+
+func _ruin_has_art() -> bool:
+	# Chen 2026-12-20: example image is a feel reference, not required
+	# art -- procedural drawing fitted to the 2D board takes priority,
+	# so no upload is needed. RUIN_ART stays as a future option.
+	return false
+
+func _ruin_cluster(tile: Vector2i) -> Dictionary:
+	## Connected ruin component (BFS): anchor tile + bounding box + whether
+	## the box is fully ruin, so one big wreck can span 2/3/4 tiles.
+	var seen := {tile: true}
+	var queue: Array[Vector2i] = [tile]
+	var cells: Array[Vector2i] = []
+	while not queue.is_empty():
+		var cur: Vector2i = queue.pop_back()
+		cells.append(cur)
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n := cur + d
+			if not seen.has(n) and _terrain_id(n) == "ruin":
+				seen[n] = true
+				queue.append(n)
+	var min_x := tile.x
+	var min_y := tile.y
+	var max_x := tile.x
+	var max_y := tile.y
+	for cell in cells:
+		min_x = mini(min_x, cell.x)
+		min_y = mini(min_y, cell.y)
+		max_x = maxi(max_x, cell.x)
+		max_y = maxi(max_y, cell.y)
+	var box := Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)
+	return {"anchor": Vector2i(min_x, min_y), "box": box,
+		"full": cells.size() == box.size.x * box.size.y, "count": cells.size()}
+
 func _draw_terrain_links(tile: Vector2i) -> void:
 	## Bridge the seam to right/down same-terrain neighbours (each seam
 	## drawn once) plus 2x2 corner fill, so clusters merge into one shape.
 	var tid := _terrain_id(tile)
+	if tid == "ruin" and _ruin_has_art():
+		return # link variants in the art itself connect the cluster
 	if not terrain_links_connected(tid):
 		return
 	var c := center_of(tile)
@@ -1869,6 +2040,8 @@ func _draw_terrain_links(tile: Vector2i) -> void:
 
 func _draw_terrain_edges(tile: Vector2i) -> void:
 	var tid := _terrain_id(tile)
+	if tid == "ruin" and _ruin_has_art():
+		return # art is already raised 3D rock; no steel wall face
 	var elev := terrain_elevation(tid)
 	var r := _tile_rect(tile)
 	var dirs: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
@@ -2006,13 +2179,13 @@ func _draw_terrain_fx(tile: Vector2i) -> void:
 				Color(1.0, 0.85, 0.40, 0.15 + 0.22 * pulse3), _px(1.8), true)
 		"ruin":
 			# Unknown particles jetting from the crater vents (Chen
-			# 2026-12-20): slow purple/cyan columns rising and fading --
+			# 2026-12-20): slow purple-black columns rising and fading --
 			# why nobody can stand here. Rides the ambient ~30fps redraw
 			# throttle; 10 small circles per ruin tile, no spawned nodes.
 			for vi in range(2):
 				var vp2 := c + Vector2(tile_size * (-0.28 if vi == 0 else 0.30),
 					tile_size * (0.30 if vi == 0 else 0.34))
-				var pcol := Color(0.78, 0.45, 1.0) if vi == 0 else Color(0.35, 0.95, 1.0)
+				var pcol := Color(0.62, 0.22, 1.0) if vi == 0 else Color(0.38, 0.10, 0.72)
 				# faint jet column + vent glow pulse
 				var glow := 0.5 + 0.5 * sin(t * 2.2 + phase + float(vi) * 2.1)
 				draw_line(vp2, vp2 + Vector2(0, -tile_size * 0.72),
@@ -2024,8 +2197,10 @@ func _draw_terrain_fx(tile: Vector2i) -> void:
 					var pp := vp2 + Vector2(sin((rise * 5.0 + seed * 9.0)) * _px(4.0),
 						-rise * tile_size * 0.78)
 					var pa := (1.0 - rise) * 0.9
-					draw_circle(pp, _px(3.6) * (1.0 - rise * 0.45), Color(pcol, pa * 0.35))
-					draw_circle(pp, _px(1.7) * (1.0 - rise * 0.4), Color(1, 1, 1, pa))
+					# purple-black: dark smoke body, violet rim, hot core
+					draw_circle(pp, _px(4.4) * (1.0 - rise * 0.35), Color(0.04, 0.02, 0.10, pa * 0.72))
+					draw_circle(pp, _px(3.2) * (1.0 - rise * 0.45), Color(pcol, pa * 0.55))
+					draw_circle(pp, _px(1.5) * (1.0 - rise * 0.4), Color(0.92, 0.75, 1.0, pa))
 		"forest":
 			# Canopy sway: soft foliage blobs drifting a couple of pixels.
 			var sway := sin(t * 1.3 + phase) * _px(2.4)
