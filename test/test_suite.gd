@@ -1246,6 +1246,67 @@ func _test_battle_feel() -> void:
 	_check(BattleView.RAISED_WALL_COLOR.r > 0.3 and BattleView.RAISED_WALL_COLOR.r > BattleView.RAISED_WALL_COLOR.b, "raised wall is warm rock, not black")
 	_check(BattleView.RAISED_SKIRT_COLOR.a < 0.8 and BattleView.RAISED_SKIRT_FADE.a < BattleView.RAISED_SKIRT_COLOR.a, "foothill skirt fades into plain")
 	_check(BattleView.FOREST_TREE_LAYERS == 3, "forest drawn in three depth rows")
+	# movement inheritance (Chen 2026-12-20): all sources unmoved ->
+	# fusion can move; any source moved -> fusion cannot move.
+	var bm1 := _battle(["pair", "triple"], ["tiger", "wolf", "eagle"], [["hyena", 11, 8]])
+	_check(bm1.act_fuse(_by_id(bm1, "tiger"), [_by_id(bm1, "wolf")]), "unmoved pair fusion")
+	var fm1: BattleUnit = null
+	for u1: BattleUnit in bm1.units:
+		if u1.is_fused():
+			fm1 = u1
+	_check(fm1 != null and not fm1.moved, "unmoved sources -> fusion unmoved")
+	_check(bm1.act_move(fm1, fm1.pos + Vector2i(0, 1)), "unmoved fusion can move")
+	var bm2 := _battle(["pair", "triple"], ["tiger", "wolf", "eagle"], [["hyena", 11, 8]])
+	var w2m := _by_id(bm2, "wolf")
+	_check(bm2.act_move(w2m, Vector2i(1, 2)), "partner moves before fusion")
+	_check(bm2.act_fuse(_by_id(bm2, "tiger"), [w2m]), "moved-partner pair fusion")
+	var fm2: BattleUnit = null
+	for u2: BattleUnit in bm2.units:
+		if u2.is_fused():
+			fm2 = u2
+	_check(fm2 != null and fm2.moved, "moved partner -> fusion moved")
+	_check(not bm2.act_move(fm2, fm2.pos + Vector2i(0, 1)), "moved fusion cannot move")
+	_check(bm2.can_act(fm2), "moved fusion can still act/attack")
+	var bm3 := _battle(["pair", "triple"], ["tiger", "wolf", "eagle"], [["hyena", 11, 8]])
+	var t3m := _by_id(bm3, "tiger")
+	_check(bm3.act_move(t3m, Vector2i(2, 2)), "leader moves before fusion")
+	_check(bm3.act_fuse(t3m, [_by_id(bm3, "wolf")]), "moved-leader pair fusion")
+	var fm3: BattleUnit = null
+	for u3: BattleUnit in bm3.units:
+		if u3.is_fused():
+			fm3 = u3
+	_check(fm3 != null and fm3.moved and not bm3.act_move(fm3, fm3.pos + Vector2i(0, 1)), "moved leader -> fusion cannot move")
+	# chain upgrade: moved pair + unmoved third -> triple cannot move;
+	# unmoved pair + moved third -> triple cannot move either.
+	var bm4 := _battle(["pair", "triple"], ["tiger", "wolf", "eagle"], [["hyena", 11, 8]])
+	bm4.act_fuse(_by_id(bm4, "tiger"), [_by_id(bm4, "wolf")])
+	var fm4: BattleUnit = null
+	for u4: BattleUnit in bm4.units:
+		if u4.is_fused():
+			fm4 = u4
+	bm4.fusion_cooldown = 0
+	_check(bm4.act_move(fm4, fm4.pos + Vector2i(1, 0)), "pair moves before chain")
+	_check(bm4.act_fuse(fm4, [_by_id(bm4, "eagle")]), "chain fusion after pair moved")
+	var fm4b: BattleUnit = null
+	for u4b: BattleUnit in bm4.units:
+		if u4b.is_fused():
+			fm4b = u4b
+	_check(fm4b != null and fm4b.part_count() == 3 and fm4b.moved, "moved pair -> triple moved")
+	var bm5 := _battle(["pair", "triple"], ["tiger", "wolf", "eagle"], [["hyena", 11, 8]])
+	var e5m := _by_id(bm5, "eagle")
+	_check(bm5.act_move(e5m, Vector2i(1, 2)), "third moves before chain")
+	bm5.act_fuse(_by_id(bm5, "tiger"), [_by_id(bm5, "wolf")])
+	var fm5: BattleUnit = null
+	for u5: BattleUnit in bm5.units:
+		if u5.is_fused():
+			fm5 = u5
+	bm5.fusion_cooldown = 0
+	_check(bm5.act_fuse(fm5, [e5m]), "chain fusion with moved third")
+	var fm5b: BattleUnit = null
+	for u5b: BattleUnit in bm5.units:
+		if u5b.is_fused():
+			fm5b = u5b
+	_check(fm5b != null and fm5b.part_count() == 3 and fm5b.moved, "moved third -> triple moved")
 	# fusion cooldown: pair fuse -> 1, split -> 1, ticks on player turns only
 	var wolf := _by_id(b, "wolf")
 	_check(b.fusion_cooldown == 0, "cooldown starts clear")
