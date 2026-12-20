@@ -643,7 +643,7 @@ func _codex_row(lst: VBoxContainer, title: String, sub: String, color: Color, kn
 	col.add_child(UiKit.wrap_label(sub if known or show_sub else UiKit.T("尚未發現。在戰鬥中嘗試看看!"), 12, UiKit.MUTED))
 
 func _codex_fusions(lst: VBoxContainer) -> void:
-	for pair: Array in [[GameData.PAIR_NAMES, UiKit.T("雙機合體・獸型進化")], [GameData.TRIPLE_NAMES, UiKit.T("三機合體・史前巨獸")], [GameData.QUAD_NAMES, UiKit.T("四機合體・人型騎士")]]:
+	for pair: Array in [[GameData.PAIR_NAMES, UiKit.T("雙機合體・猛獸進化")], [GameData.TRIPLE_NAMES, UiKit.T("三機合體・史前巨獸")], [GameData.QUAD_NAMES, UiKit.T("四機合體・人型騎士")]]:
 		lst.add_child(UiKit.label(str(pair[1]), 16, UiKit.CYAN))
 		var table: Dictionary = pair[0]
 		for key: String in table:

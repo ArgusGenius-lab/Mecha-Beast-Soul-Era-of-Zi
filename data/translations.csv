@@ -245,7 +245,7 @@ Elemental reactions {c} / {d}","合体発見 {a} / {b}
 配方集,配方集,配方集,Recipe Book,レシピ集,레시피 목록
 重新開始本關,重新開始本關,重新开始本关,Restart Stage,ステージを最初からやり直す,스테이지 다시 시작
 隱藏配方需要自行嘗試組合才會解鎖。,隱藏配方需要自行嘗試組合才會解鎖。,隐藏配方需要自行尝试组合才会解锁。,Hidden recipes are unlocked by experimenting with combinations yourself.,隠しレシピは、自分で組み合わせを試すことで解放される。,숨겨진 레시피는 직접 조합을 시도해야 해금됩니다.
-雙機合體・獸型進化,雙機合體・獸型進化,双机合体・兽型进化,Dual Fusion · Beast Evolution,双機合体・獣型進化,2기 합체 · 수형 진화
+雙機合體・猛獸進化,雙機合體・猛獸進化,双机合体・猛兽进化,Dual Fusion · Savage Beast Evolution,双機合体・猛獣進化,2기 합체 · 맹수 진화
 首次通關獎勵:,首次通關獎勵:,首次通关奖励:,First-clear reward:,初回クリア報酬：,최초 클리어 보상:
 魂石,魂石,魂石,SOUL STONE,ソウルストーン,혼석
 魂石解放(能量 2),魂石解放(能量 2),魂石解放(能量 2),Soul Stone Release (Energy 2),魂石解放（エネルギー2）,혼석 해방(에너지 2)
@@ -365,7 +365,7 @@ slot.weapon,武裝,武装,Weapon,武装,무장
 slot.armor,裝甲,装甲,Armor,装甲,장갑
 slot.module,模組,模组,Module,モジュール,모듈
 feature.combo,連攜,连携,Combo,コンボ,연계
-feature.pair,雙機合體・獸型進化,双机合体・兽型进化,Pair Fusion · Beast Evolution,二機合体・獣型進化,2기 합체 · 수형 진화
+feature.pair,雙機合體・猛獸進化,双机合体・猛兽进化,Pair Fusion · Savage Beast Evolution,二機合体・猛獣進化,2기 합체 · 맹수 진화
 feature.triple,三機合體・史前巨獸,三机合体・史前巨兽,Triple Fusion · Prehistoric Beast,三機合体・史前巨獣,3기 합체 · 선사 거수
 feature.quad,四機合體・人型騎士,四机合体・人型骑士,Quad Fusion · Humanoid Knight,四機合体・人型騎士,4기 합체 · 인형 기사
 feature.zones,元素格與反應,元素格与反应,Element Zones & Reactions,属性ゾーンと反応,원소 지대와 반응
