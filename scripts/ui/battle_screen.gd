@@ -443,6 +443,9 @@ func _refresh_info() -> void:
 	_panel_info.add_child(UiKit.label(UiKit.stat_line(u), 14, UiKit.TEXT))
 	if u.is_fused() and u.side == "player":
 		_panel_info.add_child(UiKit.label(UiKit.T("ui.fusion_turns", {"turns": u.fuse_turns}), 13, UiKit.ORANGE_HI))
+		var split_warn := state.fusion_split_warning(u)
+		if split_warn != "":
+			_panel_info.add_child(UiKit.wrap_label(split_warn, 13, UiKit.BAD if state.fusion_split_danger(u) else UiKit.ORANGE_HI))
 		if not u.cas_loadout.is_empty():
 			var cas_names: Array = []
 			for item_id: Variant in u.cas_items():
@@ -628,6 +631,7 @@ func _actions_fuse(u: BattleUnit) -> void:
 				view.outlines[p.pos] = Color(0.4, 1.0, 0.6, 0.95)
 			view.queue_redraw())
 		b.mouse_exited.connect(_refresh_marks)
+		_panel_actions.add_child(UiKit.wrap_label(UiKit.T("ui.fusion_rule", {"count": int(opt.total), "duration": int(opt.get("duration", 0)), "cooldown": int(opt.get("cooldown", 0))}), 12, UiKit.MUTED))
 		var cas_hint := ""
 		if not (opt.get("cas_inherit", []) as Array).is_empty():
 			cas_hint = UiKit.T("battle.cas_inherit_hint", {"items": _cas_names(opt.cas_inherit)})

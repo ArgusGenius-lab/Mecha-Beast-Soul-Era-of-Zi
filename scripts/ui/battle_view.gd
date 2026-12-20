@@ -2033,11 +2033,21 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	var et := UiKit.element_tex(u.element)
 	if et != null:
 		draw_texture_rect(et, Rect2(Vector2(c.x - half_w + 3, c.y + half_h - 19), Vector2(16, 16)), false)
-	# fusion timer badge: above the hp bar so tier 2+ art never covers it
+	# fusion timer badge: above the hp bar so tier 2+ art never covers it.
+	# On the final turn it flashes with a warning mark above the unit --
+	# red when the surrounding terrain makes splitting dangerous.
 	if fused and u.side == "player":
+		var last_turn := u.fuse_turns == 1
+		var danger := last_turn and state.fusion_split_danger(u)
+		var blink := 0.55 + 0.45 * sin(_time * 7.0) if last_turn and not reduced() else 1.0
 		var br := Rect2(Vector2(bp.x + bw - 20, bp.y - 18), Vector2(20, 16))
-		draw_rect(br, Color(UiKit.ORANGE, 0.95))
+		draw_rect(br, Color(UiKit.BAD if danger else UiKit.ORANGE, 0.95 * blink))
 		draw_string(font, br.position + Vector2(0, 13), UiKit.T("fx.fuse_count", {"count": u.fuse_turns}), HORIZONTAL_ALIGNMENT_CENTER, br.size.x, 11, Color.WHITE)
+		if last_turn:
+			var wc := Vector2(mech_c.x, bp.y - 30)
+			var wcol := Color(UiKit.BAD if danger else UiKit.ORANGE_HI, blink)
+			draw_colored_polygon(PackedVector2Array([wc + Vector2(0, -11), wc + Vector2(11, 8), wc + Vector2(-11, 8)]), wcol)
+			draw_string(font, wc + Vector2(-11, 7), "!", HORIZONTAL_ALIGNMENT_CENTER, 22, 15, Color.WHITE)
 	# status chips along the footprint's bottom-right corner
 	var sx := c.x + half_w - 12.0
 	var sy := c.y + half_h - 14.0

@@ -822,13 +822,37 @@ func _test_fusion() -> void:
 	_check(bg.act_split(fg), "split beside ruin")
 	_check(_by_id(bg, "tiger").pos != Vector2i(5, 4) and _by_id(bg, "eagle").pos != Vector2i(5, 4), "no part released inside ruin")
 	_check(maxi(absi(_by_id(bg, "tiger").pos.x - 5), absi(_by_id(bg, "tiger").pos.y - 4)) <= 1, "land part uses diagonal inside 3x3")
+	# tiered fusion rules table + option preview values
+	_check(BattleState.fusion_duration(2) == 4 and BattleState.fusion_duration(3) == 3 and BattleState.fusion_duration(4) == 2, "fusion durations 4/3/2 by tier")
+	_check(BattleState.fusion_cooldown_for(2) == 1 and BattleState.fusion_cooldown_for(3) == 2 and BattleState.fusion_cooldown_for(4) == 3, "fusion cooldowns 1/2/3 by tier")
 	# quad fusion
 	var b4 := _battle(["combo", "pair", "triple", "quad"], ["tiger", "wolf", "eagle", "rhino"], [["hyena", 9, 7]])
 	var o4 := b4.fusion_options(_by_id(b4, "tiger"))
 	var best := 0
+	var quad_opt: Dictionary = {}
 	for o: Dictionary in o4:
 		best = maxi(best, int(o.total))
+		if int(o.total) == 4:
+			quad_opt = o
 	_check(best == 4, "quad fusion option exists")
+	_check(int(quad_opt.get("duration", 0)) == 2 and int(quad_opt.get("cooldown", 0)) == 3, "quad option previews duration 2 cooldown 3")
+	_check(b4.act_fuse(_by_id(b4, "tiger"), quad_opt.partners), "quad fusion executes")
+	var quad: BattleUnit = null
+	for u4: BattleUnit in b4.units:
+		if u4.is_fused():
+			quad = u4
+	_check(quad != null and quad.fuse_turns == 2 and b4.fusion_cooldown == 3, "quad lasts 2 turns, cooldown 3")
+	# last-turn warning: safe terrain vs dangerous surroundings
+	quad.fuse_turns = 1
+	_check(b4.fusion_split_warning(quad) != "" and not b4.fusion_split_danger(quad), "last-turn warning on safe terrain")
+	var qrows: Array = []
+	for yq in range(b4.rows.size()):
+		qrows.append("wwwwwwwwwwww")
+	b4.rows = qrows
+	_check(b4.fusion_split_danger(quad), "split danger when land parts have no safe cell in 3x3")
+	_check(b4.fusion_split_warning(quad) != "", "danger warning text present")
+	quad.fuse_turns = 2
+	_check(b4.fusion_split_warning(quad) == "", "no warning before final turn")
 	var b5 := _battle(["combo", "pair"], ["tiger", "wolf", "eagle"], [["hyena", 9, 7]])
 	var o5 := b5.fusion_options(_by_id(b5, "tiger"))
 	for o: Dictionary in o5:
@@ -840,14 +864,13 @@ func _test_fusion() -> void:
 	for u: BattleUnit in b6.units:
 		if u.is_fused():
 			fz = u
-	# fusion cooldown blocks immediate chain fusion; it ticks down each
-	# player turn start and clears after two turns
-	_check(b6.fusion_cooldown == 2, "cooldown starts at 2 after fusion")
+	# pair fusion: duration 4, cooldown 1 (tiered rules, Chen 2026-12-20);
+	# cooldown blocks immediate chain fusion and clears after one turn
+	_check(fz.fuse_turns == 4, "pair fusion lasts 4 turns")
+	_check(b6.fusion_cooldown == 1, "pair cooldown starts at 1 after fusion")
 	_check(b6.fusion_options(fz).is_empty(), "chain fusion blocked during cooldown")
 	b6.begin_turn("player")
-	_check(b6.fusion_cooldown == 1, "cooldown decrements on player turn start")
-	b6.begin_turn("player")
-	_check(b6.fusion_cooldown == 0, "cooldown clears after two player turns")
+	_check(b6.fusion_cooldown == 0, "pair cooldown clears after one player turn")
 	# put eagle next to the fused unit
 	var eg := _by_id(b6, "eagle")
 	eg.pos = fz.pos + Vector2i(0, 1)
@@ -865,6 +888,7 @@ func _test_fusion() -> void:
 	_check(tri.fusion_tier == 3 and tri.footprint == Vector2i(2, 2) and b6.occupied_cells(tri).size() == 4, "triple tier3 occupies 2x2")
 	_check(tri.pos == Vector2i(2, 1) and b6.unit_at(Vector2i(3, 2)) == tri, "triple lands on leader anchor covering 2x2")
 	_check(tri.display_name == "劍齒天翔虎皇", "triple name")
+	_check(tri.fuse_turns == 3 and b6.fusion_cooldown == 2, "triple fusion lasts 3 turns, cooldown 2")
 	_check(wolf != null and eagle != null and rhino != null, "refs")
 
 func _test_size_tiers() -> void:
@@ -1213,23 +1237,21 @@ func _test_battle_feel() -> void:
 	_check(BattleView.RAISED_WALL_COLOR.r > 0.3 and BattleView.RAISED_WALL_COLOR.r > BattleView.RAISED_WALL_COLOR.b, "raised wall is warm rock, not black")
 	_check(BattleView.RAISED_SKIRT_COLOR.a < 0.8 and BattleView.RAISED_SKIRT_FADE.a < BattleView.RAISED_SKIRT_COLOR.a, "foothill skirt fades into plain")
 	_check(BattleView.FOREST_TREE_LAYERS == 3, "forest drawn in three depth rows")
-	# fusion cooldown: fuse -> 2, split -> 2, ticks down on player turns only
+	# fusion cooldown: pair fuse -> 1, split -> 1, ticks on player turns only
 	var wolf := _by_id(b, "wolf")
 	_check(b.fusion_cooldown == 0, "cooldown starts clear")
 	_check(b.act_fuse(tiger, [wolf]), "fuse for cooldown test")
-	_check(b.fusion_cooldown == BattleState.FUSION_COOLDOWN_TURNS, "cooldown set after fusion")
+	_check(b.fusion_cooldown == BattleState.fusion_cooldown_for(2), "cooldown set after fusion")
 	var fused: BattleUnit = null
 	for u: BattleUnit in b.units:
 		if u.is_fused():
 			fused = u
 	b.begin_turn("enemy")
-	_check(b.fusion_cooldown == 2, "enemy turn does not tick player cooldown")
+	_check(b.fusion_cooldown == 1, "enemy turn does not tick player cooldown")
 	fused.acted = false
 	_check(b.act_split(fused), "split during cooldown")
-	_check(b.fusion_cooldown == 2, "cooldown reset after split")
+	_check(b.fusion_cooldown == 1, "cooldown reset after split")
 	_check(b.fusion_options(_by_id(b, "tiger")).is_empty(), "fusion options empty during cooldown")
-	b.begin_turn("player")
-	_check(b.fusion_cooldown == 1, "cooldown 2 -> 1")
 	b.begin_turn("player")
 	_check(b.fusion_cooldown == 0, "cooldown 1 -> 0")
 	_check(not b.fusion_options(_by_id(b, "tiger")).is_empty(), "fusion available again after cooldown")
