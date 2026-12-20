@@ -39,6 +39,7 @@ func _run() -> void:
 	_test_campaign()
 	_test_season2()
 	_test_pacing()
+	_test_balance_audit()
 	_test_rank()
 	_test_localization()
 	_test_tuning()
@@ -1743,6 +1744,159 @@ func _test_campaign() -> void:
 	c4.trim_squad(0)
 	_check(c4.squad.size() <= 3, "squad limit")
 
+func _test_balance_audit() -> void:
+	# Chen balance pass 2026-12-20 (8 points + 3 holes) and bug audit.
+	var twin_spec := GameData.fusion_spec(["tiger", "wolf"])
+	_check(float(twin_spec.atk_mult) == 0.92 and float(twin_spec.def_mult) == 0.78 and int(twin_spec.aoe) == 0, "twinfang nerfed, no splash")
+	_check(float(GameData.stage(6).replay_enemy_scale) == 0.98 and float(GameData.stage(8).replay_enemy_scale) == 0.98, "s7/s9 replay scale eased")
+	var particle := GameData.skill_def("charged_particle_cannon")
+	_check(float(particle.pow) == 2.4 and float(particle.def_ignore) == 0.3, "particle cannon 240% ignore 30%")
+	for el: String in ["fire", "water", "wind", "thunder", "earth"]:
+		var rk := GameData.pair_key(el, "light")
+		_check(GameData.REACTIONS.has(rk) and float(GameData.REACTIONS[rk].dmg) == 0.6 and bool(GameData.REACTIONS[rk].cleanse), "holy purification " + el)
+	# Boss control converts to weak + armor_break.
+	var bb := _battle(["combo", "pair"], ["tiger"], [["boss_croc", 5, 4]])
+	var boss_u := _by_id(bb, "boss_croc")
+	bb.add_status(boss_u, "stun", 1)
+	_check(not boss_u.has_status("stun") and boss_u.has_status("weak") and boss_u.has_status("armor_break"), "boss control converts")
+	# Fusion EN is source sum capped at max; fuse_bonus caps at +2;
+	# technique credit only after the fusion attacks.
+	var fb := _battle(["combo", "pair", "zones"], ["tiger", "wolf"], [["hyena", 4, 1]])
+	var ft := _by_id(fb, "tiger")
+	var fw := _by_id(fb, "wolf")
+	ft.en = 2
+	fw.en = 3
+	ft.fuse_bonus = 2
+	fw.fuse_bonus = 2
+	_check(fb.act_fuse(ft, [fw]), "audit fusion forms")
+	var fused_u: BattleUnit = null
+	for u: BattleUnit in fb.side_units("player"):
+		if u.is_fused():
+			fused_u = u
+	_check(fused_u != null and fused_u.en == 5 and fused_u.max_en == 10, "fusion EN source sum")
+	_check(fused_u.fuse_turns == BattleState.fusion_duration(2) + 2, "fuse_bonus capped +2")
+	_check(int(fb.stats.fusions) == 0, "fusion not credited before attacking")
+	var prey := _by_id(fb, "hyena")
+	prey.pos = fused_u.pos + Vector2i(1, 0)
+	_check(fb.act_attack(fused_u, prey) and int(fb.stats.fusions) == 1, "effective fusion credited on attack")
+	# Passive + aura healing cap 20%.
+	var hb := _battle(["combo"], ["tiger", "wolf", "eagle"], [["hyena", 8, 4]])
+	var ht := _by_id(hb, "tiger")
+	var hw := _by_id(hb, "wolf")
+	ht.hp = 10
+	ht.regen = 16
+	hw.aura_heal = 15
+	hw.pos = ht.pos + Vector2i(1, 0)
+	hb.begin_turn("player")
+	_check(ht.hp - 10 <= int(ceil(float(ht.max_hp) * 0.20)), "passive+aura heal capped 20%")
+	# Triple mountain cost 2; flying triple passes ruin but cannot stop.
+	var mb := _battle(["combo", "pair", "triple"], ["tiger", "wolf", "eagle"], [["hyena", 8, 4]])
+	var mt := _by_id(mb, "tiger")
+	mt.footprint = Vector2i(2, 2)
+	_check(mb.move_cost(mt, Vector2i(0, 0)) >= 1, "move cost sane")
+	var rows_m: Array = []
+	for y in range(9):
+		rows_m.append("mmmmmmmmmmmm")
+	mb.rows = rows_m
+	_check(mb.move_cost(mt, Vector2i(2, 2)) == 2, "triple mountain cost 2")
+	# Replay rewards: alloy band + guaranteed material.
+	var rc := Campaign.new()
+	rc.new_game()
+	rc.apply_victory(8, 8, {})
+	var alloy_before := rc.count("alloy")
+	var mats_before := rc.count("crystal") + rc.count("cell") + rc.count("shard")
+	rc.apply_victory(8, 8, {})
+	_check(rc.count("alloy") == alloy_before + 3, "s9 replay alloy x3")
+	_check(rc.count("crystal") + rc.count("cell") + rc.count("shard") == mats_before + 1, "replay guaranteed material")
+	# Browsing low-deploy stages never cuts the intended squad.
+	var sc := Campaign.new()
+	sc.new_game()
+	for id: String in ["turtle", "rhino", "fox"]:
+		sc.roster[id] = {"equip": {}, "soul": ""}
+	sc.squad = ["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]
+	_check(sc.deployment_for(0).size() == 3 and sc.squad.size() == 6, "deployment does not cut squad")
+	_check(sc.deployment_for(9).size() == 5 and sc.squad.size() == 6, "s10 deployment excludes fox, squad kept")
+	# Corrupt/legacy save fields degrade instead of resetting.
+	var bad := {"roster": {"tiger": "oops", "unknown_unit": {}}, "inventory": {"alloy": "x", "cas_falcon_wing": 1},
+		"cleared": {"s10": {"turns": "x", "rank": "C"}, "fake": {}}, "unlocked": [1], "squad": "oops"}
+	var bc := Campaign.new()
+	_check(bc.from_dict(bad) and bc.roster.has("tiger") and bc.unlocked == 9, "corrupt save migrates defensively")
+	_check(bc.is_armor_unlocked("cas_falcon_wing"), "owned CAS never confiscated")
+	# Protected ally cannot fuse or combo.
+	var pb := BattleState.new()
+	pb.setup(GameData.stage(9), _roster(["tiger", "wolf", "eagle", "rhino", "turtle"]), 7, {})
+	var pt := _by_id(pb, "tiger")
+	var pfox: BattleUnit = null
+	for u2: BattleUnit in pb.side_units("player"):
+		if u2.protected_ally:
+			pfox = u2
+	pt.pos = pfox.pos + Vector2i(-1, 0)
+	var fuse_has_fox := false
+	for opt: Dictionary in pb.fusion_options(pt):
+		if (opt.partners as Array).has(pfox):
+			fuse_has_fox = true
+	_check(not fuse_has_fox and not pb.combo_partners(pt).has(pfox), "protected ally cannot fuse/combo")
+	# s10 rescue farmability (Chen audit): replay scale eased, protected
+	# fox durability (hp/shield/def/regen) scales with replay+alert, and
+	# alert attack growth is capped at the Lv.1 rate on rescue stages.
+	_check(float(GameData.stage(9).replay_enemy_scale) == 0.92, "s10 replay scale eased for farming")
+	var ab := BattleState.new()
+	ab.setup(GameData.stage(9), _roster(["tiger", "wolf", "eagle", "rhino", "turtle"]), 7,
+		{"alert_level": 2, "enemy_scale": 0.92, "boss_cas": "cas_falcon_wing"})
+	var afox: BattleUnit = null
+	for u3: BattleUnit in ab.side_units("player"):
+		if u3.protected_ally:
+			afox = u3
+	_check(afox.max_hp == 271 and afox.shield_hp == 81 and afox.def == 47 and afox.regen == 5, "protected fox scales with alert")
+	var aboss := _by_id(ab, "boss_swordsman")
+	_check(aboss.atk == 48 and aboss.def == 38, "rescue stage alert atk capped, def still grows")
+	ab.protected_focus_count = 3
+	ab.end_player_phase()
+	_check(ab.protected_focus_count == 0, "protected focus count resets each enemy phase")
+	# No deployment overlap counting 2x2 footprints (s10 boss vs aegis).
+	for si in range(GameData.stage_count()):
+		var db := BattleState.new()
+		db.setup(GameData.stage(si), _roster(["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]), 7, {})
+		var occupied: Dictionary = {}
+		var overlap := false
+		for du: BattleUnit in db.units:
+			for cell: Vector2i in db.occupied_cells(du):
+				if occupied.has(cell):
+					overlap = true
+				occupied[cell] = true
+		_check(not overlap, "no deployment overlap s" + str(si + 1))
+	# Audit round 2: turret immobile, occupy same holder, chain fusion
+	# cannot wash damage/EN, enemy fusion has an EN pool for its skills.
+	var tb := _battle(["combo"], ["tiger"], [["defense_turret", 6, 4]])
+	var turret := _by_id(tb, "defense_turret")
+	_check(tb.eff_mov(turret) == 0, "turret mov 0")
+	turret.status["slow"] = 2
+	_check(tb.eff_mov(turret) == 0, "slowed turret still immobile")
+	var cb := _battle(["combo", "pair", "triple"], ["tiger", "wolf", "eagle"], [["hyena", 8, 4]])
+	var ct := _by_id(cb, "tiger")
+	var cw := _by_id(cb, "wolf")
+	var ce := _by_id(cb, "eagle")
+	_check(cb.act_fuse(ct, [cw]), "chain pair forms")
+	var pair_u: BattleUnit = null
+	for u4: BattleUnit in cb.side_units("player"):
+		if u4.is_fused():
+			pair_u = u4
+	pair_u.hp = int(float(pair_u.max_hp) * 0.1)
+	pair_u.en = 0
+	pair_u.acted = false
+	ce.pos = pair_u.pos + Vector2i(1, 0)
+	cb.fusion_cooldown = 0
+	_check(cb.act_fuse(pair_u, [ce]), "chain triple forms")
+	var triple_u: BattleUnit = null
+	for u5: BattleUnit in cb.side_units("player"):
+		if u5.is_fused():
+			triple_u = u5
+	_check(triple_u.hp_ratio() < 0.55, "chain fusion keeps pair damage")
+	_check(triple_u.en == ce.en, "chain fusion EN from sources only")
+	var eb := _battle(["combo", "enemy_fusion"], ["tiger"], [["hyena", 6, 4], ["scorpion", 7, 4]])
+	var ef := eb.make_fused([_by_id(eb, "hyena"), _by_id(eb, "scorpion")], _by_id(eb, "hyena"), true)
+	_check(ef.max_en >= 3 and ef.en >= 3, "enemy fusion EN pool")
+
 func _test_rank() -> void:
 	# S/A/B only (highest S, lowest B), weighted score, not all S.
 	var par2 := int(GameData.stage(1).par)
@@ -2179,7 +2333,7 @@ func _test_pacing() -> void:
 	for id: String in ["turtle", "rhino", "fox"]:
 		c10.roster[id] = {"equip": {}, "soul": ""}
 	c10.squad = ["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]
-	_check(c10.captured_unit(9) == "fox" and not c10.toggle_squad("fox", 9), "captured fox cannot deploy s10")
+	_check(c10.captured_unit(9) == "fox" and not c10.deployment_for(9).has("fox"), "captured fox cannot deploy s10")
 	var roster10 := c10.battle_roster(9)
 	var ids10: Array = []
 	for e: Dictionary in roster10:

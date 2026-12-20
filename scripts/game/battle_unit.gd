@@ -63,6 +63,7 @@ var alive := true
 var shield_hp := 0  # absorb shield from apex ultimates
 var overdrive_used := false  # red-HP burst, once per battle (tier-4 apex)
 var overdrive_unlocked := false  # final skill unlocked after overdrive
+var fusion_credit_pending := false  # technique score: counts once it attacks/uses a skill
 
 func is_fused() -> bool:
 	return is_fusion_unit and parts.size() >= 2

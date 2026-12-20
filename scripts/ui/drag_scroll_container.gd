@@ -307,10 +307,10 @@ func _point_on_scrollbar(pos: Vector2) -> bool:
 
 func _cancel_buttons() -> void:
 	_saved_filters.clear()
-	var count := get_child(0).get_child_count() if get_child_count() > 0 else 0
-	if _button_cache_count != count or _button_cache.is_empty():
-		_button_cache = find_children("*", "BaseButton", true, false)
-		_button_cache_count = count
+	# Always rescan: panels rebuild buttons in place, and a count-only
+	# cache can point at freed buttons while new ones stay clickable.
+	_button_cache = find_children("*", "BaseButton", true, false)
+	_button_cache_count = _button_cache.size()
 	for node: Node in _button_cache:
 		if not is_instance_valid(node):
 			continue

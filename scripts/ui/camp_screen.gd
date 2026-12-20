@@ -183,11 +183,10 @@ func _scroll_in(parent: Control) -> VBoxContainer:
 # ======================================================================================
 func _build_squad() -> void:
 	var limit := campaign.deploy_limit(sel_stage)
-	campaign.trim_squad(sel_stage)
 	# roster
 	var left := _frame(0, 0, 300, 594)
 	left.add_child(UiKit.label(UiKit.T("機體一覽"), 18, UiKit.CYAN))
-	left.add_child(UiKit.label(UiKit.T("ui.deploy_count", {"count": campaign.squad.size(), "limit": limit}), 14, UiKit.ORANGE_HI))
+	left.add_child(UiKit.label(UiKit.T("ui.deploy_count", {"count": campaign.deployment_for(sel_stage).size(), "limit": limit}), 14, UiKit.ORANGE_HI))
 	var list := _scroll_in(left)
 	for id: String in GameData.PLAYER_ORDER:
 		if not campaign.roster.has(id):
@@ -766,7 +765,6 @@ func _build_sortie() -> void:
 		b.pressed.connect(func() -> void:
 			sel_stage = i
 			campaign.ensure_recruit(i)
-			campaign.trim_squad(i)
 			_refresh())
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 0)
@@ -823,7 +821,7 @@ func _build_sortie() -> void:
 	right.add_child(UiKit.wrap_label(UiKit.T("ui.stage_system", {"items": "、".join(PackedStringArray(feats))}), 13, UiKit.MUTED))
 	right.add_child(HSeparator.new())
 	var limit := campaign.deploy_limit(sel_stage)
-	right.add_child(UiKit.label(UiKit.T("ui.deploy_count", {"count": campaign.squad.size(), "limit": limit}), 16, UiKit.CYAN))
+	right.add_child(UiKit.label(UiKit.T("ui.deploy_count", {"count": campaign.deployment_for(sel_stage).size(), "limit": limit}), 16, UiKit.CYAN))
 	var captured_id := campaign.captured_unit(sel_stage)
 	if captured_id != "":
 		right.add_child(UiKit.wrap_label(UiKit.T("ui.captured_notice", {"name": GameData.unit_name(captured_id)}), 14, UiKit.BAD))
@@ -832,7 +830,6 @@ func _build_sortie() -> void:
 	var go := UiKit.button(UiKit.T("出擊!"), "primary", Vector2(0, 58), 26)
 	go.disabled = sel_stage > campaign.unlocked or campaign.squad.is_empty()
 	go.pressed.connect(func() -> void:
-		campaign.trim_squad(sel_stage)
 		campaign.save()
 		sortie.emit(sel_stage))
 	right.add_child(go)

@@ -3,6 +3,7 @@ extends Node
 
 const SAVE_PATH := "user://fusetactics_save.json"
 const TEMP_PATH := "user://fusetactics_save.tmp"
+const BACKUP_PATH := "user://fusetactics_save.bak"
 const SAVE_VERSION := 1
 const TUTORIAL_VERSION := 1
 
@@ -19,21 +20,46 @@ func _default_data() -> Dictionary:
 		"language_preference": "",
 	}
 
-func _load() -> void:
-	_data = _default_data()
-	if not FileAccess.file_exists(SAVE_PATH):
-		return
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+func _read_save_file(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
-		return
+		return {}
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
 	file.close()
 	if not parsed is Dictionary:
-		return
+		return {}
 	var candidate: Dictionary = parsed
-	if int(candidate.get("version", 0)) != SAVE_VERSION:
-		return
-	_data.tutorial_version = clampi(int(candidate.get("tutorial_version", 0)), 0, TUTORIAL_VERSION)
+	# Version migration: older versions are read field-by-field by
+	# Campaign.from_dict; a newer version is still read best-effort
+	# rather than silently wiping progress.
+	if int(candidate.get("version", 0)) < 1:
+		return {}
+	return candidate
+
+func _load() -> void:
+	_data = _default_data()
+	var candidate := _read_save_file(SAVE_PATH)
+	if candidate.is_empty():
+		# Interrupted write recovery: a complete temp file wins.
+		candidate = _read_save_file(TEMP_PATH)
+	if candidate.is_empty():
+		# Corrupt main save: keep a backup copy before anything can
+		# overwrite it, and try the backup from a previous incident.
+		if FileAccess.file_exists(SAVE_PATH):
+			var src := FileAccess.open(SAVE_PATH, FileAccess.READ)
+			if src != null:
+				var bytes := src.get_buffer(src.get_length())
+				src.close()
+				var bak := FileAccess.open(BACKUP_PATH, FileAccess.WRITE)
+				if bak != null:
+					bak.store_buffer(bytes)
+					bak.close()
+		candidate = _read_save_file(BACKUP_PATH)
+		if candidate.is_empty():
+			return
+	_data.tutorial_version = clampi(int(candidate.get("tutorial_version", 0)) if candidate.get("tutorial_version", 0) is int or candidate.get("tutorial_version", 0) is float else 0, 0, TUTORIAL_VERSION)
 	var camp: Variant = candidate.get("campaign", {})
 	_data.campaign = camp if camp is Dictionary else {}
 	_data.language_preference = str(candidate.get("language_preference", ""))

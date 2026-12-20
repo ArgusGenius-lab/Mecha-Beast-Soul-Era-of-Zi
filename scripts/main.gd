@@ -8,6 +8,7 @@ var current_screen: Node = null
 var campaign: Campaign = null
 var stage_index := 0
 var _screen_cache: Dictionary = {} # reuse hub screens: rebuilding CJK labels is the phone screen-switch lag
+var _transitioning := false
 
 func _ready() -> void:
 	UiKit.full(self)
@@ -79,21 +80,28 @@ func show_camp(initial_tab: String = "編成") -> void:
 		s._switch(s.tab)
 
 func start_battle(index: int) -> void:
+	if _transitioning:
+		return
 	if campaign == null:
 		campaign = Campaign.load_saved()
-	stage_index = clampi(index, 0, GameData.stage_count() - 1)
+	if index < 0 or index >= GameData.stage_count() or index > campaign.unlocked:
+		return
+	_transitioning = true
+	stage_index = index
 	var s := BattleScreen.new()
 	s.setup(campaign, stage_index)
 	s.finished.connect(_on_battle_finished)
 	s.quit_to_camp.connect(show_camp)
 	s.quit_to_title.connect(show_title)
 	_swap("battle", s)
+	_transitioning = false
 
 func _on_battle_finished(result: String, data: Dictionary) -> void:
+	var finished_stage := stage_index
 	var s := ResultScreen.new()
-	s.setup(campaign, stage_index, result, data)
+	s.setup(campaign, finished_stage, result, data)
 	s.to_camp.connect(show_command_center)
-	s.retry.connect(func() -> void: start_battle(stage_index))
-	s.next_stage.connect(func() -> void: start_battle(stage_index + 1))
+	s.retry.connect(func() -> void: start_battle(finished_stage))
+	s.next_stage.connect(func() -> void: start_battle(finished_stage + 1))
 	s.language_changed.connect(func() -> void: _on_battle_finished(result, data))
 	_swap("result", s)

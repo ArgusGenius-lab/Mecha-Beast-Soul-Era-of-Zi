@@ -92,7 +92,7 @@ const UNITS := {
 
 # Fusion units are independent units; source units are retained only for restoration.
 const FUSIONS := {
-	"tiger+wolf": {"name": "雙牙獵王", "role": "突擊爆發型", "form": "beast_evolution", "element": "fire", "tex": "u_tiger", "art": "fusion_twinfang_king", "art_path": "res://assets/ai/fusion_twinfang_king.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.25, "hp_mult": 1.32, "atk_mult": 1.28, "def_mult": 1.22, "mov": 5, "rng": 2, "terrain_access": ["land", "water"], "flying": false, "skills": ["twinfang_overdrive", "fusion_strike"], "aoe": 1, "color": Color("ff7a33"), "ring": "double", "emblem": "牙"},
+	"tiger+wolf": {"name": "雙牙獵王", "role": "突擊爆發型", "form": "beast_evolution", "element": "fire", "tex": "u_tiger", "art": "fusion_twinfang_king", "art_path": "res://assets/ai/fusion_twinfang_king.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.25, "hp_mult": 1.32, "atk_mult": 0.92, "def_mult": 0.78, "mov": 5, "rng": 2, "terrain_access": ["land", "water"], "flying": false, "skills": ["twinfang_overdrive", "fusion_strike"], "aoe": 0, "color": Color("ff7a33"), "ring": "double", "emblem": "牙"},
 	"tiger+eagle": {"name": "炎翼天虎", "role": "空戰爆發型", "form": "beast_evolution", "element": "fire", "tex": "u_tiger", "art": "fusion_flamewing_tiger", "art_path": "res://assets/fusion_flamewing_tiger.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.28, "hp_mult": 1.22, "atk_mult": 0.84, "def_mult": 0.66, "mov": 6, "rng": 3, "terrain_access": ["all"], "flying": true, "skills": ["flamewing_dive", "fusion_strike"], "aoe": 0, "color": Color("ff9a3b"), "ring": "spiked", "emblem": "翼"},
 	"tiger+rhino": {"name": "熔岩重獸", "role": "熔岩重裝型", "form": "beast_evolution", "element": "fire", "tex": "u_tiger", "art": "fusion_magma_beast", "art_path": "res://assets/fusion_magma_beast.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.34, "hp_mult": 1.42, "atk_mult": 0.82, "def_mult": 0.88, "mov": 3, "rng": 2, "terrain_access": ["land"], "flying": false, "skills": ["magma_siege", "fusion_strike"], "aoe": 1, "color": Color("ff4a1c"), "ring": "double", "emblem": "岩"},
 	"tiger+turtle": {"name": "蒸汽鐵獸", "role": "蒸汽坦克型", "form": "beast_evolution", "element": "water", "tex": "u_tiger", "art": "fusion_steam_iron_beast", "art_path": "res://assets/fusion_steam_iron_beast.png", "fusion_tier": 2, "footprint": [1, 1], "scale": 1.3, "hp_mult": 1.38, "atk_mult": 0.78, "def_mult": 0.84, "mov": 4, "rng": 3, "terrain_access": ["land", "water"], "flying": false, "skills": ["steam_blast", "fusion_strike"], "aoe": 0, "color": Color("9fd8e8"), "ring": "wave", "emblem": "汽"},
@@ -328,8 +328,8 @@ const SKILLS := {
 		"desc": "造成傷害並使目標攻擊力下降兩回合。"},
 	"fan_sweep": {"name": "扇形掃射", "element": "thunder", "cost": 3, "rng": 3, "pow": 1.1, "kind": "attack", "splash": 1, "zone": true,
 		"desc": "CAS邦聯雙管重炮專屬技,扇形火力掃射目標與周圍敵軍。"},
-	"charged_particle_cannon": {"name": "荷電粒子炮", "element": "light", "cost": 0, "full_en": true, "requires_unmoved": true, "rng": 99, "pow": 1.9, "kind": "attack", "pierce": true, "overheat": true, "zone": true,
-		"desc": "CAS猩紅荷電粒子炮專屬技:本回合未移動且EN全滿才可施放,消耗全部EN,直線貫穿全圖敵軍;下回合過熱定身且閃避-50%。"},
+	"charged_particle_cannon": {"name": "荷電粒子炮", "element": "light", "cost": 0, "full_en": true, "requires_unmoved": true, "rng": 99, "pow": 2.4, "kind": "attack", "pierce": true, "def_ignore": 0.3, "overheat": true, "zone": true,
+		"desc": "CAS猩紅荷電粒子炮專屬技:本回合未移動且EN全滿才可施放,消耗全部EN,直線貫穿全圖敵軍,無視30%防禦;下回合過熱定身且閃避-50%。"},
 	"full_salvo": {"name": "全彈齊射", "element": "fire", "cost": 4, "battle_limit": 1, "rng": 3, "pow": 1.25, "kind": "attack", "splash": 1, "sure_hit": true, "zone": true,
 		"desc": "CAS泰坦全彈發射倉專屬技,必中範圍齊射目標與周圍敵軍;每場戰鬥限用1次。"},
 	"tactical_overclock": {"name": "戰術超頻", "element": "light", "cost": 2, "rng": 3, "pow": 0.0, "kind": "buff", "status": "power", "turns": 2,
@@ -773,6 +773,12 @@ const REACTIONS := {
 	"wind+thunder": {"name": "雷暴", "aoe": 2, "dmg": 0.7, "desc": "雷雲席捲,大範圍雷擊。", "color": Color("c8ff6a")},
 	"wind+earth": {"name": "沙塵暴", "aoe": 1, "dmg": 0.4, "zone": "sand", "zone_r": 1, "zone_turns": 2, "desc": "沙塵遮蔽視野,範圍內單位射程 -1。", "color": Color("d9b878")},
 	"thunder+earth": {"name": "磁暴", "aoe": 1, "dmg": 0.5, "status": "silence", "status_turns": 1, "zone": "magnet", "zone_r": 1, "zone_turns": 2, "desc": "磁場紊亂,封鎖範圍內單位的技能。", "color": Color("b48cff")},
+	# Light + any element: holy purification (Chen balance pass 2026-12-20).
+	"fire+light": {"name": "聖光淨化", "aoe": 1, "dmg": 0.6, "cleanse": true, "zone": "light", "zone_r": 1, "zone_turns": 2, "desc": "聖光淨化範圍內敵人,清除強化與護盾並留下光場。", "color": Color("ffe98a")},
+	"water+light": {"name": "聖光淨化", "aoe": 1, "dmg": 0.6, "cleanse": true, "zone": "light", "zone_r": 1, "zone_turns": 2, "desc": "聖光淨化範圍內敵人,清除強化與護盾並留下光場。", "color": Color("ffe98a")},
+	"wind+light": {"name": "聖光淨化", "aoe": 1, "dmg": 0.6, "cleanse": true, "zone": "light", "zone_r": 1, "zone_turns": 2, "desc": "聖光淨化範圍內敵人,清除強化與護盾並留下光場。", "color": Color("ffe98a")},
+	"thunder+light": {"name": "聖光淨化", "aoe": 1, "dmg": 0.6, "cleanse": true, "zone": "light", "zone_r": 1, "zone_turns": 2, "desc": "聖光淨化範圍內敵人,清除強化與護盾並留下光場。", "color": Color("ffe98a")},
+	"earth+light": {"name": "聖光淨化", "aoe": 1, "dmg": 0.6, "cleanse": true, "zone": "light", "zone_r": 1, "zone_turns": 2, "desc": "聖光淨化範圍內敵人,清除強化與護盾並留下光場。", "color": Color("ffe98a")},
 }
 
 static func reaction_for(a: String, b: String) -> Dictionary:
@@ -967,7 +973,7 @@ const STAGES: Array = [
 		"tips": ["空降槍騎與風暴機械鳥皆為飛行單位,先以遠程與合體技削減數量。"],
 	},
 	{
-		"id": "s7", "enemy_scale": 0.85, "replay_enemy_scale": 1.05, "name": "高空風暴與蒼穹突襲", "goal": "annihilate", "deploy": 5, "recruit_before": "rhino", "par": 11,
+		"id": "s7", "enemy_scale": 0.85, "replay_enemy_scale": 0.98, "name": "高空風暴與蒼穹突襲", "goal": "annihilate", "deploy": 5, "recruit_before": "rhino", "par": 11,
 		"summary": "穿越斷橋與深淵,奪下制空權,突破飛行機械鳥群的遠程騷擾。",
 		"goal_text": "殲滅飛行機械鳥群並突破深淵",
 		"features": ["combo", "pair", "zones", "terrain", "awaken", "enemy_fusion"],
@@ -980,7 +986,7 @@ const STAGES: Array = [
 	{
 		"id": "s8", "enemy_scale": 0.8, "replay_enemy_scale": 0.95, "name": "鋼鐵防線的炮火洗禮", "goal": "annihilate", "deploy": 5, "par": 11, "turn_limit": 14,
 		"summary": "限時突破自動防禦砲塔與重裝盾衛組成的火力封鎖線。",
-		"goal_text": "12回合內殲滅防線守軍",
+		"goal_text": "14回合內殲滅防線守軍",
 		"features": ["combo", "pair", "triple", "zones", "terrain", "awaken", "enemy_fusion"],
 		"map": ["c....#.....#....c.","..f....m......f...","....##....c....#..",".m......f......m..","....c..B....c.....",".m......f......m..","....##....c....#..","..f....m......f...","c....#.....#....c."],
 		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
@@ -989,7 +995,7 @@ const STAGES: Array = [
 		"tips": ["砲塔射程長但無法移動;用盾衛擋線的空隙切入,或以合體必殺快速拆塔。"],
 	},
 	{
-		"id": "s9", "enemy_scale": 0.85, "replay_enemy_scale": 1.05, "name": "迷霧迴廊的暗殺者", "goal": "annihilate", "deploy": 6, "recruit_before": "fox", "par": 11,
+		"id": "s9", "enemy_scale": 0.85, "replay_enemy_scale": 0.98, "name": "迷霧迴廊的暗殺者", "goal": "annihilate", "deploy": 6, "recruit_before": "fox", "par": 11,
 		"summary": "深入塔內暗影迷宮,提防高閃避光學迷彩機械豹的伏擊。",
 		"goal_text": "殲滅迷霧迴廊的暗殺者",
 		"features": ["combo", "pair", "triple", "zones", "terrain", "awaken", "enemy_fusion"],
@@ -1000,14 +1006,14 @@ const STAGES: Array = [
 		"tips": ["機械豹在森林、廢墟與山地閃避率大增;把它們逼到開闊地或用必中範圍技處理。"],
 	},
 	{
-		"id": "s10", "enemy_scale": 0.85, "replay_enemy_scale": 1.0, "name": "雙劍流光與極限連擊", "goal": "boss", "deploy": 5, "par": 12, "captured": "fox",
+		"id": "s10", "enemy_scale": 0.85, "replay_enemy_scale": 0.92, "name": "雙劍流光與極限連擊", "goal": "boss", "deploy": 5, "par": 12, "captured": "fox",
 		"summary": "幻狐在迷霧迴廊後被劍豪機神俘獲!對決中層守護者『雙刀劍豪機神』,救援幻狐並擊破領主。",
 		"goal_text": "擊破雙刀劍豪機神,且被俘的幻狐必須存活",
 		"features": ["combo", "pair", "triple", "zones", "terrain", "awaken", "enemy_fusion"],
 		"map": ["c...#.....#...c","..m....c....m..","....f.....f....",".#.....B.....#.","......c.c......",".#.....B.....#.","....f.....f....","..m....c....m..","c...#.....#...c"],
 		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
 		"allies": [["fox",5,4,{"hp":200,"def":35,"shield":60,"regen":4}]],
-		"enemies": [["boss_swordsman",11,3],["shadow_panther",9,1],["shadow_panther",9,7],["orbital_lancer",10,4],["storm_raptor",13,2],["storm_raptor",13,6],["aegis_guard",12,4]],
+		"enemies": [["boss_swordsman",11,3],["shadow_panther",9,1],["shadow_panther",9,7],["orbital_lancer",10,4],["storm_raptor",13,2],["storm_raptor",13,6],["aegis_guard",12,5]],
 		"reward": {"alloy":6,"crystal":4,"cell":4,"shard":4}, "codex_reward": "triple_advanced",
 		"tips": ["幻狐被俘無法出擊,其幻光護盾能撐住首波攻勢;劍豪機神攻擊後會連續追擊,先派機體護衛中央救援。"],
 	},
