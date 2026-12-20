@@ -1460,6 +1460,11 @@ func _test_zone_visuals() -> void:
 	_check((BattleView.zone_visual_style("fire").ring as Color).r > 0.9, "burning ring red")
 	_check((BattleView.zone_visual_style("water").ring as Color).b > 0.9, "ice ring blue")
 	_check((BattleView.zone_visual_style("thunder").ring as Color).g > 0.8, "thunder ring yellow")
+	# Connected terrain: same-terrain neighbours merge into one landform.
+	for tid: String in ["ruin", "water", "shallow_water", "forest", "mountain", "lava"]:
+		_check(BattleView.terrain_links_connected(tid), "terrain links " + tid)
+	_check(not BattleView.terrain_links_connected(""), "terrain links empty")
+	_check(bool(GameData.TERRAIN["#"].block), "satellite ruin impassable")
 
 func _test_enemy_ai() -> void:
 	var b := _battle(["combo"], ["tiger", "wolf"], [["hyena", 6, 1], ["scorpion", 9, 7]])

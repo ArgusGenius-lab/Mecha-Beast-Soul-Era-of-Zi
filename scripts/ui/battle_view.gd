@@ -1288,6 +1288,13 @@ func _draw_terrain_static() -> void:
 	# reads as machined armor -- plate seams, rivets, glowing conduits,
 	# faceted raised faces and sunken channel walls -- drawn procedurally
 	# over the tile art so the凹凸 height difference is unmistakable.
+	# Pass 1.8: connected terrain (Chen 2026-12-20): same-terrain
+	# neighbours link into one landform -- 2/3/4-tile clusters read as a
+	# single river/marsh/forest/range/wreck, never isolated squares.
+	# Static pass, so it rides the terrain cache (zero per-frame cost).
+	for y in range(state.rows.size()):
+		for x in range(state.cols):
+			_draw_terrain_links(Vector2i(x, y))
 	for y in range(state.rows.size()):
 		for x in range(state.cols):
 			_draw_terrain_armor(Vector2i(x, y))
@@ -1431,15 +1438,38 @@ func _draw_terrain_harmony(tile: Vector2i) -> void:
 		"bridge":
 			draw_rect(r, Color(0.05, 0.18, 0.30, 0.16))
 		"ruin":
-			# Chen 2026-12-20: ruins are impassable metal wreckage, not tan
-			# rubble. Dark steel deck under tall wreck blocks (armor pass).
-			draw_rect(r, Color(0.13, 0.16, 0.21, 0.92))
-			for i in range(5):
-				var dp := r.position + Vector2(tile_size * (0.10 + 0.80 * _tile_hash(tile, 95.0 + float(i))),
-					tile_size * (0.12 + 0.76 * _tile_hash(tile, 96.0 + float(i))))
-				draw_colored_polygon(_ellipse_points(dp, tile_size * 0.13, tile_size * 0.06, 20),
-					Color(0.05, 0.06, 0.08, 0.55))
-				draw_circle(dp, _px(2.0), Color(0.45, 0.26, 0.13, 0.5))
+			# Chen 2026-12-20: a crashed satellite, not generic rubble.
+			# Scorched impact crater: dark burnt bowl, raised cracked rim,
+			# radial scorch streaks and glowing particle vents in the cracks.
+			draw_rect(r, Color(0.10, 0.09, 0.10, 0.94))
+			draw_colored_polygon(_ellipse_points(c + Vector2(0, tile_size * 0.10),
+				tile_size * 0.52, tile_size * 0.34, 36), Color(0.16, 0.13, 0.11, 0.95))
+			draw_colored_polygon(_ellipse_points(c + Vector2(0, tile_size * 0.12),
+				tile_size * 0.42, tile_size * 0.26, 36), Color(0.05, 0.04, 0.05, 0.96))
+			# raised crater rim: lit NW arc, shaded SE arc (3D bowl)
+			draw_arc(c + Vector2(0, tile_size * 0.10), tile_size * 0.48, PI * 1.02, PI * 1.92, 28,
+				Color(0.52, 0.44, 0.34, 0.85), _px(3.2))
+			draw_arc(c + Vector2(0, tile_size * 0.12), tile_size * 0.48, PI * 0.08, PI * 0.92, 28,
+				Color(0.24, 0.20, 0.16, 0.9), _px(3.6))
+			# radial scorch streaks + ejecta rocks around the rim
+			for i in range(7):
+				var ang := TAU * float(i) / 7.0 + _tile_hash(tile, 610.0) * 0.6
+				var dirv := Vector2(cos(ang), sin(ang) * 0.62)
+				var a0 := c + Vector2(0, tile_size * 0.10) + dirv * tile_size * 0.30
+				var a1 := c + Vector2(0, tile_size * 0.10) + dirv * tile_size * (0.46 + 0.10 * _tile_hash(tile, 620.0 + float(i)))
+				draw_line(a0, a1, Color(0.03, 0.03, 0.04, 0.65), _px(3.0))
+				draw_circle(a1, _px(2.0 + 2.4 * _tile_hash(tile, 630.0 + float(i))),
+					Color(0.40, 0.34, 0.26, 0.8))
+			# glowing vents where unknown particles jet from underground
+			for vi in range(2):
+				var vp := c + Vector2(tile_size * (-0.28 if vi == 0 else 0.30), tile_size * (0.30 if vi == 0 else 0.34))
+				var vcol := Color(0.72, 0.40, 1.0) if vi == 0 else Color(0.30, 0.95, 1.0)
+				draw_colored_polygon(_ellipse_points(vp, tile_size * 0.13, tile_size * 0.055, 24),
+					Color(vcol, 0.30))
+				for seg in range(3):
+					var off := Vector2((float(seg) - 1.0) * tile_size * 0.07, (float(seg % 2) - 0.5) * _px(3.0))
+					draw_line(vp + off + Vector2(-tile_size * 0.05, _px(2.0)),
+						vp + off + Vector2(tile_size * 0.05, -_px(2.0)), Color(vcol, 0.9), _px(2.2))
 		"plain":
 			# Faint warm/olive patches break the uniform dotted texture.
 			for i in range(2):
@@ -1544,6 +1574,89 @@ func _armor_plate(r: Rect2, tint: Color, glow: Color, tile: Vector2i, inset_frac
 		var sx := pr.position.x + pr.size.x * (0.30 + 0.40 * _tile_hash(tile, 202.0))
 		draw_line(Vector2(sx, pr.position.y + _px(3.0)), Vector2(sx, pr.end.y - _px(3.0)), Color(glow, 0.16 + 0.14 * pulse), _px(1.6))
 
+func _draw_satellite_wreck(tile: Vector2i, r: Rect2, c: Vector2) -> void:
+	## Chen 2026-12-20: crashed-satellite ruin -- tilted bus half-buried in
+	## its crater, bent dish, broken solar wing stabbed into the ground,
+	## debris and cables. Lit NW / shaded SE faces + cast shadow = 3D and
+	## clearly impassable; particle jets (fx pass) explain why.
+	var flip := 1.0 if _tile_hash(tile, 640.0) > 0.5 else -1.0
+	var ts := tile_size
+	# cast shadow to the SE
+	draw_colored_polygon(_ellipse_points(c + Vector2(ts * 0.14, ts * 0.36), ts * 0.46, ts * 0.14, 32),
+		Color(0.02, 0.02, 0.04, 0.55))
+	# broken solar wing: dark-blue panel stabbed diagonally into the crater,
+	# cell grid + cyan bus lines, snapped corner
+	var wing_base := c + Vector2(flip * ts * 0.10, ts * 0.16)
+	var wing_tip := c + Vector2(flip * ts * 0.52, -ts * 0.34)
+	var wing_w := Vector2(-flip * ts * 0.13, -ts * 0.10)
+	var panel := PackedVector2Array([wing_base - wing_w, wing_base + wing_w,
+		wing_tip + wing_w * 0.7, wing_tip - wing_w * 0.2,
+		wing_tip.lerp(wing_base, 0.16) - wing_w * 0.9])
+	draw_colored_polygon(panel, Color(0.07, 0.13, 0.34, 0.98))
+	for i in range(1, 5):
+		var f := float(i) / 5.0
+		draw_line(wing_base.lerp(wing_tip, f) - wing_w * (1.0 - f * 0.3),
+			wing_base.lerp(wing_tip, f) + wing_w * (1.0 - f * 0.3),
+			Color(0.35, 0.80, 1.0, 0.55), _px(1.4))
+	draw_line(wing_base, wing_tip, Color(0.45, 0.90, 1.0, 0.7), _px(1.8))
+	draw_polyline(PackedVector2Array([panel[0], panel[1], panel[2], panel[3]]),
+		Color(0.72, 0.80, 0.90, 0.9), _px(2.2), true)
+	# satellite bus: tilted box, lit top / mid front / dark side, gold foil
+	var bus := c + Vector2(-flip * ts * 0.04, ts * 0.10)
+	var bw := ts * 0.30
+	var bh := ts * 0.34
+	var tilt := flip * ts * 0.07
+	var dep := Vector2(ts * 0.11, -ts * 0.08)
+	var bl := bus + Vector2(-bw, bh * 0.5)
+	var br := bus + Vector2(bw, bh * 0.5)
+	var tr := bus + Vector2(bw - tilt, -bh * 0.5)
+	var tl := bus + Vector2(-bw - tilt, -bh * 0.5)
+	draw_colored_polygon(PackedVector2Array([br, br + dep, tr + dep, tr]), Color(0.16, 0.20, 0.27, 0.98))
+	draw_colored_polygon(PackedVector2Array([tl, tr, tr + dep, tl + dep]), Color(0.68, 0.75, 0.84, 0.98))
+	draw_colored_polygon(PackedVector2Array([bl, br, tr, tl]), Color(0.36, 0.43, 0.52, 0.99))
+	# gold thermal-foil patch, torn edge, scorch + rivets on the front face
+	draw_colored_polygon(PackedVector2Array([bl.lerp(tl, 0.18), bl.lerp(br, 0.52).lerp(tr, 0.18),
+		bl.lerp(br, 0.44).lerp(tr, 0.72), tl.lerp(tr, 0.30)]), Color(0.85, 0.62, 0.22, 0.92))
+	draw_colored_polygon(_ellipse_points(bus + Vector2(flip * bw * 0.45, bh * 0.22), bw * 0.42, bh * 0.30, 24),
+		Color(0.05, 0.04, 0.04, 0.55))
+	for rv: Vector2 in [bl + Vector2(_px(5.0), -_px(5.0)), br + Vector2(-_px(5.0), -_px(5.0)),
+			tl + Vector2(_px(6.0), _px(6.0)), tr + Vector2(-_px(6.0), _px(6.0))]:
+		draw_circle(rv, _px(2.0), Color(0.82, 0.88, 0.95, 0.95))
+	# bent dish on the far side: rim ellipse, dark bowl, feed arm
+	var dish := c + Vector2(-flip * ts * 0.30, -ts * 0.24)
+	draw_line(bus + Vector2(-flip * bw * 0.6, -bh * 0.4), dish + Vector2(flip * ts * 0.08, ts * 0.10),
+		Color(0.30, 0.36, 0.44, 0.98), _px(4.5))
+	draw_colored_polygon(_ellipse_points(dish + Vector2(_px(3.0), _px(4.0)), ts * 0.27, ts * 0.18, 36),
+		Color(0.10, 0.13, 0.18, 0.9))
+	draw_colored_polygon(_ellipse_points(dish, ts * 0.27, ts * 0.18, 36), Color(0.78, 0.84, 0.91, 0.99))
+	draw_colored_polygon(_ellipse_points(dish + Vector2(flip * ts * 0.03, ts * 0.02), ts * 0.21, ts * 0.13, 36),
+		Color(0.55, 0.63, 0.72, 0.99))
+	draw_arc(dish, ts * 0.27, PI * 1.05, PI * 1.85, 24, Color(1, 1, 1, 0.85), _px(2.4))
+	var feed := dish + Vector2(-flip * ts * 0.05, -ts * 0.13)
+	draw_line(dish, feed, Color(0.22, 0.27, 0.35, 0.98), _px(2.6))
+	draw_circle(feed, _px(3.4), Color(0.85, 0.62, 0.22, 0.98))
+	# snapped antenna mast with a dead beacon, cables spilling out
+	var mast_base := bus + Vector2(flip * bw * 0.55, -bh * 0.5)
+	var mast_mid := mast_base + Vector2(flip * ts * 0.05, -ts * 0.24)
+	var mast_tip := mast_mid + Vector2(flip * ts * 0.13, -ts * 0.07)
+	draw_polyline(PackedVector2Array([mast_base, mast_mid, mast_tip]), Color(0.55, 0.62, 0.72, 0.98), _px(3.0), true)
+	draw_circle(mast_tip, _px(3.0), Color(0.75, 0.16, 0.12, 0.95))
+	for i in range(2):
+		var cable := PackedVector2Array()
+		for k in range(9):
+			var f2 := float(k) / 8.0
+			cable.append(bus.lerp(c + Vector2(flip * ts * (0.34 + 0.12 * float(i)), ts * 0.40), f2)
+				+ Vector2(0, sin(f2 * PI) * ts * 0.05 + float(i) * _px(3.0)))
+		draw_polyline(cable, Color(0.08, 0.09, 0.12, 0.9), _px(2.4), true)
+	# metal debris shards around the crater
+	for i in range(5):
+		var dp := r.position + Vector2(ts * (0.10 + 0.80 * _tile_hash(tile, 650.0 + float(i))),
+			ts * (0.62 + 0.30 * _tile_hash(tile, 660.0 + float(i))))
+		var ds := ts * (0.05 + 0.05 * _tile_hash(tile, 670.0 + float(i)))
+		draw_colored_polygon(PackedVector2Array([dp, dp + Vector2(ds, ds * 0.4),
+			dp + Vector2(ds * 0.3, -ds * 0.8)]),
+			Color(0.55, 0.62, 0.72, 0.95) if i % 2 == 0 else Color(0.85, 0.62, 0.22, 0.9))
+
 func _draw_terrain_armor(tile: Vector2i) -> void:
 	var tid := _terrain_id(tile)
 	var r := _tile_rect(tile)
@@ -1639,55 +1752,7 @@ func _draw_terrain_armor(tile: Vector2i) -> void:
 				draw_arc(crown, tile_size * 0.12, PI * 0.1, PI * 0.8, 16, Color(0.08, 0.20, 0.10, 0.45), _px(2.0))
 				draw_circle(crown, _px(2.6), Color(0.70, 1.0, 0.60, 0.75))
 		"ruin":
-			# Tall metallic wreckage: steel blocks with lit top faces, dark
-			# SE side faces, jagged broken tops, rivets and rust streaks,
-			# plus a fallen I-beam. Height + metal = clearly impassable.
-			_armor_plate(r, Color(0.17, 0.21, 0.27, 0.42), Color(1.0, 0.62, 0.25), tile)
-			draw_colored_polygon(_ellipse_points(c + Vector2(tile_size * 0.10, tile_size * 0.34),
-				tile_size * 0.44, tile_size * 0.13, 28), Color(0.03, 0.04, 0.06, 0.5))
-			for i in range(3):
-				var bx := r.position.x + (0.08 + 0.30 * float(i)) * tile_size
-				var by := r.position.y + tile_size * (0.88 - 0.06 * _tile_hash(tile, 98.0 + float(i)))
-				var bw := tile_size * 0.26
-				var bh := tile_size * (0.34 + 0.22 * _tile_hash(tile, 99.0 + float(i)))
-				var dep := Vector2(_px(9.0), -_px(7.0))
-				var jag := bh * (0.10 + 0.12 * _tile_hash(tile, 260.0 + float(i)))
-				# SE side face (dark steel) then front face (mid steel)
-				draw_colored_polygon(PackedVector2Array([Vector2(bx + bw, by), Vector2(bx + bw, by) + dep,
-					Vector2(bx + bw, by - bh) + dep, Vector2(bx + bw, by - bh)]), Color(0.16, 0.20, 0.27, 0.97))
-				draw_colored_polygon(PackedVector2Array([Vector2(bx, by), Vector2(bx + bw, by),
-					Vector2(bx + bw, by - bh), Vector2(bx + bw * 0.55, by - bh - jag),
-					Vector2(bx + bw * 0.22, by - bh * 0.92), Vector2(bx, by - bh * 0.78)]),
-					Color(0.34, 0.41, 0.50, 0.98))
-				# lit top face (simple quad along the broken top edge)
-				draw_colored_polygon(PackedVector2Array([Vector2(bx, by - bh * 0.78),
-					Vector2(bx + bw, by - bh), Vector2(bx + bw, by - bh) + dep,
-					Vector2(bx, by - bh * 0.78) + dep]), Color(0.66, 0.74, 0.84, 0.95))
-				# brushed-metal vertical seams + rivets + rust streaks
-				for k in range(1, 3):
-					var sx2 := bx + bw * float(k) / 3.0
-					draw_line(Vector2(sx2, by - _px(3.0)), Vector2(sx2, by - bh * 0.82),
-						Color(0.20, 0.25, 0.33, 0.7), _px(1.4))
-				for rv: Vector2 in [Vector2(bx + _px(4.0), by - _px(5.0)), Vector2(bx + bw - _px(4.0), by - _px(5.0)),
-						Vector2(bx + _px(4.0), by - bh * 0.62), Vector2(bx + bw - _px(4.0), by - bh * 0.62)]:
-					draw_circle(rv, _px(2.0), Color(0.78, 0.84, 0.92, 0.9))
-					draw_circle(rv + Vector2(0, _px(1.0)), _px(1.0), Color(0.10, 0.12, 0.16, 0.8))
-				var rx := bx + bw * (0.25 + 0.5 * _tile_hash(tile, 270.0 + float(i)))
-				draw_line(Vector2(rx, by - bh * 0.75), Vector2(rx + _px(2.0), by - _px(4.0)),
-					Color(0.58, 0.32, 0.15, 0.65), _px(3.0))
-			# Fallen I-beam diagonally across the wreckage
-			var beam_a := r.position + Vector2(tile_size * 0.06, tile_size * 0.30)
-			var beam_b := r.position + Vector2(tile_size * 0.94, tile_size * 0.72)
-			draw_line(beam_a + Vector2(_px(3.0), _px(5.0)), beam_b + Vector2(_px(3.0), _px(5.0)),
-				Color(0.04, 0.05, 0.07, 0.55), _px(11.0))
-			draw_line(beam_a, beam_b, Color(0.42, 0.50, 0.60, 0.98), _px(10.0))
-			draw_line(beam_a + Vector2(0, -_px(3.0)), beam_b + Vector2(0, -_px(3.0)),
-				Color(0.80, 0.87, 0.94, 0.9), _px(2.4))
-			draw_line(beam_a + Vector2(0, _px(3.0)), beam_b + Vector2(0, _px(3.0)),
-				Color(0.18, 0.22, 0.29, 0.9), _px(2.4))
-			for bp: Vector2 in [beam_a, beam_b]:
-				draw_circle(bp, _px(5.5), Color(0.55, 0.63, 0.72, 0.98))
-				draw_circle(bp, _px(2.2), Color(0.60, 0.34, 0.16, 0.9))
+			_draw_satellite_wreck(tile, r, c)
 		"lava":
 			# Sunken molten basin: cooled crust plates with glowing seams
 			# below a dark inner rim, so it sits凹 under the deck.
@@ -1711,6 +1776,96 @@ func _draw_terrain_armor(tile: Vector2i) -> void:
 			draw_line(c + Vector2(0, -tile_size * 0.36), c + Vector2(0, tile_size * 0.36), Color(0.45, 0.95, 1.0, 0.22), _px(2.4))
 		_:
 			_armor_plate(r, Color(0.40, 0.42, 0.40, 0.22), Color(0.70, 0.90, 1.0), tile)
+
+static func terrain_links_connected(terrain_id: String) -> bool:
+	## Terrains whose neighbours merge into one landform (Chen 2026-12-20).
+	return terrain_id in ["ruin", "water", "shallow_water", "forest",
+		"mountain", "lava", "bridge", "crystal", "base", "plain"]
+
+func _draw_terrain_links(tile: Vector2i) -> void:
+	## Bridge the seam to right/down same-terrain neighbours (each seam
+	## drawn once) plus 2x2 corner fill, so clusters merge into one shape.
+	var tid := _terrain_id(tile)
+	if not terrain_links_connected(tid):
+		return
+	var c := center_of(tile)
+	var ts := tile_size
+	for dir: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+		if _terrain_id(tile + dir) != tid:
+			continue
+		var n := center_of(tile + dir)
+		var mid := (c + n) * 0.5
+		var perp := Vector2(dir.y, dir.x)
+		match tid:
+			"ruin":
+				# One wreck across the seam: scorched crater band hides the
+				# internal rim, a snapped solar panel + cables span the join.
+				draw_line(c + Vector2(0, ts * 0.10), n + Vector2(0, ts * 0.10),
+					Color(0.07, 0.06, 0.07, 0.96), ts * 0.62)
+				draw_line(c + Vector2(0, ts * 0.12), n + Vector2(0, ts * 0.12),
+					Color(0.04, 0.03, 0.04, 0.9), ts * 0.40)
+				var pa := mid - Vector2(dir) * ts * 0.30 + perp * ts * 0.16
+				var pb := mid + Vector2(dir) * ts * 0.30 - perp * ts * 0.10
+				var pw := perp * ts * 0.13 + Vector2(dir) * ts * 0.05
+				draw_colored_polygon(PackedVector2Array([pa - pw, pa + pw, pb + pw, pb - pw]),
+					Color(0.07, 0.13, 0.34, 0.97))
+				for i in range(1, 4):
+					var f := float(i) / 4.0
+					draw_line(pa.lerp(pb, f) - pw, pa.lerp(pb, f) + pw,
+						Color(0.35, 0.80, 1.0, 0.55), _px(1.4))
+				draw_polyline(PackedVector2Array([pa, pb]), Color(0.72, 0.80, 0.90, 0.85), _px(2.0), true)
+				var cable := PackedVector2Array()
+				for k in range(9):
+					var f2 := float(k) / 8.0
+					cable.append(c.lerp(n, f2) + perp * sin(f2 * PI) * ts * 0.14 + Vector2(0, ts * 0.22))
+				draw_polyline(cable, Color(0.08, 0.09, 0.12, 0.9), _px(2.4), true)
+				draw_circle(mid + Vector2(0, ts * 0.18), _px(3.2), Color(0.72, 0.40, 1.0, 0.55))
+			"water":
+				# Deep channel continues across the seam (no internal shore).
+				draw_line(c, n, Color(0.01, 0.14, 0.36, 0.88), ts * 0.86)
+				draw_line(c, n, Color(0.02, 0.22, 0.48, 0.55), ts * 0.52)
+			"shallow_water":
+				# Mud band + clumps: one mire, still static/heavy.
+				draw_line(c, n, Color(0.16, 0.18, 0.11, 0.96), ts * 0.88)
+				for i in range(3):
+					var mp := c.lerp(n, 0.25 + 0.25 * float(i)) + perp * (float(i % 2) - 0.5) * ts * 0.36
+					draw_colored_polygon(_ellipse_points(mp, ts * 0.17, ts * 0.10, 22),
+						Color(0.24, 0.24, 0.14, 0.8))
+			"forest":
+				# Canopy saddle: overlapping crowns bridge the seam.
+				draw_line(c, n, Color(0.16, 0.36, 0.18, 0.55), ts * 0.80)
+				for i in range(3):
+					var tp := c.lerp(n, 0.22 + 0.28 * float(i)) + perp * (float(i % 2) - 0.5) * ts * 0.30
+					draw_circle(tp + Vector2(ts * 0.04, ts * 0.05), ts * 0.20, Color(0.13, 0.34, 0.17, 0.95))
+					draw_circle(tp, ts * 0.19, Color(0.22, 0.50, 0.25, 0.97))
+					draw_circle(tp + Vector2(-ts * 0.06, -ts * 0.07), ts * 0.10, Color(0.40, 0.68, 0.34, 0.95))
+			"mountain":
+				# Ridge saddle peak between summits: one range, not cones.
+				draw_line(c + Vector2(0, ts * 0.34), n + Vector2(0, ts * 0.34),
+					Color(0.50, 0.42, 0.30, 0.55), ts * 0.36)
+				_draw_peak(mid + Vector2(0, ts * 0.10), ts * 0.34, ts * 0.52, 0.9)
+			"lava":
+				draw_line(c, n, Color(0.55, 0.16, 0.05, 0.85), ts * 0.84)
+				draw_line(c, n, Color(1.0, 0.45, 0.10, 0.55), ts * 0.34)
+			"bridge", "crystal", "base":
+				draw_line(c, n, Color(0.30, 0.55, 0.70, 0.45), ts * 0.70)
+				draw_line(c, n, Color(0.55, 0.95, 1.0, 0.50), _px(2.6))
+			"plain":
+				draw_line(c, n, Color(0.52, 0.50, 0.34, 0.30), ts * 0.92)
+			_:
+				draw_line(c, n, Color(0.4, 0.4, 0.4, 0.35), ts * 0.8)
+	# 2x2 block: fill the shared corner so L/block clusters have no notch.
+	if _terrain_id(tile + Vector2i(1, 0)) == tid and _terrain_id(tile + Vector2i(0, 1)) == tid \
+			and _terrain_id(tile + Vector2i(1, 1)) == tid:
+		var corner := c + Vector2(ts * 0.5, ts * 0.5)
+		var fill := {"ruin": Color(0.07, 0.06, 0.07, 0.96), "water": Color(0.01, 0.14, 0.36, 0.88),
+			"shallow_water": Color(0.16, 0.18, 0.11, 0.96), "forest": Color(0.16, 0.36, 0.18, 0.8),
+			"mountain": Color(0.50, 0.42, 0.30, 0.7), "lava": Color(0.55, 0.16, 0.05, 0.85)}
+		draw_circle(corner, ts * 0.34, fill.get(tid, Color(0.5, 0.5, 0.35, 0.4)))
+		if tid == "forest":
+			draw_circle(corner, ts * 0.22, Color(0.22, 0.50, 0.25, 0.97))
+		elif tid == "mountain":
+			_draw_peak(corner + Vector2(0, ts * 0.12), ts * 0.28, ts * 0.42, 0.85)
 
 func _draw_terrain_edges(tile: Vector2i) -> void:
 	var tid := _terrain_id(tile)
@@ -1849,6 +2004,28 @@ func _draw_terrain_fx(tile: Vector2i) -> void:
 			draw_circle(c, tile_size * (0.24 + 0.05 * pulse3), Color(1.0, 0.82, 0.30, 0.07 + 0.07 * pulse3))
 			draw_polyline(_ellipse_points(c, tile_size * 0.32, tile_size * 0.32, 36),
 				Color(1.0, 0.85, 0.40, 0.15 + 0.22 * pulse3), _px(1.8), true)
+		"ruin":
+			# Unknown particles jetting from the crater vents (Chen
+			# 2026-12-20): slow purple/cyan columns rising and fading --
+			# why nobody can stand here. Rides the ambient ~30fps redraw
+			# throttle; 10 small circles per ruin tile, no spawned nodes.
+			for vi in range(2):
+				var vp2 := c + Vector2(tile_size * (-0.28 if vi == 0 else 0.30),
+					tile_size * (0.30 if vi == 0 else 0.34))
+				var pcol := Color(0.78, 0.45, 1.0) if vi == 0 else Color(0.35, 0.95, 1.0)
+				# faint jet column + vent glow pulse
+				var glow := 0.5 + 0.5 * sin(t * 2.2 + phase + float(vi) * 2.1)
+				draw_line(vp2, vp2 + Vector2(0, -tile_size * 0.72),
+					Color(pcol, 0.10 + 0.08 * glow), _px(7.0))
+				draw_circle(vp2, _px(4.0 + 1.6 * glow), Color(pcol, 0.35 + 0.30 * glow))
+				for i in range(5):
+					var seed := _tile_hash(tile, 680.0 + float(vi * 5 + i))
+					var rise := fmod(t * 0.16 + seed + float(i) * 0.2, 1.0)
+					var pp := vp2 + Vector2(sin((rise * 5.0 + seed * 9.0)) * _px(4.0),
+						-rise * tile_size * 0.78)
+					var pa := (1.0 - rise) * 0.9
+					draw_circle(pp, _px(3.6) * (1.0 - rise * 0.45), Color(pcol, pa * 0.35))
+					draw_circle(pp, _px(1.7) * (1.0 - rise * 0.4), Color(1, 1, 1, pa))
 		"forest":
 			# Canopy sway: soft foliage blobs drifting a couple of pixels.
 			var sway := sin(t * 1.3 + phase) * _px(2.4)
