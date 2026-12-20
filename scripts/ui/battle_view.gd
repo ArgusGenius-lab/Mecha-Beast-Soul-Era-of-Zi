@@ -316,6 +316,33 @@ static func ult_has_starfield(tier: int) -> bool:
 static func ult_has_impact_frame(tier: int) -> bool:
 	return tier >= 4
 
+static func aoe_fx_tiles(skill_id: String, from_tile: Vector2i, target: Vector2i, cols: int, rows: int, shape_tiles: Array = []) -> Array:
+	## Tiles an AoE skill covers, for the immediate cast effect. Shaped
+	## ultimates pass their exact gameplay tiles; splash skills cover the
+	## target plus neighbours; the particle cannon covers its whole line.
+	if not shape_tiles.is_empty():
+		return shape_tiles
+	var s := GameData.skill_def(skill_id)
+	var out: Array = []
+	if bool(s.get("pierce", false)):
+		var dir := Vector2i(signi(target.x - from_tile.x), signi(target.y - from_tile.y))
+		if dir == Vector2i.ZERO:
+			dir = Vector2i.RIGHT
+		var p := from_tile + dir
+		while p.x >= 0 and p.y >= 0 and p.x < cols and p.y < rows:
+			out.append(p)
+			p += dir
+		return out
+	var radius := int(s.get("splash", 0))
+	if radius > 0:
+		for dx in range(-radius, radius + 1):
+			for dy in range(-radius, radius + 1):
+				if absi(dx) + absi(dy) <= radius:
+					var q := target + Vector2i(dx, dy)
+					if q.x >= 0 and q.y >= 0 and q.x < cols and q.y < rows:
+						out.append(q)
+	return out
+
 static func ult_shape_fx_tiles(tier: int, target: Vector2i, aoe: int, cols: int, rows: int) -> Array:
 	## Visual-only battlefield shape for tier 3/4 ultimates whose skill has
 	## no gameplay "shape" (the redesigned triples/quads): the target tile,
@@ -745,6 +772,27 @@ func on_event(kind: String, data: Dictionary) -> void:
 				var col := GameData.element_color(str(data.element))
 				var skill_id := str(data.get("skill_id", ""))
 				var style := strike_fx_for_skill(skill_id)
+				# AoE shape effect fires the moment the skill is cast
+				# (delay 0), not after the cut-in hit beat, so the
+				# covered tiles light up immediately and stay through
+				# the hit. Splash/pierce skills get it too, not only
+				# shaped ultimates.
+				if u2 != null:
+					var cast_tiles: Array = []
+					if str(GameData.skill_def(skill_id).get("shape", "")) != "":
+						cast_tiles = state.skill_shape_tiles(u2, skill_id, data.to)
+					elif skill_id == "fusion_strike" and u2.part_count() >= 3:
+						cast_tiles = state.tiles_within(data.to, 1 if u2.part_count() == 3 else 2)
+					else:
+						cast_tiles = aoe_fx_tiles(skill_id, data.from, data.to, state.cols, state.rows.size())
+					if cast_tiles.is_empty() and is_ultimate_skill(skill_id):
+						cast_tiles = ult_shape_fx_tiles(u2.fusion_tier, data.to, u2.aoe, state.cols, state.rows.size())
+					if not cast_tiles.is_empty():
+						var cast_dur := (ult_hit_delay(reduced()) + 0.7) / sp if is_ultimate_skill(skill_id) else 0.65 / sp
+						_add_fx({"kind": "shape_fx", "style": style, "color": col,
+							"tiles": cast_tiles,
+							"from": center_of(data.from), "to": center_of(data.to),
+							"delay": 0.0, "dur": cast_dur})
 				if is_ultimate_skill(skill_id):
 					# Cut-in first: attacker vs defender portraits + skill
 					# banner, then the strike lands on the defender portrait
@@ -761,17 +809,6 @@ func on_event(kind: String, data: Dictionary) -> void:
 						"style": style,
 						"tier": u2.fusion_tier if u2 != null else 1,
 						"dur": banner_dur, "block": true})
-					if u2 != null:
-						var shape_tiles: Array = []
-						if str(GameData.skill_def(skill_id).get("shape", "")) != "":
-							shape_tiles = state.skill_shape_tiles(u2, skill_id, data.to)
-						else:
-							shape_tiles = ult_shape_fx_tiles(u2.fusion_tier, data.to, u2.aoe, state.cols, state.rows.size())
-						if not shape_tiles.is_empty():
-							_add_fx({"kind": "shape_fx", "style": style, "color": col,
-								"tiles": shape_tiles,
-								"from": center_of(data.from), "to": center_of(data.to),
-								"delay": _hit_delay, "dur": 0.7 / sp})
 					_add_fx({"kind": "strike", "style": style, "a": center_of(data.from),
 						"b": center_of(data.to), "color": col, "grand": true,
 						"delay": _hit_delay, "dur": 0.65 / sp, "block": true})
@@ -796,6 +833,11 @@ func on_event(kind: String, data: Dictionary) -> void:
 				_add_fx({"kind": "strike", "style": "slash", "a": center_of(data.from), "b": center_of(data.to), "color": UiKit.GOLD, "dur": STRIKE_SECONDS / sp, "block": true})
 			else:
 				var acol := GameData.element_color(str(data.get("element", "")))
+				if u2 != null and u2.aoe > 0:
+					_add_fx({"kind": "shape_fx", "style": "blast", "color": acol,
+						"tiles": state.tiles_within(data.to, u2.aoe),
+						"from": center_of(data.from), "to": center_of(data.to),
+						"delay": 0.0, "dur": 0.55 / sp})
 				_add_fx({"kind": "strike", "style": strike_fx_for_unit(str(data.get("unit_id", "")), bool(data.get("fused", false))),
 					"a": center_of(data.from), "b": center_of(data.to), "color": acol,
 					"dur": STRIKE_SECONDS / sp, "block": true})

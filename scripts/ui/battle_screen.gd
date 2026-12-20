@@ -466,15 +466,19 @@ func _refresh_info() -> void:
 		var dmg := 0
 		var label_text := ""
 		if mode == "skill_target":
-			var s := state.skill_info(selected, str(pending.get("skill", "")))
+			var sid := str(pending.get("skill", ""))
+			var s := state.skill_info(selected, sid)
 			if float(s.get("pow", 0.0)) > 0.0:
-				dmg = state.calc_damage(selected, u, float(s.pow), str(s.element), true) * int(s.get("hits", 1))
+				dmg = state.calc_damage(selected, u, float(s.pow), str(s.element), true, float(s.get("def_ignore", 0.0))) * int(s.get("hits", 1))
 				label_text = UiKit.T("ui.predicted_damage", {"damage": dmg})
+			var eff := GameData.skill_effect_text(sid, s)
+			if eff != "":
+				label_text += ("\n" if label_text != "" else "") + eff
 		elif state.targets_in_range(selected, selected.pos, state.eff_rng(selected)).has(u):
 			dmg = state.calc_damage(selected, u, 1.0, selected.element)
 			label_text = UiKit.T("ui.predicted_damage", {"damage": dmg})
 		if label_text != "":
-			var mult := GameData.element_mult(selected.element, u.element)
+			var mult := GameData.element_mult(str(state.skill_info(selected, str(pending.get("skill", ""))).get("element", selected.element)) if mode == "skill_target" else selected.element, u.element)
 			if mult > 1.0:
 				label_text += UiKit.T("ui.element_advantage")
 			elif mult < 1.0:
@@ -573,7 +577,7 @@ func _actions_main(u: BattleUnit) -> void:
 
 func _actions_skill(u: BattleUnit) -> void:
 	_panel_actions.add_child(UiKit.label(UiKit.T("選擇技能"), 15, UiKit.ORANGE_HI))
-	for sid: String in u.skills:
+	for sid: String in state.skill_list(u):
 		var s := state.skill_info(u, sid)
 		var ok := state.can_use_skill(u, sid)
 		var targets := state.skill_targets(u, sid)
@@ -581,8 +585,8 @@ func _actions_skill(u: BattleUnit) -> void:
 			pending = {"skill": sid}
 			_set_mode("skill_target"), ok and not targets.is_empty())
 		var reason := state.skill_block_reason(u, sid)
-		b.tooltip_text = GameData.skill_desc(sid) if reason == "" else reason
-		_panel_actions.add_child(UiKit.wrap_label(GameData.skill_desc(sid), 12, UiKit.MUTED))
+		b.tooltip_text = GameData.skill_desc(sid, s) if reason == "" else reason
+		_panel_actions.add_child(UiKit.wrap_label(GameData.skill_desc(sid, s), 12, UiKit.MUTED))
 		if reason != "":
 			_panel_actions.add_child(UiKit.wrap_label(reason, 12, UiKit.ORANGE_HI))
 	_add_action(UiKit.T("返回"), "ghost", func() -> void:

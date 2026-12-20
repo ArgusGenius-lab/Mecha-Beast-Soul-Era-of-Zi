@@ -27,6 +27,7 @@ func _run() -> void:
 	_test_fusion()
 	_test_size_tiers()
 	_test_apex_ultimates()
+	_test_skill_effects()
 	await _test_battle_feel()
 	await _test_fusion_transform()
 	_test_combo_and_reactions()
@@ -294,6 +295,55 @@ func _test_apex_ultimates() -> void:
 	var thp := tiger.hp
 	be._ai_act(ef)
 	_check(tiger.hp < thp, "enemy AI uses shaped ultimate")
+
+func _test_skill_effects() -> void:
+	# Every skill description carries a numeric effect line generated from
+	# the same data battle executes; basic skills have 5-language descs.
+	for id: String in GameData.SKILLS:
+		_check(I18n.has_key("skill." + id + ".desc"), "skill desc key " + id)
+		var eff := GameData.skill_effect_text(id)
+		_check(eff.contains("%"), "skill numeric effect " + id)
+		_check(GameData.skill_desc(id).contains(eff), "skill desc includes effect " + id)
+	_check(GameData.skill_effect_text("flame_claw").contains("150%"), "flame claw 150%")
+	_check(GameData.skill_effect_text("gale_slash").contains("170%"), "gale slash total 170%")
+	_check(GameData.skill_effect_text("heal_wave").contains("35%"), "heal 35%")
+	_check(GameData.skill_effect_text("primordial_tyrant_cannon").contains("40%"), "tyrant def ignore in desc")
+	# Moontide mist really applies blind + weak as described.
+	var b := _battle(["pair"], ["turtle", "fox"], [["hyena", 4, 1]])
+	var leaves: Array = [_by_id(b, "turtle"), _by_id(b, "fox")]
+	var f := b.make_fused(leaves, leaves[0], false, leaves)
+	for leaf: BattleUnit in leaves:
+		b.units.erase(leaf)
+	f.pos = Vector2i(1, 1)
+	f.en = f.max_en
+	f.acted = false
+	b.units.append(f)
+	var hy := _by_id(b, "hyena")
+	_check(b.act_skill(f, "moontide_mist", hy), "moontide fires")
+	_check(hy.has_status("blind") and hy.has_status("weak"), "moontide blind+weak")
+	# Heal cleanses freeze and armor_break too.
+	var b2 := _battle([], ["turtle", "tiger"], [["hyena", 8, 8]])
+	var tiger := _by_id(b2, "tiger")
+	tiger.pos = Vector2i(2, 1)
+	tiger.hp = 50
+	tiger.status["freeze"] = 1
+	tiger.status["armor_break"] = 2
+	var turtle := _by_id(b2, "turtle")
+	turtle.en = turtle.max_en
+	_check(b2.act_skill(turtle, "heal_wave", tiger), "heal fires")
+	_check(not tiger.has_status("freeze") and not tiger.has_status("armor_break"), "heal cleanses freeze+armor_break")
+	_check(tiger.hp == 50 + int(ceil(float(tiger.max_hp) * 0.35)), "heal amount 35%")
+	# Fusion finisher info pow matches execution (tier3 140%).
+	var b3 := _apex_battle(["tiger", "wolf", "eagle"], [["bear", 4, 3]])
+	var f3 := _fused_unit(b3)
+	_check(absf(float(b3.skill_info(f3, "fusion_strike").pow) - 1.4) < 0.001, "fusion strike tier3 pow 1.4")
+	# AoE cast effect tiles: splash cross, pierce line, shaped passthrough.
+	const BV := preload("res://scripts/ui/battle_view.gd")
+	_check(BV.aoe_fx_tiles("fan_sweep", Vector2i(1, 1), Vector2i(4, 4), 12, 9).size() == 5, "fan sweep aoe fx 5 tiles")
+	_check(BV.aoe_fx_tiles("full_salvo", Vector2i(1, 1), Vector2i(0, 0), 12, 9).size() == 3, "full salvo corner aoe fx clipped")
+	_check(BV.aoe_fx_tiles("charged_particle_cannon", Vector2i(1, 3), Vector2i(4, 3), 12, 9).size() == 10, "particle cannon aoe fx full line")
+	_check(BV.aoe_fx_tiles("flame_claw", Vector2i(1, 1), Vector2i(2, 1), 12, 9).is_empty(), "single target no aoe fx")
+	_check(GameData.skill_effect_text("fusion_strike", b3.skill_info(f3, "fusion_strike")).contains("140%"), "fusion strike desc 140%")
 
 func _test_cas_balance() -> void:
 	# Rule 1a: a Tier-2 pair fusion inherits each source unit's CAS set

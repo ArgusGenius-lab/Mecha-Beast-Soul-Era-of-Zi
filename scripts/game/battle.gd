@@ -894,7 +894,7 @@ func skill_info(u: BattleUnit, id: String) -> Dictionary:
 	if id == "fusion_strike":
 		var n := u.part_count()
 		return {"name": I18n.t("skill.fusion_strike"), "element": u.element, "cost": 2, "rng": eff_rng(u), "pow": 1.5 if n == 2 else 1.4, "kind": "fusion",
-			"desc": I18n.t("skill.fusion_strike.desc")}
+			"splash_pow": 0.9 if n >= 3 else 0.0, "splash_radius": 1 if n == 3 else 2, "desc": I18n.t("skill.fusion_strike.desc")}
 	var def_data := GameData.skill_def(id).duplicate()
 	if id in ["fusion_core_burst", "colossus_slam", "beast_god_judgment", "twinfang_overdrive"]:
 		def_data["element"] = u.element
@@ -1058,8 +1058,10 @@ func _do_shaped_skill(u: BattleUnit, id: String, s: Dictionary, target: BattleUn
 			add_status(t, "stun", 1)
 		if s.has("status"):
 			add_status(t, str(s.status), int(s.get("turns", 1)))
+		if s.has("status2"):
+			add_status(t, str(s.status2), int(s.get("turns", 1)))
 		if float(s.get("freeze_chance", 0.0)) > 0.0 and rngen.randf() < float(s.freeze_chance):
-			add_status(t, "freeze", 2)
+			add_status(t, "freeze", 1)
 		if int(s.get("knockback", 0)) > 0:
 			var blocked := _displace(u, t, dir, int(s.knockback))
 			if blocked and bool(s.get("stun_on_block", false)):
@@ -1095,7 +1097,7 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 	match kind:
 		"heal":
 			heal(target, int(ceil(float(target.max_hp) * float(s.heal))))
-			for k: String in ["burn", "slow", "weak", "blind", "silence", "stun"]:
+			for k: String in ["burn", "slow", "weak", "blind", "silence", "stun", "freeze", "armor_break"]:
 				target.status.erase(k)
 			say(I18n.t("battle.skill_heal", {"user": u.display_name, "skill": GameData.skill_name(id), "target": target.display_name}))
 		"buff":
@@ -1137,6 +1139,8 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 				add_status(target, "stun", 1)
 			if str(s.get("shape", "")) == "" and target.alive and s.has("status"):
 				add_status(target, str(s.status), int(s.get("turns", 1)))
+			if str(s.get("shape", "")) == "" and target.alive and s.has("status2"):
+				add_status(target, str(s.status2), int(s.get("turns", 1)))
 			if str(s.get("shape", "")) == "" and has_feature("zones") and bool(s.get("zone", false)):
 				var radius := 1 if u.has_status("resonance") else 0
 				place_zone(pos, str(s.element), radius, 2, u)
@@ -1151,7 +1155,7 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 func _do_fusion_strike(u: BattleUnit, target: BattleUnit) -> void:
 	var n := u.part_count()
 	var pos := target.pos
-	apply_damage(u, target, calc_damage(u, target, 1.5 if n == 2 else 1.3, u.element, true))
+	apply_damage(u, target, calc_damage(u, target, 1.5 if n == 2 else 1.4, u.element, true))
 	if n >= 3:
 		_splash(u, pos, 1 if n == 3 else 2, 0.9, u.element, target)
 	var elems: Array = u.leaf_elements()

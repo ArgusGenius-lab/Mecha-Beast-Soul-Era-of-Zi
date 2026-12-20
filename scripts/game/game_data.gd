@@ -270,7 +270,7 @@ const SKILLS := {
 		"desc": "玄武岩壘專屬技，以岩壘重壓使目標暈眩，留下水元素。"},
 	"radiant_ram": {"name": "光岩衝角", "element": "light", "cost": 2, "rng": 1, "pow": 1.4, "kind": "attack", "zone": true,
 		"desc": "光岩守護者專屬技，光岩衝角撞擊目標並留下光元素。"},
-	"moontide_mist": {"name": "月潮幻霧", "element": "water", "cost": 2, "rng": 3, "pow": 0.9, "kind": "attack", "status": "blind", "turns": 2, "zone": true,
+	"moontide_mist": {"name": "月潮幻霧", "element": "water", "cost": 2, "rng": 3, "pow": 0.9, "kind": "attack", "status": "blind", "status2": "weak", "turns": 2, "zone": true,
 		"desc": "月潮靈狐專屬技，月潮幻霧使目標視障並弱化。"},
 	"skysoaring_rend": {"name": "天翔裂界", "element": "fire", "cost": 4, "rng": 3, "pow": 1.9, "kind": "attack", "stun": true, "zone": true,
 		"desc": "劍齒天翔虎皇專屬技，自蒼穹裂界一擊使目標暈眩，留下火焰。"},
@@ -345,9 +345,78 @@ static func skill_name(id: String) -> String:
 	var fallback := str(skill_def(id).get("name", id))
 	return I18n.t("skill." + id) if I18n.has_key("skill." + id) else fallback
 
-static func skill_desc(id: String) -> String:
+static func skill_desc(id: String, info: Dictionary = {}) -> String:
 	var key := "skill." + id + ".desc"
-	return I18n.t(key) if I18n.has_key(key) else str(skill_def(id).get("desc", ""))
+	var base := I18n.t(key) if I18n.has_key(key) else str(skill_def(id).get("desc", ""))
+	var eff := skill_effect_text(id, info)
+	return base + ("\n" + eff if eff != "" else "")
+
+## Numeric effect line generated from the same data battle.gd executes,
+## so the description can never drift from the real effect.
+static func skill_effect_text(id: String, info: Dictionary = {}) -> String:
+	var s: Dictionary = info if not info.is_empty() else skill_def(id)
+	if s.is_empty():
+		return ""
+	var parts: Array[String] = []
+	var pow_v := float(s.get("pow", 0.0))
+	if pow_v > 0.0:
+		var hits := int(s.get("hits", 1))
+		if hits > 1:
+			parts.append(I18n.t("ui.skill_effect.damage_hits", {"pow": int(round(pow_v * 100.0)), "hits": hits, "total": int(round(pow_v * hits * 100.0))}))
+		else:
+			parts.append(I18n.t("ui.skill_effect.damage", {"pow": int(round(pow_v * 100.0))}))
+	if float(s.get("heal", 0.0)) > 0.0:
+		parts.append(I18n.t("ui.skill_effect.heal", {"pct": int(round(float(s.heal) * 100.0))}))
+	var shape := str(s.get("shape", ""))
+	var slen := int(s.get("shape_len", 1))
+	match shape:
+		"line":
+			parts.append(I18n.t("ui.skill_effect.shape_line", {"len": slen}))
+		"fan":
+			parts.append(I18n.t("ui.skill_effect.shape_fan", {"len": slen}))
+		"radius":
+			parts.append(I18n.t("ui.skill_effect.shape_radius", {"len": slen}))
+		"cross":
+			parts.append(I18n.t("ui.skill_effect.shape_cross"))
+		"box":
+			parts.append(I18n.t("ui.skill_effect.shape_box", {"size": slen * 2 + 1}))
+	if bool(s.get("pierce", false)):
+		parts.append(I18n.t("ui.skill_effect.pierce"))
+	if int(s.get("splash", 0)) > 0:
+		parts.append(I18n.t("ui.skill_effect.splash", {"radius": int(s.splash)}))
+	if float(s.get("splash_pow", 0.0)) > 0.0:
+		parts.append(I18n.t("ui.skill_effect.splash_pow", {"radius": int(s.get("splash_radius", 1)), "pow": int(round(float(s.splash_pow) * 100.0))}))
+	if bool(s.get("sure_hit", false)):
+		parts.append(I18n.t("ui.skill_effect.sure_hit"))
+	if float(s.get("def_ignore", 0.0)) > 0.0:
+		parts.append(I18n.t("ui.skill_effect.def_ignore", {"pct": int(round(float(s.def_ignore) * 100.0))}))
+	for st_key: String in ["status", "status2"]:
+		if s.has(st_key):
+			parts.append(I18n.t("ui.skill_effect.status", {"status": status_name(str(s[st_key])), "detail": status_detail(str(s[st_key])), "turns": int(s.get("turns", 1))}))
+	if bool(s.get("stun", false)):
+		parts.append(I18n.t("ui.skill_effect.stun"))
+	if float(s.get("freeze_chance", 0.0)) > 0.0:
+		parts.append(I18n.t("ui.skill_effect.freeze", {"pct": int(round(float(s.freeze_chance) * 100.0))}))
+	if int(s.get("knockback", 0)) > 0:
+		parts.append(I18n.t("ui.skill_effect.knockback", {"tiles": int(s.knockback)}))
+	if bool(s.get("pull", false)):
+		parts.append(I18n.t("ui.skill_effect.pull"))
+	if float(s.get("ally_shield", 0.0)) > 0.0:
+		parts.append(I18n.t("ui.skill_effect.ally_shield", {"pct": int(round(float(s.ally_shield) * 100.0))}))
+	if bool(s.get("zone", false)):
+		parts.append(I18n.t("ui.skill_effect.zone", {"element": element_name(str(s.get("element", "")))}))
+	if bool(s.get("overheat", false)):
+		parts.append(I18n.t("ui.skill_effect.overheat"))
+	if int(s.get("battle_limit", 0)) > 0:
+		parts.append(I18n.t("ui.skill_effect.battle_limit", {"n": int(s.battle_limit)}))
+	if bool(s.get("full_en", false)):
+		parts.append(I18n.t("ui.skill_effect.full_en"))
+	return I18n.t("ui.skill_effect.prefix") + "；".join(parts) if not parts.is_empty() else ""
+
+## What each status actually does, in numbers (mirrors battle.gd).
+static func status_detail(id: String) -> String:
+	var key := "ui.status_detail." + id
+	return I18n.t(key) if I18n.has_key(key) else ""
 
 static func terrain_name(terrain: Dictionary) -> String:
 	var id := str(terrain.get("id", ""))
