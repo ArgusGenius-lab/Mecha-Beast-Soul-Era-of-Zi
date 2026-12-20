@@ -360,6 +360,16 @@ reaction.water+earth.desc,地面泥濘，站上去的單位移動力大減。,�
 reaction.wind+thunder.desc,雷雲席捲，大範圍雷擊。,雷云席卷，大范围雷击。,Thunderclouds sweep the field with wide lightning strikes.,雷雲が広がり、広範囲を雷撃する。,뇌운이 휩쓸며 광역 낙뢰를 일으킨다.
 reaction.wind+earth.desc,沙塵遮蔽視野，範圍內單位射程 -1。,沙尘遮蔽视野，范围内单位射程 -1。,Sand obscures vision and reduces range by 1.,砂塵が視界を遮り、範囲内の射程-1。,모래바람이 시야를 가려 사거리 -1.
 reaction.thunder+earth.desc,磁場紊亂，封鎖範圍內單位的技能。,磁场紊乱，封锁范围内单位的技能。,Disrupts the magnetic field and seals skills in the area.,磁場を乱し、範囲内のスキルを封じる。,자기장을 교란해 범위 내 스킬을 봉인한다.
+reaction.fire+light.name,聖光淨化,圣光净化,Holy Purification,聖光浄化,성광 정화
+reaction.fire+light.desc,聖光淨化範圍內敵人，清除強化與護盾並留下光場。,圣光净化范围内敌人，清除强化与护盾并留下光场。,"Purifies enemies in the area, stripping buffs and shields and leaving a light field.",範囲内の敵を浄化し、強化とシールドを消して光フィールドを残す。,범위 내 적을 정화해 강화와 실드를 제거하고 빛 필드를 남긴다.
+reaction.water+light.name,聖光淨化,圣光净化,Holy Purification,聖光浄化,성광 정화
+reaction.water+light.desc,聖光淨化範圍內敵人，清除強化與護盾並留下光場。,圣光净化范围内敌人，清除强化与护盾并留下光场。,"Purifies enemies in the area, stripping buffs and shields and leaving a light field.",範囲内の敵を浄化し、強化とシールドを消して光フィールドを残す。,범위 내 적을 정화해 강화와 실드를 제거하고 빛 필드를 남긴다.
+reaction.wind+light.name,聖光淨化,圣光净化,Holy Purification,聖光浄化,성광 정화
+reaction.wind+light.desc,聖光淨化範圍內敵人，清除強化與護盾並留下光場。,圣光净化范围内敌人，清除强化与护盾并留下光场。,"Purifies enemies in the area, stripping buffs and shields and leaving a light field.",範囲内の敵を浄化し、強化とシールドを消して光フィールドを残す。,범위 내 적을 정화해 강화와 실드를 제거하고 빛 필드를 남긴다.
+reaction.thunder+light.name,聖光淨化,圣光净化,Holy Purification,聖光浄化,성광 정화
+reaction.thunder+light.desc,聖光淨化範圍內敵人，清除強化與護盾並留下光場。,圣光净化范围内敌人，清除强化与护盾并留下光场。,"Purifies enemies in the area, stripping buffs and shields and leaving a light field.",範囲内の敵を浄化し、強化とシールドを消して光フィールドを残す。,범위 내 적을 정화해 강화와 실드를 제거하고 빛 필드를 남긴다.
+reaction.earth+light.name,聖光淨化,圣光净化,Holy Purification,聖光浄化,성광 정화
+reaction.earth+light.desc,聖光淨化範圍內敵人，清除強化與護盾並留下光場。,圣光净化范围内敌人，清除强化与护盾并留下光场。,"Purifies enemies in the area, stripping buffs and shields and leaving a light field.",範囲内の敵を浄化し、強化とシールドを消して光フィールドを残す。,범위 내 적을 정화해 강화와 실드를 제거하고 빛 필드를 남긴다.
 battle.reaction,元素反應【{name}】!,元素反应【{name}】!,ELEMENT REACTION: [{name}]!,属性反応【{name}】！,원소 반응 【{name}】!
 slot.weapon,武裝,武装,Weapon,武装,무장
 slot.armor,裝甲,装甲,Armor,装甲,장갑
@@ -702,7 +712,7 @@ item.cas_nano_matrix.desc,"周圍友軍每回合回復 15% 耐久,解鎖【戰�
 skill.fan_sweep,扇形掃射,扇形扫射,Fan Sweep,扇形掃射,부채꼴 사격
 skill.fan_sweep.desc,"CAS邦聯雙管重炮專屬技,扇形火力掃射目標與周圍敵軍。","CAS邦联双管重炮专属技,扇形火力扫射目标与周围敌军。",CAS Twin Cannon skill: fan fire hits the target and nearby foes.,CAS双連重砲専用技。扇形火力で対象と周囲を掃射。,CAS 쌍열 중포 전용기. 부채꼴 화력으로 대상과 주변을 사격.
 skill.charged_particle_cannon,荷電粒子炮,荷电粒子炮,Charged Particle Cannon,荷電粒子砲,하전 입자포
-skill.charged_particle_cannon.desc,"CAS猩紅荷電粒子炮專屬技:本回合未移動且EN全滿才可施放,消耗全部EN,直線貫穿全圖敵軍;下回合過熱定身且閃避-50%。","CAS猩红荷电粒子炮专属技:本回合未移动且EN全满才可施放,消耗全部EN,直线贯穿全图敌军;下回合过热定身且闪避-50%。","CAS Particle Cannon: requires unmoved + full EN, spends all EN, pierces a map-wide line; overheated next turn (evasion -50%).",CAS荷電粒子砲専用技。未移動＋EN全開で全EN消費、全マップ直線貫通。次ターンは過熱で行動不能・回避-50%。,"CAS 하전 입자포 전용기: 미이동+EN 가득 시 전 EN 소모, 전맵 직선 관통. 다음 턴 과열 정지·회피 -50%."
+skill.charged_particle_cannon.desc,"CAS猩紅荷電粒子炮專屬技:本回合未移動且EN全滿才可施放,消耗全部EN,直線貫穿全圖敵軍並無視30%防禦;下回合過熱定身且閃避-50%。","CAS猩红荷电粒子炮专属技:本回合未移动且EN全满才可施放,消耗全部EN,直线贯穿全图敌军并无视30%防御;下回合过热定身且闪避-50%。","CAS Particle Cannon: requires unmoved + full EN, spends all EN, pierces a map-wide line ignoring 30% defense; overheated next turn (evasion -50%).",CAS荷電粒子砲専用技。未移動＋EN全開で全EN消費、全マップ直線貫通し防御30%無視。次ターンは過熱で行動不能・回避-50%。,"CAS 하전 입자포 전용기: 미이동+EN 가득 시 전 EN 소모, 전맵 직선 관통·방어 30% 무시. 다음 턴 과열 정지·회피 -50%."
 skill.full_salvo,全彈齊射,全弹齐射,Full Salvo,全弾斉射,전탄 일제사격
 skill.full_salvo.desc,"CAS泰坦全彈發射倉專屬技,必中範圍齊射目標與周圍敵軍;每場戰鬥限用1次。","CAS泰坦全弹发射仓专属技,必中范围齐射目标与周围敌军;每场战斗限用1次。",CAS Titan Launcher skill: sure-hit salvo on the target and nearby foes; once per battle.,CASタイタン専用技。必中の範囲斉射。1戦闘に1回まで。,CAS 타이탄 전용기. 필중 범위 일제사격. 전투당 1회.
 skill.tactical_overclock,戰術超頻,战术超频,Tactical Overclock,戦術オーバークロック,전술 오버클록

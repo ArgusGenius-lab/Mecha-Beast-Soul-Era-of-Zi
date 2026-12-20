@@ -38,6 +38,7 @@ var _banner_layer: Control
 var _hud_group: Control
 var _story_dialogue: StoryDialogue = null
 var _story_enabled := true
+var _battle_generation := 0
 
 func setup(c: Campaign, index: int) -> void:
 	campaign = c
@@ -75,6 +76,8 @@ func _on_locale_changed(_locale: String) -> void:
 	_build()
 	selected = selected_before
 	inspect = inspect_before
+	if _log_label != null:
+		_log_label.text = "\n".join(PackedStringArray(log_lines))
 	if view != null and state != null:
 		view.set_state(state)
 	_refresh_all()
@@ -128,7 +131,9 @@ func _build() -> void:
 	var compact := UiKit.ui_scale() > 1.0
 	var help_btn := UiKit.button(UiKit.T("說明"), "normal", Vector2(92, 52) if compact else Vector2(72, 44))
 	UiKit.touch_button(help_btn, 60.0)
-	help_btn.pressed.connect(func() -> void: _show_briefing(false))
+	help_btn.pressed.connect(func() -> void:
+		if not busy and not over and state.phase == "player":
+			_show_briefing(false))
 	row.add_child(help_btn)
 	var menu_btn := UiKit.button(UiKit.T("暫停"), "normal", Vector2(92, 52) if compact else Vector2(72, 44))
 	UiKit.touch_button(menu_btn, 60.0)
@@ -212,6 +217,7 @@ func _apply_hud_opacity() -> void:
 		(n as Control).modulate.a = a
 
 func _start() -> void:
+	_battle_generation += 1
 	TuningStore.begin_run(false)
 	TuningStore.apply_boundary("NEXT_STAGE")
 	var stage := GameData.stage(stage_index)
@@ -685,6 +691,11 @@ func deselect() -> void:
 func cancel_action() -> void:
 	if busy or over:
 		return
+	if mode in ["attack", "skill_target", "combo_target"]:
+		pending = {}
+		menu_page = "main"
+		_set_mode("action" if selected != null and selected.moved else "move")
+		return
 	if menu_page != "main":
 		menu_page = "main"
 		_refresh_actions()
@@ -771,11 +782,16 @@ func _check_auto_end() -> void:
 	if over or busy or state.phase != "player" or state.outcome != "":
 		return
 	for u: BattleUnit in state.side_units("player"):
-		if not u.acted:
+		if not u.protected_ally and not u.acted:
 			return
+	var generation := _battle_generation
 	await _sleep(0.5)
-	if not busy and not over and state.phase == "player":
-		_on_end_pressed()
+	if generation != _battle_generation or busy or over or state.phase != "player" or state.outcome != "":
+		return
+	for u2: BattleUnit in state.side_units("player"):
+		if not u2.protected_ally and not u2.acted:
+			return
+	_on_end_pressed()
 
 func _do_move(tile: Vector2i) -> void:
 	if state.act_move(selected, tile):
@@ -851,7 +867,7 @@ func _on_end_pressed() -> void:
 	await _banner(UiKit.T("敵方回合"), UiKit.BAD)
 	_refresh_all()
 	var guard := 0
-	while state.phase == "enemy" and state.outcome == "" and guard < 60:
+	while state.phase == "enemy" and state.outcome == "" and guard < 500:
 		guard += 1
 		var more := state.enemy_step()
 		_refresh_top()
@@ -859,6 +875,12 @@ func _on_end_pressed() -> void:
 		await _sleep(0.3)
 		if not more:
 			break
+	if state.phase == "enemy" and state.outcome == "":
+		# Guard exhausted (should not happen): force the phase to end
+		# instead of soft-locking in the enemy phase.
+		push_error("[battle] enemy phase guard exhausted, forcing finish")
+		while state.phase == "enemy" and state.outcome == "":
+			state.enemy_step()
 	await _wait_anim()
 	if state.outcome != "":
 		busy = false

@@ -129,10 +129,8 @@ func return_detached_cas(unit_id: String, item_id: String) -> bool:
 			return true
 		if str(eq.get("armor_set", "")) != "":
 			return false
-	# Battle emits this once per detached leaf; return that equipped copy even
-	# if spare copies are already in inventory.
-	add_item(item_id, 1)
-	return true
+	# Unknown owner / already returned: never duplicate the set.
+	return false
 
 func unequip(unit_id: String, slot: String) -> bool:
 	if not roster.has(unit_id):
@@ -190,7 +188,7 @@ func ensure_recruit(stage_index: int) -> String:
 	var recruit := str(GameData.stage(stage_index).get("recruit_before", ""))
 	if recruit != "" and not roster.has(recruit):
 		roster[recruit] = {"equip": {}, "soul": ""}
-		if not squad.has(recruit):
+		if not squad.has(recruit) and squad.size() < MAX_SQUAD:
 			squad.append(recruit)
 		return recruit
 	return ""
@@ -260,40 +258,46 @@ func deploy_limit(stage_index: int) -> int:
 	return mini(MAX_SQUAD, int(GameData.stage(stage_index).get("deploy", 3)))
 
 func toggle_squad(unit_id: String, stage_index: int) -> bool:
-	if not roster.has(unit_id) or unit_id == captured_unit(stage_index):
+	if not roster.has(unit_id):
 		return false
 	if squad.has(unit_id):
 		if squad.size() <= 1:
 			return false
 		squad.erase(unit_id)
 		return true
-	if squad.size() >= deploy_limit(stage_index):
+	if unit_id == captured_unit(stage_index):
+		return false
+	if squad.size() >= MAX_SQUAD:
 		return false
 	squad.append(unit_id)
 	return true
 
-func trim_squad(stage_index: int) -> void:
+## Deployment for one stage, derived from the player's intended squad
+## without mutating it: browsing a low-deploy stage never cuts the squad,
+## and the captured unit is excluded without force-filling the squad.
+func deployment_for(stage_index: int) -> Array:
 	var limit := deploy_limit(stage_index)
 	var captured := captured_unit(stage_index)
 	var clean: Array = []
-	var removed_captured := false
 	for id: Variant in squad:
 		if str(id) == captured:
-			removed_captured = true
 			continue
-		if roster.has(str(id)) and clean.size() < limit:
+		if roster.has(str(id)) and not clean.has(str(id)) and clean.size() < limit:
 			clean.append(str(id))
-	if clean.is_empty() or removed_captured:
+	if clean.is_empty():
 		for id: String in GameData.PLAYER_ORDER:
-			if id != captured and roster.has(id) and not clean.has(id) and clean.size() < limit:
+			if id != captured and roster.has(id) and clean.size() < limit:
 				clean.append(id)
-	squad = clean
+	return clean
+
+func trim_squad(stage_index: int) -> void:
+	# Back-compat no-op: deployment limits apply at sortie time only.
+	pass
 
 func battle_roster(stage_index: int) -> Array:
 	ensure_recruit(stage_index)
-	trim_squad(stage_index)
 	var out: Array = []
-	for id: Variant in squad:
+	for id: Variant in deployment_for(stage_index):
 		var entry: Dictionary = roster[str(id)]
 		out.append({"id": str(id), "equip": (entry.equip as Dictionary).duplicate(), "soul": str(entry.soul)})
 	return out
@@ -317,7 +321,9 @@ static func evaluate_rank(stage_index: int, turns: int, stats: Dictionary) -> Di
 	var reactions := int(stats.get("reactions", 0))
 	var technique := 0.0
 	if (stage.get("features", []) as Array).has("pair"):
-		technique = minf(14.0, [0.0, 8.0, 12.0, 14.0][mini(fusions, 3)]) + minf(3.0, 1.5 * combos) + minf(3.0, 1.5 * reactions)
+		# Effective fusions only (attacked/used a skill); full fusion
+		# credit needs 2, combos/reactions carry more weight now.
+		technique = [0.0, 5.0, 10.0, 10.0][mini(fusions, 3)] + minf(5.0, 2.5 * combos) + minf(5.0, 2.5 * reactions)
 	else:
 		technique = minf(10.0, 3.5 * combos) + minf(10.0, 3.5 * reactions)
 	technique = minf(20.0, technique)
@@ -392,9 +398,15 @@ func apply_victory(stage_index: int, turns: int, discovered: Dictionary, stats: 
 			add_item(id, int(reward[id]))
 			gained.append([id, int(reward[id])])
 	else:
-		# Replays pay out a small amount of materials.
-		add_item("alloy", 1)
-		gained.append(["alloy", 1])
+		# Replay alloy scales by stage band, plus one guaranteed
+		# random material so farming never feels empty.
+		var alloy_n := 1 if stage_index < 4 else (2 if stage_index < 8 else 3)
+		add_item("alloy", alloy_n)
+		gained.append(["alloy", alloy_n])
+		var pool := ["crystal", "cell", "shard"]
+		var bonus_id: String = pool[randi() % pool.size()]
+		add_item(bonus_id, 1)
+		gained.append([bonus_id, 1])
 	# CAS armor is deferred to stage 11 / AI Trial Tower; stage rewards are
 	# core shards now. Legacy saves keep CAS they already unlocked.
 	var armor_unlocked := ""
@@ -458,107 +470,150 @@ func from_dict(d: Dictionary) -> bool:
 	if d.is_empty():
 		return false
 	new_game()
+	# Defensive migration: every field is type-checked so a corrupt or
+	# very old save degrades field-by-field instead of aborting and
+	# resetting progress. Nothing a player owns is confiscated.
 	var ua: Variant = d.get("unlocked_armors", {})
 	if ua is Dictionary:
-		for id: String in ua:
-			if GameData.equip_locked(id) and bool(ua[id]):
-				unlocked_armors[id] = true
+		for id: Variant in ua:
+			if GameData.equip_locked(str(id)) and bool(ua[id]):
+				unlocked_armors[str(id)] = true
+	# CAS already owned in an old save (equipped or in inventory) counts
+	# as unlocked even without an unlocked_armors record.
+	var roster_scan: Variant = d.get("roster", {})
+	if roster_scan is Dictionary:
+		for entry_v: Variant in (roster_scan as Dictionary).values():
+			if entry_v is Dictionary:
+				var equip_scan: Variant = (entry_v as Dictionary).get("equip", {})
+				if equip_scan is Dictionary:
+					for item_v: Variant in (equip_scan as Dictionary).values():
+						if GameData.is_cas_item(str(item_v)):
+							unlocked_armors[str(item_v)] = true
+	var inv_scan: Variant = d.get("inventory", {})
+	if inv_scan is Dictionary:
+		for id2: Variant in inv_scan:
+			if GameData.is_cas_item(str(id2)):
+				unlocked_armors[str(id2)] = true
 	var r: Variant = d.get("roster", {})
 	if r is Dictionary and not (r as Dictionary).is_empty():
-		roster.clear()
-		for id: String in (r as Dictionary):
-			if not GameData.UNITS.has(id):
+		var loaded_roster: Dictionary = {}
+		var used_items: Dictionary = {}
+		for id3: Variant in r:
+			var uid := str(id3)
+			if not GameData.PLAYER_ORDER.has(uid):
 				continue
-			var e: Dictionary = (r as Dictionary)[id]
+			var e: Variant = (r as Dictionary)[id3]
+			if not e is Dictionary:
+				e = {}
 			var eq: Dictionary = {}
-			for slot: String in (e.get("equip", {}) as Dictionary):
-				var item_id := str((e.equip as Dictionary)[slot])
-				if GameData.EQUIP.has(item_id) and GameData.SLOTS.has(slot) and is_armor_unlocked(item_id):
-					eq[slot] = item_id
-			var soul := str(e.get("soul", ""))
-			roster[id] = {"equip": eq, "soul": soul if GameData.SOULS.has(soul) else ""}
-	var inv: Variant = d.get("inventory", {})
+			var eq_in: Variant = (e as Dictionary).get("equip", {})
+			if eq_in is Dictionary:
+				for slot: Variant in eq_in:
+					var item_id := str((eq_in as Dictionary)[slot])
+					if not GameData.EQUIP.has(item_id):
+						continue
+					if str((GameData.EQUIP[item_id] as Dictionary).get("slot", "")) != str(slot):
+						continue
+					if used_items.has(item_id):
+						continue  # one physical item, one wearer
+					used_items[item_id] = true
+					eq[str(slot)] = item_id
+			var soul := str((e as Dictionary).get("soul", ""))
+			if soul != "" and used_items.has(soul):
+				soul = ""
+			elif soul != "":
+				used_items[soul] = true
+			loaded_roster[uid] = {"equip": eq, "soul": soul if GameData.SOULS.has(soul) else ""}
+		if not loaded_roster.is_empty():
+			roster = loaded_roster
+	var inv: Variant = d.get("inventory", null)
 	if inv is Dictionary:
 		inventory.clear()
-		for id: String in (inv as Dictionary):
-			if GameData.item_kind(id) != "" and is_armor_unlocked(id):
-				var n := int((inv as Dictionary)[id])
+		for id4: Variant in inv:
+			if GameData.item_kind(str(id4)) != "":
+				var n := int((inv as Dictionary)[id4]) if (inv as Dictionary)[id4] is int or (inv as Dictionary)[id4] is float else 0
 				if n > 0:
-					inventory[id] = n
-	for key: String in ["known_recipes", "cleared", "codex_fusions", "codex_reactions", "seen_tips"]:
+					inventory[str(id4)] = n
+	for key: String in ["known_recipes", "codex_fusions", "codex_reactions", "seen_tips"]:
 		var v: Variant = d.get(key, {})
 		if v is Dictionary:
 			set(key, (v as Dictionary).duplicate(true))
-	for id: String in cleared:
-		var entry: Dictionary = cleared[id]
-		if str(entry.get("rank", "B")) not in ["S", "A", "B"]:
-			entry["rank"] = "B"  # legacy C rank folds into the S/A/B scale
-			cleared[id] = entry
+	var cleared_in: Variant = d.get("cleared", {})
+	cleared.clear()
+	if cleared_in is Dictionary:
+		for i in range(GameData.stage_count()):
+			var sid := str(GameData.stage(i).id)
+			if not (cleared_in as Dictionary).has(sid):
+				continue
+			var entry: Variant = (cleared_in as Dictionary)[sid]
+			if not entry is Dictionary:
+				entry = {}
+			var rank := str((entry as Dictionary).get("rank", "B"))
+			cleared[sid] = {"turns": int((entry as Dictionary).get("turns", 0)) if (entry as Dictionary).get("turns", 0) is int or (entry as Dictionary).get("turns", 0) is float else 0,
+				"rank": rank if rank in ["S", "A", "B"] else "B",
+				"score": int((entry as Dictionary).get("score", 0)) if (entry as Dictionary).get("score", 0) is int or (entry as Dictionary).get("score", 0) is float else 0}
 	codex_triple_advanced = bool(d.get("codex_triple_advanced", false))
-	unlocked = clampi(int(d.get("unlocked", 0)), 0, GameData.stage_count() - 1)
-	# Season-2 migration: old saves that cleared stage 5 (or later reward
-	# stages) gain the newly added unlocks without replaying.
+	var unlocked_in: Variant = d.get("unlocked", 0)
+	unlocked = clampi(int(unlocked_in) if unlocked_in is int or unlocked_in is float else 0, 0, GameData.stage_count() - 1)
+	# Progress never rolls back: derive unlocks from clears too.
+	unlocked = maxi(unlocked, mini(highest_cleared_stage(), GameData.stage_count() - 1))
 	if cleared.has("s5"):
 		unlocked = maxi(unlocked, mini(5, GameData.stage_count() - 1))
-	# CAS is deferred to stage 11 for new players; CAS already unlocked in an
-	# old save is kept (never confiscated), but no new auto-unlock here.
 	if cleared.has("s10"):
 		codex_triple_advanced = true
 	var cc: Variant = d.get("clear_counts", null)
+	clear_counts.clear()
 	if cc is Dictionary:
-		for id: String in cc:
-			clear_counts[id] = maxi(0, int(cc[id]))
-	else:
-		# Legacy save without counts: each cleared stage counts once.
-		for id: String in cleared:
-			clear_counts[id] = 1
+		for id5: Variant in cc:
+			if (cc as Dictionary)[id5] is int or (cc as Dictionary)[id5] is float:
+				clear_counts[str(id5)] = maxi(0, int((cc as Dictionary)[id5]))
+	for sid2: String in cleared:
+		clear_counts[sid2] = maxi(1, int(clear_counts.get(sid2, 0)))
 	var cb: Variant = d.get("conqueror_badges", {})
 	if cb is Dictionary:
 		conqueror_badges = (cb as Dictionary).duplicate(true)
 	if d.has("legacy_triples"):
 		var lt: Variant = d.get("legacy_triples", {})
 		if lt is Dictionary:
-			for key: String in lt:
-				if GameData.TRIPLE_NAMES.has(key) and bool(lt[key]):
-					legacy_triples[key] = true
+			for key2: Variant in lt:
+				if GameData.TRIPLE_NAMES.has(str(key2)) and bool(lt[key2]):
+					legacy_triples[str(key2)] = true
 	else:
-		# Save from before the triple trim (2026-12-20): triples already
-		# unlocked under the old pacing are kept, never confiscated --
-		# old stage-8 clear keeps its 6, old stage-10 clear keeps all 13.
 		if cleared.has("s10"):
-			for key: String in GameData.TRIPLE_NAMES:
-				legacy_triples[key] = true
+			for key3: String in GameData.TRIPLE_NAMES:
+				legacy_triples[key3] = true
 		elif cleared.has("s8"):
-			for key: String in ["tiger+rhino+fox", "rhino+turtle+fox", "tiger+wolf+rhino", "eagle+rhino+fox", "tiger+wolf+eagle", "tiger+rhino+turtle"]:
-				legacy_triples[key] = true
+			for key4: String in ["tiger+rhino+fox", "rhino+turtle+fox", "tiger+wolf+rhino", "eagle+rhino+fox", "tiger+wolf+eagle", "tiger+rhino+turtle"]:
+				legacy_triples[key4] = true
 	if d.has("legacy_quad"):
 		legacy_quad = bool(d.get("legacy_quad", false))
 	else:
-		# Pre-pacing save: quad fusion was open from stage 5, keep it.
 		legacy_quad = cleared.has("s5")
-		for key: String in codex_fusions:
-			if key.count("+") >= 3:
+		for key5: String in codex_fusions:
+			if key5.count("+") >= 3:
 				legacy_quad = true
-	# Recruits scheduled at or before the furthest unlocked stage join now,
-	# so mid-game old saves are never missing a unit they should have.
-	for i in range(unlocked + 1):
-		ensure_recruit(i)
+	for i2 in range(unlocked + 1):
+		ensure_recruit(i2)
 	var sq: Variant = d.get("squad", [])
 	squad = []
 	if sq is Array:
-		for id: Variant in sq:
-			if roster.has(str(id)) and not squad.has(str(id)):
-				squad.append(str(id))
-	trim_squad(unlocked)
+		for id6: Variant in sq:
+			if roster.has(str(id6)) and not squad.has(str(id6)) and squad.size() < MAX_SQUAD:
+				squad.append(str(id6))
+	if squad.is_empty():
+		for id7: String in GameData.PLAYER_ORDER:
+			if roster.has(id7) and squad.size() < MAX_SQUAD:
+				squad.append(id7)
 	return true
 
-func save() -> void:
+func save() -> bool:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
-		return
+		return false
 	var store: Node = tree.root.get_node_or_null("SaveStore")
 	if store != null:
-		store.set_campaign(to_dict())
+		return bool(store.set_campaign(to_dict()))
+	return false
 
 static func load_saved() -> Campaign:
 	var c := Campaign.new()
