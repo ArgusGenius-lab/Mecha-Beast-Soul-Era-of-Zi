@@ -1654,11 +1654,39 @@ func _free_tile_near(origin: Vector2i, taken: Array) -> Vector2i:
 				return p
 	return origin
 
+## Chebyshev ring distance from a cell to the fused unit's footprint:
+## 0 = inside the body, 1 = the surrounding 3x3 (for a 1x1 fusion),
+## then expanding square rings.
+func _split_ring(p: Vector2i, body: Array) -> int:
+	var best := 1_000_000
+	for c: Vector2i in body:
+		best = mini(best, maxi(absi(p.x - c.x), absi(p.y - c.y)))
+	return best
+
+## How many legal landing cells a leaf has inside the 3x3 around the
+## fusion. Fewer options = more constrained (a land-only leaf over deep
+## water), so split() places those parts first and lets flying / water
+## parts take whatever remains instead of stealing the only shore cell.
+func _split_options(leaf: BattleUnit, f: BattleUnit) -> int:
+	var body := occupied_cells(f)
+	var count := 0
+	for y in range(rows.size()):
+		for x in range(cols):
+			var p := Vector2i(x, y)
+			if _split_ring(p, body) <= 1 and unit_at(p) == null \
+					and not bool(terrain(p).block) and can_traverse_terrain(leaf, p):
+				count += 1
+	return count
+
 ## Split placement for one leaf: the fused unit's own footprint cells
-## first (a 2x2 colossus releases its parts inside its body), then cells
-## expanding outward by distance to the footprint. Traversable terrain
-## for that leaf wins; only when none exists anywhere does it fall back
-## to any free non-blocking cell, then the anchor itself.
+## first (a 2x2 colossus releases its parts inside its body), then the
+## surrounding 3x3, then expanding rings until a legal cell exists.
+## Legal = traversable for that leaf (land parts never land in deep
+## water or other terrain they cannot enter; flying / water parts may)
+## and not blocking terrain (nobody is released inside a ruin). Within
+## a ring, hazard-free cells win. Only when no legal cell exists
+## anywhere on the map does it fall back to any free non-blocking
+## cell, then the anchor itself.
 func _split_spot(leaf: BattleUnit, f: BattleUnit, taken: Array) -> Vector2i:
 	var cells: Array = []
 	for y in range(rows.size()):
@@ -1666,6 +1694,14 @@ func _split_spot(leaf: BattleUnit, f: BattleUnit, taken: Array) -> Vector2i:
 			cells.append(Vector2i(x, y))
 	var body := occupied_cells(f)
 	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var ra := _split_ring(a, body)
+		var rb := _split_ring(b, body)
+		if ra != rb:
+			return ra < rb
+		var ha := 1 if terrain(a).has("hazard") else 0
+		var hb := 1 if terrain(b).has("hazard") else 0
+		if ha != hb:
+			return ha < hb
 		var da := 1_000_000
 		var db := 1_000_000
 		for c: Vector2i in body:
@@ -1680,9 +1716,9 @@ func _split_spot(leaf: BattleUnit, f: BattleUnit, taken: Array) -> Vector2i:
 		for p: Vector2i in cells:
 			if taken.has(p) or unit_at(p) != null:
 				continue
-			if pass_i == 0 and not can_traverse_terrain(leaf, p):
+			if bool(terrain(p).block):
 				continue
-			if pass_i == 1 and bool(terrain(p).block):
+			if pass_i == 0 and not can_traverse_terrain(leaf, p):
 				continue
 			return p
 	return f.pos
@@ -1713,14 +1749,30 @@ func split(f: BattleUnit, forced: bool, auto: bool = false) -> void:
 	f.cas_loadout.clear()
 	var ratio := 1.0 if f.max_hp <= 0 else clampf(float(f.hp) / float(f.max_hp), 0.0, 1.0)
 	units.erase(f)
+	# Assign landing cells most-constrained part first (CAS is already
+	# restored above, so a part that regained flight counts as flying):
+	# a land-only part claims the shore cell inside the 3x3 before a
+	# flying / water part that could legally stay over deep water.
+	# Manual split, timeout expiry and forced split all come through
+	# here, so every path places parts by the same rule.
+	var order: Array = f.parts.duplicate()
+	order.sort_custom(func(a: BattleUnit, b: BattleUnit) -> bool:
+		var oa := _split_options(a, f)
+		var ob := _split_options(b, f)
+		if oa != ob:
+			return oa < ob
+		return f.parts.find(a) < f.parts.find(b))
 	var taken: Array = []
+	var spot_of: Dictionary = {}
+	for l: BattleUnit in order:
+		var spot := _split_spot(l, f, taken)
+		taken.append(spot)
+		spot_of[l] = spot
 	var en_share := int(floor(float(f.en) / float(f.parts.size())))
 	var idx := 0
 	for l: BattleUnit in f.parts:
 		l.alive = true
-		var spot := _split_spot(l, f, taken)
-		taken.append(spot)
-		l.pos = spot
+		l.pos = spot_of[l]
 		if forced:
 			l.hp = 1
 			l.status["stun"] = 1
