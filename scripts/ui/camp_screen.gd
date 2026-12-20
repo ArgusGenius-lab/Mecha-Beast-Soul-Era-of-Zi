@@ -684,10 +684,12 @@ func _codex_elements(lst: VBoxContainer) -> void:
 			info += UiKit.T("・{name}屬性（同屬機體停留可獲得【地形共鳴】攻擊 +25%）", {"name": GameData.element_name(str(t.element))})
 		if t.has("hazard"):
 			info += "・" + UiKit.T("ui.terrain_hazard", {"damage": int(t.hazard)})
+		if I18n.has_key("terrain." + str(t.id) + ".desc"):
+			info += "・" + UiKit.T("terrain." + str(t.id) + ".desc")
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		lst.add_child(row)
-		row.add_child(UiKit.icon_rect(UiKit.tex("res://assets/tiles/t_%s.png" % str(t.id)), Vector2(44, 44)))
+		row.add_child(UiKit.icon_rect(UiKit.tex("res://assets/tiles/t_%s.png" % str(t.get("art", t.id))), Vector2(44, 44)))
 		var col := VBoxContainer.new()
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_theme_constant_override("separation", 0)

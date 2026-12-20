@@ -490,7 +490,7 @@ func _info_tile(p: Vector2i) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	_panel_info.add_child(row)
-	var tt := UiKit.tex("res://assets/tiles/t_%s.png" % str(terr.id))
+	var tt := UiKit.tex("res://assets/tiles/t_%s.png" % str(terr.get("art", terr.id)))
 	if tt != null:
 		row.add_child(UiKit.icon_rect(tt, Vector2(64, 64)))
 	var col := VBoxContainer.new()
@@ -502,6 +502,8 @@ func _info_tile(p: Vector2i) -> void:
 		col.add_child(UiKit.label(UiKit.T("屬性：{name}（同屬性機體停留可獲得地形共鳴）", {"name": GameData.element_name(str(terr.element))}), 12, GameData.element_color(str(terr.element))))
 	if terr.has("hazard"):
 		col.add_child(UiKit.label(UiKit.T("ui.terrain_hazard", {"damage": int(terr.hazard)}), 12, UiKit.BAD))
+	if I18n.has_key("terrain." + str(terr.id) + ".desc"):
+		col.add_child(UiKit.wrap_label(UiKit.T("terrain." + str(terr.id) + ".desc"), 12, UiKit.CYAN))
 	if state.zones.has(p):
 		var z: Dictionary = state.zones[p]
 		var zi: Dictionary = GameData.ZONES.get(str(z.type), {})
