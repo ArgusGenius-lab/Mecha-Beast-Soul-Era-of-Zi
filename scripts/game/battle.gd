@@ -17,6 +17,11 @@ const FUSION_RULES := {
 	4: {"duration": 2, "cooldown": 3},
 }
 const FUSE_TURNS := {2: 4, 3: 3, 4: 2}
+## Split strain (Chen 2026-12-20): a part released outside the
+## surrounding 3x3 (ring > 1) because no legal cell exists inside it
+## takes this share of its max HP as strain damage, never lethal
+## (always leaves at least 1 HP), like enemies spawning hurt.
+const SPLIT_STRAIN_PCT := 0.10
 const OVERHEAT_EVADE_PENALTY := 0.50
 const OVERHEAT_DAMAGE_MULT := 1.25
 
@@ -1248,6 +1253,13 @@ static func fusion_duration(count: int) -> int:
 static func fusion_cooldown_for(count: int) -> int:
 	return int(fusion_rule(count).cooldown)
 
+## Strain damage for a part landing outside the 3x3: 10% of max HP,
+## at least 1, capped so the part always survives with 1 HP.
+static func split_strain_damage(max_hp: int, hp: int) -> int:
+	if hp <= 1:
+		return 0
+	return clampi(int(round(float(max_hp) * SPLIT_STRAIN_PCT)), 1, hp - 1)
+
 ## True when splitting here next turn would be awkward or harmful: some
 ## part has no safe legal landing cell inside the surrounding 3x3 (deep
 ## water for a land part, ruins, crowding), or the body stands on hazard
@@ -1833,11 +1845,13 @@ func split(f: BattleUnit, forced: bool, auto: bool = false) -> void:
 		return f.parts.find(a) < f.parts.find(b))
 	var taken: Array = []
 	var spot_of: Dictionary = {}
+	var body := occupied_cells(f)
 	for l: BattleUnit in order:
 		var spot := _split_spot(l, f, taken)
 		taken.append(spot)
 		spot_of[l] = spot
 	var en_share := int(floor(float(f.en) / float(f.parts.size())))
+	var strains: Array = []
 	var idx := 0
 	for l: BattleUnit in f.parts:
 		l.alive = true
@@ -1847,6 +1861,16 @@ func split(f: BattleUnit, forced: bool, auto: bool = false) -> void:
 			l.status["stun"] = 1
 		else:
 			l.hp = maxi(1, int(round(float(l.max_hp) * minf(1.0, ratio))))
+			# Landing outside the surrounding 3x3 (no legal cell inside
+			# it) strains the part: 10% max HP, never lethal. Forced
+			# split already leaves parts at 1 HP, so no extra strain.
+			if _split_ring(l.pos, body) > 1:
+				var strain := split_strain_damage(l.max_hp, l.hp)
+				if strain > 0:
+					l.hp -= strain
+					if l.side == "player" and not l.protected_ally:
+						stats.damage_taken = int(stats.damage_taken) + strain
+					strains.append({"uid": l.uid, "pos": l.pos, "amount": strain, "side": l.side, "name": l.display_name})
 		l.en = mini(l.max_en, en_share + (1 if idx == 0 else 0))
 		l.acted = f.acted or forced or not auto
 		l.moved = l.acted
@@ -1856,7 +1880,9 @@ func split(f: BattleUnit, forced: bool, auto: bool = false) -> void:
 		units.append(l)
 		idx += 1
 	f.alive = false
-	event.emit("split", {"pos": f.pos, "forced": forced, "name": f.display_name})
+	event.emit("split", {"pos": f.pos, "forced": forced, "name": f.display_name, "strains": strains})
+	for st: Dictionary in strains:
+		say(I18n.t("battle.fusion_split_strain", {"name": str(st.name), "amount": int(st.amount)}))
 	if forced:
 		say(I18n.t("battle.fusion_broken", {"name": f.display_name}))
 
