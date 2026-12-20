@@ -802,6 +802,15 @@ func _test_fusion() -> void:
 	_check(bx.act_split(fx), "manual split over deep water")
 	_check(_by_id(bx, "tiger").pos.x == 11, "land part expands beyond 3x3 to far shore")
 	_check(maxi(absi(_by_id(bx, "eagle").pos.x - 5), absi(_by_id(bx, "eagle").pos.y - 4)) <= 1, "flying part stays inside 3x3")
+	# split strain (Chen 2026-12-20): the land part released outside
+	# the 3x3 loses 10% max HP (never lethal); the flying part inside
+	# the 3x3 loses nothing.
+	var xt := _by_id(bx, "tiger")
+	var xe := _by_id(bx, "eagle")
+	_check(xt.hp == xt.max_hp - BattleState.split_strain_damage(xt.max_hp, xt.max_hp), "far-shore split landing strains 10% max HP")
+	_check(xe.hp == xe.max_hp, "split landing inside 3x3 has no strain")
+	_check(BattleState.split_strain_damage(200, 5) == 4, "split strain never lethal, leaves 1 HP")
+	_check(BattleState.split_strain_damage(200, 1) == 0, "split strain zero at 1 HP")
 	# diagonal cell inside the 3x3 beats a straight cell two tiles away,
 	# and nobody is released inside blocking ruin terrain.
 	var bg := _battle(["pair"], ["tiger", "eagle"], [["hyena", 0, 8]])

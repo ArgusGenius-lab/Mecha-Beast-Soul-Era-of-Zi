@@ -927,6 +927,14 @@ func on_event(kind: String, data: Dictionary) -> void:
 			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.CYAN, "radius": 70.0, "dur": 0.5 / sp, "block": true})
 			for u: BattleUnit in state.units:
 				_vis(u)
+			# Strain damage numbers for parts released outside the 3x3.
+			for st: Dictionary in data.get("strains", []):
+				var spos: Vector2 = center_of(st.pos)
+				_add_fx({"kind": "text", "pos": spos + Vector2(0, -26), "text": "-%d" % int(st.amount), "color": Color("ff8a5a"), "dur": 1.0 / sp, "size": 22})
+				_add_fx({"kind": "burst", "pos": spos, "color": Color("ffb36b"), "dur": 0.35 / sp, "count": int(round(8.0 * density() + 3.0))})
+				var su := state.get_unit(int(st.uid))
+				if su != null:
+					_vis(su).flash = 0.25
 		"awaken":
 			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.GOLD, "radius": 80.0, "dur": 0.7 / sp, "block": true})
 			_add_fx({"kind": "burst", "pos": center_of(data.pos), "color": UiKit.GOLD, "dur": 0.6 / sp, "count": int(round(18.0 * density() + 6.0))})
