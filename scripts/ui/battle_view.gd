@@ -1271,7 +1271,11 @@ func _draw_terrain_static() -> void:
 			var tid := str(terr.id)
 			var r := _tile_rect(tile)
 			var t := UiKit.tex("res://assets/tiles/t_%s.png" % str(terr.get("art", tid)))
-			if tid == "ruin":
+			if tid == "mountain":
+				# Clean warm base: the tile art's baked triangles fought the
+				# layered peaks and read abrupt (Chen 2026-12-20).
+				draw_rect(r, Color(0.58, 0.52, 0.38))
+			elif tid == "ruin":
 				# Base only here: the whole crash scene (crater/cracks/
 				# vents/satellite) is drawn ONCE per connected cluster in
 				# _draw_ruin_scenes, stretched over its tiles (Chen
@@ -1315,7 +1319,8 @@ func _draw_terrain_static() -> void:
 	# scene per connected cluster instead of a repeated per-tile motif.
 	_draw_ruin_scenes()
 	_draw_landform_scenes("forest")
-	_draw_landform_scenes("mountain")
+	# Mountain keeps the earlier per-tile layered peaks (Chen
+	# 2026-12-20: the stretched ridge scene looked abrupt).
 	# Pass 2: elevation faces + natural transitions only where terrain changes.
 	for y in range(state.rows.size()):
 		for x in range(state.cols):
@@ -1327,7 +1332,7 @@ func _tile_hash(tile: Vector2i, salt: float) -> float:
 
 func _draw_terrain_harmony(tile: Vector2i) -> void:
 	var tid := _terrain_id(tile)
-	if tid in ["ruin", "forest", "mountain"]:
+	if tid in ["ruin", "forest"]:
 		return # cluster scene pass draws the whole landform
 	var r := _tile_rect(tile)
 	var c := center_of(tile)
@@ -1391,7 +1396,6 @@ func _draw_terrain_harmony(tile: Vector2i) -> void:
 					land_dirs.append(dir)
 			var depth_a := 0.52 if land_dirs.is_empty() else 0.34
 			draw_rect(r, Color(0.01, 0.10, 0.26, depth_a))
-			draw_circle(c, tile_size * 0.34, Color(0.0, 0.08, 0.22, 0.30))
 			for dir: Vector2i in land_dirs:
 				var inward := -Vector2(dir)
 				var a: Vector2
@@ -1430,9 +1434,9 @@ func _draw_terrain_harmony(tile: Vector2i) -> void:
 					Color(RAISED_SKIRT_COLOR, 0.34 - float(layer) * 0.10))
 			var jitter := (_tile_hash(tile, 1.0) - 0.5) * tile_size * 0.14
 			# back ridge (smaller, paler, higher), main peak, front shoulder
-			_draw_peak(c + Vector2(-tile_size * 0.26 + jitter, -tile_size * 0.10), tile_size * 0.34, tile_size * 0.52, 0.78)
-			_draw_peak(c + Vector2(tile_size * 0.24 - jitter, -tile_size * 0.06), tile_size * 0.30, tile_size * 0.46, 0.86)
-			_draw_peak(c + Vector2(jitter, tile_size * 0.04), tile_size * 0.52, tile_size * 0.86, 1.0)
+			_draw_peak(c + Vector2(-tile_size * 0.26 + jitter, -tile_size * 0.10), tile_size * 0.32, tile_size * 0.44, 0.78)
+			_draw_peak(c + Vector2(tile_size * 0.24 - jitter, -tile_size * 0.06), tile_size * 0.28, tile_size * 0.40, 0.86)
+			_draw_peak(c + Vector2(jitter, tile_size * 0.04), tile_size * 0.48, tile_size * 0.72, 1.0)
 			for i in range(7):
 				var mp := r.position + Vector2(_tile_hash(tile, 10.0 + float(i)) * tile_size,
 					tile_size * (0.68 + 0.28 * _tile_hash(tile, 20.0 + float(i))))
@@ -1525,8 +1529,8 @@ func _draw_peak(base_c: Vector2, half_w: float, height: float, tone: float) -> v
 	var foot_l := base_c + Vector2(-half_w, 0)
 	var foot_r := base_c + Vector2(half_w, 0)
 	var ridge := base_c + Vector2(half_w * 0.10, -height * 0.06)
-	var lit := Color(0.66, 0.55, 0.42).lerp(Color(0.80, 0.74, 0.62), 1.0 - tone)
-	var shade := Color(0.44, 0.35, 0.26).lerp(Color(0.62, 0.55, 0.45), 1.0 - tone)
+	var lit := Color(0.52, 0.42, 0.32).lerp(Color(0.80, 0.74, 0.62), 1.0 - tone)
+	var shade := Color(0.32, 0.25, 0.19).lerp(Color(0.62, 0.55, 0.45), 1.0 - tone)
 	draw_colored_polygon(_ellipse_points(base_c + Vector2(0, _px(2.0)), half_w * 1.12, half_w * 0.30, 32),
 		Color(RAISED_SKIRT_COLOR, 0.30 * tone))
 	draw_colored_polygon(PackedVector2Array([foot_l, apex, ridge]), Color(lit, 0.96))
@@ -1595,87 +1599,77 @@ func _armor_plate(r: Rect2, tint: Color, glow: Color, tile: Vector2i, inset_frac
 		draw_line(Vector2(sx, pr.position.y + _px(3.0)), Vector2(sx, pr.end.y - _px(3.0)), Color(glow, 0.16 + 0.14 * pulse), _px(1.6))
 
 func _draw_satellite_wreck(tile: Vector2i, r: Rect2, c: Vector2, scale_ts: float = -1.0) -> void:
-	## Chen 2026-12-20: crashed-satellite ruin -- tilted bus half-buried in
-	## its crater, bent dish, broken solar wing stabbed into the ground,
-	## debris and cables. Lit NW / shaded SE faces + cast shadow = 3D and
-	## clearly impassable; particle jets (fx pass) explain why.
+	## Chen 2026-12-20: keep ONLY the satellite dish head (📡) -- no bus,
+	## solar wing or mast. One big tilted dish half-buried in the black
+	## cracked floor, feed arm + receiver, cast shadow = impassable.
 	var flip := 1.0 if _tile_hash(tile, 640.0) > 0.5 else -1.0
 	var ts := tile_size if scale_ts < 0.0 else scale_ts
 	# cast shadow to the SE
-	draw_colored_polygon(_ellipse_points(c + Vector2(ts * 0.14, ts * 0.36), ts * 0.46, ts * 0.14, 32),
-		Color(0.02, 0.02, 0.04, 0.55))
-	# broken solar wing: dark-blue panel stabbed diagonally into the crater,
-	# cell grid + cyan bus lines, snapped corner
-	var wing_base := c + Vector2(flip * ts * 0.10, ts * 0.16)
-	var wing_tip := c + Vector2(flip * ts * 0.52, -ts * 0.34)
-	var wing_w := Vector2(-flip * ts * 0.13, -ts * 0.10)
-	var panel := PackedVector2Array([wing_base - wing_w, wing_base + wing_w,
-		wing_tip + wing_w * 0.7, wing_tip - wing_w * 0.2,
-		wing_tip.lerp(wing_base, 0.16) - wing_w * 0.9])
-	draw_colored_polygon(panel, Color(0.07, 0.13, 0.34, 0.98))
-	for i in range(1, 5):
-		var f := float(i) / 5.0
-		draw_line(wing_base.lerp(wing_tip, f) - wing_w * (1.0 - f * 0.3),
-			wing_base.lerp(wing_tip, f) + wing_w * (1.0 - f * 0.3),
-			Color(0.35, 0.80, 1.0, 0.55), _px(1.4))
-	draw_line(wing_base, wing_tip, Color(0.45, 0.90, 1.0, 0.7), _px(1.8))
-	draw_polyline(PackedVector2Array([panel[0], panel[1], panel[2], panel[3]]),
-		Color(0.72, 0.80, 0.90, 0.9), _px(2.2), true)
-	# satellite bus: tilted box, lit top / mid front / dark side, gold foil
-	var bus := c + Vector2(-flip * ts * 0.04, ts * 0.10)
-	var bw := ts * 0.40
-	var bh := ts * 0.30
-	var tilt := flip * ts * 0.07
-	var dep := Vector2(ts * 0.11, -ts * 0.08)
-	var bl := bus + Vector2(-bw, bh * 0.5)
-	var br := bus + Vector2(bw, bh * 0.5)
-	var tr := bus + Vector2(bw - tilt, -bh * 0.5)
-	var tl := bus + Vector2(-bw - tilt, -bh * 0.5)
-	draw_colored_polygon(PackedVector2Array([br, br + dep, tr + dep, tr]), Color(0.16, 0.20, 0.27, 0.98))
-	draw_colored_polygon(PackedVector2Array([tl, tr, tr + dep, tl + dep]), Color(0.68, 0.75, 0.84, 0.98))
-	draw_colored_polygon(PackedVector2Array([bl, br, tr, tl]), Color(0.36, 0.43, 0.52, 0.99))
-	# gold thermal-foil patch, torn edge, scorch + rivets on the front face
-	draw_colored_polygon(PackedVector2Array([bl.lerp(tl, 0.18), bl.lerp(br, 0.52).lerp(tr, 0.18),
-		bl.lerp(br, 0.44).lerp(tr, 0.72), tl.lerp(tr, 0.30)]), Color(0.85, 0.62, 0.22, 0.92))
-	draw_colored_polygon(_ellipse_points(bus + Vector2(flip * bw * 0.45, bh * 0.22), bw * 0.42, bh * 0.30, 24),
-		Color(0.05, 0.04, 0.04, 0.55))
-	for rv: Vector2 in [bl + Vector2(_px(5.0), -_px(5.0)), br + Vector2(-_px(5.0), -_px(5.0)),
-			tl + Vector2(_px(6.0), _px(6.0)), tr + Vector2(-_px(6.0), _px(6.0))]:
-		draw_circle(rv, _px(2.0), Color(0.82, 0.88, 0.95, 0.95))
-	# bent dish on the far side: rim ellipse, dark bowl, feed arm
-	var dish := c + Vector2(-flip * ts * 0.38, -ts * 0.20)
-	draw_line(bus + Vector2(-flip * bw * 0.6, -bh * 0.4), dish + Vector2(flip * ts * 0.08, ts * 0.10),
-		Color(0.30, 0.36, 0.44, 0.98), _px(4.5))
-	draw_colored_polygon(_ellipse_points(dish + Vector2(_px(3.0), _px(4.0)), ts * 0.21, ts * 0.14, 36),
-		Color(0.10, 0.13, 0.18, 0.9))
-	draw_colored_polygon(_ellipse_points(dish, ts * 0.21, ts * 0.14, 36), Color(0.78, 0.84, 0.91, 0.99))
-	draw_colored_polygon(_ellipse_points(dish + Vector2(flip * ts * 0.03, ts * 0.02), ts * 0.16, ts * 0.10, 36),
-		Color(0.55, 0.63, 0.72, 0.99))
-	draw_arc(dish, ts * 0.21, PI * 1.05, PI * 1.85, 24, Color(1, 1, 1, 0.85), _px(2.4))
-	var feed := dish + Vector2(-flip * ts * 0.05, -ts * 0.13)
-	draw_line(dish, feed, Color(0.22, 0.27, 0.35, 0.98), _px(2.6))
-	draw_circle(feed, _px(3.4), Color(0.85, 0.62, 0.22, 0.98))
-	# snapped antenna mast with a dead beacon, cables spilling out
-	var mast_base := bus + Vector2(flip * bw * 0.55, -bh * 0.5)
-	var mast_mid := mast_base + Vector2(flip * ts * 0.05, -ts * 0.24)
-	var mast_tip := mast_mid + Vector2(flip * ts * 0.13, -ts * 0.07)
-	draw_polyline(PackedVector2Array([mast_base, mast_mid, mast_tip]), Color(0.55, 0.62, 0.72, 0.98), _px(3.0), true)
-	draw_circle(mast_tip, _px(3.0), Color(0.75, 0.16, 0.12, 0.95))
-	for i in range(2):
-		var cable := PackedVector2Array()
-		for k in range(9):
-			var f2 := float(k) / 8.0
-			cable.append(bus.lerp(c + Vector2(flip * ts * (0.34 + 0.12 * float(i)), ts * 0.40), f2)
-				+ Vector2(0, sin(f2 * PI) * ts * 0.05 + float(i) * _px(3.0)))
-		draw_polyline(cable, Color(0.08, 0.09, 0.12, 0.9), _px(2.4), true)
-	# metal debris shards around the crater
-	for i in range(5):
+	draw_colored_polygon(_ellipse_points(c + Vector2(ts * 0.16, ts * 0.34), ts * 0.44, ts * 0.13, 32),
+		Color(0.01, 0.01, 0.03, 0.65))
+	# broken mount stub the dish tore away from
+	draw_colored_polygon(PackedVector2Array([
+		c + Vector2(-flip * ts * 0.10, ts * 0.34), c + Vector2(flip * ts * 0.14, ts * 0.34),
+		c + Vector2(flip * ts * 0.05, ts * 0.10), c + Vector2(-flip * ts * 0.03, ts * 0.16)]),
+		Color(0.14, 0.16, 0.20, 0.98))
+	draw_line(c + Vector2(-flip * ts * 0.03, ts * 0.16), c + Vector2(flip * ts * 0.05, ts * 0.10),
+		Color(0.55, 0.60, 0.68, 0.9), _px(2.4))
+	# the dish head: dark rim shadow, lit rim, concave bowl, inner rings
+	var dish := c + Vector2(-flip * ts * 0.04, -ts * 0.10)
+	var drx := ts * 0.40
+	var dry := ts * 0.21
+	draw_colored_polygon(_ellipse_points(dish + Vector2(_px(4.0), _px(6.0)), drx, dry, 44),
+		Color(0.05, 0.06, 0.09, 0.95))
+	draw_colored_polygon(_ellipse_points(dish, drx, dry, 44), Color(0.62, 0.68, 0.76, 0.99))
+	draw_colored_polygon(_ellipse_points(dish + Vector2(flip * ts * 0.035, ts * 0.025), drx * 0.84, dry * 0.82, 44),
+		Color(0.34, 0.40, 0.50, 0.99))
+	draw_colored_polygon(_ellipse_points(dish + Vector2(flip * ts * 0.06, ts * 0.045), drx * 0.58, dry * 0.55, 40),
+		Color(0.18, 0.22, 0.30, 0.99))
+	# radial ribs + scorch patch inside the bowl
+	for i in range(6):
+		var ang := TAU * float(i) / 6.0 + 0.35
+		draw_line(dish + Vector2(cos(ang) * drx * 0.16, sin(ang) * dry * 0.16),
+			dish + Vector2(cos(ang) * drx * 0.80, sin(ang) * dry * 0.80),
+			Color(0.70, 0.76, 0.84, 0.45), _px(1.7))
+	draw_colored_polygon(_ellipse_points(dish + Vector2(flip * drx * 0.42, dry * 0.34), drx * 0.34, dry * 0.30, 24),
+		Color(0.03, 0.02, 0.03, 0.55))
+	# bright NW rim arc, dark SE rim (single light source)
+	draw_arc(dish, drx, PI * 1.02, PI * 1.88, 36, Color(0.96, 0.98, 1.0, 0.92), _px(3.0))
+	draw_arc(dish + Vector2(0, _px(2.0)), drx, PI * 0.06, PI * 0.94, 36, Color(0.08, 0.09, 0.12, 0.9), _px(3.4))
+	# Chen 2026-12-20: the dish head itself is cracked, purple-black
+	# particles leaking from the fissures across the bowl.
+	for i in range(3):
+		var cp := dish + Vector2(-drx * 0.55 + drx * 0.4 * float(i), -dry * 0.35 + dry * 0.3 * float(i))
+		for seg in range(3):
+			var nxt := cp + Vector2(drx * (0.30 + 0.12 * _tile_hash(tile, 690.0 + float(i * 3 + seg))),
+				dry * (0.28 if seg % 2 == 0 else -0.18))
+			draw_line(cp, nxt, Color(0.01, 0.0, 0.03, 0.92), _px(3.4))
+			draw_line(cp, nxt, Color(0.62, 0.22, 1.0, 0.95), _px(1.8))
+			cp = nxt
+		# leaked particle motes hanging over the crack
+		for k in range(4):
+			var mp := dish + Vector2((_tile_hash(tile, 695.0 + float(i * 4 + k)) - 0.5) * drx * 1.3,
+				-dry * (0.5 + 0.9 * _tile_hash(tile, 698.0 + float(i * 4 + k))))
+			draw_circle(mp, _px(3.0), Color(0.04, 0.02, 0.10, 0.75))
+			draw_circle(mp, _px(1.9), Color(0.62, 0.22, 1.0, 0.85))
+			draw_circle(mp, _px(0.9), Color(0.92, 0.75, 1.0, 0.95))
+	# feed arm tripod + receiver head pointing out of the bowl
+	var feed := dish + Vector2(-flip * ts * 0.14, -ts * 0.38)
+	for i in range(3):
+		var ang2 := PI * (0.25 + 0.5 * float(i))
+		draw_line(dish + Vector2(cos(ang2) * drx * 0.72, sin(ang2) * dry * 0.72), feed,
+			Color(0.24, 0.29, 0.37, 0.98), _px(2.6))
+	draw_line(dish, feed, Color(0.30, 0.36, 0.45, 0.98), _px(3.2))
+	draw_circle(feed, _px(5.2), Color(0.72, 0.78, 0.86, 0.99))
+	draw_circle(feed + Vector2(-_px(1.6), -_px(1.6)), _px(2.2), Color(0.98, 1.0, 1.0, 0.95))
+	draw_circle(feed, _px(2.0), Color(0.85, 0.62, 0.22, 0.98))
+	# a few dark debris shards (floor dressing, not satellite parts)
+	for i in range(4):
 		var dp := r.position + Vector2(ts * (0.10 + 0.80 * _tile_hash(tile, 650.0 + float(i))),
-			ts * (0.62 + 0.30 * _tile_hash(tile, 660.0 + float(i))))
+			ts * (0.68 + 0.24 * _tile_hash(tile, 660.0 + float(i))))
 		var ds := ts * (0.05 + 0.05 * _tile_hash(tile, 670.0 + float(i)))
 		draw_colored_polygon(PackedVector2Array([dp, dp + Vector2(ds, ds * 0.4),
-			dp + Vector2(ds * 0.3, -ds * 0.8)]),
-			Color(0.55, 0.62, 0.72, 0.95) if i % 2 == 0 else Color(0.85, 0.62, 0.22, 0.9))
+			dp + Vector2(ds * 0.3, -ds * 0.8)]), Color(0.22, 0.24, 0.28, 0.95))
 
 func _draw_ruin_art_overlay(tile: Vector2i) -> void:
 	## Chen 2026-12-20 follow-up over the example-style art: floor cracked
@@ -1724,16 +1718,33 @@ func _draw_ruin_art_overlay(tile: Vector2i) -> void:
 			var sa := a.lerp(b, f0)
 			var sb := a.lerp(b, f1)
 			if dir.x + dir.y < 0: # north/west: sunlit raised lip
-				draw_line(sa + inward * _px(2.5), sb + inward * _px(2.5), Color(0.92, 0.80, 0.62, 0.90), _px(4.0))
+				draw_line(sa + inward * _px(2.5), sb + inward * _px(2.5), Color(0.46, 0.40, 0.32, 0.90), _px(4.0))
 				draw_line(sa + inward * _px(6.0), sb + inward * _px(6.0), Color(0.30, 0.22, 0.16, 0.80), _px(2.8))
 			else: # south/east: tall shadowed face dropping to the plain
 				draw_line(sa + inward * _px(3.5), sb + inward * _px(3.5), Color(0.05, 0.03, 0.08, 0.92), _px(6.5))
 				draw_line(sa + inward * _px(8.0), sb + inward * _px(8.0), Color(0.45, 0.20, 0.80, 0.50), _px(2.0))
 
+func _sunken_basin(r: Rect2, tile: Vector2i, tid: String) -> Rect2:
+	## Inset only on edges facing other terrain; same-terrain edges stay
+	## flush so 2/L3/4-tile water or lava reads as one flat surface with
+	## no middle cross or raised bump (Chen 2026-12-20).
+	var inset := tile_size * 0.07
+	var pos := r.position
+	var end := r.end
+	if _terrain_id(tile + Vector2i(-1, 0)) != tid:
+		pos.x += inset
+	if _terrain_id(tile + Vector2i(1, 0)) != tid:
+		end.x -= inset
+	if _terrain_id(tile + Vector2i(0, -1)) != tid:
+		pos.y += inset
+	if _terrain_id(tile + Vector2i(0, 1)) != tid:
+		end.y -= inset
+	return Rect2(pos, end - pos)
+
 func _draw_terrain_armor(tile: Vector2i) -> void:
 	var tid := _terrain_id(tile)
 	if tid in ["ruin", "forest", "mountain"]:
-		return # _draw_ruin_scenes owns the whole cluster scene
+		return # ruin/forest scene pass; mountain = clean layered peaks
 	var r := _tile_rect(tile)
 	var c := center_of(tile)
 	var dirs: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
@@ -1779,11 +1790,16 @@ func _draw_terrain_armor(tile: Vector2i) -> void:
 		"water":
 			# Sunken energy channel: dark inset basin, steel rails with glow
 			# strips along land edges, flow chevrons pointing downstream.
-			var basin := r.grow(-tile_size * 0.07)
+			# Basin insets only toward land so connected water has no
+			# internal cross seams (Chen 2026-12-20).
+			var basin := _sunken_basin(r, tile, "water")
 			draw_rect(basin, Color(0.01, 0.12, 0.32, 0.55))
-			draw_line(basin.position, Vector2(basin.end.x, basin.position.y), Color(0, 0, 0, 0.35), _px(2.6))
-			draw_line(basin.position, Vector2(basin.position.x, basin.end.y), Color(0, 0, 0, 0.28), _px(2.6))
-			draw_line(Vector2(basin.position.x, basin.end.y), basin.end, Color(0.75, 0.95, 1.0, 0.30), _px(2.0))
+			if basin.position.y > r.position.y:
+				draw_line(basin.position, Vector2(basin.end.x, basin.position.y), Color(0, 0, 0, 0.35), _px(2.6))
+			if basin.position.x > r.position.x:
+				draw_line(basin.position, Vector2(basin.position.x, basin.end.y), Color(0, 0, 0, 0.28), _px(2.6))
+			if basin.end.y < r.end.y:
+				draw_line(Vector2(basin.position.x, basin.end.y), basin.end, Color(0.75, 0.95, 1.0, 0.30), _px(2.0))
 			for dir: Vector2i in dirs:
 				var nid := _terrain_id(tile + dir)
 				if nid == "" or nid == "water" or nid == "shallow_water" or nid == "bridge":
@@ -1831,11 +1847,14 @@ func _draw_terrain_armor(tile: Vector2i) -> void:
 		"lava":
 			# Sunken molten basin: cooled crust plates with glowing seams
 			# below a dark inner rim, so it sits凹 under the deck.
-			var basin2 := r.grow(-tile_size * 0.07)
+			var basin2 := _sunken_basin(r, tile, "lava")
 			draw_rect(basin2, Color(0.10, 0.04, 0.03, 0.38))
-			draw_line(basin2.position, Vector2(basin2.end.x, basin2.position.y), Color(0, 0, 0, 0.45), _px(3.0))
-			draw_line(basin2.position, Vector2(basin2.position.x, basin2.end.y), Color(0, 0, 0, 0.38), _px(3.0))
-			draw_line(Vector2(basin2.position.x, basin2.end.y), basin2.end, Color(1.0, 0.55, 0.20, 0.45), _px(2.2))
+			if basin2.position.y > r.position.y:
+				draw_line(basin2.position, Vector2(basin2.end.x, basin2.position.y), Color(0, 0, 0, 0.45), _px(3.0))
+			if basin2.position.x > r.position.x:
+				draw_line(basin2.position, Vector2(basin2.position.x, basin2.end.y), Color(0, 0, 0, 0.38), _px(3.0))
+			if basin2.end.y < r.end.y:
+				draw_line(Vector2(basin2.position.x, basin2.end.y), basin2.end, Color(1.0, 0.55, 0.20, 0.45), _px(2.2))
 			for i in range(3):
 				var px := r.position.x + tile_size * (0.18 + 0.30 * float(i))
 				var py := r.position.y + tile_size * (0.30 + 0.36 * _tile_hash(tile, 250.0 + float(i)))
@@ -1938,6 +1957,37 @@ static func ruin_scene_stretch(box: Vector2i) -> Vector2:
 		minf(1.0 + 0.55 * float(maxi(box.y, 1) - 1)
 			+ 0.12 * float(maxi(box.x, 1) - 1), 1.65))
 
+static func cluster_shape(cells: Array, box: Vector2i) -> String:
+	## Chen 2026-12-20: only four link shapes -- single, pair (2 linked),
+	## L3 (L-shaped three) and quad (2x2 four). Anything larger falls
+	## back to the same stretched scene over its cells.
+	if cells.size() <= 1:
+		return "single"
+	if cells.size() == 2:
+		return "pair"
+	if cells.size() == 3 and box == Vector2i(2, 2):
+		return "l3"
+	if cells.size() == 4 and box == Vector2i(2, 2):
+		return "quad"
+	return "cluster"
+
+func _cluster_corner_cell(cluster: Dictionary) -> Vector2i:
+	## The elbow cell of an L3 (two same-terrain neighbours); for other
+	## shapes the cell nearest the centroid. Scene focus (dish head)
+	## sits here so an L never centres on its empty notch.
+	var cells: Array = cluster.cells
+	var best: Vector2i = cells[0]
+	var best_score := -1
+	for cell: Vector2i in cells:
+		var score := 0
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if cells.has(cell + d):
+				score += 1
+		if score > best_score:
+			best_score = score
+			best = cell
+	return best
+
 func _ruin_scene_span(cluster: Dictionary) -> Rect2:
 	var box: Rect2i = cluster.box
 	return Rect2(_tile_rect(box.position).position, Vector2(box.size) * tile_size)
@@ -1948,6 +1998,18 @@ func _ruin_vent_points(cluster: Dictionary) -> Array:
 	## and the animated particle jets so they always line up.
 	var span := _ruin_scene_span(cluster)
 	var count := int(cluster.count)
+	if not bool(cluster.full):
+		# L-shaped three: vents sit on the real cells (corner + arms),
+		# never floating over the empty notch.
+		var corner := _cluster_corner_cell(cluster)
+		var ordered: Array[Vector2i] = [corner]
+		for cell: Vector2i in cluster.cells:
+			if cell != corner:
+				ordered.append(cell)
+		var lpts: Array = []
+		for cell: Vector2i in ordered:
+			lpts.append(center_of(cell) + Vector2(tile_size * 0.16, tile_size * 0.30))
+		return lpts
 	var n := 2 if count <= 1 else (3 if count == 2 else 4)
 	var pts: Array = []
 	for i in range(n):
@@ -1987,7 +2049,7 @@ func _draw_ruin_scene(cluster: Dictionary) -> void:
 	# Rock-slab floor per cell (base fill only, no repeated motif),
 	# then the raised broken rim on the cluster's outer perimeter.
 	for cell: Vector2i in cluster.cells:
-		draw_rect(_tile_rect(cell), Color(0.16, 0.13, 0.12))
+		draw_rect(_tile_rect(cell), Color(0.07, 0.06, 0.07))
 		_draw_ruin_perimeter(cell)
 	# Crater: one bowl stretched over the span. Irregular clusters get
 	# a crater band through their cell centres instead of spilling
@@ -1995,12 +2057,12 @@ func _draw_ruin_scene(cluster: Dictionary) -> void:
 	var crater_c := center + Vector2(0, ts * 0.10)
 	if bool(cluster.full):
 		draw_colored_polygon(_ellipse_points(crater_c, span.size.x * 0.50,
-			span.size.y * 0.36, 48), Color(0.20, 0.16, 0.13, 0.96))
+			span.size.y * 0.36, 48), Color(0.10, 0.08, 0.08, 0.97))
 		draw_colored_polygon(_ellipse_points(crater_c + Vector2(0, ts * 0.03),
-			span.size.x * 0.42, span.size.y * 0.27, 48), Color(0.05, 0.04, 0.06, 0.97))
+			span.size.x * 0.42, span.size.y * 0.27, 48), Color(0.02, 0.02, 0.03, 0.98))
 		# Raised rim: lit NW arc, shaded SE arc, stretched with scene.
 		var rim := _ellipse_points(crater_c, span.size.x * 0.49, span.size.y * 0.35, 48)
-		draw_polyline(rim.slice(24, 48), Color(0.58, 0.48, 0.36, 0.9), _px(3.4), true)
+		draw_polyline(rim.slice(24, 48), Color(0.38, 0.32, 0.26, 0.9), _px(3.4), true)
 		draw_polyline(rim.slice(0, 25), Color(0.22, 0.18, 0.14, 0.92), _px(3.8), true)
 	else:
 		for cell: Vector2i in cluster.cells:
@@ -2015,8 +2077,14 @@ func _draw_ruin_scene(cluster: Dictionary) -> void:
 	# and size grow with the scene, positions are scene fractions).
 	var slabs := 4 + int(cluster.count) * 2
 	for i in range(slabs):
-		var sp := span.position + Vector2(span.size.x * (0.08 + 0.84 * _tile_hash(anchor, 810.0 + float(i))),
-			span.size.y * (0.10 + 0.80 * _tile_hash(anchor, 820.0 + float(i))))
+		var sp: Vector2
+		if bool(cluster.full):
+			sp = span.position + Vector2(span.size.x * (0.08 + 0.84 * _tile_hash(anchor, 810.0 + float(i))),
+				span.size.y * (0.10 + 0.80 * _tile_hash(anchor, 820.0 + float(i))))
+		else:
+			var scell: Vector2i = cluster.cells[i % int(cluster.count)]
+			sp = center_of(scell) + Vector2((_tile_hash(anchor, 810.0 + float(i)) - 0.5) * ts * 0.62,
+				(_tile_hash(anchor, 820.0 + float(i)) - 0.5) * ts * 0.62)
 		var sw := ts * (0.20 + 0.16 * _tile_hash(anchor, 830.0 + float(i)))
 		var sh := sw * 0.55
 		var lift := _px(3.0 + 3.0 * _tile_hash(anchor, 840.0 + float(i)))
@@ -2026,15 +2094,26 @@ func _draw_ruin_scene(cluster: Dictionary) -> void:
 		draw_colored_polygon(PackedVector2Array([sp + Vector2(-sw, sh * 0.4 - lift),
 			sp + Vector2(-sw * 0.2, -sh - lift), sp + Vector2(sw * 0.7, -sh * 0.7 - lift),
 			sp + Vector2(sw, sh * 0.2 - lift)]),
-			Color(0.42, 0.36, 0.29, 0.95) if i % 2 == 0 else Color(0.36, 0.31, 0.26, 0.95))
+			Color(0.24, 0.21, 0.19, 0.95) if i % 2 == 0 else Color(0.19, 0.17, 0.16, 0.95))
 		draw_line(sp + Vector2(-sw, sh * 0.4 - lift), sp + Vector2(-sw * 0.2, -sh - lift),
-			Color(0.78, 0.68, 0.52, 0.8), _px(2.0))
+			Color(0.52, 0.46, 0.38, 0.8), _px(2.0))
 	# Main fissure along the long axis + branching cracks radiating
 	# from each vent to the scene edge: black fissure, purple core.
 	var vents := _ruin_vent_points(cluster)
 	var fissure := PackedVector2Array()
+	if not bool(cluster.full):
+		# L3: main crack runs arm -> corner -> arm through the cells.
+		var corner2 := _cluster_corner_cell(cluster)
+		var arms: Array = []
+		for cell: Vector2i in cluster.cells:
+			if cell != corner2:
+				arms.append(cell)
+		if arms.size() >= 2:
+			fissure.append(center_of(arms[0]) + Vector2(0, ts * 0.30))
+			fissure.append(center_of(corner2) + Vector2(ts * 0.10, ts * 0.30))
+			fissure.append(center_of(arms[1]) + Vector2(0, ts * 0.30))
 	var steps := 4 + int(cluster.count) * 2
-	for k in range(steps + 1):
+	for k in (range(steps + 1) if bool(cluster.full) else []):
 		var f := float(k) / float(steps)
 		var jitter := (_tile_hash(anchor, 850.0 + float(k)) - 0.5) * ts * 0.22
 		if span.size.x >= span.size.y:
@@ -2043,8 +2122,8 @@ func _draw_ruin_scene(cluster: Dictionary) -> void:
 		else:
 			fissure.append(Vector2(center.x + jitter,
 				span.position.y + span.size.y * f))
-	draw_polyline(fissure, Color(0.02, 0.01, 0.05, 0.85), _px(5.0), true)
-	draw_polyline(fissure, Color(0.58, 0.20, 0.98, 0.85), _px(2.2), true)
+	draw_polyline(fissure, Color(0.01, 0.0, 0.03, 0.92), _px(9.0), true)
+	draw_polyline(fissure, Color(0.62, 0.22, 1.0, 0.92), _px(3.6), true)
 	for vi in range(vents.size()):
 		var vp: Vector2 = vents[vi]
 		for i in range(3):
@@ -2057,8 +2136,8 @@ func _draw_ruin_scene(cluster: Dictionary) -> void:
 						(_tile_hash(anchor, 880.0 + float(vi * 9 + i * 3 + seg)) - 0.5) * ts * 0.14)
 				nxt.x = clampf(nxt.x, span.position.x + _px(3.0), span.end.x - _px(3.0))
 				nxt.y = clampf(nxt.y, span.position.y + _px(3.0), span.end.y - _px(3.0))
-				draw_line(cp, nxt, Color(0.02, 0.01, 0.05, 0.8), _px(3.8))
-				draw_line(cp, nxt, Color(0.55, 0.18, 0.95, 0.8), _px(1.7))
+				draw_line(cp, nxt, Color(0.01, 0.0, 0.03, 0.88), _px(6.5))
+				draw_line(cp, nxt, Color(0.60, 0.20, 1.0, 0.88), _px(2.8))
 				cp = nxt
 		# Purple-black vent mouth.
 		draw_colored_polygon(_ellipse_points(vp, ts * 0.18, ts * 0.08, 26),
@@ -2072,10 +2151,14 @@ func _draw_ruin_scene(cluster: Dictionary) -> void:
 	var stretch := ruin_scene_stretch(box.size)
 	var rot := 0.0
 	var scl := stretch
-	if box.size.y > box.size.x:
+	var focus := center
+	if not bool(cluster.full):
+		focus = center_of(_cluster_corner_cell(cluster))
+		scl = Vector2.ONE * 1.12 # dish head anchors the L corner
+	elif box.size.y > box.size.x:
 		rot = PI * 0.5
 		scl = Vector2(stretch.y, stretch.x)
-	draw_set_transform(_draw_off + center * _draw_zoom, rot, scl * _draw_zoom)
+	draw_set_transform(_draw_off + focus * _draw_zoom, rot, scl * _draw_zoom)
 	_draw_satellite_wreck(anchor, Rect2(-ts * 0.5, -ts * 0.5, ts, ts), Vector2.ZERO, ts)
 	draw_set_transform(_draw_off, 0.0, Vector2.ONE * _draw_zoom)
 
@@ -2105,7 +2188,7 @@ func _draw_ruin_perimeter(tile: Vector2i) -> void:
 			var sa := a.lerp(b, f0)
 			var sb := a.lerp(b, f1)
 			if dir.x + dir.y < 0:
-				draw_line(sa + inward * _px(2.5), sb + inward * _px(2.5), Color(0.92, 0.80, 0.62, 0.90), _px(4.0))
+				draw_line(sa + inward * _px(2.5), sb + inward * _px(2.5), Color(0.46, 0.40, 0.32, 0.90), _px(4.0))
 				draw_line(sa + inward * _px(6.0), sb + inward * _px(6.0), Color(0.30, 0.22, 0.16, 0.80), _px(2.8))
 			else:
 				draw_line(sa + inward * _px(3.5), sb + inward * _px(3.5), Color(0.05, 0.03, 0.08, 0.92), _px(6.5))
@@ -2151,7 +2234,13 @@ func _draw_forest_scene(cluster: Dictionary) -> void:
 	for i: int in order:
 		var fx := 0.06 + 0.88 * _tile_hash(anchor, 920.0 + float(i))
 		var fy := 0.10 + 0.82 * _tile_hash(anchor, 910.0 + float(i))
-		var bp := span.position + Vector2(span.size.x * fx, span.size.y * fy)
+		var bp: Vector2
+		if bool(cluster.full):
+			bp = span.position + Vector2(span.size.x * fx, span.size.y * fy)
+		else:
+			var fcell: Vector2i = cluster.cells[i % int(cluster.count)]
+			bp = _tile_rect(fcell).position + Vector2(tile_size * (0.14 + 0.72 * fx),
+				tile_size * (0.14 + 0.72 * fy))
 		var br := ts * (0.20 + 0.13 * fy) * (0.85 + 0.3 * _tile_hash(anchor, 930.0 + float(i)))
 		var tone := 0.72 + 0.28 * fy
 		# trunk peeking under front-row crowns
@@ -2218,8 +2307,11 @@ func _draw_terrain_links(tile: Vector2i) -> void:
 	## Bridge the seam to right/down same-terrain neighbours (each seam
 	## drawn once) plus 2x2 corner fill, so clusters merge into one shape.
 	var tid := _terrain_id(tile)
-	if tid in ["ruin", "forest", "mountain"]:
-		return # one stretched scene per cluster, no seam bridges
+	if tid in ["ruin", "forest", "mountain", "water", "lava"]:
+		# ruin/forest: one stretched scene; mountain: per-tile peaks;
+		# water/lava: continuous surface, no seam cross or centre bulge
+		# (Chen 2026-12-20: remove the middle cross, flatten the bump).
+		return
 	if not terrain_links_connected(tid):
 		return
 	var c := center_of(tile)
@@ -2421,7 +2513,6 @@ func _draw_terrain_fx(tile: Vector2i) -> void:
 			# Breathing molten glow plus a few capped rising sparks.
 			var pulse := 0.5 + 0.5 * sin(t * 1.9 + phase)
 			draw_rect(r, Color(1.0, 0.38, 0.08, 0.07 + 0.09 * pulse))
-			draw_circle(c, tile_size * 0.30, Color(1.0, 0.55, 0.12, 0.10 + 0.12 * pulse))
 			if not reduced():
 				for i in range(3):
 					var seed := phase * 0.37 + float(i) * 0.31
@@ -2466,6 +2557,18 @@ func _draw_terrain_fx(tile: Vector2i) -> void:
 					draw_circle(pp, _px(4.4) * (1.0 - rise * 0.35), Color(0.04, 0.02, 0.10, pa * 0.72))
 					draw_circle(pp, _px(3.2) * (1.0 - rise * 0.45), Color(pcol, pa * 0.55))
 					draw_circle(pp, _px(1.5) * (1.0 - rise * 0.4), Color(0.92, 0.75, 1.0, pa))
+			# Cracked dish head leaks purple-black particles upward.
+			var focus := center_of(_cluster_corner_cell(cluster)) if not bool(cluster.full) else center_of(tile) + Vector2(tile_size * float(cluster.box.size.x - 1) * 0.5, tile_size * float(cluster.box.size.y - 1) * 0.5)
+			var dish_p := focus + Vector2(0, -tile_size * 0.10)
+			for i in range(6):
+				var seed2 := _tile_hash(tile, 705.0 + float(i))
+				var rise2 := fmod(t * 0.13 + seed2 + float(i) * 0.17, 1.0)
+				var pp2 := dish_p + Vector2((seed2 - 0.5) * tile_size * 0.55 + sin(rise2 * 6.0 + seed2 * 9.0) * _px(3.0),
+					-rise2 * tile_size * 0.85)
+				var pa2 := (1.0 - rise2) * 0.9
+				draw_circle(pp2, _px(4.0) * (1.0 - rise2 * 0.35), Color(0.04, 0.02, 0.10, pa2 * 0.72))
+				draw_circle(pp2, _px(2.8) * (1.0 - rise2 * 0.45), Color(0.58, 0.20, 0.98, pa2 * 0.6))
+				draw_circle(pp2, _px(1.3), Color(0.92, 0.75, 1.0, pa2))
 		"forest":
 			# Canopy sway: soft foliage blobs drifting a couple of pixels.
 			var sway := sin(t * 1.3 + phase) * _px(2.4)
