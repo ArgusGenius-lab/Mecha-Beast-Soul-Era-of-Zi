@@ -841,7 +841,7 @@ const TERRAIN := {
 	"l": {"id": "lava", "name": "岩漿", "cost": 2, "block": false, "tags": ["land"], "element": "fire", "color": Color("c4421c"), "hazard": 8},
 	"m": {"id": "mountain", "name": "山地", "cost": 3, "block": false, "tags": ["land"], "element": "earth", "color": Color("6a5b4a")},
 	"c": {"id": "crystal", "name": "能量晶", "cost": 1, "block": false, "tags": ["land"], "element": "thunder", "color": Color("3a4f8a")},
-	"#": {"id": "ruin", "name": "廢墟", "cost": 99, "block": true, "tags": ["land"], "element": "", "color": Color("3a3f4a")},
+	"#": {"id": "ruin", "name": "廢墟", "cost": 99, "block": true, "tags": ["land"], "element": "", "color": Color("46566b")},
 	"B": {"id": "base", "name": "據點", "cost": 1, "block": false, "tags": ["land"], "element": "light", "color": Color("55607a")},
 }
 

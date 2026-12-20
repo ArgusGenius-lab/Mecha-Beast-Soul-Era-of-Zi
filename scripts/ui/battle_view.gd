@@ -367,7 +367,7 @@ const TERRAIN_GRADE := {
 	"shallow_water": Color(0.24, 0.27, 0.19),
 	"forest": Color(0.56, 0.79, 0.54),
 	"mountain": Color(1.04, 0.94, 0.80),
-	"ruin": Color(1.0, 0.91, 0.78),
+	"ruin": Color(0.72, 0.80, 0.92),
 	"lava": Color(0.90, 0.80, 0.76),
 	"bridge": Color(0.60, 0.81, 0.94),
 	"crystal": Color(0.88, 0.94, 1.0),
@@ -1431,20 +1431,15 @@ func _draw_terrain_harmony(tile: Vector2i) -> void:
 		"bridge":
 			draw_rect(r, Color(0.05, 0.18, 0.30, 0.16))
 		"ruin":
-			draw_rect(r, Color(0.80, 0.66, 0.46, 0.24))
-			for i in range(3):
-				var bx := r.position.x + (0.16 + 0.30 * float(i)) * tile_size
-				var by := r.position.y + tile_size * (0.62 + 0.10 * _tile_hash(tile, 98.0 + float(i)))
-				var bw2 := tile_size * 0.20
-				var bh2 := tile_size * (0.16 + 0.14 * _tile_hash(tile, 99.0 + float(i)))
-				draw_colored_polygon(PackedVector2Array([Vector2(bx, by), Vector2(bx + bw2, by),
-					Vector2(bx + bw2, by - bh2), Vector2(bx + bw2 * 0.3, by - bh2 * 1.25)]),
-					Color(0.58, 0.50, 0.40, 0.85))
-				draw_line(Vector2(bx, by - bh2), Vector2(bx + bw2, by - bh2), Color(0.82, 0.72, 0.55, 0.8), _px(1.6))
-			for i in range(4):
-				var mp2 := r.position + Vector2(_tile_hash(tile, 95.0 + float(i)) * tile_size,
-					_tile_hash(tile, 96.0 + float(i)) * tile_size)
-				draw_circle(mp2, _px(2.4 + 2.0 * _tile_hash(tile, 97.0 + float(i))), Color(0.42, 0.52, 0.28, 0.34))
+			# Chen 2026-12-20: ruins are impassable metal wreckage, not tan
+			# rubble. Dark steel deck under tall wreck blocks (armor pass).
+			draw_rect(r, Color(0.13, 0.16, 0.21, 0.92))
+			for i in range(5):
+				var dp := r.position + Vector2(tile_size * (0.10 + 0.80 * _tile_hash(tile, 95.0 + float(i))),
+					tile_size * (0.12 + 0.76 * _tile_hash(tile, 96.0 + float(i))))
+				draw_colored_polygon(_ellipse_points(dp, tile_size * 0.13, tile_size * 0.06, 20),
+					Color(0.05, 0.06, 0.08, 0.55))
+				draw_circle(dp, _px(2.0), Color(0.45, 0.26, 0.13, 0.5))
 		"plain":
 			# Faint warm/olive patches break the uniform dotted texture.
 			for i in range(2):
@@ -1644,21 +1639,55 @@ func _draw_terrain_armor(tile: Vector2i) -> void:
 				draw_arc(crown, tile_size * 0.12, PI * 0.1, PI * 0.8, 16, Color(0.08, 0.20, 0.10, 0.45), _px(2.0))
 				draw_circle(crown, _px(2.6), Color(0.70, 1.0, 0.60, 0.75))
 		"ruin":
-			_armor_plate(r, Color(0.48, 0.42, 0.34, 0.26), Color(1.0, 0.80, 0.40), tile)
+			# Tall metallic wreckage: steel blocks with lit top faces, dark
+			# SE side faces, jagged broken tops, rivets and rust streaks,
+			# plus a fallen I-beam. Height + metal = clearly impassable.
+			_armor_plate(r, Color(0.17, 0.21, 0.27, 0.42), Color(1.0, 0.62, 0.25), tile)
+			draw_colored_polygon(_ellipse_points(c + Vector2(tile_size * 0.10, tile_size * 0.34),
+				tile_size * 0.44, tile_size * 0.13, 28), Color(0.03, 0.04, 0.06, 0.5))
 			for i in range(3):
-				var bx := r.position.x + (0.16 + 0.30 * float(i)) * tile_size
-				var by := r.position.y + tile_size * (0.62 + 0.10 * _tile_hash(tile, 98.0 + float(i)))
-				var bw := tile_size * 0.20
-				var bh := tile_size * (0.16 + 0.14 * _tile_hash(tile, 99.0 + float(i)))
-				# block side face (SE) + top face for a raised 3D block
-				draw_colored_polygon(PackedVector2Array([Vector2(bx + bw, by), Vector2(bx + bw + _px(6.0), by - _px(4.0)),
-					Vector2(bx + bw + _px(6.0), by - bh - _px(4.0)), Vector2(bx + bw, by - bh)]),
-					Color(0.34, 0.29, 0.23, 0.9))
-				draw_colored_polygon(PackedVector2Array([Vector2(bx, by - bh), Vector2(bx + bw, by - bh),
-					Vector2(bx + bw + _px(6.0), by - bh - _px(4.0)), Vector2(bx + _px(6.0), by - bh - _px(4.0))]),
-					Color(0.78, 0.70, 0.56, 0.9))
-				draw_line(Vector2(bx + bw * 0.3, by - bh * 0.7), Vector2(bx + bw * 0.55, by - bh * 0.25),
-					Color(1.0, 0.75, 0.35, 0.6), _px(1.8))
+				var bx := r.position.x + (0.08 + 0.30 * float(i)) * tile_size
+				var by := r.position.y + tile_size * (0.88 - 0.06 * _tile_hash(tile, 98.0 + float(i)))
+				var bw := tile_size * 0.26
+				var bh := tile_size * (0.34 + 0.22 * _tile_hash(tile, 99.0 + float(i)))
+				var dep := Vector2(_px(9.0), -_px(7.0))
+				var jag := bh * (0.10 + 0.12 * _tile_hash(tile, 260.0 + float(i)))
+				# SE side face (dark steel) then front face (mid steel)
+				draw_colored_polygon(PackedVector2Array([Vector2(bx + bw, by), Vector2(bx + bw, by) + dep,
+					Vector2(bx + bw, by - bh) + dep, Vector2(bx + bw, by - bh)]), Color(0.16, 0.20, 0.27, 0.97))
+				draw_colored_polygon(PackedVector2Array([Vector2(bx, by), Vector2(bx + bw, by),
+					Vector2(bx + bw, by - bh), Vector2(bx + bw * 0.55, by - bh - jag),
+					Vector2(bx + bw * 0.22, by - bh * 0.92), Vector2(bx, by - bh * 0.78)]),
+					Color(0.34, 0.41, 0.50, 0.98))
+				# lit top face (simple quad along the broken top edge)
+				draw_colored_polygon(PackedVector2Array([Vector2(bx, by - bh * 0.78),
+					Vector2(bx + bw, by - bh), Vector2(bx + bw, by - bh) + dep,
+					Vector2(bx, by - bh * 0.78) + dep]), Color(0.66, 0.74, 0.84, 0.95))
+				# brushed-metal vertical seams + rivets + rust streaks
+				for k in range(1, 3):
+					var sx2 := bx + bw * float(k) / 3.0
+					draw_line(Vector2(sx2, by - _px(3.0)), Vector2(sx2, by - bh * 0.82),
+						Color(0.20, 0.25, 0.33, 0.7), _px(1.4))
+				for rv: Vector2 in [Vector2(bx + _px(4.0), by - _px(5.0)), Vector2(bx + bw - _px(4.0), by - _px(5.0)),
+						Vector2(bx + _px(4.0), by - bh * 0.62), Vector2(bx + bw - _px(4.0), by - bh * 0.62)]:
+					draw_circle(rv, _px(2.0), Color(0.78, 0.84, 0.92, 0.9))
+					draw_circle(rv + Vector2(0, _px(1.0)), _px(1.0), Color(0.10, 0.12, 0.16, 0.8))
+				var rx := bx + bw * (0.25 + 0.5 * _tile_hash(tile, 270.0 + float(i)))
+				draw_line(Vector2(rx, by - bh * 0.75), Vector2(rx + _px(2.0), by - _px(4.0)),
+					Color(0.58, 0.32, 0.15, 0.65), _px(3.0))
+			# Fallen I-beam diagonally across the wreckage
+			var beam_a := r.position + Vector2(tile_size * 0.06, tile_size * 0.30)
+			var beam_b := r.position + Vector2(tile_size * 0.94, tile_size * 0.72)
+			draw_line(beam_a + Vector2(_px(3.0), _px(5.0)), beam_b + Vector2(_px(3.0), _px(5.0)),
+				Color(0.04, 0.05, 0.07, 0.55), _px(11.0))
+			draw_line(beam_a, beam_b, Color(0.42, 0.50, 0.60, 0.98), _px(10.0))
+			draw_line(beam_a + Vector2(0, -_px(3.0)), beam_b + Vector2(0, -_px(3.0)),
+				Color(0.80, 0.87, 0.94, 0.9), _px(2.4))
+			draw_line(beam_a + Vector2(0, _px(3.0)), beam_b + Vector2(0, _px(3.0)),
+				Color(0.18, 0.22, 0.29, 0.9), _px(2.4))
+			for bp: Vector2 in [beam_a, beam_b]:
+				draw_circle(bp, _px(5.5), Color(0.55, 0.63, 0.72, 0.98))
+				draw_circle(bp, _px(2.2), Color(0.60, 0.34, 0.16, 0.9))
 		"lava":
 			# Sunken molten basin: cooled crust plates with glowing seams
 			# below a dark inner rim, so it sits凹 under the deck.
@@ -1729,12 +1758,20 @@ func _draw_terrain_edges(tile: Vector2i) -> void:
 					b + Vector2(_px(6.0), wall + skirt * 0.6), a + Vector2(-_px(6.0), wall + skirt * 0.6)]),
 					RAISED_SKIRT_COLOR)
 				draw_colored_polygon(PackedVector2Array([a, b, b + Vector2(0, wall), a + Vector2(0, wall)]),
-					RAISED_WALL_COLOR)
+					Color(0.26, 0.32, 0.41, 0.98) if tid == "ruin" else RAISED_WALL_COLOR)
 				draw_colored_polygon(PackedVector2Array([
 					a + Vector2(0, wall * 0.55), b + Vector2(0, wall * 0.55),
-					b + Vector2(0, wall), a + Vector2(0, wall)]), RAISED_WALL_SHADE)
+					b + Vector2(0, wall), a + Vector2(0, wall)]),
+					Color(0.15, 0.19, 0.26, 0.98) if tid == "ruin" else RAISED_WALL_SHADE)
 				draw_line(a + Vector2(0, wall * 0.32), b + Vector2(0, wall * 0.32), Color(0.78, 0.66, 0.48, 0.55), _px(1.3))
 				draw_line(a + Vector2(0, wall * 0.78), b + Vector2(0, wall * 0.78), Color(0.30, 0.23, 0.16, 0.45), _px(1.3))
+				if tid == "ruin":
+					for i in range(4):
+						var vx := lerpf(a.x, b.x, 0.125 + 0.25 * float(i))
+						draw_line(Vector2(vx, a.y + _px(2.0)), Vector2(vx, a.y + wall - _px(2.0)),
+							Color(0.10, 0.13, 0.18, 0.75), _px(1.6))
+						draw_circle(Vector2(vx + _px(5.0), a.y + wall * 0.5), _px(2.0),
+							Color(0.76, 0.82, 0.90, 0.9))
 				for i in range(4):
 					var sx := lerpf(a.x, b.x, 0.14 + 0.24 * float(i) + _tile_hash(tile, 120.0 + float(i)) * 0.08)
 					draw_circle(Vector2(sx, a.y + wall + skirt * 0.35), _px(2.0), Color(0.55, 0.48, 0.34, 0.55))
