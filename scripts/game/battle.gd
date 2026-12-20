@@ -1571,6 +1571,11 @@ func make_fused(leaves: Array, leader: BattleUnit, enemy: bool, sources: Array =
 	f.tex = leader.tex
 	f.pos = leader.pos
 	f.parts = leaves.duplicate()
+	# Movement inheritance (Chen 2026-12-20): a fusion may move only if
+	# none of its source units has moved this turn. Check the sources,
+	# not the leaves, so chain fusion inherits a moved pair's state.
+	for src: BattleUnit in src_units:
+		f.moved = f.moved or src.moved
 	f.fusion_key = GameData.fusion_key(ids)
 	f.is_fusion_unit = true
 	f.display_name = GameData.fusion_name(ids, enemy)
@@ -1709,7 +1714,6 @@ func act_fuse(u: BattleUnit, partners: Array) -> bool:
 		leaves.append_array(_leaves(p))
 	var f := make_fused(leaves, u, false, [u] + partners)
 	f.pos = anchor
-	f.moved = u.moved
 	units.erase(u)
 	for p: BattleUnit in partners:
 		units.erase(p)

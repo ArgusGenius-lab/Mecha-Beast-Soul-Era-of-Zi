@@ -796,15 +796,20 @@ func _do_combo(target: BattleUnit) -> void:
 
 func _do_fuse(opt: Dictionary) -> void:
 	var u := selected
-	var before := state.units.size()
+	var before_uids: Dictionary = {}
+	for x: BattleUnit in state.units:
+		before_uids[x.uid] = true
 	if state.act_fuse(u, opt.partners):
 		var fused: BattleUnit = null
 		for x: BattleUnit in state.units:
-			if x.is_fused() and x.pos == u.pos:
+			if x.is_fused() and not before_uids.has(x.uid):
 				fused = x
 		selected = fused
-		mode = "action"
-		await _after_action("action") if before >= 0 else null
+		# Unmoved sources -> the fusion can still move (blue tiles);
+		# any source already moved -> straight to action commands.
+		var next_mode := "move" if fused != null and not fused.moved else "action"
+		mode = next_mode
+		await _after_action(next_mode)
 
 func _do_split() -> void:
 	if state.act_split(selected):
