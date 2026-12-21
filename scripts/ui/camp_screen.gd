@@ -21,6 +21,7 @@ var forge_msg := ""
 var forge_msg_color := UiKit.MUTED
 var codex_page := "合體"
 var codex_series_filter := ""  # "" = all series; ids come from GameData.SERIES
+var codex_detail_key := ""  # fusion key shown in codex detail; "" = list
 
 var _content: Control
 var _tab_buttons: Dictionary = {}
@@ -641,6 +642,7 @@ func _build_codex() -> void:
 		UiKit.set_selected(b, page == codex_page)
 		b.pressed.connect(func() -> void:
 			codex_page = page
+			codex_detail_key = ""
 			_refresh())
 		nav.add_child(b)
 	var found_f := campaign.codex_fusions.size()
@@ -650,7 +652,10 @@ func _build_codex() -> void:
 	var lst := _scroll_in(body)
 	match codex_page:
 		"合體":
-			_codex_fusions(lst)
+			if codex_detail_key != "":
+				_codex_fusion_detail(lst, codex_detail_key)
+			else:
+				_codex_fusions(lst)
 		"元素反應":
 			_codex_reactions(lst)
 		"屬性與地形":
@@ -661,11 +666,26 @@ func _build_codex() -> void:
 func _fusion_total() -> int:
 	return GameData.FUSIONS.size()
 
-func _codex_row(lst: VBoxContainer, title: String, sub: String, color: Color, known: bool, ids: Array = [], art_path: String = "", show_sub: bool = false) -> void:
-	var p := UiKit.panel(Color("0c1424"), UiKit.BORDER if not known else color.darkened(0.3), 6)
+func _codex_row(lst: VBoxContainer, title: String, sub: String, color: Color, known: bool, ids: Array = [], art_path: String = "", show_sub: bool = false, detail_key: String = "") -> void:
+	var p: Control
+	if detail_key != "":
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(0, 72)
+		UiKit.style_button(btn, "normal")
+		btn.pressed.connect(func() -> void:
+			codex_detail_key = detail_key
+			_refresh())
+		p = btn
+	else:
+		p = UiKit.panel(Color("0c1424"), UiKit.BORDER if not known else color.darkened(0.3), 6)
 	lst.add_child(p)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if p is Button:
+		UiKit.full(row)
+		row.offset_left = 8
+		row.offset_right = -8
 	p.add_child(row)
 	var portrait: Texture2D = UiKit.tex(art_path) if known and art_path != "" else null
 	if portrait != null:
@@ -690,7 +710,7 @@ func _codex_fusions(lst: VBoxContainer) -> void:
 			for id: Variant in ids:
 				names.append(GameData.unit_name(str(id)))
 			var blueprint := campaign.blueprint_unlocked(key)
-			var known := blueprint and (campaign.codex_fusions.has(key) or ids.size() == 3)
+			var known := blueprint
 			var advanced_locked := not blueprint
 			var spec: Dictionary = GameData.FUSIONS.get(key, {})
 			var sub := "+".join(PackedStringArray(names))
@@ -701,8 +721,91 @@ func _codex_fusions(lst: VBoxContainer) -> void:
 			if advanced_locked:
 				var need := GameData.blueprint_unlock_stage(key)
 				locked_sub += "　" + (UiKit.T("ui.blueprint_future_preview" if ids.size() == 3 else "ui.blueprint_quad_preview") if need == 0 else UiKit.T("ui.blueprint_unlock_stage", {"n": need}))
-			_codex_row(lst, GameData.fusion_name(ids), locked_sub if advanced_locked else sub, spec.get("color", UiKit.ORANGE_HI), known, ids, str(spec.get("art_path", "")), advanced_locked)
+			_codex_row(lst, GameData.fusion_name(ids), locked_sub if advanced_locked else sub + "　" + UiKit.T("ui.codex_detail.hint"), spec.get("color", UiKit.ORANGE_HI), known, ids, str(spec.get("art_path", "")), advanced_locked, key)
 	lst.add_child(UiKit.wrap_label(UiKit.T("提示:任意三機以上的組合也能合體,沒有專屬名稱的三機顯示為「史前巨獸」、四機顯示為「究極騎士」。"), 12, UiKit.DIM))
+
+## Fusion codex detail: skills, stats and special traits without entering
+## battle. Locked blueprints show only ??? plus the unlock condition.
+func _codex_fusion_detail(lst: VBoxContainer, key: String) -> void:
+	var ids: Array = key.split("+")
+	var back := UiKit.button(UiKit.T("返回"), "normal", Vector2(160, 44), 16)
+	UiKit.touch_button(back)
+	back.pressed.connect(func() -> void:
+		codex_detail_key = ""
+		_refresh())
+	lst.add_child(back)
+	if not campaign.blueprint_unlocked(key):
+		lst.add_child(UiKit.label("???", 28, UiKit.DIM))
+		var need := GameData.blueprint_unlock_stage(key)
+		var locked_sub := UiKit.T("ui.blueprint_locked") + "　" + (UiKit.T("ui.blueprint_future_preview" if ids.size() == 3 else "ui.blueprint_quad_preview") if need == 0 else UiKit.T("ui.blueprint_unlock_stage", {"n": need}))
+		lst.add_child(UiKit.wrap_label(locked_sub, 16, UiKit.MUTED))
+		return
+	var spec := GameData.fusion_spec(ids)
+	var color: Color = spec.get("color", UiKit.ORANGE_HI)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	lst.add_child(head)
+	head.add_child(UiKit.unit_icon(UiKit.tex(str(spec.get("art_path", ""))), Vector2(180, 180)))
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 4)
+	head.add_child(col)
+	var title := UiKit.label(GameData.fusion_name(ids), 30, color)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	col.add_child(title)
+	var names: Array = []
+	for id: Variant in ids:
+		names.append(GameData.unit_name(str(id)))
+	for line: String in [
+		UiKit.T("ui.codex_detail.sources", {"names": " + ".join(PackedStringArray(names))}),
+		UiKit.T("ui.codex_detail.element_role", {"element": GameData.element_name(str(spec.get("element", ""))), "role": GameData.fusion_role(ids)}),
+		UiKit.T("ui.codex_detail.stats", {"hp": int(round(float(spec.get("hp_mult", 1.0)) * 100.0)), "atk": int(round(float(spec.get("atk_mult", 1.0)) * 100.0)), "def": int(round(float(spec.get("def_mult", 1.0)) * 100.0)), "mov": int(spec.get("mov", 0)), "rng": int(spec.get("rng", 0))}),
+		UiKit.T("ui.codex_detail.unlock_done"),
+	]:
+		var l := UiKit.wrap_label(line, 15, UiKit.TEXT)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		col.add_child(l)
+	# Special traits, data-driven from the same spec battle executes.
+	lst.add_child(UiKit.label(UiKit.T("ui.codex_detail.special"), 18, UiKit.CYAN))
+	var traits: Array[String] = []
+	var fp: Array = spec.get("footprint", [1, 1])
+	traits.append(UiKit.T("ui.codex_detail.footprint", {"w": int(fp[0]), "h": int(fp[1])}))
+	if bool(spec.get("flying", false)):
+		traits.append(UiKit.T("ui.codex_detail.flying"))
+	elif (spec.get("terrain_access", []) as Array).has("water"):
+		traits.append(UiKit.T("ui.codex_detail.water_access"))
+	if int(spec.get("aoe", 0)) > 0:
+		traits.append(UiKit.T("ui.codex_detail.aoe"))
+	var n := ids.size()
+	traits.append(UiKit.T("ui.codex_detail.duration", {"duration": BattleState.fusion_duration(n), "cooldown": BattleState.fusion_cooldown_for(n)}))
+	traits.append(UiKit.T("ui.codex_detail.cas_inherit" if n == 2 else "ui.codex_detail.cas_detach"))
+	if n >= 4:
+		traits.append(UiKit.T("ui.codex_detail.overdrive"))
+	for t: String in traits:
+		var tl := UiKit.wrap_label("・" + t, 14, UiKit.TEXT)
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		lst.add_child(tl)
+	# Skills with numeric effect lines (same generator as battle preview).
+	lst.add_child(UiKit.label(UiKit.T("技能"), 18, UiKit.CYAN))
+	for sid_v: Variant in spec.get("skills", []):
+		var sid := str(sid_v)
+		var info: Dictionary
+		if sid == "fusion_strike":
+			info = {"element": str(spec.get("element", "")), "cost": 2, "rng": int(spec.get("rng", 1)), "pow": 1.5 if n == 2 else 1.4, "splash_pow": 0.9 if n >= 3 else 0.0, "splash_radius": 1 if n == 3 else 2}
+		else:
+			info = GameData.skill_def(sid).duplicate()
+		var card := UiKit.panel(Color("0c1424"), color.darkened(0.3), 6)
+		lst.add_child(card)
+		var scol := VBoxContainer.new()
+		scol.add_theme_constant_override("separation", 2)
+		card.add_child(scol)
+		var sname := UiKit.label(UiKit.T("ui.skill_button", {"name": GameData.skill_name(sid), "cost": int(info.get("cost", 0)), "range": int(info.get("rng", 0))}) + "　" + GameData.element_name(str(info.get("element", spec.get("element", "")))), 17, color)
+		sname.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		scol.add_child(sname)
+		var sdesc := UiKit.wrap_label(GameData.skill_desc(sid, info), 14, UiKit.TEXT)
+		sdesc.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		scol.add_child(sdesc)
+
 
 func _codex_reactions(lst: VBoxContainer) -> void:
 	for key: String in GameData.REACTIONS:
