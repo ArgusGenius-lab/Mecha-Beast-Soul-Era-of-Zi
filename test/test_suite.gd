@@ -1957,6 +1957,13 @@ func _test_balance_audit() -> void:
 	sc.squad = ["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]
 	_check(sc.deployment_for(0).size() == 3 and sc.squad.size() == 6, "deployment does not cut squad")
 	_check(sc.deployment_for(9).size() == 5 and sc.squad.size() == 6, "s10 deployment excludes fox, squad kept")
+	# Sortie preview positions match battle spawn order (Chen).
+	var pos0 := sc.deployment_positions(0)
+	_check(pos0.size() == 3 and pos0["tiger"] == Vector2i(1, 3) and pos0["wolf"] == Vector2i(1, 5) and pos0["eagle"] == Vector2i(2, 4), "deploy preview positions match s1 spawns")
+	var pos9 := sc.deployment_positions(9)
+	_check(pos9.size() == 5 and not pos9.has("fox") and pos9["tiger"] == Vector2i(0, 3), "deploy preview s10 excludes captured fox")
+	for dkey2: String in ["ui.deploy_preview", "ui.deploy_preview_hint", "ui.deploy_position"]:
+		_check(I18n.has_key(dkey2), "deploy preview i18n " + dkey2)
 	# Corrupt/legacy save fields degrade instead of resetting.
 	var bad := {"roster": {"tiger": "oops", "unknown_unit": {}}, "inventory": {"alloy": "x", "cas_falcon_wing": 1},
 		"cleared": {"s10": {"turns": "x", "rank": "C"}, "fake": {}}, "unlocked": [1], "squad": "oops"}
@@ -2479,7 +2486,11 @@ func _test_scenes() -> void:
 		_check(row_right <= 1280.0, "squad chips row within screen width")
 		_check(chip_rects[5].position.y > chip_rects[0].position.y, "6th chip wraps to next row")
 	var grids := camp.find_children("*", "GridContainer", true, false)
-	_check(grids.size() == 1 and (grids[0] as GridContainer).columns == 5, "squad chips 5-column grid")
+	var has_five_col := false
+	for g: Node in grids:
+		if (g as GridContainer).columns == 5:
+			has_five_col = true
+	_check(has_five_col, "squad chips 5-column grid")
 	var scrolls := camp.find_children("*", "ScrollContainer", true, false)
 	var has_vertical := false
 	for node: Node in scrolls:

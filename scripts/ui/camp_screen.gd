@@ -22,6 +22,7 @@ var forge_msg_color := UiKit.MUTED
 var codex_page := "合體"
 var codex_series_filter := ""  # "" = all series; ids come from GameData.SERIES
 var codex_detail_key := ""  # fusion key shown in codex detail; "" = list
+var deploy_highlight_id := ""  # unit whose starting tile is highlighted
 
 var _content: Control
 var _tab_buttons: Dictionary = {}
@@ -921,6 +922,7 @@ func _build_sortie() -> void:
 		b.disabled = locked
 		b.pressed.connect(func() -> void:
 			sel_stage = i
+			deploy_highlight_id = ""
 			campaign.ensure_recruit(i)
 			_refresh())
 		var col := VBoxContainer.new()
@@ -952,6 +954,75 @@ func _build_sortie() -> void:
 				sc = UiKit.ORANGE_HI
 		col.add_child(UiKit.label(status, 13, sc))
 		stage_list.add_child(b)
+	# Deployment preview (Chen): minimap marks each unit's starting
+	# tile with a number; tapping a name highlights that tile.
+	var deployed := campaign.deployment_for(sel_stage)
+	var positions := campaign.deployment_positions(sel_stage)
+	if deploy_highlight_id == "" or not positions.has(deploy_highlight_id):
+		deploy_highlight_id = str(deployed[0]) if not deployed.is_empty() else ""
+	var preview_row := VBoxContainer.new()
+	preview_row.add_theme_constant_override("separation", 10)
+	left.add_child(preview_row)
+	var preview_left := VBoxContainer.new()
+	preview_left.add_theme_constant_override("separation", 2)
+	preview_row.add_child(preview_left)
+	preview_left.add_child(UiKit.label(UiKit.T("ui.deploy_preview"), 15, UiKit.CYAN))
+	var minimap := Control.new()
+	minimap.custom_minimum_size = Vector2(332, 126)
+	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview_left.add_child(minimap)
+	var stage_data := GameData.stage(sel_stage)
+	var rows: Array = stage_data.get("map", [])
+	var cols := GameData.map_width(rows)
+	var highlight_id := deploy_highlight_id
+	minimap.draw.connect(func() -> void:
+		var cell := minf(minimap.size.x / float(maxi(cols, 1)), minimap.size.y / float(maxi(rows.size(), 1)))
+		var origin := (minimap.size - Vector2(cell * cols, cell * rows.size())) * 0.5
+		for y in range(rows.size()):
+			for x in range(cols):
+				var terr := GameData.terrain_at(rows, x, y)
+				var rect := Rect2(origin + Vector2(x, y) * cell, Vector2(cell - 1.0, cell - 1.0))
+				minimap.draw_rect(rect, Color(terr.get("color", Color.DARK_GRAY)))
+		for e: Array in stage_data.get("enemies", []):
+			var ep := origin + (Vector2(float(e[1]), float(e[2])) + Vector2(0.5, 0.5)) * cell
+			minimap.draw_circle(ep, cell * 0.18, Color("ff4d4d"))
+		for a: Array in stage_data.get("allies", []):
+			var ap := origin + (Vector2(float(a[1]), float(a[2])) + Vector2(0.5, 0.5)) * cell
+			minimap.draw_circle(ap, cell * 0.24, UiKit.GOLD)
+		var font := minimap.get_theme_default_font()
+		for i in range(deployed.size()):
+			var uid := str(deployed[i])
+			if not positions.has(uid):
+				continue
+			var pos: Vector2i = positions[uid]
+			var center := origin + (Vector2(pos) + Vector2(0.5, 0.5)) * cell
+			var selected := uid == highlight_id
+			if selected:
+				minimap.draw_rect(Rect2(origin + Vector2(pos) * cell, Vector2(cell, cell)), UiKit.ORANGE_HI, false, 3.0)
+				minimap.draw_circle(center, cell * 0.48, Color(1.0, 0.63, 0.3, 0.35))
+			minimap.draw_circle(center, cell * (0.42 if selected else 0.34), UiKit.CYAN if not selected else UiKit.ORANGE_HI)
+			minimap.draw_string(font, center + Vector2(-cell * 0.5, cell * 0.22), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, cell, maxi(10, int(cell * 0.62)), Color("08101e")))
+	var legend := VBoxContainer.new()
+	legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	legend.add_theme_constant_override("separation", 3)
+	preview_row.add_child(legend)
+	legend.add_child(UiKit.wrap_label(UiKit.T("ui.deploy_preview_hint"), 12, UiKit.MUTED))
+	var legend_grid := GridContainer.new()
+	legend_grid.columns = 2
+	legend_grid.add_theme_constant_override("h_separation", 6)
+	legend_grid.add_theme_constant_override("v_separation", 4)
+	legend.add_child(legend_grid)
+	for i in range(deployed.size()):
+		var uid2 := str(deployed[i])
+		var pos2: Vector2i = positions.get(uid2, Vector2i.ZERO)
+		var lb := UiKit.button(UiKit.T("ui.deploy_position", {"n": i + 1, "name": GameData.unit_name(uid2), "x": pos2.x + 1, "y": pos2.y + 1}), "normal", Vector2(0, 26), 11)
+		UiKit.set_selected(lb, uid2 == deploy_highlight_id, "normal")
+		lb.pressed.connect(func() -> void:
+			deploy_highlight_id = uid2
+			_refresh())
+		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lb.clip_text = true
+		legend_grid.add_child(lb)
 	var right := _frame(370, 0, 878, 594)
 	var st := GameData.stage(sel_stage)
 	right.add_child(UiKit.label(UiKit.T("ui.stage_title", {"i": sel_stage + 1, "n": GameData.stage_name(st)}), 28, UiKit.ORANGE_HI))
@@ -1042,6 +1113,7 @@ func _build_sortie() -> void:
 		if id == captured_id:
 			b.disabled = true
 		b.pressed.connect(func() -> void:
+			deploy_highlight_id = id
 			campaign.toggle_squad(id, sel_stage)
 			campaign.save()
 			_refresh())
@@ -1054,7 +1126,8 @@ func _build_sortie() -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(row)
 		row.add_child(UiKit.unit_icon(UiKit.unit_tex(id), Vector2(48, 48)))
-		var name_lbl := UiKit.label(GameData.unit_name(id) + ("　" + UiKit.T("ui.captured_tag") if id == captured_id else ""), 14, UiKit.BAD if id == captured_id else UiKit.TEXT)
+		var spawn_no := deployed.find(id)
+		var name_lbl := UiKit.label(GameData.unit_name(id) + (("　#" + str(spawn_no + 1)) if spawn_no >= 0 else "") + ("　" + UiKit.T("ui.captured_tag") if id == captured_id else ""), 14, UiKit.BAD if id == captured_id else UiKit.TEXT)
 		name_lbl.clip_text = true
 		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		row.add_child(name_lbl)
