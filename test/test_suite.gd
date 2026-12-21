@@ -2077,6 +2077,16 @@ func _test_scenes() -> void:
 		screen.call("select_unit", tiger)
 		await get_tree().process_frame
 		_check(screen.get("selected") == tiger, "unit selected via screen")
+		# Tap self toggles move <-> action while unmoved (Chen 2026-12-21:
+		# post-fusion tap-self must not strand the move); a 2x2 fusion's
+		# reachable anchor overlapping its footprint moves instead of
+		# reading as tap-self (click_tile checks destination first).
+		screen.call("click_tile", tiger.pos)
+		await get_tree().process_frame
+		_check(screen.get("mode") == "action", "tap self opens action menu")
+		screen.call("click_tile", tiger.pos)
+		await get_tree().process_frame
+		_check(screen.get("mode") == "move", "tap self again returns to move")
 		screen.call("click_tile", Vector2i(tiger.pos.x + 1, tiger.pos.y))
 		await get_tree().process_frame
 		screen.call("click_tile", Vector2i(tiger.pos.x + 1, tiger.pos.y))

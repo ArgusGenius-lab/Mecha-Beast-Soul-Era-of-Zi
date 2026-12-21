@@ -718,8 +718,18 @@ func click_tile(tile: Vector2i) -> void:
 			if u != null:
 				select_unit(u)
 		"move", "action":
-			if u != null and u == selected:
-				_set_mode("action")
+			# A 2x2 fusion's reachable anchors overlap its own footprint:
+			# tapping that blue anchor must move, not read as tapping itself
+			# (Chen 2026-12-21: fused unit would not move). Check the move
+			# destination before the tap-self branch.
+			if mode == "move" and selected != null and not selected.moved \
+					and tile != selected.pos and state.reachable(selected).has(tile) \
+					and (u == null or u == selected):
+				_do_move(tile)
+			elif u != null and u == selected:
+				# Tap self toggles move <-> action while unmoved, so opening
+				# the command menu never strands the move (post-fusion too).
+				_set_mode("move" if mode == "action" and not selected.moved else "action")
 			elif u != null and u.side == "player":
 				select_unit(u)
 			elif u != null and u.side == "enemy":
