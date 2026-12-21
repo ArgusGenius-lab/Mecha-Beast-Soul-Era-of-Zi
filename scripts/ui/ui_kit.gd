@@ -69,9 +69,17 @@ static func fusion_tex(stem: String) -> Texture2D:
 		t = tex("res://assets/ai/%s.png" % stem)
 	return t
 
+static func sprite_tex(tex_name: String) -> Texture2D:
+	var t := tex("res://assets/units/%s.png" % tex_name)
+	if t == null and tex_name.begins_with("enemy_"):
+		# Dedicated enemy art may not be uploaded yet: never show blank.
+		var fallback := {"enemy_orbital_lancer": "e_hyena", "enemy_storm_raptor": "e_hyena", "enemy_defense_turret": "e_scorpion", "enemy_aegis_guard": "e_bear", "enemy_shadow_panther": "e_hyena", "enemy_boss_swordsman": "e_hyena"}
+		t = tex("res://assets/units/%s.png" % str(fallback.get(tex_name, "e_hyena")))
+	return t
+
 static func unit_tex(id: String) -> Texture2D:
 	var d: Dictionary = GameData.unit_def(id)
-	return tex("res://assets/units/%s.png" % str(d.get("tex", "")))
+	return sprite_tex(str(d.get("tex", "")))
 
 static func item_tex(id: String) -> Texture2D:
 	match GameData.item_kind(id):

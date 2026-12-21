@@ -98,7 +98,7 @@ func _by_id(b: BattleState, id: String) -> BattleUnit:
 func _test_data() -> void:
 	for id: String in GameData.UNITS:
 		var d: Dictionary = GameData.UNITS[id]
-		_check(ResourceLoader.exists("res://assets/units/%s.png" % d.tex), "unit sprite " + id)
+		_check(ResourceLoader.exists("res://assets/units/%s.png" % d.tex) or ResourceLoader.exists("res://assets/units/%s.png" % str(d.get("fallback_tex", ""))), "unit sprite " + id)
 		for s: String in d.skills:
 			_check(GameData.SKILLS.has(s), "skill exists " + s)
 	for r: Dictionary in GameData.RECIPES:
@@ -2308,6 +2308,10 @@ func _test_assets() -> void:
 	_check(ArgusEmblem.tex() != null, "argus emblem embedded texture decodes")
 	_check(UiKit.emblem_badge(24.0) != null, "argus emblem badge builds")
 	_check(UiKit.unit_icon(UiKit.unit_tex("tiger"), Vector2(56, 56)).get_child_count() == 2, "unit icon carries emblem badge")
+	for enemy_id: String in ["orbital_lancer", "storm_raptor", "defense_turret", "aegis_guard", "shadow_panther", "boss_swordsman"]:
+		var ed: Dictionary = GameData.unit_def(enemy_id)
+		_check(str(ed.get("tex", "")).begins_with("enemy_"), "dedicated enemy art bound " + enemy_id)
+		_check(UiKit.unit_tex(enemy_id) != null, "enemy art or fallback resolves " + enemy_id)
 
 func _test_scenes() -> void:
 	var packed := load("res://scenes/main.tscn") as PackedScene

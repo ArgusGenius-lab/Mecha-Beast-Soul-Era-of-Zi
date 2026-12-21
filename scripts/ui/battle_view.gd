@@ -2801,7 +2801,7 @@ func _draw_argus_badge(c: Vector2, art_size: float, mod: Color) -> void:
 	draw_texture_rect(t, Rect2(ctr - Vector2.ONE * bs * 0.36, Vector2.ONE * bs * 0.72), false, Color(1, 1, 1, mod.a))
 
 func _draw_sprite(id_tex: String, c: Vector2, size: float, mod: Color) -> void:
-	var t := UiKit.tex("res://assets/units/%s.png" % id_tex)
+	var t := UiKit.sprite_tex(id_tex)
 	if t != null:
 		draw_texture_rect(t, Rect2(c - Vector2(size, size) * 0.5, Vector2(size, size)), false, mod)
 
