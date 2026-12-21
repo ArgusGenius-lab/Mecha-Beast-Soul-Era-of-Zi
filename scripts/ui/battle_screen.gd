@@ -421,7 +421,7 @@ func _refresh_info() -> void:
 		portrait.draw_rect(Rect2(Vector2.ZERO, portrait.size), Color("08101e"))
 		portrait.draw_rect(Rect2(Vector2.ZERO, portrait.size), UiKit.BORDER, false, 1.0)
 		var tx := u.tex
-		var t := UiKit.tex("res://assets/units/%s.png" % tx)
+		var t := UiKit.sprite_tex(tx)
 		if u.fusion_art != "":
 			t = UiKit.fusion_tex(u.fusion_art)
 		if t != null:
