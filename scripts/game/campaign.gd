@@ -355,6 +355,17 @@ func deployment_for(stage_index: int) -> Array:
 				clean.append(id)
 	return clean
 
+## Starting tile per deployed unit, in the exact order battle spawns
+## them (deployment order -> stage spawns), for the sortie preview.
+func deployment_positions(stage_index: int) -> Dictionary:
+	var out: Dictionary = {}
+	var spawns: Array = GameData.stage(stage_index).get("spawns", [])
+	var deployed := deployment_for(stage_index)
+	for i in range(mini(deployed.size(), spawns.size())):
+		var sp: Array = spawns[i]
+		out[str(deployed[i])] = Vector2i(int(sp[0]), int(sp[1]))
+	return out
+
 func trim_squad(stage_index: int) -> void:
 	# Back-compat no-op: deployment limits apply at sortie time only.
 	pass
