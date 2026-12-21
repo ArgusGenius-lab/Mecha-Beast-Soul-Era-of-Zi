@@ -1610,13 +1610,16 @@ func _test_zones_and_terrain() -> void:
 	tiger.en = 5
 	turtle.en = 5
 	_check(b.act_skill(tiger, "flame_claw", hy), "flame claw")
-	_check(b.zones.has(Vector2i(5, 5)) and str((b.zones[Vector2i(5, 5)] as Dictionary).type) == "fire", "fire zone placed")
+	_check(b.zones_at(Vector2i(5, 5)).size() == 1 and str((b.zones_at(Vector2i(5, 5))[0] as Dictionary).type) == "fire", "fire zone placed")
 	var hp_mid := hy.hp
 	_check(b.act_skill(turtle, "tide_cannon", hy), "tide cannon")
 	_check(b.stats.reactions >= 1, "water over fire reacts (steam)")
 	_check(hy.hp < hp_mid, "damage after reaction")
-	_check(b.zones.has(Vector2i(5, 5)) and str((b.zones[Vector2i(5, 5)] as Dictionary).type) == "steam", "steam zone left")
-	_check(str((b.zones[Vector2i(5, 5)] as Dictionary).get("side", "")) == "player", "zone records creator side")
+	var stack_types: Array[String] = []
+	for z: Dictionary in b.zones_at(Vector2i(5, 5)):
+		stack_types.append(str(z.type))
+		_check(str(z.get("side", "")) == "player", "zone records creator side")
+	_check("steam" in stack_types and "fire" in stack_types and "water" in stack_types, "reaction stacks: fire+water+steam all remain")
 	# Own-side zones never hurt their creator's side, only the foe (Chen).
 	var zb := _battle(["zones"], ["tiger"], [["hyena", 5, 5]])
 	var zt := _by_id(zb, "tiger")
@@ -1641,6 +1644,25 @@ func _test_zones_and_terrain() -> void:
 	_check(zh2.hp == zh2_hp and not zh2.has_status("slow"), "own shock zone does not hurt enemy unit")
 	zb2.begin_turn("player")
 	_check(zt2.hp == zt2_hp - 8 and zt2.has_status("slow"), "enemy shock zone hurts and slows player unit")
+	# Stacked zones: both effects apply, each expires on its own timer.
+	var sb := _battle(["zones"], ["tiger"], [["hyena", 5, 5]])
+	var stiger := _by_id(sb, "tiger")
+	var shy := _by_id(sb, "hyena")
+	sb.place_zone(shy.pos, "lava", 0, 1, stiger)
+	sb.place_zone(shy.pos, "shock", 0, 3, stiger)
+	_check(sb.zones_at(shy.pos).size() == 2, "two zones stack on one tile")
+	var shy_hp := shy.hp
+	sb.begin_turn("enemy")
+	_check(shy.hp == shy_hp - 20 and shy.has_status("slow"), "stacked lava+shock both apply (12+8)")
+	sb.end_turn("enemy")
+	_check(sb.zones_at(shy.pos).size() == 1 and str((sb.zones_at(shy.pos)[0] as Dictionary).type) == "shock", "lava expires first, shock remains")
+	# Same type from opposite sides coexists; own side still safe.
+	sb.place_zone(stiger.pos, "lava", 0, 2, stiger)
+	sb.place_zone(stiger.pos, "lava", 0, 2, shy)
+	_check(sb.zones_at(stiger.pos).size() == 2, "same zone type from both sides stacks")
+	var st_hp := stiger.hp
+	sb.begin_turn("player")
+	_check(stiger.hp == st_hp - 12, "only enemy lava in stack hurts player")
 	# zone ticking
 	b.end_turn("enemy")
 	b.end_turn("enemy")

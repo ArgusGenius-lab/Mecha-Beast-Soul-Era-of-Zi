@@ -688,22 +688,43 @@ func kill(u: BattleUnit, _src: BattleUnit = null) -> void:
 # ----------------------------------------------------------------------------
 # Zones and element reactions
 # ----------------------------------------------------------------------------
+## Zones stack on a tile (Chen): each effect keeps its own duration
+## and owning side; a second base element still triggers its reaction,
+## but neither the old nor the new effect is consumed.
+func zones_at(p: Vector2i) -> Array:
+	return zones.get(p, [])
+
+func _add_zone(p: Vector2i, type: String, turns: int, side: String) -> void:
+	var stack: Array = zones.get(p, [])
+	for z: Dictionary in stack:
+		if str(z.type) == type and str(z.get("side", "")) == side:
+			z.turns = maxi(int(z.turns), turns)
+			zones[p] = stack
+			return
+	stack.append({"type": type, "turns": turns, "side": side})
+	zones[p] = stack
+
 func place_zone(center: Vector2i, element: String, radius: int, turns: int, source: BattleUnit) -> void:
+	var side := source.side if source != null else "player"
+	var reaction_key := ""
+	var reaction_at := center
 	for p: Vector2i in tiles_within(center, radius):
 		if bool(terrain(p).block):
 			continue
-		var cur: Variant = zones.get(p)
-		if cur != null:
-			var ctype: String = str((cur as Dictionary).type)
-			var base: bool = bool((GameData.ZONES.get(ctype, {}) as Dictionary).get("base", false))
-			if base and ctype != element and GameData.ELEMENT_ORDER.has(ctype):
-				zones.erase(p)
-				var key := GameData.pair_key(ctype, element)
-				if GameData.REACTIONS.has(key):
-					var atk_value := eff_atk(source) if source != null else 20.0
-					trigger_reaction(key, p, source, atk_value, source.side if source != null else "player")
-					return
-		zones[p] = {"type": element, "turns": turns, "side": source.side if source != null else "player"}
+		if reaction_key == "":
+			for cur: Dictionary in zones_at(p):
+				var ctype: String = str(cur.type)
+				var base: bool = bool((GameData.ZONES.get(ctype, {}) as Dictionary).get("base", false))
+				if base and ctype != element and GameData.ELEMENT_ORDER.has(ctype):
+					var key := GameData.pair_key(ctype, element)
+					if GameData.REACTIONS.has(key):
+						reaction_key = key
+						reaction_at = p
+						break
+		_add_zone(p, element, turns, side)
+	if reaction_key != "":
+		var atk_value := eff_atk(source) if source != null else 20.0
+		trigger_reaction(reaction_key, reaction_at, source, atk_value, side)
 	event.emit("zone", {"center": center, "element": element})
 
 ## Element zones belong to the side that created them (Chen): own-side
@@ -736,7 +757,7 @@ func trigger_reaction(key: String, center: Vector2i, source: BattleUnit, atk_val
 	if r.has("zone") and has_feature("zones"):
 		for p: Vector2i in tiles_within(center, int(r.get("zone_r", 0))):
 			if not bool(terrain(p).block):
-				zones[p] = {"type": str(r.zone), "turns": int(r.get("zone_turns", 2)), "side": side}
+				_add_zone(p, str(r.zone), int(r.get("zone_turns", 2)), side)
 		event.emit("zone", {"center": center, "element": str(r.zone)})
 
 # ----------------------------------------------------------------------------
@@ -780,22 +801,27 @@ func begin_turn(side: String) -> void:
 		# Zone / hazard effects apply once even when several footprint
 		# cells of a 2x2 unit stand in them.
 		var zone_dmg := 0
-		var zone_status := ""
+		var zone_statuses: Array[String] = []
+		var seen_zones := {}
 		var hazard_dmg := 0
 		for cell: Vector2i in occupied_cells(u):
-			var z: Variant = zones.get(cell)
-			if z != null and zone_hostile_to(z, side):
-				var zd: Dictionary = GameData.ZONES.get(str((z as Dictionary).type), {})
-				zone_dmg = maxi(zone_dmg, int(zd.get("dmg", 0)))
-				if zd.has("status"):
-					zone_status = str(zd.status)
+			for z: Dictionary in zones_at(cell):
+				var zkey := str(z.type) + "|" + str(z.get("side", ""))
+				if seen_zones.has(zkey) or not zone_hostile_to(z, side):
+					continue
+				seen_zones[zkey] = true
+				var zd: Dictionary = GameData.ZONES.get(str(z.type), {})
+				zone_dmg += int(zd.get("dmg", 0))
+				if zd.has("status") and str(zd.status) not in zone_statuses:
+					zone_statuses.append(str(zd.status))
 			var ct := terrain(cell)
 			if ct.has("hazard") and not u.flying and u.element != "fire":
 				hazard_dmg = maxi(hazard_dmg, int(ct.hazard))
 		if zone_dmg > 0:
 			apply_damage(null, u, zone_dmg)
-		if u.alive and zone_status != "":
-			add_status(u, zone_status, 1)
+		for zone_status: String in zone_statuses:
+			if u.alive:
+				add_status(u, zone_status, 1)
 		if not u.alive:
 			continue
 		if hazard_dmg > 0:
@@ -827,10 +853,16 @@ func end_turn(side: String) -> void:
 					u.shield_hp = 0  # timed shield expires with its status
 	if side == "enemy":
 		for p: Vector2i in zones.keys():
-			var z: Dictionary = zones[p]
-			z.turns = int(z.turns) - 1
-			if int(z.turns) <= 0:
+			var stack: Array = zones[p]
+			for i in range(stack.size() - 1, -1, -1):
+				var z: Dictionary = stack[i]
+				z.turns = int(z.turns) - 1
+				if int(z.turns) <= 0:
+					stack.remove_at(i)
+			if stack.is_empty():
 				zones.erase(p)
+			else:
+				zones[p] = stack
 
 func end_player_phase() -> void:
 	if phase != "player" or outcome != "":
@@ -1495,10 +1527,11 @@ func fusion_split_danger(u: BattleUnit) -> bool:
 	for cell: Vector2i in body:
 		if terrain(cell).has("hazard"):
 			return true
-		if zones.has(cell) and zone_hostile_to(zones[cell], u.side):
-			var zd: Dictionary = GameData.ZONES.get(str((zones[cell] as Dictionary).type), {})
-			if int(zd.get("dmg", 0)) > 0 or zd.has("status"):
-				return true
+		for z: Dictionary in zones_at(cell):
+			if zone_hostile_to(z, u.side):
+				var zd: Dictionary = GameData.ZONES.get(str(z.type), {})
+				if int(zd.get("dmg", 0)) > 0 or zd.has("status"):
+					return true
 	var safe_cells := 0
 	for y in range(rows.size()):
 		for x in range(cols):
@@ -2286,10 +2319,12 @@ func _tile_danger(u: BattleUnit, p: Vector2i) -> float:
 		var t := terrain(cell)
 		if t.has("hazard") and not u.flying and u.element != "fire":
 			danger = maxf(danger, 12.0)
-		var z: Variant = zones.get(cell)
-		if z != null and zone_hostile_to(z, u.side):
-			var zd: Dictionary = GameData.ZONES.get(str((z as Dictionary).type), {})
-			danger = maxf(danger, float(zd.get("dmg", 0)) + (4.0 if zd.has("status") else 0.0))
+		var cell_danger := 0.0
+		for z: Dictionary in zones_at(cell):
+			if zone_hostile_to(z, u.side):
+				var zd: Dictionary = GameData.ZONES.get(str(z.type), {})
+				cell_danger += float(zd.get("dmg", 0)) + (4.0 if zd.has("status") else 0.0)
+		danger = maxf(danger, cell_danger)
 	return danger
 
 func _ai_act(u: BattleUnit) -> void:

@@ -524,8 +524,7 @@ func _info_tile(p: Vector2i) -> void:
 		col.add_child(UiKit.label(UiKit.T("ui.terrain_hazard", {"damage": int(terr.hazard)}), 12, UiKit.BAD))
 	if str(terr.id) not in ["ruin", "water", "shallow_water"] and I18n.has_key("terrain." + str(terr.id) + ".desc"):
 		col.add_child(UiKit.wrap_label(UiKit.T("terrain." + str(terr.id) + ".desc"), 12, UiKit.CYAN))
-	if state.zones.has(p):
-		var z: Dictionary = state.zones[p]
+	for z: Dictionary in state.zones_at(p):
 		var zi: Dictionary = GameData.ZONES.get(str(z.type), {})
 		_panel_info.add_child(UiKit.label(UiKit.T("元素格：{name}（剩餘 {turns} 回合）", {"name": GameData.zone_name(str(z.type)), "turns": int(z.turns)}), 14, zi.get("color", UiKit.TEXT)))
 		var zone_side := str(z.get("side", "player"))
