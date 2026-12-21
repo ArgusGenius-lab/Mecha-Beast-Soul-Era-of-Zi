@@ -579,6 +579,34 @@ const FORMATIONS := {
 }
 const BASE_ELEMENTS: Array[String] = ["fire", "water", "wind", "thunder", "earth"]
 
+# AI alert tiers (Chen 2026-12-21): stages 1-9 expand to four tiers at
+# 3 / 5 / 7 / 10 replays (first clear never counts). Stage 10 keeps its
+# current cap (2 replays, alert capped at Lv.2) until its next story beat.
+# shard_mult multiplies max(2, first-clear shard reward) for the alert
+# shard bonus paid on a replay win at that tier.
+const ALERT_RULES := {
+	0: {"replays": 0, "atk_def_mult": 1.0, "hp_mult": 1.0, "boss_cas": 0, "dark_fusion_cap": 0, "enemy_fusion_cap": 2, "elite_upgrades": 0, "shard_mult": 0.0},
+	1: {"replays": 3, "atk_def_mult": 1.15, "hp_mult": 1.0, "boss_cas": 1, "dark_fusion_cap": 0, "enemy_fusion_cap": 2, "elite_upgrades": 0, "shard_mult": 0.3},
+	2: {"replays": 5, "atk_def_mult": 1.25, "hp_mult": 1.0, "boss_cas": 1, "dark_fusion_cap": 2, "enemy_fusion_cap": 2, "elite_upgrades": 0, "shard_mult": 0.6},
+	3: {"replays": 7, "atk_def_mult": 1.35, "hp_mult": 1.15, "boss_cas": 1, "dark_fusion_cap": 2, "enemy_fusion_cap": 2, "elite_upgrades": 2, "shard_mult": 2.0},
+	4: {"replays": 10, "atk_def_mult": 1.50, "hp_mult": 1.30, "boss_cas": 2, "dark_fusion_cap": 3, "enemy_fusion_cap": 3, "elite_upgrades": 2, "shard_mult": 2.5},
+}
+# Ordinary enemies promoted at alert Lv.3+ (one of each, in this order).
+const ALERT_ELITE_UPGRADES: Array[String] = ["shadow_panther", "aegis_guard"]
+
+static func alert_rule(level: int) -> Dictionary:
+	return (ALERT_RULES[clampi(level, 0, 4)] as Dictionary).duplicate()
+
+static func alert_level_for_replays(replays: int, stage_index: int) -> int:
+	var level := 0
+	for lv: int in [1, 2, 3, 4]:
+		if replays >= int((ALERT_RULES[lv] as Dictionary).replays):
+			level = lv
+	# Stage 10 story/replay cap is unchanged for now.
+	if stage_index >= 9:
+		level = mini(level, 2)
+	return level
+
 static func formation_for(elements: Array) -> String:
 	var counts: Dictionary = {}
 	for e: Variant in elements:

@@ -2874,6 +2874,72 @@ func _test_pacing() -> void:
 		if u2.is_fused():
 			dark = u2
 	_check(dark != null and dark.tint == Color("c44aff"), "dark fusion purple tint")
+	# Four alert tiers (Chen 2026-12-21): 3/5/7/10 replays on stages 1-9.
+	_check(c3.deploy_limit(0) == 5, "alert lv1 unlocks 5 deployment on stage 1")
+	c3.apply_victory(0, 5, {})
+	_check(c3.replay_count(0) == 7 and c3.alert_level(0) == 3, "alert lv3 at 7 replays")
+	var out3 := c3.apply_victory(0, 5, {})
+	_check(int(out3.alert_shards) == 4, "alert lv3 shard reward x2")
+	c3.apply_victory(0, 5, {})
+	c3.apply_victory(0, 5, {})
+	_check(c3.replay_count(0) == 10 and c3.alert_level(0) == 4, "alert lv4 at 10 replays")
+	var out4 := c3.apply_victory(0, 5, {})
+	_check(int(out4.alert_shards) == 5 and bool(out4.overlord_badge_new) and c3.has_overlord_badge(0), "alert lv4 shards x2.5 + overlord badge")
+	var out4b := c3.apply_victory(0, 5, {})
+	_check(not bool(out4b.overlord_badge_new) and c3.has_overlord_badge(0), "overlord badge once, never rolls back")
+	var c10cap := Campaign.new()
+	c10cap.new_game()
+	c10cap.clear_counts["s10"] = 20
+	_check(c10cap.alert_level(9) == 2, "stage 10 alert stays capped at lv2")
+	var old_badge := Campaign.new()
+	old_badge.new_game()
+	var dob := old_badge.to_dict()
+	dob.erase("zi_overlord_badges")
+	dob["conqueror_badges"] = {"s1": true}
+	var mig_ob := Campaign.new()
+	_check(mig_ob.from_dict(dob) and mig_ob.has_badge(0) and not mig_ob.has_overlord_badge(0), "old save without overlord field loads, conqueror kept")
+	var roundtrip := Campaign.new()
+	_check(roundtrip.from_dict(c3.to_dict()) and roundtrip.has_overlord_badge(0), "overlord badge save roundtrip")
+	# Lv.3 elite promotion + multipliers on every stage 1-9, legal tiles.
+	var elites_ok := true
+	for si in range(9):
+		var bs := BattleState.new()
+		bs.setup(GameData.stage(si), _roster(["tiger", "wolf", "eagle", "rhino", "turtle"]), 7, {"alert_level": 3, "boss_cas_list": ["cas_falcon_wing"], "enemy_scale": float(GameData.stage(si).replay_enemy_scale)})
+		if bs.alert_elites_upgraded != 2:
+			elites_ok = false
+		for eu: BattleUnit in bs.side_units("enemy"):
+			if not bs.can_traverse_terrain(eu, eu.pos):
+				elites_ok = false
+	_check(elites_ok, "alert lv3 promotes 2 legal elites on stages 1-9")
+	var b3 := BattleState.new()
+	b3.setup(GameData.stage(0), _roster(["tiger", "wolf", "eagle", "rhino", "turtle"]), 7, {"alert_level": 3, "boss_cas_list": ["cas_falcon_wing"], "enemy_scale": 1.0})
+	var panther3 := _by_id(b3, "shadow_panther")
+	var aegis3 := _by_id(b3, "aegis_guard")
+	_check(panther3 != null and panther3.max_hp == 150 and panther3.atk == 54 and panther3.def == 22, "alert lv3 panther hp/atk/def multipliers")
+	_check(aegis3 != null and aegis3.max_hp == 276 and aegis3.atk == 46 and aegis3.def == 46, "alert lv3 aegis hp/atk/def multipliers")
+	_check(b3.has_feature("pair") and b3.has_feature("triple") and not (GameData.stage(0).features as Array).has("triple"), "alert lv1+ stage1 farming enables triple without mutating stage data")
+	# Lv.4: boss wears 2 CAS, multipliers stack.
+	var b4 := BattleState.new()
+	b4.setup(GameData.stage(4), _roster(["tiger", "wolf", "eagle", "rhino", "turtle"]), 7, {"alert_level": 4, "boss_cas_list": ["cas_falcon_wing", "cas_twin_cannon"], "enemy_scale": 0.85})
+	var boss4 := _by_id(b4, "boss_bear")
+	_check(boss4 != null and boss4.cas_count() == 2 and boss4.has_cas("cas_falcon_wing") and boss4.has_cas("cas_twin_cannon"), "alert lv4 boss wears 2 CAS")
+	_check(boss4.max_hp == 575 and boss4.atk == 58 and boss4.def == 39 and boss4.flying and boss4.mov == 4 and boss4.rng == 4, "alert lv4 boss multipliers + twin CAS stats")
+	# Lv.4 dark fusion cap 3 (and normal enemy fusion planning capped too).
+	var b4d := BattleState.new()
+	b4d.setup(GameData.stage(8), _roster(["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]), 7, {"alert_level": 4, "boss_cas_list": ["cas_falcon_wing", "cas_twin_cannon"], "enemy_scale": 0.98})
+	var foes4 := b4d.side_units("enemy")
+	for pi in range(4):
+		foes4[pi * 2].pos = Vector2i(2 + pi * 3, 2)
+		foes4[pi * 2 + 1].pos = Vector2i(3 + pi * 3, 2)
+		foes4[pi * 2].hp = int(float(foes4[pi * 2].max_hp) * 0.5)
+	_check(b4d.try_dark_fusion() and b4d.try_dark_fusion() and b4d.try_dark_fusion() and b4d.dark_fusions_used == 3, "alert lv4 dark fusion cap 3")
+	_check(not b4d.try_dark_fusion(), "alert lv4 fourth dark fusion blocked")
+	b4d.plan_enemy_fusion()
+	var telegraph4 := false
+	for fu: BattleUnit in b4d.side_units("enemy"):
+		if fu.fusing_with != 0:
+			telegraph4 = true
+	_check(not telegraph4, "alert lv4 enemy fusion groups capped at 3")
 
 # ----------------------------------------------------------------------------
 func _test_drag_scroll() -> void:

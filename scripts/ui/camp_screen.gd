@@ -948,11 +948,13 @@ func _build_sortie() -> void:
 				var alv := campaign.alert_level(i)
 				if alv > 0:
 					status += "　" + UiKit.T("ui.alert_level", {"lv": alv})
-					sc = UiKit.ORANGE_HI if alv == 1 else UiKit.BAD
+					sc = UiKit.ORANGE_HI if alv == 1 else (UiKit.BAD if alv == 2 else (Color("c44aff") if alv == 3 else UiKit.GOLD))
 				else:
 					sc = UiKit.GOOD
 				if campaign.has_badge(i):
 					status += "　★"
+				if campaign.has_overlord_badge(i):
+					status += "　◆"
 				if campaign.replay_capped(i):
 					status += "　" + UiKit.T("ui.replay_capped_short")
 					sc = UiKit.MUTED
@@ -1075,7 +1077,18 @@ func _build_sortie() -> void:
 	if str(st.get("recruit_before", "")) != "" and not campaign.roster.has(str(st.recruit_before)):
 		info.add_child(UiKit.wrap_label(UiKit.T("ui.recruit_before", {"name": GameData.unit_name(str(st.recruit_before))}), 12, UiKit.CYAN))
 	var alv2 := campaign.alert_level(sel_stage)
-	info.add_child(UiKit.wrap_label(UiKit.T("ui.alert_clears", {"n": campaign.replay_count(sel_stage)}) + "　" + (UiKit.T("ui.alert_level", {"lv": alv2}) if alv2 > 0 else UiKit.T("ui.alert_none")) + ("　★ " + UiKit.T("ui.conqueror_badge") if campaign.has_badge(sel_stage) else "") + "　" + UiKit.T("ui.difficulty_replay" if campaign.is_replay(sel_stage) else "ui.difficulty_first"), 11, UiKit.BAD if alv2 >= 2 else (UiKit.ORANGE_HI if alv2 == 1 or campaign.is_replay(sel_stage) else UiKit.GOOD)))
+	var alert_color := UiKit.GOOD
+	if alv2 == 1 or campaign.is_replay(sel_stage):
+		alert_color = UiKit.ORANGE_HI
+	if alv2 == 2:
+		alert_color = UiKit.BAD
+	elif alv2 == 3:
+		alert_color = Color("c44aff")
+	elif alv2 >= 4:
+		alert_color = UiKit.GOLD
+	info.add_child(UiKit.wrap_label(UiKit.T("ui.alert_clears", {"n": campaign.replay_count(sel_stage)}) + "　" + (UiKit.T("ui.alert_level", {"lv": alv2}) if alv2 > 0 else UiKit.T("ui.alert_none")) + ("　★ " + UiKit.T("ui.conqueror_badge") if campaign.has_badge(sel_stage) else "") + ("　◆ " + UiKit.T("ui.zi_overlord_badge") if campaign.has_overlord_badge(sel_stage) else "") + "　" + UiKit.T("ui.difficulty_replay" if campaign.is_replay(sel_stage) else "ui.difficulty_first"), 11, alert_color))
+	if sel_stage < 9:
+		info.add_child(UiKit.wrap_label(UiKit.T("ui.alert_rule_" + str(maxi(1, alv2))), 11, alert_color))
 	var feats: Array = []
 	var feat_names := {"combo": "feature.combo", "pair": "feature.pair", "triple": "feature.triple", "quad": "feature.quad", "zones": "feature.zones", "terrain": "feature.terrain", "awaken": "feature.awaken", "enemy_fusion": "feature.enemy_fusion"}
 	for f: String in st.features:
