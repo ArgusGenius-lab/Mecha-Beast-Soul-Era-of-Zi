@@ -2179,7 +2179,16 @@ func split(f: BattleUnit, forced: bool, auto: bool = false) -> void:
 		units.append(l)
 		idx += 1
 	f.alive = false
-	event.emit("split", {"pos": f.pos, "forced": forced, "name": f.display_name, "strains": strains})
+	# Snapshot the fused form so the view can stage the HP-zero explosion
+	# (forced split) before the released parts appear; manual/auto splits
+	# carry the same data but play the plain separation ring instead.
+	var part_uids: Array = []
+	for leaf2: BattleUnit in f.parts:
+		part_uids.append(leaf2.uid)
+	event.emit("split", {"pos": f.pos, "forced": forced, "name": f.display_name, "strains": strains,
+		"uid": f.uid, "side": f.side, "tex": f.tex, "scale": f.scale, "tint": f.tint,
+		"fusion_art": f.fusion_art, "fusion_tier": f.fusion_tier, "footprint": f.footprint,
+		"boss": f.boss, "part_uids": part_uids})
 	for st: Dictionary in strains:
 		say(I18n.t("battle.fusion_split_strain", {"name": str(st.name), "amount": int(st.amount)}))
 	if forced:
