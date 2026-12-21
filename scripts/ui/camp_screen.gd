@@ -912,11 +912,12 @@ func _build_sortie() -> void:
 	var left := _frame(0, 0, 360, 594)
 	left.add_child(UiKit.label(UiKit.T("作戰地圖"), 18, UiKit.CYAN))
 	var stage_list := _scroll_in(left)
+	stage_list.add_theme_constant_override("separation", 4)
 	for i in range(GameData.stage_count()):
 		var st := GameData.stage(i)
 		var locked := i > campaign.unlocked
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, 52)
+		b.custom_minimum_size = Vector2(0, 48)
 		UiKit.style_button(b, "normal")
 		UiKit.set_selected(b, i == sel_stage)
 		b.disabled = locked
@@ -932,7 +933,7 @@ func _build_sortie() -> void:
 		col.offset_top = 6
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(col)
-		col.add_child(UiKit.label(UiKit.T("ui.stage_title", {"i": i + 1, "n": GameData.stage_name(st) if not locked else UiKit.T("???")}), 18, UiKit.TEXT if not locked else UiKit.DIM))
+		col.add_child(UiKit.label(UiKit.T("ui.stage_title", {"i": i + 1, "n": GameData.stage_name(st) if not locked else UiKit.T("???")}), 16, UiKit.TEXT if not locked else UiKit.DIM))
 		var status := UiKit.T("尚未開放")
 		var sc := UiKit.DIM
 		if not locked:
@@ -952,7 +953,7 @@ func _build_sortie() -> void:
 			else:
 				status = UiKit.T("未攻略")
 				sc = UiKit.ORANGE_HI
-		col.add_child(UiKit.label(status, 13, sc))
+		col.add_child(UiKit.label(status, 11, sc))
 		stage_list.add_child(b)
 	# Deployment preview (Chen): minimap marks each unit's starting
 	# tile with a number; tapping a name highlights that tile.
@@ -960,15 +961,17 @@ func _build_sortie() -> void:
 	var positions := campaign.deployment_positions(sel_stage)
 	if deploy_highlight_id == "" or not positions.has(deploy_highlight_id):
 		deploy_highlight_id = str(deployed[0]) if not deployed.is_empty() else ""
+	# Chen layout: left column is only the stage 1-10 list; preview
+	# sits bottom-right, integrated with the squad (see below).
 	var preview_row := VBoxContainer.new()
-	preview_row.add_theme_constant_override("separation", 10)
-	left.add_child(preview_row)
+	preview_row.add_theme_constant_override("separation", 4)
+	preview_row.custom_minimum_size = Vector2(428, 0)
 	var preview_left := VBoxContainer.new()
 	preview_left.add_theme_constant_override("separation", 2)
 	preview_row.add_child(preview_left)
 	preview_left.add_child(UiKit.label(UiKit.T("ui.deploy_preview"), 15, UiKit.CYAN))
 	var minimap := Control.new()
-	minimap.custom_minimum_size = Vector2(332, 126)
+	minimap.custom_minimum_size = Vector2(428, 142)
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	preview_left.add_child(minimap)
 	var stage_data := GameData.stage(sel_stage)
@@ -1006,9 +1009,9 @@ func _build_sortie() -> void:
 	legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	legend.add_theme_constant_override("separation", 3)
 	preview_row.add_child(legend)
-	legend.add_child(UiKit.wrap_label(UiKit.T("ui.deploy_preview_hint"), 12, UiKit.MUTED))
+	legend.add_child(UiKit.wrap_label(UiKit.T("ui.deploy_preview_hint"), 11, UiKit.MUTED))
 	var legend_grid := GridContainer.new()
-	legend_grid.columns = 2
+	legend_grid.columns = 3
 	legend_grid.add_theme_constant_override("h_separation", 6)
 	legend_grid.add_theme_constant_override("v_separation", 4)
 	legend.add_child(legend_grid)
@@ -1021,17 +1024,24 @@ func _build_sortie() -> void:
 			deploy_highlight_id = uid2
 			_refresh())
 		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lb.custom_minimum_size = Vector2(0, 32)
 		lb.clip_text = true
 		legend_grid.add_child(lb)
 	var right := _frame(370, 0, 878, 594)
+	right.add_theme_constant_override("separation", 3)
 	var st := GameData.stage(sel_stage)
-	right.add_child(UiKit.label(UiKit.T("ui.stage_title", {"i": sel_stage + 1, "n": GameData.stage_name(st)}), 28, UiKit.ORANGE_HI))
-	right.add_child(UiKit.wrap_label(GameData.stage_summary(st), 15, UiKit.TEXT))
-	right.add_child(UiKit.label(UiKit.T("ui.goal", {"value": GameData.stage_goal(st)}), 16, UiKit.GOLD))
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.custom_minimum_size = Vector2(0, 0)
+	info.add_theme_constant_override("separation", 2)
+	right.add_child(info)
+	info.add_child(UiKit.wrap_label(UiKit.T("ui.stage_title", {"i": sel_stage + 1, "n": GameData.stage_name(st)}), 22, UiKit.ORANGE_HI))
+	info.add_child(UiKit.wrap_label(GameData.stage_summary(st), 13, UiKit.TEXT))
+	info.add_child(UiKit.wrap_label(UiKit.T("ui.goal", {"value": GameData.stage_goal(st)}), 14, UiKit.GOLD))
 	var rw: Array = []
 	for id: String in (st.reward as Dictionary):
 		rw.append("%s x%d" % [GameData.item_name(id), int((st.reward as Dictionary)[id])])
-	right.add_child(UiKit.wrap_label(UiKit.T("ui.first_clear_reward", {"items": "、".join(PackedStringArray(rw))}), 13, UiKit.MUTED))
+	info.add_child(UiKit.wrap_label(UiKit.T("ui.first_clear_reward", {"items": "、".join(PackedStringArray(rw))}), 11, UiKit.MUTED))
 	# Rank rewards B/A/S (rarity ladder, S rarest): reaching a rank pays
 	# its tier whenever achieved; improving pays the difference.
 	var rr_parts: Array = []
@@ -1042,60 +1052,72 @@ func _build_sortie() -> void:
 			items.append("%s x%d" % [GameData.item_name(id2), int(tier[id2])])
 		var mark := "✓" if GameData.RANK_ORDER.find(campaign.rank_reward_claimed(sel_stage)) >= GameData.RANK_ORDER.find(rnk) else ""
 		rr_parts.append("%s%s %s" % [mark, rnk, "+".join(PackedStringArray(items))])
-	right.add_child(UiKit.wrap_label(UiKit.T("ui.rank_rewards", {"items": "　".join(PackedStringArray(rr_parts))}), 13, UiKit.GOLD))
+	info.add_child(UiKit.wrap_label(UiKit.T("ui.rank_rewards", {"items": "　".join(PackedStringArray(rr_parts))}), 11, UiKit.GOLD))
 	if campaign.replay_limit(sel_stage) >= 0 and campaign.is_replay(sel_stage):
 		if campaign.replay_capped(sel_stage):
-			right.add_child(UiKit.wrap_label(UiKit.T("ui.replay_capped", {"n": campaign.replay_limit(sel_stage)}), 14, UiKit.ORANGE_HI))
+			info.add_child(UiKit.wrap_label(UiKit.T("ui.replay_capped", {"n": campaign.replay_limit(sel_stage)}), 12, UiKit.ORANGE_HI))
 		else:
-			right.add_child(UiKit.wrap_label(UiKit.T("ui.replay_remaining", {"n": campaign.replays_remaining(sel_stage)}), 13, UiKit.MUTED))
+			info.add_child(UiKit.wrap_label(UiKit.T("ui.replay_remaining", {"n": campaign.replays_remaining(sel_stage)}), 11, UiKit.MUTED))
 	if str(st.get("codex_reward", "")) != "":
-		right.add_child(UiKit.label(UiKit.T("ui.codex_reward"), 14, UiKit.GOLD))
+		info.add_child(UiKit.wrap_label(UiKit.T("ui.codex_reward"), 12, UiKit.GOLD))
 	if not campaign.cleared.has(str(st.id)):
 		var hints: Array = []
 		for h: Dictionary in GameData.first_clear_unlock_preview(sel_stage):
 			hints.append(UiKit.T(str(h.key), h.params))
 		if not hints.is_empty():
-			right.add_child(UiKit.wrap_label(UiKit.T("ui.unlock_preview", {"items": "、".join(PackedStringArray(hints))}), 13, UiKit.CYAN))
+			info.add_child(UiKit.wrap_label(UiKit.T("ui.unlock_preview", {"items": "、".join(PackedStringArray(hints))}), 11, UiKit.CYAN))
 	if str(st.get("recruit_before", "")) != "" and not campaign.roster.has(str(st.recruit_before)):
-		right.add_child(UiKit.label(UiKit.T("ui.recruit_before", {"name": GameData.unit_name(str(st.recruit_before))}), 14, UiKit.CYAN))
+		info.add_child(UiKit.wrap_label(UiKit.T("ui.recruit_before", {"name": GameData.unit_name(str(st.recruit_before))}), 12, UiKit.CYAN))
 	var alv2 := campaign.alert_level(sel_stage)
-	right.add_child(UiKit.label(UiKit.T("ui.alert_clears", {"n": campaign.replay_count(sel_stage)}) + "　" + (UiKit.T("ui.alert_level", {"lv": alv2}) if alv2 > 0 else UiKit.T("ui.alert_none")) + ("　★ " + UiKit.T("ui.conqueror_badge") if campaign.has_badge(sel_stage) else ""), 14, UiKit.BAD if alv2 >= 2 else (UiKit.ORANGE_HI if alv2 == 1 else UiKit.MUTED)))
-	right.add_child(UiKit.wrap_label(UiKit.T("ui.difficulty_replay" if campaign.is_replay(sel_stage) else "ui.difficulty_first"), 13, UiKit.ORANGE_HI if campaign.is_replay(sel_stage) else UiKit.GOOD))
+	info.add_child(UiKit.wrap_label(UiKit.T("ui.alert_clears", {"n": campaign.replay_count(sel_stage)}) + "　" + (UiKit.T("ui.alert_level", {"lv": alv2}) if alv2 > 0 else UiKit.T("ui.alert_none")) + ("　★ " + UiKit.T("ui.conqueror_badge") if campaign.has_badge(sel_stage) else "") + "　" + UiKit.T("ui.difficulty_replay" if campaign.is_replay(sel_stage) else "ui.difficulty_first"), 11, UiKit.BAD if alv2 >= 2 else (UiKit.ORANGE_HI if alv2 == 1 or campaign.is_replay(sel_stage) else UiKit.GOOD)))
 	var feats: Array = []
 	var feat_names := {"combo": "feature.combo", "pair": "feature.pair", "triple": "feature.triple", "quad": "feature.quad", "zones": "feature.zones", "terrain": "feature.terrain", "awaken": "feature.awaken", "enemy_fusion": "feature.enemy_fusion"}
 	for f: String in st.features:
 		feats.append(UiKit.T(str(feat_names.get(f, f))))
-	right.add_child(UiKit.wrap_label(UiKit.T("ui.stage_system", {"items": "、".join(PackedStringArray(feats))}), 13, UiKit.MUTED))
+	info.add_child(UiKit.wrap_label(UiKit.T("ui.stage_system", {"items": "、".join(PackedStringArray(feats))}), 11, UiKit.MUTED))
 	right.add_child(HSeparator.new())
+	# Bottom-right integration (Chen): left half enlarged deployment
+	# preview + coordinate buttons, right half squad avatar cards +
+	# orange sortie button.
+	var bottom_row := HBoxContainer.new()
+	bottom_row.add_theme_constant_override("separation", 10)
+	bottom_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(bottom_row)
+	var preview_panel := UiKit.panel(Color(0.05, 0.09, 0.16, 0.9), UiKit.BORDER, 8)
+	preview_panel.custom_minimum_size = Vector2(444, 0)
+	preview_panel.add_child(preview_row)
+	bottom_row.add_child(preview_panel)
+	var squad_col := VBoxContainer.new()
+	squad_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	squad_col.add_theme_constant_override("separation", 4)
+	bottom_row.add_child(squad_col)
 	var limit := campaign.deploy_limit(sel_stage)
-	right.add_child(UiKit.label(UiKit.T("ui.deploy_count", {"count": campaign.deployment_for(sel_stage).size(), "limit": limit}), 16, UiKit.CYAN))
+	squad_col.add_child(UiKit.label(UiKit.T("ui.deploy_count", {"count": campaign.deployment_for(sel_stage).size(), "limit": limit}), 14, UiKit.CYAN))
 	var formation_id := campaign.formation_for_stage(sel_stage)
 	if formation_id != "":
-		right.add_child(UiKit.wrap_label(UiKit.T("ui.formation_active", {"name": GameData.formation_name(formation_id), "desc": GameData.formation_desc(formation_id)}), 14, UiKit.GOLD))
+		squad_col.add_child(UiKit.wrap_label(UiKit.T("ui.formation_active", {"name": GameData.formation_name(formation_id), "desc": GameData.formation_desc(formation_id)}), 12, UiKit.GOLD))
 	else:
-		right.add_child(UiKit.wrap_label(UiKit.T("ui.formation_none"), 12, UiKit.DIM))
+		squad_col.add_child(UiKit.wrap_label(UiKit.T("ui.formation_none"), 12, UiKit.DIM))
 	var captured_id := campaign.captured_unit(sel_stage)
 	if captured_id != "":
-		right.add_child(UiKit.wrap_label(UiKit.T("ui.captured_notice", {"name": GameData.unit_name(captured_id)}), 14, UiKit.BAD))
-	# Chen 定案：出擊按鈕放在出擊編成機體列上方，手機橫向完整可見好按，
-	# 不再固定在內容底部被安全區/畫面下緣切掉。
-	var go := UiKit.button(UiKit.T("出擊!"), "primary", Vector2(0, 58), 26)
+		squad_col.add_child(UiKit.wrap_label(UiKit.T("ui.captured_notice", {"name": GameData.unit_name(captured_id)}), 12, UiKit.BAD))
+	# Chen 版面：右下右半編成頭像卡＋橙色出擊按鈕（按鈕在卡片下方）。
+	var go := UiKit.button(UiKit.T("出擊!"), "primary", Vector2(0, 52), 24)
 	go.disabled = not campaign.can_play_stage(sel_stage) or campaign.squad.is_empty()
 	go.pressed.connect(func() -> void:
 		campaign.save()
 		sortie.emit(sel_stage))
-	right.add_child(go)
-	# Chen 定案：機體列上下滑動、一排 5 隻往下排；格寬依容器寬
-	# 平均分配（含間距）等寬填滿整排，手機/電腦都不溢出。
+	# 編成頭像卡：右半寬度一排 3 張、往下排，格寬平均分配不溢出；
+	# 未來機體變多時上下滑動。
 	var chips_scroll := DragScroll.new()
 	chips_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.add_child(chips_scroll)
+	squad_col.add_child(chips_scroll)
 	var chips_margin := MarginContainer.new()
 	chips_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chips_margin.add_theme_constant_override("margin_right", 22)
 	chips_scroll.add_child(chips_margin)
 	var chips := GridContainer.new()
-	chips.columns = 5
+	chips.columns = 3
 	chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chips.add_theme_constant_override("h_separation", 8)
 	chips.add_theme_constant_override("v_separation", 8)
@@ -1106,7 +1128,7 @@ func _build_sortie() -> void:
 			continue
 		var b := Button.new()
 		# 等寬自適應：不寫死格寬，5 欄平均分容器寬，任何尺寸不溢出。
-		b.custom_minimum_size = Vector2(0, 64)
+		b.custom_minimum_size = Vector2(0, 50)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UiKit.style_button(b, "normal")
 		UiKit.set_selected(b, campaign.squad.has(id), "normal")
@@ -1125,20 +1147,21 @@ func _build_sortie() -> void:
 		row.offset_right = -6
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(row)
-		row.add_child(UiKit.unit_icon(UiKit.unit_tex(id), Vector2(48, 48)))
+		row.add_child(UiKit.unit_icon(UiKit.unit_tex(id), Vector2(32, 32)))
 		var spawn_no := deployed.find(id)
-		var name_lbl := UiKit.label(GameData.unit_name(id) + (("　#" + str(spawn_no + 1)) if spawn_no >= 0 else "") + ("　" + UiKit.T("ui.captured_tag") if id == captured_id else ""), 14, UiKit.BAD if id == captured_id else UiKit.TEXT)
+		var name_lbl := UiKit.label(GameData.unit_name(id) + (("　#" + str(spawn_no + 1)) if spawn_no >= 0 else "") + ("　" + UiKit.T("ui.captured_tag") if id == captured_id else ""), 11, UiKit.BAD if id == captured_id else UiKit.TEXT)
 		name_lbl.clip_text = true
 		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		row.add_child(name_lbl)
 		chips.add_child(b)
 		chip_count += 1
-	# 補隱形佔位到 5 的倍數：機體不足一排時格子仍各佔 1/5 平均寬，
+	# 補隱形佔位到 3 的倍數：機體不足一排時格子仍各佔 1/3 平均寬，
 	# 不會被拉寬；整排寬 = 容器寬，任何尺寸不溢出。
-	while chip_count % 5 != 0:
+	while chip_count % 3 != 0:
 		var spacer := Control.new()
-		spacer.custom_minimum_size = Vector2(0, 64)
+		spacer.custom_minimum_size = Vector2(0, 50)
 		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chips.add_child(spacer)
 		chip_count += 1
+	squad_col.add_child(go)
