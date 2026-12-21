@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/u_fox.png-0049ef874ec0514cdeb13ea7fc089f1d.ct
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

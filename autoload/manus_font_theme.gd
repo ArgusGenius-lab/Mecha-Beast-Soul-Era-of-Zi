@@ -7,7 +7,14 @@ var _theme: Theme
 func _enter_tree() -> void:
 	_regular = load("res://assets/fonts/noto_sans_tc_regular.tres") as Font
 	assert(_regular != null, "Bundled UI font failed to import")
-	var cjk := load("res://assets/fonts/NotoSansCJK-Regular.ttc") as Font
+	# Perf (Chen 2026-12-21): prefer the glyph-subset CJK font (~0.8MB)
+	# over the full 19.5MB TTC when it has been uploaded; the TTC stays
+	# as fallback so ja/ko/zh_CN never lose glyphs before the upload.
+	var cjk: Font = null
+	if ResourceLoader.exists("res://assets/fonts/NotoSansCJK-subset.woff2"):
+		cjk = load("res://assets/fonts/NotoSansCJK-subset.woff2") as Font
+	if cjk == null:
+		cjk = load("res://assets/fonts/NotoSansCJK-Regular.ttc") as Font
 	var medium := load("res://assets/fonts/noto_sans_tc_medium.tres") as Font
 	var bold := load("res://assets/fonts/noto_sans_tc_bold.tres") as Font
 	for font: Font in [_regular, medium, bold]:
