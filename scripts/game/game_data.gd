@@ -541,16 +541,16 @@ static func series_has_bonus(id: String) -> bool:
 static func series_resonance_pieces(id: String) -> int:
 	return int(series_resonance(id).get("pieces", 3))
 
-# CAS fragment enhancement +5 (Chen 2026-12-21): cost to go from level
+# CAS fragment enhancement +5 (Chen 2026-12-21; alloy sink added same day): cost to go from level
 # N to N+1 is CAS_ENHANCE_COSTS[N]. Assault profile per level: atk+1,
 # def+1, hp+5; support profile (nano matrix): hp+8, def+1.
 const CAS_ENHANCE_MAX := 5
 const CAS_ENHANCE_COSTS: Array = [
 	{"shard": 2, "alloy": 2},
-	{"shard": 3, "crystal": 2},
-	{"shard": 4, "cell": 2},
-	{"shard": 5, "crystal": 2, "cell": 2},
-	{"shard": 6, "crystal": 3, "cell": 3},
+	{"shard": 3, "crystal": 2, "alloy": 2},
+	{"shard": 4, "cell": 2, "alloy": 3},
+	{"shard": 5, "crystal": 2, "cell": 2, "alloy": 4},
+	{"shard": 6, "crystal": 3, "cell": 3, "alloy": 5},
 ]
 const CAS_SUPPORT := ["cas_nano_matrix"]
 
@@ -574,7 +574,7 @@ static func cas_enhance_stats(item_id: String, level: int) -> Dictionary:
 const FORMATIONS := {
 	"wuxing": {"name": "五行輪轉", "desc": "五種基礎屬性齊聚:元素反應傷害 +25%,初始 EN +1。", "reaction_mult": 1.25, "initial_en": 1},
 	"yinyang": {"name": "陰陽調和", "desc": "光屬性與三種以上基礎屬性調和:連攜倍率 +0.15,狀態抵抗 +30%。", "combo_add": 0.15, "status_resist": 0.3},
-	"unipolar": {"name": "單極強襲", "desc": "同屬性三台以上:開戰全員獲得屬性共鳴 5 回合。", "resonance_turns": 5},
+	"unipolar": {"name": "單極強襲", "desc": "同屬性兩台以上:該屬性機體開戰自帶地形共鳴,且共鳴持續 5 回合。", "resonance_turns": 5, "unipolar_min": 2},
 }
 const BASE_ELEMENTS: Array[String] = ["fire", "water", "wind", "thunder", "earth"]
 
@@ -590,10 +590,24 @@ static func formation_for(elements: Array) -> String:
 		return "wuxing"
 	if counts.has("light") and base_kinds >= 3:
 		return "yinyang"
-	for e3: String in counts:
-		if int(counts[e3]) >= 3:
-			return "unipolar"
+	if formation_unipolar_element(elements) != "":
+		return "unipolar"
 	return ""
+
+## The single element Unipolar Assault empowers: the most-deployed element
+## with at least two units (ties keep deployment order). "" when none.
+static func formation_unipolar_element(elements: Array) -> String:
+	var counts: Dictionary = {}
+	for e: Variant in elements:
+		counts[str(e)] = int(counts.get(str(e), 0)) + 1
+	var best := ""
+	var best_count := 1
+	for e2: Variant in elements:
+		var el := str(e2)
+		if int(counts.get(el, 0)) > best_count:
+			best = el
+			best_count = int(counts[el])
+	return best
 
 static func formation_name(id: String) -> String:
 	if id == "" or not FORMATIONS.has(id):

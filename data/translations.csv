@@ -1004,9 +1004,9 @@ formation.wuxing.desc,"五種基礎屬性齊聚:元素反應傷害 +25%,初始 E
 formation.yinyang.name,陰陽調和,阴阳调和,Yin-Yang Harmony,陰陽調和,음양 조화
 formation.yinyang.desc,"光屬性與三種以上基礎屬性調和:連攜倍率 +0.15,狀態抵抗 +30%。","光属性与三种以上基础属性调和:连携倍率 +0.15,状态抵抗 +30%。","Light plus three or more base elements: combo multiplier +0.15, status resistance +30%.",光と三属性以上：連携倍率+0.15、状態耐性+30%。,"빛과 기초 속성 3종 이상: 연계 배율 +0.15, 상태 저항 +30%."
 formation.unipolar.name,單極強襲,单极强袭,Unipolar Assault,単極強襲,단극 강습
-formation.unipolar.desc,同屬性三台以上:開戰全員獲得屬性共鳴 5 回合。,同属性三台以上:开战全员获得属性共鸣 5 回合。,Three or more of one element: all units start with Elemental Resonance for 5 turns.,同属性三機以上：全員が属性共鳴5ターンで開戦。,같은 속성 3기 이상: 전원 속성 공명 5턴으로 개전.
+formation.unipolar.desc,"同屬性兩台以上:該屬性機體開戰自帶地形共鳴,且共鳴持續 5 回合。","同属性两台以上:该属性机体开战自带地形共鸣,且共鸣持续 5 回合。","Two or more of one element: those units start with Terrain Resonance, and their resonance lasts 5 turns.",同属性二機以上：その属性の機体は地形共鳴を持って開戦し、共鳴は5ターン持続。,"같은 속성 2기 이상: 해당 속성 기체는 지형 공명을 지니고 개전하며, 공명이 5턴 지속됩니다."
 ui.formation_active,陣法【{name}】:{desc},阵法【{name}】:{desc},Formation [{name}]: {desc},陣形【{name}】：{desc},진법【{name}】: {desc}
-ui.formation_none,陣法:未成立(五行齊聚/光+三屬性/同屬性三台可觸發),阵法:未成立(五行齐聚/光+三属性/同属性三台可触发),No formation (five elements / Light+3 elements / 3 of one element triggers one).,陣形なし（五属性/光+三属性/同属性三機で発動）。,진법 없음(오행/빛+3속성/같은 속성 3기로 발동).
+ui.formation_none,陣法:未成立(五行齊聚/光+三屬性/同屬性兩台可觸發),阵法:未成立(五行齐聚/光+三属性/同属性两台可触发),No formation (five elements / Light+3 elements / 2 of one element triggers one).,陣形なし（五属性/光+三属性/同属性二機で発動）。,진법 없음(오행/빛+3속성/같은 속성 2기로 발동).
 ui.cas_enhance,CAS 碎片強化(+5 上限),CAS 碎片强化(+5 上限),CAS Fragment Enhancement (max +5),CAS欠片強化（+5上限）,CAS 파편 강화(+5 상한)
 ui.cas_enhance_next,{name} +{lv} → +{next}({cost}),{name} +{lv} → +{next}({cost}),{name} +{lv} → +{next} ({cost}),{name} +{lv} → +{next}（{cost}）,{name} +{lv} → +{next}({cost})
 ui.cas_enhance_max,{name} +{lv}(已滿),{name} +{lv}(已满),{name} +{lv} (MAX),{name} +{lv}（最大）,{name} +{lv}(최대)

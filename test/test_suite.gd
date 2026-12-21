@@ -2158,8 +2158,28 @@ func _test_sacred_formation_cas() -> void:
 	# Formations.
 	_check(GameData.formation_for(["fire", "water", "wind", "thunder", "earth"]) == "wuxing", "formation wuxing")
 	_check(GameData.formation_for(["light", "fire", "wind", "thunder"]) == "yinyang", "formation yinyang")
-	_check(GameData.formation_for(["fire", "fire", "fire", "wind"]) == "unipolar", "formation unipolar")
+	_check(GameData.formation_for(["fire", "fire", "wind"]) == "unipolar", "formation unipolar at two of one element")
+	_check(GameData.formation_unipolar_element(["fire", "wind", "fire", "water", "water"]) == "fire", "unipolar element tie keeps deployment order")
+	_check(GameData.formation_unipolar_element(["fire", "water", "water", "water"]) == "water", "unipolar element picks most deployed")
+	_check(GameData.formation_for(["fire", "water", "wind", "thunder", "earth", "fire"]) == "wuxing", "formation priority wuxing over unipolar")
+	_check(GameData.formation_for(["light", "fire", "fire", "wind", "thunder"]) == "yinyang", "formation priority yinyang over unipolar")
 	_check(GameData.formation_for(["fire", "wind", "thunder"]) == "", "formation none early squad")
+	var bu := _battle(["terrain"], ["tiger", "tiger", "wolf"], [["hyena", 8, 4]])
+	_check(bu.formation == "unipolar" and bu.formation_element == "fire", "unipolar at setup picks fire")
+	var fire_units := 0
+	for pu: BattleUnit in bu.side_units("player"):
+		if pu.element == "fire":
+			fire_units += 1
+			_check(int(pu.status.get("resonance", 0)) == 5, "unipolar opening resonance only same element")
+		else:
+			_check(not pu.has_status("resonance"), "unipolar opening resonance skips other elements")
+	_check(fire_units == 2, "unipolar setup fire pair deployed")
+	var tiger_u := _by_id(bu, "tiger")
+	tiger_u.status.erase("resonance")
+	bu.rows[1] = "l..........."
+	tiger_u.pos = Vector2i(0, 1)
+	bu._on_arrive(tiger_u)
+	_check(int(tiger_u.status.get("resonance", 0)) == 5, "unipolar terrain resonance lasts 5 turns")
 	var bf := _battle(["combo", "zones"], ["tiger", "wolf", "eagle", "rhino", "turtle"], [["hyena", 8, 4]])
 	_check(bf.formation == "wuxing" and _by_id(bf, "tiger").en == 4, "wuxing initial EN +1 at setup")
 	var by := _battle(["combo"], ["fox", "tiger", "wolf", "eagle"], [["hyena", 8, 4]])
@@ -2182,11 +2202,17 @@ func _test_sacred_formation_cas() -> void:
 	cc.inventory["shard"] = 30
 	cc.inventory["crystal"] = 10
 	cc.inventory["cell"] = 10
-	cc.inventory["alloy"] = 10
+	cc.inventory["alloy"] = 20
 	_check(cc.enhance_cas("cas_falcon_wing") and cc.cas_level("cas_falcon_wing") == 1 and cc.count("shard") == 28, "CAS enhance +1 cost")
 	for i in range(4):
 		cc.enhance_cas("cas_falcon_wing")
 	_check(cc.cas_level("cas_falcon_wing") == 5 and not cc.can_enhance_cas("cas_falcon_wing"), "CAS enhance cap +5")
+	_check(cc.count("alloy") == 4 and cc.count("shard") == 10 and cc.count("crystal") == 3 and cc.count("cell") == 3, "CAS enhance max totals alloy16 shard20 crystal7 cell7")
+	var cas_totals := {}
+	for lv in range(GameData.CAS_ENHANCE_MAX):
+		for k2: String in GameData.cas_enhance_cost("cas_falcon_wing", lv):
+			cas_totals[k2] = int(cas_totals.get(k2, 0)) + int(GameData.cas_enhance_cost("cas_falcon_wing", lv)[k2])
+	_check(cas_totals == {"shard": 20, "alloy": 16, "crystal": 7, "cell": 7}, "CAS enhance cost table totals")
 	_check(GameData.cas_enhance_stats("cas_falcon_wing", 5) == {"atk": 5, "def": 5, "hp": 25}, "CAS assault enhance stats")
 	_check(GameData.cas_enhance_stats("cas_nano_matrix", 5) == {"hp": 40, "def": 5}, "CAS support enhance stats")
 	var with_cas := BattleUnit.build("eagle", "player", {"armor_set": "cas_falcon_wing"}, "", {"cas_falcon_wing": 5})

@@ -56,6 +56,7 @@ var dark_fusions_used := 0       # alert Lv.2 dark pair fusions this battle
 var protected_lost := false      # trapped ally fell (kill() removes it from units)
 var protected_focus_count := 0   # enemy attacks on protected ally this phase (focus cap)
 var formation := ""  # squad formation judged once at setup; fusion keeps it
+var formation_element := ""  # unipolar: the one empowered element
 var _undo: Dictionary = {}
 
 # ----------------------------------------------------------------------------
@@ -86,6 +87,7 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 	protected_lost = false
 	protected_focus_count = 0
 	formation = ""
+	formation_element = ""
 	stats = {"kills": 0, "losses": 0, "fusions": 0, "reactions": 0, "combos": 0, "turns": 1, "damage_taken": 0, "player_max_hp": 0, "enemy_total": 0, "defeat_reason": ""}
 	var spawns: Array = stage_data.get("spawns", [])
 	for i in range(mini(roster.size(), spawns.size())):
@@ -102,13 +104,17 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 	for pu: BattleUnit in side_units("player"):
 		deployed_elements.append(pu.element)
 	formation = GameData.formation_for(deployed_elements)
+	if formation == "unipolar":
+		formation_element = GameData.formation_unipolar_element(deployed_elements)
 	if formation != "":
 		var bonus_en := int(GameData.formation_effect(formation, "initial_en"))
 		var resonance_turns := int(GameData.formation_effect(formation, "resonance_turns"))
 		for pu2: BattleUnit in side_units("player"):
 			if bonus_en > 0:
 				pu2.en = mini(pu2.max_en, pu2.en + bonus_en)
-			if resonance_turns > 0:
+			# Unipolar opening resonance: only the empowered element starts
+			# with it (Chen 2026-12-21), not the whole squad.
+			if resonance_turns > 0 and pu2.element == formation_element:
 				pu2.status["resonance"] = resonance_turns
 	for u: BattleUnit in side_units("player"):
 		stats.player_max_hp = int(stats.player_max_hp) + u.max_hp
@@ -956,7 +962,12 @@ func _on_arrive(u: BattleUnit) -> void:
 	for cell: Vector2i in occupied_cells(u):
 		var t := terrain(cell)
 		if str(t.element) != "" and str(t.element) == u.element and not u.has_status("resonance"):
-			u.status["resonance"] = 3
+			# Unipolar Assault extends the empowered element's terrain
+			# resonance from 3 to 5 turns (Chen 2026-12-21).
+			var turns := 3
+			if formation == "unipolar" and u.side == "player" and u.element == formation_element:
+				turns = int(GameData.formation_effect(formation, "resonance_turns", 3.0))
+			u.status["resonance"] = turns
 			_undo_lock(u)
 			event.emit("resonance", {"uid": u.uid, "pos": cell, "element": u.element})
 			say(I18n.t("battle.terrain_resonance", {"name": u.display_name}))
