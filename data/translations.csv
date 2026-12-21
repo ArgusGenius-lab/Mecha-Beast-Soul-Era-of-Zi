@@ -532,6 +532,15 @@ fusion.enemy.croc+scorpion,劇毒鱷蠍,剧毒鳄蝎,Venom Croc-Scorpion,猛毒�
 fusion.enemy.bear+bear,雙熊巨獸,双熊巨兽,Twin Bear Behemoth,双熊巨獣,쌍웅 거수
 fusion.enemy.bear+croc,鋼鐵熊鱷,钢铁熊鳄,Steel Bear-Croc,鋼鉄熊鰐,강철 곰 악어
 fusion.enemy.croc+croc,雙顎鱷王,双颚鳄王,Twin-Jaw Croc King,双顎鰐王,쌍악 악어왕
+fusion.enemy.storm_raptor+storm_raptor,雙翼骷髏風暴鳥,双翼骷髅风暴鸟,Twin-Wing Skull Storm Raptor,双翼スカル・ストームラプター,쌍익 스컬 스톰 랩터
+fusion.enemy.orbital_lancer+storm_raptor,天穹骷髏槍騎,天穹骷髅枪骑,Sky Skull Lancer Raptor,天穹スカルランサー,천궁 스컬 랜서
+fusion.enemy.aegis_guard+defense_turret,骷髏要塞砲衛,骷髅要塞炮卫,Skull Fortress Turret Guard,スカル要塞砲衛,스컬 요새 포위
+fusion.enemy.shadow_panther+shadow_panther,雙影骷髏豹王,双影骷髅豹王,Twin-Shadow Skull Panther King,双影スカルパンサー王,쌍영 스컬 팬서왕
+fusion.enemy.orbital_lancer+shadow_panther,暗影天槍獵手,暗影天枪猎手,Shadow Sky-Lance Hunter,暗影天槍ハンター,암영 천창 헌터
+fusion.enemy.aegis_guard+storm_raptor,風暴骷髏盾衛,风暴骷髅盾卫,Storm Skull Aegis Guard,嵐スカル盾衛,폭풍 스컬 방위
+fusion.enemy.scorpion+shadow_panther,毒影骷髏豹蠍,毒影骷髅豹蝎,Venom-Shadow Skull Panther-Scorpion,毒影スカルパンサースコーピオン,독영 스컬 팬서 전갈
+fusion.enemy.aegis_guard+scorpion,毒盾骷髏蠍衛,毒盾骷髅蝎卫,Venom-Shield Skull Scorpion Guard,毒盾スカルスコーピオン衛,독방 스컬 전갈위
+fusion.enemy.scorpion+storm_raptor,毒翼骷髏蠍鳥,毒翼骷髅蝎鸟,Venom-Wing Skull Scorpion Raptor,毒翼スカルスコーピオンラプター,독익 스컬 전갈 랩터
 status.stun,暈眩,眩晕,Stun,スタン,기절
 status.slow,減速,减速,Slow,減速,감속
 status.weak,弱化,弱化,Weaken,弱体化,약화

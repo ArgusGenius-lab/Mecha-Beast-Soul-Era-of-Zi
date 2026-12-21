@@ -61,6 +61,10 @@ static func tex(path: String) -> Texture2D:
 	return t
 
 static func fusion_tex(stem: String) -> Texture2D:
+	# Enemy fusion portraits live with the enemy sprites in assets/units/
+	# so player fusions (assets/) and enemy fusions can never be mixed up.
+	if stem.begins_with("enemy_fusion_"):
+		return tex("res://assets/units/%s.png" % stem)
 	# Canonical portraits live in assets/; assets/ai/ only holds twinfang.
 	# Prefer assets/ so stale duplicates in assets/ai/ can never shadow
 	# the current uploaded set.
