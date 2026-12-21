@@ -56,12 +56,16 @@ func _ready() -> void:
 	# header
 	var compact := UiKit.ui_scale() > 1.0
 	var head := UiKit.panel(Color("0e1627"), UiKit.BORDER, 0)
-	UiKit.at(head, 0, 0, 1280, 92 if compact else 60)
+	UiKit.at(head, 0, 0, 1280, 92 if compact else 64)
 	add_child(head)
 	var hr := HBoxContainer.new()
-	hr.add_theme_constant_override("separation", 14)
+	hr.add_theme_constant_override("separation", UiKit.header_separation())
 	head.add_child(hr)
-	_header_title = UiKit.label(UiKit.T("戰役準備・格納庫"), 24, UiKit.ORANGE_HI)
+	_header_title = UiKit.label(UiKit.T("戰役準備・格納庫"), 18 if compact else 24, UiKit.ORANGE_HI)
+	_header_title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_header_title.clip_text = true
+	_header_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_header_title.custom_minimum_size.x = 300 if compact else 260
 	hr.add_child(_header_title)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -69,18 +73,22 @@ func _ready() -> void:
 	_res_box = HBoxContainer.new()
 	_res_box.add_theme_constant_override("separation", 14)
 	hr.add_child(_res_box)
-	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(100, 56) if compact else Vector2(108, 44), 14)
-	UiKit.touch_button(language)
-	language.pressed.connect(func() -> void:
-		I18n.cycle_locale()
-		language.text = I18n.locale_label())
-	hr.add_child(language)
-	_back_button = UiKit.button(UiKit.T("返回指揮中心"), "ghost", Vector2(168, 56) if compact else Vector2(184, 44), 14)
+	# Shared header slots: fullscreen (reserved) / back / language in the
+	# far top-right corner, identical to command center and title.
+	# Fullscreen slot stays empty here; the expand spacer above keeps
+	# back/language in their shared slots regardless.
+	_back_button = UiKit.header_button(UiKit.T("返回指揮中心"), "back")
 	UiKit.touch_button(_back_button)
 	_back_button.pressed.connect(func() -> void:
 		campaign.save()
 		to_command_center.emit())
 	hr.add_child(_back_button)
+	var language := UiKit.header_button(I18n.locale_label(), "language")
+	UiKit.touch_button(language)
+	language.pressed.connect(func() -> void:
+		I18n.cycle_locale()
+		language.text = I18n.locale_label())
+	hr.add_child(language)
 	# tabs
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
@@ -146,7 +154,12 @@ func _refresh_resources() -> void:
 		row.tooltip_text = "%s:%s" % [GameData.item_name(id), GameData.item_desc(id)]
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(UiKit.icon_rect(UiKit.item_tex(id), Vector2(28, 28)))
-		row.add_child(UiKit.label("%s %d" % [GameData.item_name(id), campaign.count(id)], 14, UiKit.TEXT))
+		var res_label := UiKit.label("%s %d" % [GameData.item_name(id), campaign.count(id)], 10 if UiKit.ui_scale() > 1.0 else 14, UiKit.TEXT)
+		res_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		res_label.clip_text = true
+		res_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		res_label.custom_minimum_size.x = 118 if UiKit.ui_scale() > 1.0 else 100
+		row.add_child(res_label)
 		_res_box.add_child(row)
 
 func _frame(x: float, y: float, w: float, h: float) -> VBoxContainer:

@@ -2428,7 +2428,41 @@ func _test_scenes() -> void:
 		if sc.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED and sc.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED:
 			has_vertical = true
 	_check(has_vertical, "squad chips vertical drag scroll")
+	# Shared header slots (Chen 2026-12-21): language in the far top-right
+	# corner on title / command center / camp, back to its left, so
+	# returning from camp cannot land a tap on the language button.
+	var camp_back: Button = camp.get("_back_button")
+	var camp_lang: Button = null
+	for node: Node in camp.find_children("*", "Button", true, false):
+		var hb := node as Button
+		if hb.get_global_rect().position.y < 100.0 and hb != camp_back and hb.text == I18n.locale_label():
+			camp_lang = hb
+	_check(camp_lang != null and camp_lang.get_global_rect() == UiKit.header_slot_rect("language"), "camp language in shared corner slot")
+	_check(camp_back.get_global_rect() == UiKit.header_slot_rect("back"), "camp back in shared slot left of language")
 	camp.queue_free()
+	await get_tree().process_frame
+	var cc := CommandCenter.new()
+	cc.setup(camp_campaign, "home")
+	add_child(cc)
+	for i in 4:
+		await get_tree().process_frame
+	_check((cc.get("_language_button") as Button).get_global_rect() == UiKit.header_slot_rect("language"), "command language in shared corner slot")
+	_check((cc.get("_back_button") as Button).get_global_rect() == UiKit.header_slot_rect("back"), "command back in shared slot")
+	_check((cc.get("_fullscreen_button") as Button).get_global_rect() == UiKit.header_slot_rect("fullscreen"), "command fullscreen in shared slot")
+	cc.queue_free()
+	await get_tree().process_frame
+	var title_scr := TitleScreen.new()
+	add_child(title_scr)
+	for i in 4:
+		await get_tree().process_frame
+	var title_lang_ok := false
+	for node: Node in title_scr.find_children("*", "Button", true, false):
+		var tb := node as Button
+		if tb.text == I18n.locale_label() and tb.get_global_rect() == UiKit.header_slot_rect("language"):
+			title_lang_ok = true
+	_check(title_lang_ok, "title language in shared corner slot")
+	_check(UiKit.header_slot_rect("language").position.x > UiKit.header_slot_rect("back").position.x, "language rightmost header slot")
+	title_scr.queue_free()
 	await get_tree().process_frame
 	UiKit.ui_scale_override = 0.0
 

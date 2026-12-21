@@ -204,6 +204,56 @@ static func touch_button(b: Button, min_height: float = 0.0) -> Button:
 		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 44.0)
 	return b
 
+## Shared top-right header slots (Chen 2026-12-21): every screen keeps
+## fullscreen / back / language in the same order, size and position,
+## with LANGUAGE in the far top-right corner. Camp used to put its back
+## button in the corner where command center keeps language, so a tap
+## returning from camp could land on language and switch zh_TW -> zh_CN.
+static func header_separation() -> int:
+	return 8 if ui_scale() > 1.0 else 10
+
+static func header_slot_size(kind: String) -> Vector2:
+	var compact := ui_scale() > 1.0
+	match kind:
+		"language":
+			return Vector2(100, 56) if compact else Vector2(100, 44)
+		"back":
+			return Vector2(168, 56) if compact else Vector2(160, 44)
+		_: # fullscreen
+			return Vector2(152, 56) if compact else Vector2(160, 44)
+
+static func header_slot_rect(kind: String) -> Rect2:
+	var compact := ui_scale() > 1.0
+	var gap := float(header_separation())
+	var lang := header_slot_size("language")
+	var back := header_slot_size("back")
+	var fs := header_slot_size("fullscreen")
+	var right := 1270.0 # 1280 canvas minus the 10px header content margin
+	var y := 6.0
+	var h := 80.0 if compact else 52.0
+	match kind:
+		"language":
+			return Rect2(right - lang.x, y, lang.x, h)
+		"back":
+			return Rect2(right - lang.x - gap - back.x, y, back.x, h)
+		_:
+			return Rect2(right - lang.x - gap - back.x - gap - fs.x, y, fs.x, h)
+
+static func header_button(text: String, kind: String) -> Button:
+	var b := button(text, "ghost", header_slot_size(kind), 13 if ui_scale() > 1.0 else 14)
+	# Long labels (e.g. English "Return to Command Center") must wrap
+	# inside the fixed slot instead of widening it and pushing the
+	# language button out of its corner.
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.clip_text = true
+	return touch_button(b)
+
+static func header_spacer(kind: String) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = header_slot_size(kind)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
 static func set_selected(b: Button, selected: bool, kind: String = "normal") -> void:
 	if selected:
 		b.add_theme_stylebox_override("normal", box(Color("203455"), ORANGE, 6, 2))

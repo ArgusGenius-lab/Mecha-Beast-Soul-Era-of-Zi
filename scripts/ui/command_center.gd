@@ -51,37 +51,48 @@ func _ready() -> void:
 	# fonts and button widths so nothing is compressed or cut off.
 	var compact := UiKit.ui_scale() > 1.0
 	var hr := HBoxContainer.new()
-	hr.add_theme_constant_override("separation", 8 if compact else 14)
+	hr.add_theme_constant_override("separation", UiKit.header_separation())
 	head.add_child(hr)
-	_title = UiKit.label(UiKit.T("指揮中心 - Zi基地"), 21 if compact else 25, UiKit.ORANGE_HI)
+	_title = UiKit.label(UiKit.T("指揮中心 - Zi基地"), 18 if compact else 25, UiKit.ORANGE_HI)
 	_title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_title.clip_text = false
+	_title.clip_text = true
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_title.custom_minimum_size.x = 300 if compact else 260
 	hr.add_child(_title)
 	_sub_label = UiKit.label(UiKit.T("鋼鐵獸魂：Zi紀元"), 13, UiKit.MUTED)
 	_sub_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_sub_label.clip_text = true
+	_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_sub_label.custom_minimum_size.x = 130
 	_sub_label.visible = not compact
 	hr.add_child(_sub_label)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hr.add_child(spacer)
-	_resource_label = UiKit.label(_resource_line(), 12 if compact else 14, UiKit.TEXT)
+	_resource_label = UiKit.label(_resource_line(), 11 if compact else 14, UiKit.TEXT)
 	_resource_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_resource_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_resource_label.clip_text = false
+	_resource_label.clip_text = true
+	_resource_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_resource_label.custom_minimum_size.x = 380 if compact else 340
 	hr.add_child(_resource_label)
-	_fullscreen_button = UiKit.button(UiKit.fullscreen_label(), "ghost", Vector2(152, 56) if compact else Vector2(184, 44), 13 if compact else 15)
+	_fullscreen_button = UiKit.header_button(UiKit.fullscreen_label(), "fullscreen")
 	UiKit.touch_button(_fullscreen_button)
-	_fullscreen_button.visible = not UiKit.is_standalone()
+	if UiKit.is_standalone():
+		# Keep the slot reserved so back/language never shift position.
+		_fullscreen_button.modulate.a = 0.0
+		_fullscreen_button.disabled = true
+		_fullscreen_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fullscreen_button.pressed.connect(_toggle_fullscreen)
 	hr.add_child(_fullscreen_button)
-	_back_button = UiKit.button(UiKit.T("返回標題"), "ghost", Vector2(112, 56) if compact else Vector2(140, 44), 13 if compact else 14)
+	_back_button = UiKit.header_button(UiKit.T("返回標題"), "back")
 	UiKit.touch_button(_back_button)
 	_back_button.pressed.connect(func() -> void:
 		campaign.save()
 		to_title.emit())
 	hr.add_child(_back_button)
-	_language_button = UiKit.button(I18n.locale_label(), "ghost", Vector2(100, 56) if compact else Vector2(108, 44), 13 if compact else 14)
+	_language_button = UiKit.header_button(I18n.locale_label(), "language")
 	UiKit.touch_button(_language_button)
 	_language_button.pressed.connect(func() -> void:
 		I18n.cycle_locale())
