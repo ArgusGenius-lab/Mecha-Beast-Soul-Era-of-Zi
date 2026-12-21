@@ -182,6 +182,18 @@ static func ult_cutin_seconds(reduced_motion: bool) -> float:
 static func ult_hit_delay(reduced_motion: bool) -> float:
 	return ULT_REDUCED_HIT_DELAY if reduced_motion else ULT_HIT_DELAY
 
+static func explosion_seconds(tier: int, boss: bool, reduced_motion: bool) -> float:
+	## HP-zero explosion staging, identical for both sides: single units
+	## pop fast, pair fusions linger, 2x2 colossi/bosses get the longest
+	## blast before anything else may act or appear.
+	if reduced_motion:
+		return 0.35
+	if tier >= 3 or boss:
+		return 0.85
+	if tier == 2:
+		return 0.7
+	return 0.55
+
 static func cutin_phase(k: float) -> String:
 	## Cut-in timeline: portraits slide in, attacker charges, the strike
 	## crosses the screen and lands, then everything fades back to battle.
@@ -429,6 +441,15 @@ var _move_until: Dictionary = {} # uid -> _time when its walk animation ends
 var _pending_events: Array = []  # {at, kind, data} sequenced combat events
 var _last_attack_at := -10.0
 var _replaying := false
+# HP-zero sequencing (Chen 2026-12-21): logic removes/splits the unit in
+# the same step the strike is queued, so without a hold the unit vanished
+# (or its parts appeared) before the hit landed, and a forced fusion split
+# had no explosion at all. _sequence_until is when the current explosion
+# finishes; chained strikes wait for it. _hidden_until keeps released
+# parts off-screen until the fused form has blown apart.
+var _sequence_until := 0.0
+var _last_ult_hit_at := 0.0
+var _hidden_until: Dictionary = {} # uid -> _time when the part may appear
 # --- perf: static terrain cache (Chen 2026-12-18 lag report) ---------------
 # The armored terrain is ~5 procedural passes per tile; redrawing it every
 # frame cost thousands of draw calls. Static passes render once into a
@@ -497,6 +518,11 @@ func set_state(s: BattleState) -> void:
 	fx.clear()
 	ghosts.clear()
 	fusion_reveals.clear()
+	_pending_events.clear()
+	_hidden_until.clear()
+	_sequence_until = 0.0
+	_last_ult_hit_at = 0.0
+	_last_attack_at = -10.0
 	for u: BattleUnit in state.units:
 		_vis(u)
 
@@ -552,6 +578,11 @@ func clear_marks() -> void:
 func is_animating() -> bool:
 	if not _pending_events.is_empty():
 		return true
+	if _time < _sequence_until or not ghosts.is_empty():
+		return true
+	for until: Variant in _hidden_until.values():
+		if _time < float(until):
+			return true
 	for k: Variant in vis:
 		var v: Dictionary = vis[k]
 		if bool(v.moving) or float(v.lunge_t) > 0.0:
@@ -730,10 +761,46 @@ func _spawn_hit_sparks(pos: Vector2) -> void:
 	_spawn_particles(pos, 18, Color("ffb36b"), 0.92, 240.0, 0.38, 3.2)
 	_spawn_particles(pos, 8, Color(1, 1, 1, 0.95), 0.95, 320.0, 0.26, 2.2)
 
-func _spawn_explosion(pos: Vector2) -> void:
-	_spawn_particles(pos, 42, Color("ff8a3d"), 0.96, 380.0, 0.65, 4.6)
-	_spawn_particles(pos, 20, Color(1, 0.96, 0.85, 0.95), 0.98, 520.0, 0.45, 3.0)
-	_spawn_particles(pos, 16, Color("53d8ff"), 0.9, 300.0, 0.7, 2.6)
+func _spawn_explosion(pos: Vector2, power: float = 1.0) -> void:
+	_spawn_particles(pos, int(round(42.0 * power)), Color("ff8a3d"), 0.96, 380.0 * power, 0.65, 4.6)
+	_spawn_particles(pos, int(round(20.0 * power)), Color(1, 0.96, 0.85, 0.95), 0.98, 520.0 * power, 0.45, 3.0)
+	_spawn_particles(pos, int(round(16.0 * power)), Color("53d8ff"), 0.9, 300.0 * power, 0.7, 2.6)
+	_spawn_particles(pos, int(round(12.0 * power)), Color("3a3f4a"), 0.85, 160.0 * power, 0.9, 5.2)
+
+func _explosion_center(data: Dictionary) -> Vector2:
+	var fp: Vector2i = data.get("footprint", Vector2i.ONE)
+	return center_of(data.pos) + Vector2((fp.x - 1) * tile_size * 0.5, (fp.y - 1) * tile_size * 0.5)
+
+func _hold_ghost(data: Dictionary, delay: float) -> void:
+	## Keep the doomed unit standing (ghost, t<0) until the strike lands,
+	## then it becomes the fading explosion ghost. Added once, at event
+	## receipt, so logic-side removal never shows as an early vanish.
+	if bool(data.get("_ghost_added", false)):
+		return
+	data["_ghost_added"] = true
+	var dur := explosion_seconds(int(data.get("fusion_tier", 1)), bool(data.get("boss", false)), reduced()) / speed()
+	ghosts.append({"tex": str(data.get("tex", "")), "pos": _explosion_center(data),
+		"scale": float(data.get("scale", 1.0)), "fusion_tier": int(data.get("fusion_tier", 1)),
+		"footprint": data.get("footprint", Vector2i.ONE), "boss": bool(data.get("boss", false)),
+		"t": -delay, "dur": dur, "tint": data.get("tint", Color.WHITE),
+		"art": str(data.get("fusion_art", ""))})
+
+func _play_explosion(data: Dictionary) -> void:
+	## The one HP-zero blast for every unit on both sides: defeat and
+	## forced fusion split share it, scaled by footprint/tier.
+	var sp := speed()
+	var center := _explosion_center(data)
+	var fp: Vector2i = data.get("footprint", Vector2i.ONE)
+	var power := 1.45 if fp.x > 1 or fp.y > 1 else (1.2 if int(data.get("fusion_tier", 1)) >= 2 else 1.0)
+	var dur := explosion_seconds(int(data.get("fusion_tier", 1)), bool(data.get("boss", false)), reduced()) / sp
+	_sequence_until = maxf(_sequence_until, _time + dur)
+	_add_fx({"kind": "ring", "pos": center, "color": Color("ffb36b"), "radius": 56.0 * power, "dur": dur, "block": true})
+	_add_fx({"kind": "ring", "pos": center, "color": Color(1, 1, 1, 0.9), "radius": 92.0 * power, "dur": dur * 0.85})
+	_add_fx({"kind": "burst", "pos": center, "color": Color("ffd24a"), "dur": dur * 0.9, "count": int(round((14.0 * density() + 4.0) * power))})
+	if not reduced():
+		_spawn_explosion(center, power)
+	camera_punch(center)
+	camera_shake(4.0 * power, 0.22)
 
 # ---- events -----------------------------------------------------------------
 func on_event(kind: String, data: Dictionary) -> void:
@@ -751,13 +818,30 @@ func on_event(kind: String, data: Dictionary) -> void:
 		# strikes (boss chase) so each hit lands separately.
 		var at := maxf(_time, float(_move_until.get(int(data.uid), 0.0)) + 0.14 / sp)
 		at = maxf(at, _last_attack_at + 0.5 / sp)
+		# A chained strike (boss chase, combo follow-up) never interrupts
+		# an HP-zero explosion: the blast finishes, parts appear, then
+		# the next hit may land on them.
+		at = maxf(at, _sequence_until + 0.12 / sp) if _sequence_until > _time else at
 		_last_attack_at = at
+		if kind == "skill" and is_ultimate_skill(str(data.get("skill_id", ""))):
+			_last_ult_hit_at = at + ult_hit_delay(reduced()) / sp
 		if at > _time + 0.001:
 			_pending_events.append({"at": at, "kind": kind, "data": data})
 			return
-	elif kind in ["damage", "defeat", "reaction", "status", "heal", "resist", "overdrive", "evade", "crit", "shield_absorb", "zone"]:
+	elif kind in ["damage", "defeat", "split", "reaction", "status", "heal", "resist", "overdrive", "evade", "crit", "shield_absorb", "zone", "reflect", "kill_en", "fuse_interrupted"]:
 		# Hit feedback lands with the strike, not with the logic step.
+		# Manual/auto splits have no fresh strike, so they play at once;
+		# a forced split (fusion HP hit zero) waits for the killing hit
+		# exactly like a defeat, then explodes before its parts appear.
 		var hit_at := _last_attack_at + 0.2 / sp
+		if kind in ["defeat", "split"] and bool(data.get("forced", kind == "defeat")):
+			hit_at = maxf(hit_at, _last_ult_hit_at)
+			var boom := explosion_seconds(int(data.get("fusion_tier", 1)), bool(data.get("boss", false)), reduced()) / sp
+			_sequence_until = maxf(_sequence_until, maxf(hit_at, _time) + boom)
+			_hold_ghost(data, maxf(0.0, hit_at - _time))
+			if kind == "split":
+				for puid: Variant in data.get("part_uids", []):
+					_hidden_until[int(puid)] = maxf(hit_at, _time) + boom * 0.72
 		if hit_at > _time + 0.001:
 			_pending_events.append({"at": hit_at, "kind": kind, "data": data})
 			return
@@ -884,13 +968,8 @@ func on_event(kind: String, data: Dictionary) -> void:
 			_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -26), "text": "+%d" % int(data.amount), "color": UiKit.GOOD, "dur": 0.9 / sp, "size": 20})
 			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.GOOD, "radius": 34.0, "dur": 0.5 / sp})
 		"defeat":
-			var ghost := {"tex": str(data.tex), "pos": center_of(data.pos) + Vector2((int((data.get("footprint", Vector2i.ONE) as Vector2i).x) - 1) * tile_size * 0.5, (int((data.get("footprint", Vector2i.ONE) as Vector2i).y) - 1) * tile_size * 0.5), "scale": float(data.scale), "fusion_tier": int(data.get("fusion_tier", 1)), "footprint": data.get("footprint", Vector2i.ONE), "boss": bool(data.get("boss", false)), "t": 0.0, "dur": 0.55 / sp, "tint": data.get("tint", Color.WHITE), "art": str(data.get("fusion_art", ""))}
-			ghosts.append(ghost)
-			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": Color("ffb36b"), "radius": 56.0, "dur": 0.5 / sp, "block": true})
-			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": Color(1, 1, 1, 0.9), "radius": 92.0, "dur": 0.45 / sp})
-			_add_fx({"kind": "burst", "pos": center_of(data.pos), "color": Color("ffd24a"), "dur": 0.5 / sp, "count": int(round(14.0 * density() + 4.0))})
-			_spawn_explosion(center_of(data.pos))
-			camera_punch(center_of(data.pos))
+			_hold_ghost(data, 0.0)
+			_play_explosion(data)
 			vis.erase(int(data.uid))
 		"reaction":
 			var c: Color = data.color
@@ -945,7 +1024,14 @@ func on_event(kind: String, data: Dictionary) -> void:
 				var vf := _vis(fu)
 				vf.pop = 0.4
 		"split":
-			_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.CYAN, "radius": 70.0, "dur": 0.5 / sp, "block": true})
+			if bool(data.get("forced", false)):
+				# Fusion HP hit zero: same explosion as any defeat; the
+				# released parts stay hidden until the blast fades.
+				_hold_ghost(data, 0.0)
+				_play_explosion(data)
+				vis.erase(int(data.get("uid", 0)))
+			else:
+				_add_fx({"kind": "ring", "pos": center_of(data.pos), "color": UiKit.CYAN, "radius": 70.0, "dur": 0.5 / sp, "block": true})
 			for u: BattleUnit in state.units:
 				_vis(u)
 			# Strain damage numbers for parts released outside the 3x3.
@@ -1126,6 +1212,17 @@ func _process(delta: float) -> void:
 	for g: Dictionary in ghosts:
 		g.t = float(g.t) + delta
 	ghosts = ghosts.filter(func(g: Dictionary) -> bool: return float(g.t) < float(g.dur))
+	for huid: Variant in _hidden_until.keys():
+		if _time >= float(_hidden_until[huid]):
+			_hidden_until.erase(huid)
+			var hu := state.get_unit(int(huid)) if state != null else null
+			if hu != null:
+				var hv := _vis(hu)
+				hv.p = center_of(hu.pos)
+				hv.path = []
+				hv.moving = false
+				hv.pop = 0.4
+				hv.flash = 0.25
 	_shake = maxf(0.0, _shake - delta)
 	_cam_shake_t = maxf(0.0, _cam_shake_t - delta)
 	# Perf: when nothing but ambient environment animation is alive,
@@ -2787,7 +2884,7 @@ func _draw_units(font: Font) -> void:
 	var list: Array = state.units.duplicate()
 	list.sort_custom(_unit_order)
 	for u: BattleUnit in list:
-		if u.alive:
+		if u.alive and _time >= float(_hidden_until.get(u.uid, 0.0)):
 			_draw_unit(u, font)
 
 func _unit_pos(u: BattleUnit) -> Vector2:
@@ -2926,7 +3023,8 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 
 func _draw_ghosts() -> void:
 	for g: Dictionary in ghosts:
-		var k := float(g.t) / float(g.dur)
+		# t<0: strike still travelling, unit stands at full opacity.
+		var k := clampf(float(g.t) / float(g.dur), 0.0, 1.0)
 		var a := 1.0 - k
 		var sz := unit_art_size(int(g.get("fusion_tier", 1)), tile_size, bool(g.get("boss", false)), g.get("footprint", Vector2i.ONE)) * (1.0 + 0.3 * k)
 		var mod := Color(1, 1, 1, a)

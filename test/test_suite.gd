@@ -749,8 +749,30 @@ func _test_fusion() -> void:
 	for u: BattleUnit in b2.units:
 		if u.is_fused():
 			f2 = u
+	var split_events: Array = []
+	b2.event.connect(func(kind: String, data: Dictionary) -> void:
+		if kind == "split":
+			split_events.append(data))
 	b2.apply_damage(null, f2, 99999)
 	_check(not f2.alive, "fused destroyed")
+	_check(split_events.size() == 1 and bool(split_events[0].forced) and (split_events[0].part_uids as Array).size() == 2 and int(split_events[0].fusion_tier) == 2, "forced split event carries explosion snapshot + part uids")
+	_check(BattleView.explosion_seconds(1, false, false) < BattleView.explosion_seconds(2, false, false) and BattleView.explosion_seconds(2, false, false) < BattleView.explosion_seconds(3, false, false), "explosion staging grows with tier")
+	_check(BattleView.explosion_seconds(4, true, true) == 0.35, "reduced motion shortens explosion")
+	# View sequencing: killing strike -> ghost held -> explosion -> parts.
+	var bv := BattleView.new()
+	add_child(bv)
+	bv.set_state(b2)
+	bv._time = 10.0
+	bv.on_event("attack", {"uid": 999, "from": Vector2i(9, 7), "to": f2.pos, "element": "fire", "unit_id": "hyena"})
+	var sev: Dictionary = split_events[0].duplicate()
+	bv.on_event("split", sev)
+	_check(bv.ghosts.size() == 1 and float(bv.ghosts[0].t) < 0.0, "doomed fusion held as ghost until hit lands")
+	_check(bv._hidden_until.size() == 2 and bv.is_animating(), "released parts hidden during explosion")
+	bv._process(0.25)
+	_check(float(bv.ghosts[0].t) >= 0.0, "explosion starts on hit beat")
+	bv._process(1.0)
+	_check(bv._hidden_until.is_empty(), "parts appear after explosion")
+	bv.queue_free()
 	var tiger2 := _by_id(b2, "tiger")
 	_check(tiger2 != null and tiger2.hp == 1 and tiger2.has_status("stun"), "forced split leaves parts at 1 HP stunned")
 	_check(b2.outcome == "", "battle continues after forced split")
