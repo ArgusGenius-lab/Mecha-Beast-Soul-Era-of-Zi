@@ -207,6 +207,8 @@ func try_dark_fusion() -> bool:
 			var b: BattleUnit = list[j]
 			if unit_dist(a, b) != 1:
 				continue
+			if not GameData.enemy_fusion_defined([a.base_id, b.base_id]):
+				continue
 			if a.hp_ratio() >= 0.6 and b.hp_ratio() >= 0.6:
 				continue
 			var anchor := fusion_anchor([a, b], a, [a, b], true)
@@ -2251,7 +2253,7 @@ func plan_enemy_fusion() -> void:
 		for j in range(i + 1, list.size()):
 			var a: BattleUnit = list[i]
 			var b: BattleUnit = list[j]
-			if unit_dist(a, b) == 1 and fusion_anchor([a, b], a, [a, b], true).x != -999:
+			if unit_dist(a, b) == 1 and GameData.enemy_fusion_defined([a.base_id, b.base_id]) and fusion_anchor([a, b], a, [a, b], true).x != -999:
 				a.fusing_with = b.uid
 				b.fusing_with = a.uid
 				a.fusing_turns = 1

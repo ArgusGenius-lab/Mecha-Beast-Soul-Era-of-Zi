@@ -1823,6 +1823,24 @@ func _test_enemy_fusion() -> void:
 			fused_count += 1
 	_check(fused_count == 1 and b3.side_units("enemy").size() == 1, "enemy fusion completes")
 	_check(b3.side_units("enemy")[0].display_name == "雙頭暗影犬", "enemy fusion name")
+	_check(b3.side_units("enemy")[0].fusion_art == "enemy_fusion_twin_shadow_hound", "enemy fusion dedicated art")
+	# Every defined enemy fusion has dedicated skull art + 5-language name;
+	# undefined pairings never fuse (no generic/composite enemy fusion).
+	_check(GameData.ENEMY_FUSIONS.size() == 19, "enemy fusion table 19")
+	for key: String in GameData.ENEMY_FUSIONS:
+		var ids := key.split("+")
+		var espec := GameData.fusion_spec(ids, true)
+		_check(str(espec.art).begins_with("enemy_fusion_"), "enemy fusion art " + key)
+		_check(str(espec.art_path) == "res://assets/units/%s.png" % str(espec.art), "enemy fusion art path " + key)
+		_check(I18n.has_key("fusion.enemy." + key), "enemy fusion name key " + key)
+	_check(not GameData.enemy_fusion_defined(["hyena", "storm_raptor"]), "undefined enemy pair cannot fuse")
+	var b4 := _battle(["combo", "enemy_fusion"], ["tiger"], [["hyena", 8, 7], ["storm_raptor", 9, 7]])
+	b4.plan_enemy_fusion()
+	var flagged4 := 0
+	for u4: BattleUnit in b4.side_units("enemy"):
+		if u4.fusing_with != 0:
+			flagged4 += 1
+	_check(flagged4 == 0, "undefined enemy pair not telegraphed")
 
 func _test_victory() -> void:
 	var b := _battle(["combo"], ["tiger"], [["hyena", 8, 7]])
@@ -2339,7 +2357,7 @@ func _test_localization() -> void:
 			for v: Variant in (table[id] as Dictionary).values():
 				if v is String:
 					texts.append(v)
-	for table: Dictionary in [GameData.PAIR_NAMES, GameData.TRIPLE_NAMES, GameData.QUAD_NAMES, GameData.ENEMY_PAIR_NAMES, GameData.STATUS_NAMES, GameData.ELEMENTS]:
+	for table: Dictionary in [GameData.PAIR_NAMES, GameData.TRIPLE_NAMES, GameData.QUAD_NAMES, GameData.ENEMY_FUSIONS, GameData.STATUS_NAMES, GameData.ELEMENTS]:
 		for id: String in table:
 			var v: Variant = table[id]
 			texts.append(str((v as Dictionary).get("name", "")) if v is Dictionary else str(v))
