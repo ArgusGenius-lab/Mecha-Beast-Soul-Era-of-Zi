@@ -2440,9 +2440,10 @@ func _test_scenes() -> void:
 		await get_tree().process_frame
 	main.queue_free()
 	await get_tree().process_frame
-	# Sortie layout (Chen iPhone standalone): sortie button above the squad
-	# chips, chips in a 5-column vertical drag-scroll grid at original size,
-	# frames never overflow the compact content area (bottom cut-off bug).
+	# Sortie layout (Chen 2026-12-21): left column only stages 1-10;
+	# bottom-right left half enlarged deployment preview, right half
+	# squad avatar cards (3-column drag-scroll grid) + orange sortie
+	# button below the cards.
 	UiKit.ui_scale_override = 1.15
 	var camp_campaign := Campaign.new()
 	camp_campaign.new_game()
@@ -2462,35 +2463,35 @@ func _test_scenes() -> void:
 		var b := node as Button
 		if b.text == UiKit.T("出擊!"):
 			go_btn = b
-		elif b.custom_minimum_size == Vector2(0, 64) and b.size_flags_horizontal == Control.SIZE_EXPAND_FILL:
+		elif b.custom_minimum_size == Vector2(0, 50) and b.size_flags_horizontal == Control.SIZE_EXPAND_FILL:
 			chip_count += 1
 			chip_rects.append(b.get_global_rect())
 			chip_top = minf(chip_top, b.get_global_rect().position.y)
 	_check(go_btn != null, "sortie button exists")
 	if go_btn != null:
 		var gr := go_btn.get_global_rect()
-		_check(gr.position.y + gr.size.y <= chip_top, "sortie button above squad chips")
+		_check(gr.position.y >= chip_top, "sortie button below squad cards")
 		_check(gr.position.y >= 0.0 and gr.position.y + gr.size.y <= 720.0, "sortie button fully visible")
 	_check(chip_count == 6, "sortie chips show all 6 units")
-	# 5 欄等寬平均分配：同排格寬一致、整排不超出畫面寬（手機/桌面皆然，
+	# 3 欄等寬平均分配：同排格寬一致、整排不超出畫面寬（手機/桌面皆然，
 	# viewport 固定 1280 等比縮放，格寬隨容器平均分不寫死）。
-	if chip_rects.size() >= 5:
+	if chip_rects.size() >= 4:
 		var w0 := chip_rects[0].size.x
 		var equal_w := true
 		var row_right := 0.0
-		for i in range(5):
+		for i in range(3):
 			if absf(chip_rects[i].size.x - w0) > 1.5:
 				equal_w = false
 			row_right = maxf(row_right, chip_rects[i].position.x + chip_rects[i].size.x)
 		_check(equal_w, "squad chips equal width across row")
 		_check(row_right <= 1280.0, "squad chips row within screen width")
-		_check(chip_rects[5].position.y > chip_rects[0].position.y, "6th chip wraps to next row")
+		_check(chip_rects[3].position.y > chip_rects[0].position.y, "4th chip wraps to next row")
 	var grids := camp.find_children("*", "GridContainer", true, false)
-	var has_five_col := false
+	var has_three_col := false
 	for g: Node in grids:
-		if (g as GridContainer).columns == 5:
-			has_five_col = true
-	_check(has_five_col, "squad chips 5-column grid")
+		if (g as GridContainer).columns == 3:
+			has_three_col = true
+	_check(has_three_col, "squad chips 3-column grid")
 	var scrolls := camp.find_children("*", "ScrollContainer", true, false)
 	var has_vertical := false
 	for node: Node in scrolls:
