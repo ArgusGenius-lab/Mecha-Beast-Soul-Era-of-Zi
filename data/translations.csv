@@ -963,3 +963,15 @@ result.rank_reward_next,拿下 S 評價可再得稀有獎勵:{items},拿下 S �
 ui.replay_capped,"本關首通後僅可重刷 {n} 次,已達上限,後續陸續開放。","本关首通后仅可重刷 {n} 次,已达上限,后续陆续开放。",This stage allows only {n} replays after first clear — limit reached; more will open later.,初回クリア後の再挑戦は {n} 回まで。上限到達、後日追加開放。,"첫 클리어 후 재도전 {n}회까지 가능합니다. 한도 도달, 추후 추가 개방됩니다."
 ui.replay_capped_short,重刷已達上限・後續開放,重刷已达上限・后续开放,Replay limit reached,再挑戦上限到達,재도전 한도 도달
 ui.replay_remaining,本關重刷剩餘 {n} 次(後續陸續開放),本关重刷剩余 {n} 次(后续陆续开放),Replays left on this stage: {n} (more later),再挑戦残り {n} 回(後日追加開放),이 스테이지 재도전 {n}회 남음(추후 추가 개방)
+ui.tile_pass_all,通行:全員可站立,通行:全员可站立,Passage: all units may stand here,通行:全機立入可能,통행: 전 기체 정지 가능
+ui.tile_pass_water,通行:只有飛行與水屬性機體可站立,通行:只有飞行与水属性机体可站立,Passage: only flying and Water units may stand here,通行:飛行・水属性機のみ立入可能,통행: 비행·수속성 기체만 정지 가능
+ui.tile_pass_forbidden,"通行:禁行,全員不可站立;飛行與三/四合體只能穿越","通行:禁行,全员不可站立;飞行与三/四合体只能穿越",Passage: forbidden — nobody may stand here; flyers and 3/4 fusions may only pass over,通行:進入禁止、全機立入不可。飛行機と三機・四機合体は通過のみ,"통행: 금지, 전 기체 정지 불가; 비행 기체와 3/4기 합체는 통과만 가능"
+ui.tile_zone_damage,站在上面每回合受到 {damage} 傷害,站在上面每回合受到 {damage} 伤害,Standing here takes {damage} damage each turn,立っていると毎ターン{damage}ダメージ,위에 서면 매 턴 {damage} 피해
+ui.tile_zone_status,站在上面會被施加「{name}」,站在上面会被施加「{name}」,Standing here applies {name},立っていると「{name}」が付与される,위에 서면 「{name}」 부여
+terrain.plain.desc,無特殊效果的平地,无特殊效果的平地,Open ground with no special effect,特殊効果のない平地,특수 효과 없는 평지
+terrain.forest.desc,移動消耗 2;風屬性共鳴地形,移动消耗 2;风属性共鸣地形,Move cost 2; Wind resonance terrain,移動コスト2。風属性共鳴地形,이동 비용 2; 바람 속성 공명 지형
+terrain.bridge.desc,"跨越深水的浮橋,全員可走","跨越深水的浮桥,全员可走",Floating bridge over deep water; all units can cross,深水を渡る浮橋。全機通行可能,"깊은 물을 건너는 부교, 전 기체 통과 가능"
+terrain.lava.desc,移動消耗 2;非火屬性地面機體每回合受傷,移动消耗 2;非火属性地面机体每回合受伤,Move cost 2; non-fire ground units take damage each turn,移動コスト2。非火属性地上機は毎ターンダメージ,이동 비용 2; 비화속 지상 기체는 매 턴 피해
+terrain.mountain.desc,移動消耗 3(三機合體 2);地屬性共鳴地形,移动消耗 3(三机合体 2);地属性共鸣地形,Move cost 3 (2 for triple fusions); Earth resonance terrain,移動コスト3(三機合体は2)。地属性共鳴地形,이동 비용 3(3기 합체 2); 땅 속성 공명 지형
+terrain.crystal.desc,我方機體停留可取得能量晶,我方机体停留可取得能量晶,An allied unit stopping here gains an energy crystal,自軍機が止まるとエネルギー結晶を入手,아군 기체가 정지하면 에너지 크리스털 획득
+terrain.base.desc,佔領目標據點;光屬性共鳴地形,占领目标据点;光属性共鸣地形,Capture objective; Light resonance terrain,占領目標の拠点。光属性共鳴地形,점령 목표 거점; 빛 속성 공명 지형

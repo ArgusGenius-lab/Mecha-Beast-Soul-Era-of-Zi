@@ -2226,6 +2226,17 @@ func _test_scenes() -> void:
 		screen.call("click_tile", tiger.pos)
 		await get_tree().process_frame
 		_check(screen.get("mode") == "move", "tap self again returns to move")
+		# Clicking an empty tile shows its terrain effect without
+		# dropping the selection or move mode (Chen 2026-12-21).
+		screen.call("click_tile", Vector2i(4, 2))
+		await get_tree().process_frame
+		_check(screen.get("inspect_tile") == Vector2i(4, 2), "empty tile click inspects terrain")
+		_check(screen.get("selected") == tiger and screen.get("mode") == "move", "empty tile click keeps selection and move mode")
+		screen.set("mode", "attack")
+		screen.call("click_tile", Vector2i(5, 2))
+		await get_tree().process_frame
+		_check(screen.get("inspect_tile") == Vector2i(5, 2) and screen.get("mode") == "attack", "empty tile click keeps attack targeting")
+		screen.set("mode", "move")
 		screen.call("click_tile", Vector2i(tiger.pos.x + 1, tiger.pos.y))
 		await get_tree().process_frame
 		screen.call("click_tile", Vector2i(tiger.pos.x + 1, tiger.pos.y))
