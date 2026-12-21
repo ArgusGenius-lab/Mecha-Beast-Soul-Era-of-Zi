@@ -2555,6 +2555,11 @@ func _test_scenes() -> void:
 			title_lang_ok = true
 	_check(title_lang_ok, "title language in shared corner slot")
 	_check(UiKit.header_slot_rect("language").position.x > UiKit.header_slot_rect("back").position.x, "language rightmost header slot")
+	# One tap, one header action: touch + emulated mouse must not fall
+	# through to the same slot on the next screen (camp back -> title).
+	_check(UiKit.header_press_allowed("test_back_slot"), "header first tap allowed")
+	_check(not UiKit.header_press_allowed("test_back_slot"), "header duplicate tap blocked")
+	_check(UiKit.header_press_allowed("test_language_slot"), "header other slot still allowed")
 	title_scr.queue_free()
 	await get_tree().process_frame
 	UiKit.ui_scale_override = 0.0

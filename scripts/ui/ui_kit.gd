@@ -256,6 +256,28 @@ static func header_button(text: String, kind: String) -> Button:
 	b.clip_text = true
 	return touch_button(b)
 
+## One physical tap, one header action (Chen 2026-12-21): header buttons
+## activate on press, and a touch also produces an emulated mouse press.
+## The first event swaps the screen synchronously, so the duplicate landed
+## on the same slot of the NEXT screen -- camp "back" fell through to
+## command center "back" and returned straight to title, and language
+## cycled twice. Guard per slot: a second activation of the same slot
+## within the window is the same tap, not a new one.
+static var _header_last_msec: Dictionary = {}
+
+static func header_press_allowed(kind: String) -> bool:
+	var now := Time.get_ticks_msec()
+	var last := int(_header_last_msec.get(kind, -10000))
+	if now - last < 400:
+		return false
+	_header_last_msec[kind] = now
+	return true
+
+static func connect_header(b: Button, kind: String, action: Callable) -> void:
+	b.pressed.connect(func() -> void:
+		if header_press_allowed(kind):
+			action.call())
+
 static func header_spacer(kind: String) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = header_slot_size(kind)

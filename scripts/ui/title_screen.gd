@@ -33,7 +33,7 @@ func _ready() -> void:
 	UiKit.touch_button(language)
 	var lang_rect := UiKit.header_slot_rect("language")
 	UiKit.at(language, lang_rect.position.x, lang_rect.position.y, lang_rect.size.x, lang_rect.size.y)
-	language.pressed.connect(func() -> void:
+	UiKit.connect_header(language, "language", func() -> void:
 		I18n.cycle_locale()
 		language.text = I18n.locale_label()
 		language_changed.emit())
@@ -46,7 +46,7 @@ func _ready() -> void:
 		_fullscreen_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var fs_rect := UiKit.header_slot_rect("fullscreen")
 	UiKit.at(_fullscreen_button, fs_rect.position.x, fs_rect.position.y, fs_rect.size.x, fs_rect.size.y)
-	_fullscreen_button.pressed.connect(_toggle_fullscreen)
+	UiKit.connect_header(_fullscreen_button, "fullscreen", _toggle_fullscreen)
 	add_child(_fullscreen_button)
 	_fullscreen_notice = UiKit.wrap_label(UiKit.T(UiKit.fullscreen_notice_key()), 15, UiKit.ORANGE_HI)
 	UiKit.at(_fullscreen_notice, 640, 92 if compact else 68, 616, 60)
