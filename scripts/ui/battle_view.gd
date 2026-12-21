@@ -153,8 +153,8 @@ const ULT_HIT_DELAY := 1.8 # = banner: map effects start only after cut-in ends 
 # board height, floating 2-3 tiles above the attacker, so the battlefield
 # strike/shape effects underneath stay visible. Fusion transform staging
 # (tier 3 colossus / tier 4 full page) is a different演出 and stays big.
-const ULT_CUTIN_HEIGHT_FRAC := 0.20
-const ULT_CUTIN_TILES_ABOVE := 2.5
+const ULT_CUTIN_HEIGHT_FRAC := 0.24 # subtitle strip taller (Chen 2026-12-21)
+const ULT_CUTIN_TILES_ABOVE := 2.9 # subtitle strip higher
 
 static func ult_cutin_rect(board: Vector2, tile: float, anchor: Vector2) -> Rect2:
 	## Compact cut-in strip rect in board space: height = board/5, width
@@ -181,6 +181,17 @@ static func ult_cutin_seconds(reduced_motion: bool) -> float:
 
 static func ult_hit_delay(reduced_motion: bool) -> float:
 	return ULT_REDUCED_HIT_DELAY if reduced_motion else ULT_HIT_DELAY
+
+static func melee_dash_offset(from_pos: Vector2, to_pos: Vector2, tile: float) -> Vector2:
+	## Melee attacker dashes most of the way to the target's front, then
+	## returns (sin curve in _unit_pos). Capped so 2x2 colossi do not
+	## overshoot into the target tile.
+	var delta := to_pos - from_pos
+	if delta.length() < 1.0:
+		return Vector2.ZERO
+	return delta.normalized() * minf(delta.length() * 0.62, tile * 0.95)
+
+const MELEE_DASH_SECONDS := 0.5
 
 static func explosion_seconds(tier: int, boss: bool, reduced_motion: bool) -> float:
 	## HP-zero explosion staging, identical for both sides: single units
@@ -565,7 +576,7 @@ func play_sky_tower() -> void:
 
 func _vis(u: BattleUnit) -> Dictionary:
 	if not vis.has(u.uid):
-		vis[u.uid] = {"p": center_of(u.pos), "lunge": Vector2.ZERO, "lunge_t": 0.0, "flash": 0.0, "shake": 0.0, "pop": 0.0, "moving": false, "path": [],
+		vis[u.uid] = {"p": center_of(u.pos), "lunge": Vector2.ZERO, "lunge_t": 0.0, "lunge_dur": 0.28, "flash": 0.0, "shake": 0.0, "pop": 0.0, "moving": false, "path": [],
 			"lift": flight_lift_px(str(state.terrain(u.pos).id)) if u.flying else 0.0,
 			"shadow_k": flight_shadow_scale(str(state.terrain(u.pos).id)) if u.flying else 1.0}
 	return vis[u.uid]
@@ -865,25 +876,38 @@ func on_event(kind: String, data: Dictionary) -> void:
 		"attack", "skill", "combo":
 			var u2 := state.get_unit(int(data.uid))
 			var ult_now := kind == "skill" and is_ultimate_skill(str(data.get("skill_id", "")))
+			# Melee (adjacent basic/combo, rng<=1 skill): dash over to the
+			# target front and back. Ranged keeps the small lunge.
+			var melee_now := false
+			if kind in ["attack", "combo"]:
+				melee_now = absi(int(data.to.x) - int(data.from.x)) + absi(int(data.to.y) - int(data.from.y)) <= 1
+			elif kind == "skill":
+				melee_now = int(GameData.skill_def(str(data.get("skill_id", ""))).get("rng", 99)) <= 1
 			if u2 != null:
 				var v2 := _vis(u2)
 				var dir := (center_of(data.to) - center_of(data.from)).normalized()
+				var dash := melee_dash_offset(center_of(data.from), center_of(data.to), tile_size) if melee_now else dir * 16.0
+				var dash_dur := (MELEE_DASH_SECONDS if melee_now else 0.28) / sp
 				if ult_now:
-					# Map lunge waits for the cut-in to finish.
+					# Map dash waits for the cut-in to finish.
 					var lunge_tw := create_tween()
 					lunge_tw.tween_interval(ult_hit_delay(reduced()) / sp)
 					lunge_tw.tween_callback(func() -> void:
-						v2.lunge = dir * 16.0
-						v2.lunge_t = 0.28 / sp)
+						v2.lunge = dash
+						v2.lunge_dur = dash_dur * sp
+						v2.lunge_t = dash_dur)
 				else:
-					v2.lunge = dir * 16.0
-					v2.lunge_t = 0.28 / sp
+					v2.lunge = dash
+					v2.lunge_dur = dash_dur * sp
+					v2.lunge_t = dash_dur
 			if kind == "combo":
 				var p := state.get_unit(int(data.partner))
 				if p != null:
 					var v3 := _vis(p)
-					v3.lunge = (center_of(data.to) - center_of(p.pos)).normalized() * 16.0
-					v3.lunge_t = 0.28 / sp
+					var p_melee := absi(int(data.to.x) - p.pos.x) + absi(int(data.to.y) - p.pos.y) <= 1
+					v3.lunge = melee_dash_offset(center_of(p.pos), center_of(data.to), tile_size) if p_melee else (center_of(data.to) - center_of(p.pos)).normalized() * 16.0
+					v3.lunge_dur = MELEE_DASH_SECONDS if p_melee else 0.28
+					v3.lunge_t = v3.lunge_dur / sp
 			if (kind == "skill" or kind == "combo") and not ult_now:
 				camera_punch(center_of(data.to))
 			if kind == "skill":
@@ -944,9 +968,9 @@ func on_event(kind: String, data: Dictionary) -> void:
 					_add_fx({"kind": "strike", "style": style, "a": center_of(data.from),
 						"b": center_of(data.to), "color": col,
 						"dur": STRIKE_SECONDS / sp, "block": true})
-					_add_fx({"kind": "text", "pos": center_of(data.from) + Vector2(0, -40), "text": str(data.name), "color": col, "dur": 0.9 / sp, "size": 18})
+					_add_fx({"kind": "text", "subtitle": true, "pos": center_of(data.from) + Vector2(0, -76), "text": str(data.name), "color": col, "dur": 0.9 / sp, "size": 22})
 			elif kind == "combo":
-				_add_fx({"kind": "text", "pos": center_of(data.from) + Vector2(0, -44), "text": UiKit.T("fx.combo", {"name": str(data.name)}), "color": UiKit.GOLD, "dur": 1.0 / sp, "size": 18})
+				_add_fx({"kind": "text", "subtitle": true, "pos": center_of(data.from) + Vector2(0, -76), "text": UiKit.T("fx.combo", {"name": str(data.name)}), "color": UiKit.GOLD, "dur": 1.0 / sp, "size": 22})
 				_add_fx({"kind": "strike", "style": "slash", "a": center_of(data.from), "b": center_of(data.to), "color": UiKit.GOLD, "dur": STRIKE_SECONDS / sp, "block": true})
 			else:
 				var acol := GameData.element_color(str(data.get("element", "")))
@@ -2903,7 +2927,7 @@ func _unit_pos(u: BattleUnit) -> Vector2:
 	var v := _vis(u)
 	var p: Vector2 = v.p
 	if float(v.lunge_t) > 0.0:
-		var k := sin(PI * (1.0 - float(v.lunge_t) / (0.28 / speed())))
+		var k := sin(PI * (1.0 - float(v.lunge_t) / maxf(0.01, float(v.get("lunge_dur", 0.28)) / speed())))
 		p += (v.lunge as Vector2) * k
 	return p
 
@@ -3287,6 +3311,11 @@ func _draw_fx(font: Font) -> void:
 				var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 				var origin := Vector2(clampf(pos.x - tw / 2.0, 4.0, size.x - tw - 4.0), clampf(pos.y, 20.0, size.y - 6.0))
 				var alpha := 1.0 if k < 0.7 else 1.0 - (k - 0.7) / 0.3
+				if bool(e.get("subtitle", false)):
+					# Wider/taller subtitle band behind the skill name.
+					var band := Rect2(origin + Vector2(-20, -fs - 12), Vector2(tw + 40, fs + 26))
+					draw_rect(band, Color(0.02, 0.03, 0.07, 0.72 * alpha))
+					draw_rect(band, Color(col4, 0.55 * alpha), false, 1.5)
 				draw_string_outline(font, origin, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0, 0, alpha * 0.9))
 				draw_string(font, origin, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col4, alpha))
 
