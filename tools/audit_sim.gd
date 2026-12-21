@@ -59,9 +59,8 @@ func _danger(b: BattleState, u: BattleUnit, p: Vector2i) -> float:
 		var t := b.terrain(cell)
 		if t.has("hazard") and not u.flying and u.element != "fire":
 			d += 14.0
-		var z: Variant = b.zones.get(cell)
-		if z != null:
-			var zd: Dictionary = GameData.ZONES.get(str((z as Dictionary).type), {})
+		for z: Dictionary in b.zones_at(cell):
+			var zd: Dictionary = GameData.ZONES.get(str(z.type), {})
 			d += float(zd.get("dmg", 0)) + (5.0 if zd.has("status") else 0.0)
 	# Enemy threat next turn (rough): reachable enemy attack range.
 	for e: BattleUnit in b.side_units("enemy"):

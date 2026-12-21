@@ -2643,43 +2643,45 @@ func _draw_zones(_font: Font) -> void:
 	# freezes the phase. Few primitives per tile, no particles spawned.
 	var t := 0.0 if reduced() else _time
 	for p: Vector2i in state.zones:
-		var z: Dictionary = state.zones[p]
-		var ztype := str(z.type)
-		var info: Dictionary = GameData.ZONES.get(ztype, {})
-		var style := zone_visual_style(ztype)
-		var c: Color = info.get("color", style.ring)
-		var ring: Color = style.ring
-		var ctr := center_of(p)
-		var phase := float(p.x * 7 + p.y * 13)
-		var pulse := 0.5 + 0.5 * sin(t * 3.0 + phase)
-		var turns := maxi(1, int(z.turns))
-		var strength := clampf(0.55 + 0.22 * float(turns), 0.55, 1.0)
-		draw_colored_polygon(cell_polygon(p, 2.0), Color(c, (0.14 + 0.08 * pulse) * strength))
-		# Owner marker: cyan corner = player zone (safe for player),
-		# red corner = enemy zone (safe for enemy, hurts player).
-		var owner_color := Color("2ee6ff") if str(z.get("side", "player")) == "player" else Color("ff4d4d")
-		var corner := ctr + Vector2(tile_size * 0.36, -tile_size * 0.36)
-		draw_circle(corner, _px(6.0), Color(0.02, 0.05, 0.10, 0.85))
-		draw_circle(corner, _px(4.2), owner_color)
-		# Element ring hugging the tile (red for burning ground) + inner ring.
-		draw_polyline(cell_polygon(p, 2.5), Color(ring, 0.95 * strength), _px(3.0), true)
-		draw_polyline(_ellipse_points(ctr + Vector2(0, tile_size * 0.10), tile_size * 0.40, tile_size * 0.30, 36),
-			Color(ring, (0.35 + 0.30 * pulse) * strength), _px(2.0), true)
-		match str(style.motif):
-			"flame": _zone_flames(ctr, phase, t, strength)
-			"ice_wave": _zone_ice_wave(ctr, phase, t, strength)
-			"swirl": _zone_swirl(ctr, phase, t, ring, strength)
-			"arc": _zone_arcs(ctr, phase, t, ring, strength)
-			"rock": _zone_rocks(ctr, phase, strength)
-			"mist": _zone_mist(ctr, phase, t, strength)
-			"mud": _zone_mud(ctr, phase, t, strength)
-			_: _zone_rays(ctr, phase, t, strength)
-		# Remaining turns as pips along the bottom edge, brighter = longer.
-		var pips := mini(turns, 4)
-		for i in range(pips):
-			var px := ctr.x + (float(i) - float(pips - 1) * 0.5) * _px(11.0)
-			draw_circle(Vector2(px, ctr.y + tile_size * 0.40), _px(3.2), Color(ring, 0.95))
-			draw_circle(Vector2(px, ctr.y + tile_size * 0.40), _px(1.4), Color(1, 1, 1, 0.9))
+		var stack: Array = state.zones_at(p)
+		for zi in range(stack.size()):
+			var z: Dictionary = stack[zi]
+			var ztype := str(z.type)
+			var info: Dictionary = GameData.ZONES.get(ztype, {})
+			var style := zone_visual_style(ztype)
+			var c: Color = info.get("color", style.ring)
+			var ring: Color = style.ring
+			var ctr := center_of(p)
+			var phase := float(p.x * 7 + p.y * 13)
+			var pulse := 0.5 + 0.5 * sin(t * 3.0 + phase)
+			var turns := maxi(1, int(z.turns))
+			var strength := clampf(0.55 + 0.22 * float(turns), 0.55, 1.0)
+			draw_colored_polygon(cell_polygon(p, 2.0), Color(c, (0.14 + 0.08 * pulse) * strength))
+			# Owner marker: cyan corner = player zone (safe for player),
+			# red corner = enemy zone (safe for enemy, hurts player).
+			var owner_color := Color("2ee6ff") if str(z.get("side", "player")) == "player" else Color("ff4d4d")
+			var corner := ctr + Vector2(tile_size * 0.36 - float(zi) * _px(15.0), -tile_size * 0.36)
+			draw_circle(corner, _px(6.0), Color(0.02, 0.05, 0.10, 0.85))
+			draw_circle(corner, _px(4.2), owner_color)
+			# Element ring hugging the tile (red for burning ground) + inner ring.
+			draw_polyline(cell_polygon(p, 2.5 + float(zi) * 4.0), Color(ring, 0.95 * strength), _px(3.0), true)
+			draw_polyline(_ellipse_points(ctr + Vector2(0, tile_size * 0.10), tile_size * 0.40, tile_size * 0.30, 36),
+				Color(ring, (0.35 + 0.30 * pulse) * strength), _px(2.0), true)
+			match str(style.motif):
+				"flame": _zone_flames(ctr, phase, t, strength)
+				"ice_wave": _zone_ice_wave(ctr, phase, t, strength)
+				"swirl": _zone_swirl(ctr, phase, t, ring, strength)
+				"arc": _zone_arcs(ctr, phase, t, ring, strength)
+				"rock": _zone_rocks(ctr, phase, strength)
+				"mist": _zone_mist(ctr, phase, t, strength)
+				"mud": _zone_mud(ctr, phase, t, strength)
+				_: _zone_rays(ctr, phase, t, strength)
+			# Remaining turns as pips along the bottom edge, brighter = longer.
+			var pips := mini(turns, 4)
+			for i in range(pips):
+				var px := ctr.x + (float(i) - float(pips - 1) * 0.5) * _px(11.0)
+				draw_circle(Vector2(px, ctr.y + tile_size * 0.40 - float(zi) * _px(9.0)), _px(3.2), Color(ring, 0.95))
+				draw_circle(Vector2(px, ctr.y + tile_size * 0.40 - float(zi) * _px(9.0)), _px(1.4), Color(1, 1, 1, 0.9))
 
 func _zone_flames(ctr: Vector2, phase: float, t: float, strength: float) -> void:
 	for i in range(3):
