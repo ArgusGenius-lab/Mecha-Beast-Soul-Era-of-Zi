@@ -17,11 +17,14 @@
     // cache-first, and iOS standalone can keep an old worker (and old game
     // build) long after a new deploy. Check for an update on every launch;
     // when a new worker is waiting, activate it and reload once so players
-    // always get the latest build without clearing site data.
+    // always get the latest build without clearing site data. Only do
+    // this BEFORE the game starts: an update that finishes installing
+    // mid-session must never reload the page under the player (it looks
+    // like a crash, e.g. entering stage 9); it applies next launch.
     if ('serviceWorker' in navigator) {
       let swReloaded = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (swReloaded || !sessionStorage.getItem('sw-update-pending')) return;
+        if (swReloaded || window.__sbsGameReady || !sessionStorage.getItem('sw-update-pending')) return;
         swReloaded = true;
         sessionStorage.removeItem('sw-update-pending');
         location.reload();
@@ -29,7 +32,7 @@
       navigator.serviceWorker.getRegistration().then((reg) => {
         if (!reg) return;
         const activate = (worker) => {
-          if (!worker || !navigator.serviceWorker.controller) return;
+          if (!worker || !navigator.serviceWorker.controller || window.__sbsGameReady) return;
           sessionStorage.setItem('sw-update-pending', '1');
           worker.postMessage('update');
         };
@@ -295,6 +298,7 @@
           await engine.startGame({ onProgress });
           if (failed) return;
           ready = true;
+          window.__sbsGameReady = true;
           stopObserving();
           requestAnimationFrame(() => requestAnimationFrame(() => {
             if (failed) return;

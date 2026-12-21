@@ -2663,6 +2663,22 @@ func _test_pacing() -> void:
 	_check(c.ensure_recruit(4) == "turtle" and c.roster.size() == 4, "turtle joins stage5")
 	_check(c.ensure_recruit(6) == "rhino" and c.roster.size() == 5, "rhino joins stage7")
 	_check(c.ensure_recruit(8) == "fox" and c.roster.size() == 6, "fox joins stage9")
+	# Camp opens on the newly unlocked stage after s8: fox must already
+	# be on the roster/squad without tapping another stage first.
+	var c9 := Campaign.new()
+	c9.new_game()
+	for i in range(8):
+		c9.apply_victory(i, 8, {})
+	_check(c9.unlocked == 8 and not c9.roster.has("fox"), "fox not yet joined right after s8 victory")
+	var camp9 := CampScreen.new()
+	camp9.setup(c9)
+	_check(camp9.sel_stage == 8 and c9.roster.has("fox") and c9.squad.has("fox"), "camp setup recruits fox for stage9")
+	_check(c9.deployment_for(8).size() == 6, "stage9 deployment includes fox")
+	camp9.free()
+	# Texture cache stays bounded (iOS memory guard).
+	for i in range(UiKit.TEX_CACHE_LIMIT + 10):
+		UiKit.tex("res://assets/icons/missing_%d.png" % i)
+	_check(UiKit._tex_cache.size() <= UiKit.TEX_CACHE_LIMIT, "texture cache capped")
 	# Blueprints over 32 fusions.
 	var c2 := Campaign.new()
 	c2.new_game()
