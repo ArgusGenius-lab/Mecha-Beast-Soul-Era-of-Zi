@@ -660,7 +660,7 @@ func _test_battle_basics() -> void:
 	var b2 := BattleState.new()
 	b2.setup(st, _roster(["tiger", "eagle"]))
 	_check(b2.terrain(Vector2i(1, 2)).block, "ruin blocks")
-	_check(b2.reachable(_by_id(b2, "eagle")).has(Vector2i(1, 2)), "flyer can land on any terrain")
+	_check(not b2.reachable(_by_id(b2, "eagle")).has(Vector2i(1, 2)), "flyer cannot land on ruin")
 	_check(b2.reachable(_by_id(b2, "eagle")).has(Vector2i(3, 1)), "flyer ignores mountain cost")
 	var rows2: Array = st.map
 	rows2[2] = ".w.........."
@@ -1026,7 +1026,7 @@ func _test_size_tiers() -> void:
 	for o: Dictionary in bm.fusion_options(colossus):
 		quad_ok = quad_ok or int(o.total) == 4
 	_check(quad_ok, "chain fusion connects through 2x2 body cells")
-	# --- 2x2 forbidden terrain: flying triple/quad never stands on a ruin ---
+	# --- forbidden terrain: nobody stands on a ruin, flyers included ---
 	# (Chen 2026-12-20: 3+ fusion footprint cells must all be legal, so
 	# movement is restricted around forbidden tiles even for flyers.)
 	var rrows: Array = bm.rows.duplicate()
@@ -1035,7 +1035,92 @@ func _test_size_tiers() -> void:
 	bm.rows = rrows
 	_check(colossus.flying and colossus.footprint == Vector2i(2, 2), "ruin test uses flying 2x2 triple")
 	_check(not bm.can_place_footprint(Vector2i(2, 2), Vector2i(4, 4), ["all"], true), "flying 2x2 cannot be placed covering a ruin")
-	_check(bm.can_place_footprint(Vector2i.ONE, Vector2i(5, 5), ["all"], true), "1x1 flyer may still hover over a ruin")
+	_check(not bm.can_place_footprint(Vector2i.ONE, Vector2i(5, 5), ["all"], true), "1x1 flyer may NOT stand on a ruin (Chen s6 screenshot)")
+	# Chen 2026-12-21: ruin is no-standing for everyone. Stage 6 flying
+	# enemies (orbital lancer / storm raptor) parked on satellite ruins
+	# because can_traverse_spec let flying/all-terrain through block.
+	var rb := _battle(["combo", "pair"], ["tiger", "wolf", "eagle"], [["orbital_lancer", 8, 4], ["storm_raptor", 9, 4]])
+	var rrows2: Array = []
+	for y2 in range(9):
+		rrows2.append(".....#......")
+	rb.rows = rrows2
+	var lancer := _by_id(rb, "orbital_lancer")
+	lancer.pos = Vector2i(4, 4)
+	_check(lancer.flying and not rb.can_traverse_terrain(lancer, Vector2i(5, 4)), "flying enemy cannot traverse-stand on ruin")
+	_check(not rb.reachable(lancer).has(Vector2i(5, 4)), "flying enemy reachable excludes ruin")
+	_check(rb.reachable(lancer).has(Vector2i(6, 4)), "flying enemy may pass over ruin to far side")
+	_check(rb.find_path(lancer, Vector2i(5, 4)).is_empty() and not rb.find_path(lancer, Vector2i(6, 4)).is_empty(), "path crosses ruin, never ends on it")
+	_check(not rb.act_move(lancer, Vector2i(5, 4)) and lancer.pos == Vector2i(4, 4), "act_move cannot park flyer on ruin")
+	_check(rb._displace(lancer, lancer, Vector2i(1, 0), 1) and lancer.pos == Vector2i(4, 4), "knockback cannot push flyer onto ruin")
+	var eagle_r := _by_id(rb, "eagle")
+	eagle_r.pos = Vector2i(4, 6)
+	_check(not rb.reachable(eagle_r).has(Vector2i(5, 6)), "player flyer reachable excludes ruin too")
+	# Enemy AI turn never ends on a ruin either (same reachable()).
+	var ai_b := BattleState.new()
+	ai_b.setup(GameData.stage(5), _roster(["tiger", "wolf", "eagle", "turtle"]), 11, {})
+	for turn_i in range(6):
+		ai_b.end_turn("player")
+		var guard_r := 0
+		while ai_b.enemy_step() and guard_r < 30:
+			guard_r += 1
+		for eu: BattleUnit in ai_b.side_units("enemy"):
+			for cell6: Vector2i in ai_b.occupied_cells(eu):
+				_check(not bool(ai_b.terrain(cell6).block), "s6 enemy AI never stands on ruin")
+		if ai_b.outcome != "":
+			break
+	# Chen 2026-12-21 correction: triple/quad bodies may PASS OVER a
+	# ruin but never stand on it -- land triple, quad and enemy 2x2 alike.
+	var tb := _battle(["pair", "triple"], ["tiger", "wolf", "rhino"], [["boss_bear", 10, 7]])
+	var ruin_rows: Array = []
+	for y3 in range(9):
+		ruin_rows.append(".....#......")
+	tb.rows = ruin_rows
+	_by_id(tb, "tiger").pos = Vector2i(3, 4)
+	_by_id(tb, "wolf").pos = Vector2i(4, 4)
+	_by_id(tb, "rhino").pos = Vector2i(3, 5)
+	_check(tb.act_fuse(_by_id(tb, "tiger"), [_by_id(tb, "wolf"), _by_id(tb, "rhino")]), "land triple fusion executes")
+	var tri := _fused_unit(tb)
+	_check(tri != null and not tri.flying and tri.footprint == Vector2i(2, 2), "land triple is 2x2 non-flying")
+	tri.pos = Vector2i(3, 4)
+	tri.moved = false
+	var tri_reach := tb.reachable(tri)
+	var tri_covers := false
+	for anchor3: Vector2i in tri_reach:
+		for cell7: Vector2i in tb.occupied_cells(tri, anchor3):
+			if bool(tb.terrain(cell7).block):
+				tri_covers = true
+	_check(not tri_covers, "land triple reachable never covers ruin")
+	_check(tri_reach.has(Vector2i(6, 4)), "land triple may pass over ruin to far side")
+	_check(not tb.find_path(tri, Vector2i(6, 4)).is_empty() and tb.find_path(tri, Vector2i(5, 4)).is_empty(), "land triple path crosses ruin, never ends on it")
+	_check(tb.act_move(tri, Vector2i(6, 4)) and tri.pos == Vector2i(6, 4), "land triple moves across ruin")
+	# Enemy 2x2 (boss) same rule via the same reachable().
+	var boss_r := _by_id(tb, "boss_bear")
+	boss_r.pos = Vector2i(3, 1)
+	var boss_reach := tb.reachable(boss_r)
+	var boss_covers := false
+	for anchor4: Vector2i in boss_reach:
+		for cell8: Vector2i in tb.occupied_cells(boss_r, anchor4):
+			if bool(tb.terrain(cell8).block):
+				boss_covers = true
+	_check(not boss_covers and boss_reach.has(Vector2i(6, 1)), "enemy 2x2 passes over ruin, never stands on it")
+	# Quad body: same pass-over, no standing.
+	var qb := _battle(["pair", "triple", "quad"], ["tiger", "wolf", "eagle", "rhino"], [["hyena", 11, 8]])
+	qb.rows = ruin_rows.duplicate()
+	_by_id(qb, "tiger").pos = Vector2i(3, 4)
+	_by_id(qb, "wolf").pos = Vector2i(4, 4)
+	_by_id(qb, "eagle").pos = Vector2i(3, 5)
+	_by_id(qb, "rhino").pos = Vector2i(4, 5)
+	_check(qb.act_fuse(_by_id(qb, "tiger"), [_by_id(qb, "wolf"), _by_id(qb, "eagle"), _by_id(qb, "rhino")]), "quad fusion executes beside ruin")
+	var quad_r := _fused_unit(qb)
+	quad_r.pos = Vector2i(3, 4)
+	quad_r.moved = false
+	var quad_reach := qb.reachable(quad_r)
+	var quad_covers := false
+	for anchor5: Vector2i in quad_reach:
+		for cell9: Vector2i in qb.occupied_cells(quad_r, anchor5):
+			if bool(qb.terrain(cell9).block):
+				quad_covers = true
+	_check(not quad_covers and quad_reach.has(Vector2i(6, 4)), "quad passes over ruin, never stands on it")
 	var ruin_reach := bm.reachable(colossus)
 	var reach_covers_ruin := false
 	for anchor2: Vector2i in ruin_reach:
@@ -1072,7 +1157,7 @@ func _test_size_tiers() -> void:
 	var bw2 := _battle(["pair", "triple"], ["tiger", "wolf", "rhino"], [["hyena", 5, 3]])
 	var wrows: Array = []
 	for y in range(9):
-		wrows.append(".....#......" if y not in [3, 4] else "............")
+		wrows.append(".....w......" if y not in [3, 4] else "............")  # deep-water wall: land 2x2 cannot pass (ruin it now crosses over)
 	bw2.rows = wrows
 	_by_id(bw2, "tiger").pos = Vector2i(2, 2)
 	_by_id(bw2, "wolf").pos = Vector2i(3, 2)
@@ -1930,6 +2015,60 @@ func _test_rank() -> void:
 	d["cleared"] = {"s1": {"turns": 12, "rank": "C"}}
 	var mig := Campaign.new()
 	_check(mig.from_dict(d) and str((mig.cleared.s1 as Dictionary).rank) == "B", "legacy C rank folds to B")
+	# Rank rewards (Chen 2026-12-21): not first-clear only; reaching a
+	# rank pays its tier, improving pays the difference, S is rarest.
+	var rc2 := Campaign.new()
+	rc2.new_game()
+	var poor_stats := {"damage_taken": 300, "player_max_hp": 400, "losses": 1, "kills": 5, "enemy_total": 5}
+	var good_stats := {"damage_taken": 60, "player_max_hp": 400, "losses": 0, "fusions": 2, "combos": 2, "reactions": 2, "kills": 5, "enemy_total": 5}
+	var out_b := rc2.apply_victory(1, par2 + 5, {}, poor_stats)
+	_check(str(out_b.rank) == "B" and (out_b.rank_gained as Array).size() == 1 and rc2.rank_reward_claimed(1) == "B", "B rank reward paid on reach")
+	var alloy_b := rc2.count("alloy")
+	var out_b2 := rc2.apply_victory(1, par2 + 5, {}, poor_stats)
+	_check((out_b2.rank_gained as Array).is_empty(), "same rank never pays twice")
+	var shard_b := rc2.count("shard")
+	var out_s := rc2.apply_victory(1, par2 - 2, {}, good_stats)
+	_check(str(out_s.best_rank) == "S" and (out_s.rank_gained as Array).has(["shard", 2]) and rc2.count("shard") >= shard_b + 2, "improving to S pays rare shard difference")
+	_check(rc2.rank_reward_claimed(1) == "S", "claimed tier tracks best rank")
+	var out_s2 := rc2.apply_victory(1, par2 + 5, {}, poor_stats)
+	_check((out_s2.rank_gained as Array).is_empty() and rc2.count("alloy") >= alloy_b, "worse replay after S pays nothing, nothing confiscated")
+	# Old save with a pre-system S claims full entitlement on next clear.
+	var legacy_r := Campaign.new()
+	legacy_r.new_game()
+	var ld := legacy_r.to_dict()
+	ld.erase("rank_rewards_claimed")
+	ld["cleared"] = {"s2": {"turns": 6, "rank": "S", "score": 90}}
+	ld["clear_counts"] = {"s2": 3}
+	ld["unlocked"] = 9
+	var mig_r := Campaign.new()
+	_check(mig_r.from_dict(ld) and mig_r.best_rank(1) == "S" and mig_r.rank_reward_claimed(1) == "", "legacy S unclaimed, not confiscated")
+	var shard_l := mig_r.count("shard")
+	var out_l := mig_r.apply_victory(1, par2 + 5, {}, poor_stats)
+	_check((out_l.rank_gained as Array).has(["shard", 2]) and mig_r.count("shard") >= shard_l + 2, "legacy S claims full reward on next clear")
+	# Stage 10 replay cap: first clear + 2 replays, then paused.
+	var cap := Campaign.new()
+	cap.new_game()
+	cap.unlocked = 9
+	_check(cap.replay_limit(9) == 2 and cap.can_play_stage(9), "s10 playable before first clear")
+	cap.apply_victory(9, 10, {}, good_stats)
+	_check(cap.replay_count(9) == 0 and cap.replays_remaining(9) == 2 and cap.can_play_stage(9), "s10 first clear does not consume replay cap")
+	cap.apply_victory(9, 10, {}, good_stats)
+	_check(cap.replays_remaining(9) == 1 and cap.can_play_stage(9), "s10 one replay left")
+	cap.apply_victory(9, 10, {}, good_stats)
+	_check(cap.replay_count(9) == 2 and cap.replay_capped(9) and not cap.can_play_stage(9), "s10 capped after 2 replays")
+	_check(cap.replay_limit(0) == -1 and cap.can_play_stage(0), "other stages unlimited")
+	# Old save already past cap: counts/alert kept, stage paused.
+	var cap_old := Campaign.new()
+	cap_old.new_game()
+	var cd := cap_old.to_dict()
+	cd["cleared"] = {"s10": {"turns": 9, "rank": "A", "score": 70}}
+	cd["clear_counts"] = {"s10": 8}
+	cd["unlocked"] = 9
+	var mig_cap := Campaign.new()
+	_check(mig_cap.from_dict(cd) and mig_cap.clear_count(9) == 8 and mig_cap.replay_capped(9) and not mig_cap.can_play_stage(9), "old save past cap paused, counts kept")
+	_check(mig_cap.alert_level(9) == 2, "alert counting unchanged by cap")
+	for k2: String in ["ui.rank_rewards", "result.rank_reward", "result.rank_reward_next", "ui.replay_capped", "ui.replay_remaining", "terrain.ruin.desc"]:
+		_check(I18n.has_key(k2), "rank/replay key " + k2)
 	# Battle tracks damage taken / deployed HP for scoring.
 	var b := BattleState.new()
 	b.setup(GameData.stage(1), _roster(["tiger", "wolf", "eagle"]), 7, {})
