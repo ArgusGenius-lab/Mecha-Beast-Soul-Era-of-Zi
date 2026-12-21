@@ -84,17 +84,17 @@ func _ready() -> void:
 		_fullscreen_button.modulate.a = 0.0
 		_fullscreen_button.disabled = true
 		_fullscreen_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fullscreen_button.pressed.connect(_toggle_fullscreen)
+	UiKit.connect_header(_fullscreen_button, "fullscreen", _toggle_fullscreen)
 	hr.add_child(_fullscreen_button)
 	_back_button = UiKit.header_button(UiKit.T("返回標題"), "back")
 	UiKit.touch_button(_back_button)
-	_back_button.pressed.connect(func() -> void:
+	UiKit.connect_header(_back_button, "back", func() -> void:
 		campaign.save()
 		to_title.emit())
 	hr.add_child(_back_button)
 	_language_button = UiKit.header_button(I18n.locale_label(), "language")
 	UiKit.touch_button(_language_button)
-	_language_button.pressed.connect(func() -> void:
+	UiKit.connect_header(_language_button, "language", func() -> void:
 		I18n.cycle_locale())
 	I18n.locale_changed.connect(_on_locale_changed)
 	hr.add_child(_language_button)

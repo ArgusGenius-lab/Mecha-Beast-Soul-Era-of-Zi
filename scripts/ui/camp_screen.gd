@@ -81,13 +81,13 @@ func _ready() -> void:
 	# back/language in their shared slots regardless.
 	_back_button = UiKit.header_button(UiKit.T("返回指揮中心"), "back")
 	UiKit.touch_button(_back_button)
-	_back_button.pressed.connect(func() -> void:
+	UiKit.connect_header(_back_button, "back", func() -> void:
 		campaign.save()
 		to_command_center.emit())
 	hr.add_child(_back_button)
 	var language := UiKit.header_button(I18n.locale_label(), "language")
 	UiKit.touch_button(language)
-	language.pressed.connect(func() -> void:
+	UiKit.connect_header(language, "language", func() -> void:
 		I18n.cycle_locale()
 		language.text = I18n.locale_label())
 	hr.add_child(language)
