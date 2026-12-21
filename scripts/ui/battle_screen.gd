@@ -24,6 +24,7 @@ var busy := false
 var over := false
 var log_lines: Array = []
 var hover_tile := Vector2i(-1, -1)
+var inspect_tile := Vector2i(-1, -1)  # clicked empty tile (Chen 2026-12-21)
 
 var _top: Control
 var _turn_label: Label
@@ -396,6 +397,13 @@ func _focus_unit() -> BattleUnit:
 
 func _refresh_info() -> void:
 	UiKit.clear(_panel_info)
+	# Clicked empty tile wins over the selected unit so its terrain
+	# effect can be read without losing the selection; hovering a
+	# unit still shows that unit.
+	var hovered := state.unit_at(hover_tile) if state.in_bounds(hover_tile) else null
+	if hovered == null and state.in_bounds(inspect_tile) and state.unit_at(inspect_tile) == null:
+		_info_tile(inspect_tile)
+		return
 	var u := _focus_unit()
 	if u == null:
 		if state.in_bounds(hover_tile):
@@ -503,20 +511,27 @@ func _info_tile(p: Vector2i) -> void:
 	if tt != null:
 		row.add_child(UiKit.icon_rect(tt, Vector2(64, 64)))
 	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(col)
 	col.add_child(UiKit.label(GameData.terrain_name(terr), 20, UiKit.TEXT))
 	var cost_text := UiKit.T("不可通行") if bool(terr.block) else UiKit.T("移動消耗 {cost}", {"cost": int(terr.cost)})
 	col.add_child(UiKit.label(cost_text, 14, UiKit.MUTED))
+	var pass_key := "ui.tile_pass_forbidden" if bool(terr.block) else ("ui.tile_pass_water" if str(terr.id) == "water" else "ui.tile_pass_all")
+	col.add_child(UiKit.wrap_label(UiKit.T(pass_key), 12, UiKit.BAD if bool(terr.block) else UiKit.CYAN))
 	if str(terr.element) != "":
 		col.add_child(UiKit.label(UiKit.T("屬性：{name}（同屬性機體停留可獲得地形共鳴）", {"name": GameData.element_name(str(terr.element))}), 12, GameData.element_color(str(terr.element))))
 	if terr.has("hazard"):
 		col.add_child(UiKit.label(UiKit.T("ui.terrain_hazard", {"damage": int(terr.hazard)}), 12, UiKit.BAD))
-	if I18n.has_key("terrain." + str(terr.id) + ".desc"):
+	if str(terr.id) not in ["ruin", "water", "shallow_water"] and I18n.has_key("terrain." + str(terr.id) + ".desc"):
 		col.add_child(UiKit.wrap_label(UiKit.T("terrain." + str(terr.id) + ".desc"), 12, UiKit.CYAN))
 	if state.zones.has(p):
 		var z: Dictionary = state.zones[p]
 		var zi: Dictionary = GameData.ZONES.get(str(z.type), {})
 		_panel_info.add_child(UiKit.label(UiKit.T("元素格：{name}（剩餘 {turns} 回合）", {"name": GameData.zone_name(str(z.type)), "turns": int(z.turns)}), 14, zi.get("color", UiKit.TEXT)))
+		if int(zi.get("dmg", 0)) > 0:
+			_panel_info.add_child(UiKit.wrap_label(UiKit.T("ui.tile_zone_damage", {"damage": int(zi.dmg)}), 12, UiKit.BAD))
+		if str(zi.get("status", "")) != "":
+			_panel_info.add_child(UiKit.wrap_label(UiKit.T("ui.tile_zone_status", {"name": GameData.status_name(str(zi.status))}), 12, Color("c9a0ff")))
 
 # ---- action panel -------------------------------------------------------------
 func _add_action(text: String, kind: String, cb: Callable, enabled: bool = true, tip: String = "") -> Button:
@@ -673,6 +688,7 @@ func select_unit(u: BattleUnit) -> void:
 		return
 	selected = u
 	inspect = null
+	inspect_tile = Vector2i(-1, -1)
 	pending = {}
 	menu_page = "main"
 	mode = "move" if not u.moved else "action"
@@ -683,6 +699,7 @@ func select_unit(u: BattleUnit) -> void:
 func deselect() -> void:
 	selected = null
 	inspect = null
+	inspect_tile = Vector2i(-1, -1)
 	pending = {}
 	mode = "idle"
 	menu_page = "main"
@@ -710,9 +727,19 @@ func cancel_action() -> void:
 			deselect()
 
 func click_tile(tile: Vector2i) -> void:
-	if busy or over or state.phase != "player" or not state.in_bounds(tile):
+	if over or not state.in_bounds(tile):
 		return
 	var u := state.unit_at(tile)
+	# Empty tile: show its terrain effect, keep selection/mode/targeting
+	# untouched (Chen 2026-12-21). A reachable blue tile still moves.
+	if u == null and not (mode == "move" and selected != null and not selected.moved and state.reachable(selected).has(tile)):
+		inspect_tile = tile
+		hover_tile = tile
+		_refresh_info()
+		_refresh_marks()
+		return
+	if busy or state.phase != "player":
+		return
 	match mode:
 		"idle":
 			if u != null:
