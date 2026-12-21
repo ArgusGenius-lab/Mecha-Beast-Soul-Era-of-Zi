@@ -1012,7 +1012,7 @@ const TERRAIN := {
 const STAGES: Array = [
 	{
 		"id": "s1", "enemy_scale": 0.85, "replay_enemy_scale": 1.0, "name": "荒原遭遇", "goal": "annihilate", "deploy": 3, "par": 6,
-		"summary": "在荒原與叛軍的偵察部隊交戰。學習基本操作與【連攜合體技】。",
+		"summary": "在荒原與叛軍偵察部隊交戰，學習基本操作；戰後原核吸收數據，解封基礎雙機合體。",
 		"goal_text": "殲滅所有敵機",
 		"features": ["combo"],
 		"map": [
@@ -1033,7 +1033,7 @@ const STAGES: Array = [
 	},
 	{
 		"id": "s2", "enemy_scale": 0.8, "replay_enemy_scale": 1.0, "name": "蒸氣峽谷", "goal": "annihilate", "deploy": 3, "par": 8,
-		"summary": "峽谷中有水與岩漿交錯。解鎖【雙機合體】與【戰場元素合成】。",
+		"summary": "峽谷深水與岩漿交錯，守住能量浮橋；活用已解封的雙機合體與戰場元素反應。",
 		"goal_text": "殲滅所有敵機",
 		"features": ["combo", "pair", "zones", "bridge"],
 		"map": [
@@ -1097,7 +1097,7 @@ const STAGES: Array = [
 	},
 	{
 		"id": "s5", "enemy_scale": 0.7, "replay_enemy_scale": 0.85, "name": "暴君王座", "goal": "boss", "deploy": 4, "par": 10, "recruit_before": "turtle",
-		"summary": "暴君熊皇盤踞王座,玄龜加入隊伍。集結四機之力,迎戰第一季最終首領。",
+		"summary": "暴君熊皇盤踞王座，玄龜加入隊伍，出擊上限提升至4台，迎戰第一季最終首領。",
 		"goal_text": "擊破首領「暴君熊皇」",
 		"features": ["combo", "pair", "zones", "terrain", "awaken", "enemy_fusion"],
 		"map": [

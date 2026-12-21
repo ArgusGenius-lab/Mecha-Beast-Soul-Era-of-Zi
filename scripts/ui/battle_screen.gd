@@ -1106,7 +1106,7 @@ func _on_end_story_finished(result: String, data: Dictionary) -> void:
 	if _story_dialogue != null:
 		_story_dialogue.queue_free()
 		_story_dialogue = null
-	if result == "victory" and stage_index == 4:
+	if result == "victory" and stage_index in [4, 9]:
 		_show_thanks_dialog(result, data)
 		return
 	busy = false
@@ -1115,8 +1115,9 @@ func _on_end_story_finished(result: String, data: Dictionary) -> void:
 func _show_thanks_dialog(result: String, data: Dictionary) -> void:
 	busy = true
 	var box := _modal(640, 300)
-	box.add_child(UiKit.label(UiKit.T("result.arc_complete"), 28, UiKit.ORANGE_HI))
-	box.add_child(UiKit.wrap_label(UiKit.T("result.arc_thanks"), 18, UiKit.TEXT))
+	var arc_prefix := "result.arc2_" if stage_index == 9 else "result.arc_"
+	box.add_child(UiKit.label(UiKit.T(arc_prefix + "complete"), 28, UiKit.ORANGE_HI))
+	box.add_child(UiKit.wrap_label(UiKit.T(arc_prefix + "thanks"), 18, UiKit.TEXT))
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(spacer)

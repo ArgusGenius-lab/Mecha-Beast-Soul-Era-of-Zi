@@ -2598,6 +2598,21 @@ func _test_season2() -> void:
 		b.setup(st, _roster(GameData.PLAYER_ORDER))
 		_check(b.side_units("enemy").size() == (st.enemies as Array).size(), "season2 battle loads s%d" % (i + 1))
 	_check(StoryDialogue.load_lines(4, "end").size() >= 9, "stage5 egg dialogue appended")
+	# Story consistency fixes (2026-12-21): no locked-name leak, no dead-end systems.
+	var s10_end := ""
+	for line in StoryDialogue.load_lines(9, "end"):
+		s10_end += str(line.get("text", ""))
+	_check(s10_end.contains("極地冰河猛獁神") and not s10_end.contains("紅蓮小盜龍皇"), "stage10 end names second triple batch only")
+	var s3_end := ""
+	for line in StoryDialogue.load_lines(2, "end"):
+		s3_end += str(line.get("text", ""))
+	_check(s3_end.contains("已提取敵方暗影核心數據") and s3_end.contains("待核心塔高階權限解鎖後即可啟動轉化"), "stage3 end reserves shadow core conversion for core tower access")
+	var s2_start := ""
+	for line in StoryDialogue.load_lines(1, "start"):
+		s2_start += str(line.get("text", ""))
+	_check(not s2_start.contains("溶解") and s2_start.contains("淺灘沼澤"), "stage2 water rules match terrain")
+	_check(str(StoryDialogue.load_lines(9, "start")[0].get("text", "")).contains("殿後"), "stage10 start explains fox capture")
+	_check(I18n.t("result.arc2_complete") != "result.arc2_complete", "season2 arc complete key")
 	_check(int(GameData.stage(7).get("turn_limit", 0)) == 14, "stage8 turn limit")
 	# Unlock chain + CAS rewards + codex reward.
 	var c := Campaign.new()
