@@ -950,6 +950,14 @@ func _test_size_tiers() -> void:
 			_check(GameData.TRIPLE_NAMES.has(key), "apex in triple codex table " + key)
 		else:
 			_check(GameData.QUAD_NAMES.has(key), "apex in quad codex table " + key)
+	# --- codex detail data: every fusion exposes skills/stats for the detail page ---
+	for key: String in GameData.FUSIONS:
+		var fspec := GameData.fusion_spec(key.split("+"))
+		_check(not (fspec.skills as Array).is_empty() and int(fspec.mov) > 0 and int(fspec.rng) > 0, "codex detail spec " + key)
+		for sid_v: Variant in fspec.skills:
+			_check(GameData.skill_desc(str(sid_v)) != "", "codex detail skill desc " + key + " " + str(sid_v))
+	for dkey: String in ["ui.codex_detail.hint", "ui.codex_detail.stats", "ui.codex_detail.special", "ui.codex_detail.overdrive"]:
+		_check(I18n.has_key(dkey), "codex detail key " + dkey)
 	_check(GameData.fusion_name(["fox", "rhino", "tiger"]) == "太古滅世暴龍皇", "apex triple name order independent")
 	_check(GameData.fusion_name(["fox", "rhino", "eagle", "tiger"]) == "Zi・創世聖騎士", "apex quad name")
 	# --- 2x2 landing: corner leader falls back to the left-up anchor ---
