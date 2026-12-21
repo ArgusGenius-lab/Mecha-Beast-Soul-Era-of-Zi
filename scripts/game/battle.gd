@@ -703,8 +703,13 @@ func place_zone(center: Vector2i, element: String, radius: int, turns: int, sour
 					var atk_value := eff_atk(source) if source != null else 20.0
 					trigger_reaction(key, p, source, atk_value, source.side if source != null else "player")
 					return
-		zones[p] = {"type": element, "turns": turns}
+		zones[p] = {"type": element, "turns": turns, "side": source.side if source != null else "player"}
 	event.emit("zone", {"center": center, "element": element})
+
+## Element zones belong to the side that created them (Chen): own-side
+## zones never damage or debuff their creator's side, only the foe.
+static func zone_hostile_to(zone: Dictionary, unit_side: String) -> bool:
+	return str(zone.get("side", "")) != "" and str(zone.get("side", "")) != unit_side
 
 func trigger_reaction(key: String, center: Vector2i, source: BattleUnit, atk_value: float, side: String) -> void:
 	var r: Dictionary = GameData.REACTIONS[key]
@@ -731,7 +736,7 @@ func trigger_reaction(key: String, center: Vector2i, source: BattleUnit, atk_val
 	if r.has("zone") and has_feature("zones"):
 		for p: Vector2i in tiles_within(center, int(r.get("zone_r", 0))):
 			if not bool(terrain(p).block):
-				zones[p] = {"type": str(r.zone), "turns": int(r.get("zone_turns", 2))}
+				zones[p] = {"type": str(r.zone), "turns": int(r.get("zone_turns", 2)), "side": side}
 		event.emit("zone", {"center": center, "element": str(r.zone)})
 
 # ----------------------------------------------------------------------------
@@ -779,7 +784,7 @@ func begin_turn(side: String) -> void:
 		var hazard_dmg := 0
 		for cell: Vector2i in occupied_cells(u):
 			var z: Variant = zones.get(cell)
-			if z != null:
+			if z != null and zone_hostile_to(z, side):
 				var zd: Dictionary = GameData.ZONES.get(str((z as Dictionary).type), {})
 				zone_dmg = maxi(zone_dmg, int(zd.get("dmg", 0)))
 				if zd.has("status"):
@@ -1490,7 +1495,7 @@ func fusion_split_danger(u: BattleUnit) -> bool:
 	for cell: Vector2i in body:
 		if terrain(cell).has("hazard"):
 			return true
-		if zones.has(cell):
+		if zones.has(cell) and zone_hostile_to(zones[cell], u.side):
 			var zd: Dictionary = GameData.ZONES.get(str((zones[cell] as Dictionary).type), {})
 			if int(zd.get("dmg", 0)) > 0 or zd.has("status"):
 				return true
@@ -2282,7 +2287,7 @@ func _tile_danger(u: BattleUnit, p: Vector2i) -> float:
 		if t.has("hazard") and not u.flying and u.element != "fire":
 			danger = maxf(danger, 12.0)
 		var z: Variant = zones.get(cell)
-		if z != null:
+		if z != null and zone_hostile_to(z, u.side):
 			var zd: Dictionary = GameData.ZONES.get(str((z as Dictionary).type), {})
 			danger = maxf(danger, float(zd.get("dmg", 0)) + (4.0 if zd.has("status") else 0.0))
 	return danger

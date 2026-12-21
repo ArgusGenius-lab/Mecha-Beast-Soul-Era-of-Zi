@@ -808,6 +808,7 @@ func _codex_fusion_detail(lst: VBoxContainer, key: String) -> void:
 
 
 func _codex_reactions(lst: VBoxContainer) -> void:
+	lst.add_child(UiKit.wrap_label(UiKit.T("ui.codex_zone_side"), 13, UiKit.CYAN))
 	for key: String in GameData.REACTIONS:
 		var r: Dictionary = GameData.REACTIONS[key]
 		var parts: Array = key.split("+")

@@ -528,6 +528,8 @@ func _info_tile(p: Vector2i) -> void:
 		var z: Dictionary = state.zones[p]
 		var zi: Dictionary = GameData.ZONES.get(str(z.type), {})
 		_panel_info.add_child(UiKit.label(UiKit.T("元素格：{name}（剩餘 {turns} 回合）", {"name": GameData.zone_name(str(z.type)), "turns": int(z.turns)}), 14, zi.get("color", UiKit.TEXT)))
+		var zone_side := str(z.get("side", "player"))
+		_panel_info.add_child(UiKit.wrap_label(UiKit.T("ui.tile_zone_owner_player" if zone_side == "player" else "ui.tile_zone_owner_enemy"), 12, UiKit.CYAN if zone_side == "player" else UiKit.BAD))
 		if int(zi.get("dmg", 0)) > 0:
 			_panel_info.add_child(UiKit.wrap_label(UiKit.T("ui.tile_zone_damage", {"damage": int(zi.dmg)}), 12, UiKit.BAD))
 		if str(zi.get("status", "")) != "":

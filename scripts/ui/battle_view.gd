@@ -2655,6 +2655,12 @@ func _draw_zones(_font: Font) -> void:
 		var turns := maxi(1, int(z.turns))
 		var strength := clampf(0.55 + 0.22 * float(turns), 0.55, 1.0)
 		draw_colored_polygon(cell_polygon(p, 2.0), Color(c, (0.14 + 0.08 * pulse) * strength))
+		# Owner marker: cyan corner = player zone (safe for player),
+		# red corner = enemy zone (safe for enemy, hurts player).
+		var owner_color := Color("2ee6ff") if str(z.get("side", "player")) == "player" else Color("ff4d4d")
+		var corner := ctr + Vector2(tile_size * 0.36, -tile_size * 0.36)
+		draw_circle(corner, _px(6.0), Color(0.02, 0.05, 0.10, 0.85))
+		draw_circle(corner, _px(4.2), owner_color)
 		# Element ring hugging the tile (red for burning ground) + inner ring.
 		draw_polyline(cell_polygon(p, 2.5), Color(ring, 0.95 * strength), _px(3.0), true)
 		draw_polyline(_ellipse_points(ctr + Vector2(0, tile_size * 0.10), tile_size * 0.40, tile_size * 0.30, 36),

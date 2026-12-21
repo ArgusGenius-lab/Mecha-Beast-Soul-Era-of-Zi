@@ -1616,6 +1616,31 @@ func _test_zones_and_terrain() -> void:
 	_check(b.stats.reactions >= 1, "water over fire reacts (steam)")
 	_check(hy.hp < hp_mid, "damage after reaction")
 	_check(b.zones.has(Vector2i(5, 5)) and str((b.zones[Vector2i(5, 5)] as Dictionary).type) == "steam", "steam zone left")
+	_check(str((b.zones[Vector2i(5, 5)] as Dictionary).get("side", "")) == "player", "zone records creator side")
+	# Own-side zones never hurt their creator's side, only the foe (Chen).
+	var zb := _battle(["zones"], ["tiger"], [["hyena", 5, 5]])
+	var zt := _by_id(zb, "tiger")
+	var zh := _by_id(zb, "hyena")
+	zt.pos = Vector2i(4, 5)
+	zb.place_zone(zt.pos, "lava", 0, 3, zt)
+	zb.place_zone(zh.pos, "lava", 0, 3, zt)
+	var zt_hp := zt.hp
+	var zh_hp := zh.hp
+	zb.begin_turn("player")
+	_check(zt.hp == zt_hp, "own lava zone does not hurt player unit")
+	zb.begin_turn("enemy")
+	_check(zh.hp == zh_hp - 12, "player lava zone hurts enemy unit")
+	var zb2 := _battle(["zones"], ["tiger"], [["hyena", 5, 5]])
+	var zt2 := _by_id(zb2, "tiger")
+	var zh2 := _by_id(zb2, "hyena")
+	zb2.place_zone(zt2.pos, "shock", 0, 3, zh2)
+	zb2.place_zone(zh2.pos, "shock", 0, 3, zh2)
+	var zt2_hp := zt2.hp
+	var zh2_hp := zh2.hp
+	zb2.begin_turn("enemy")
+	_check(zh2.hp == zh2_hp and not zh2.has_status("slow"), "own shock zone does not hurt enemy unit")
+	zb2.begin_turn("player")
+	_check(zt2.hp == zt2_hp - 8 and zt2.has_status("slow"), "enemy shock zone hurts and slows player unit")
 	# zone ticking
 	b.end_turn("enemy")
 	b.end_turn("enemy")

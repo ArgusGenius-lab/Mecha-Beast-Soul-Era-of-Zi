@@ -1017,14 +1017,17 @@ battle.reflect,{name} 反彈了 {amount} 點傷害!,{name} 反弹了 {amount} �
 ui.codex_detail.hint,點選查看技能與資料,点选查看技能与资料,Tap for skills & data,タップでスキルとデータ表示,눌러서 스킬과 자료 보기
 ui.codex_detail.sources,合體素材：{names},合体素材：{names},Fusion parts: {names},合体素材：{names},합체 소재: {names}
 ui.codex_detail.element_role,{element}屬性・{role},{element}属性・{role},{element} · {role},{element}属性・{role},{element} 속성 · {role}
-ui.codex_detail.stats,耐久 {hp}%・攻擊 {atk}%・防禦 {def}%（參與機體總和）　移動 {mov}　射程 {rng},耐久 {hp}%・攻击 {atk}%・防御 {def}%（参与机体总和）　移动 {mov}　射程 {rng},"HP {hp}% · ATK {atk}% · DEF {def}% (of parts' total)  Move {mov}  Range {rng}",耐久 {hp}%・攻撃 {atk}%・防御 {def}%（参加機体合計）　移動 {mov}　射程 {rng},내구 {hp}% · 공격 {atk}% · 방어 {def}% (참가 기체 합계)  이동 {mov}  사거리 {rng}
+ui.codex_detail.stats,耐久 {hp}%・攻擊 {atk}%・防禦 {def}%（參與機體總和）　移動 {mov}　射程 {rng},耐久 {hp}%・攻击 {atk}%・防御 {def}%（参与机体总和）　移动 {mov}　射程 {rng},HP {hp}% · ATK {atk}% · DEF {def}% (of parts' total)  Move {mov}  Range {rng},耐久 {hp}%・攻撃 {atk}%・防御 {def}%（参加機体合計）　移動 {mov}　射程 {rng},내구 {hp}% · 공격 {atk}% · 방어 {def}% (참가 기체 합계)  이동 {mov}  사거리 {rng}
 ui.codex_detail.unlock_done,藍圖已取得,蓝图已取得,Blueprint obtained,ブループリント入手済み,설계도 획득 완료
 ui.codex_detail.special,特殊資料,特殊资料,Special traits,特殊データ,특수 자료
 ui.codex_detail.footprint,佔格 {w}×{h},占格 {w}×{h},Footprint {w}×{h},占有マス {w}×{h},차지 칸 {w}×{h}
-ui.codex_detail.flying,飛行：可飛越深水與廢墟（不可停在廢墟上）,飞行：可飞越深水与废墟（不可停在废墟上）,"Flying: crosses deep water and ruins (cannot stop on ruins)",飛行：深水と廃墟を越えられる（廃墟には止まれない）,비행: 깊은 물과 폐허를 넘을 수 있음 (폐허에 멈출 수 없음)
+ui.codex_detail.flying,飛行：可飛越深水與廢墟（不可停在廢墟上）,飞行：可飞越深水与废墟（不可停在废墟上）,Flying: crosses deep water and ruins (cannot stop on ruins),飛行：深水と廃墟を越えられる（廃墟には止まれない）,비행: 깊은 물과 폐허를 넘을 수 있음 (폐허에 멈출 수 없음)
 ui.codex_detail.water_access,可進入深水,可进入深水,Can enter deep water,深水に入れる,깊은 물 진입 가능
 ui.codex_detail.aoe,普通攻擊範圍傷害,普通攻击范围伤害,Normal attack splashes to nearby foes,通常攻撃が範囲ダメージ,일반 공격 범위 피해
 ui.codex_detail.duration,合體持續 {duration} 回合・冷卻 {cooldown} 回合,合体持续 {duration} 回合・冷却 {cooldown} 回合,Fusion lasts {duration} turns · cooldown {cooldown} turns,合体 {duration} ターン持続・クールダウン {cooldown} ターン,합체 {duration}턴 지속 · 쿨다운 {cooldown}턴
-ui.codex_detail.cas_inherit,CAS：繼承參與機體最多 2 套，解除歸還原主,CAS：继承参与机体最多 2 套，解除归还原主,CAS: inherits up to 2 sets from its parts; returned on split,CAS：参加機体から最大2セット継承、分離で返却,CAS: 참가 기체에서 최대 2세트 계승, 분리 시 반환
+ui.codex_detail.cas_inherit,CAS：繼承參與機體最多 2 套，解除歸還原主,CAS：继承参与机体最多 2 套，解除归还原主,CAS: inherits up to 2 sets from its parts; returned on split,CAS：参加機体から最大2セット継承、分離で返却,"CAS: 참가 기체에서 최대 2세트 계승, 분리 시 반환"
 ui.codex_detail.cas_detach,CAS：合體時自動卸除退回裝備庫,CAS：合体时自动卸除退回装备库,CAS: auto-removed to storage on fusion,CAS：合体時に自動で外して倉庫へ返却,CAS: 합체 시 자동 해제되어 보관함으로 반환
-ui.codex_detail.overdrive,獸魂過載：耐久 30% 以下每場 1 次，攻擊 +35%、行動重置、最終奧義無消耗,兽魂过载：耐久 30% 以下每场 1 次，攻击 +35%、行动重置、最终奥义无消耗,"Beast-Soul Overdrive: once per battle at 30% HP or below — ATK +35%, action reset, final art free",獣魂過載：耐久30%以下で1戦闘1回、攻撃+35%・行動リセット・最終奥義無消費,수혼 과부하: 내구 30% 이하에서 전투당 1회, 공격 +35%·행동 리셋·최종 오의 무소비
+ui.codex_detail.overdrive,獸魂過載：耐久 30% 以下每場 1 次，攻擊 +35%、行動重置、最終奧義無消耗,兽魂过载：耐久 30% 以下每场 1 次，攻击 +35%、行动重置、最终奥义无消耗,"Beast-Soul Overdrive: once per battle at 30% HP or below — ATK +35%, action reset, final art free",獣魂過載：耐久30%以下で1戦闘1回、攻撃+35%・行動リセット・最終奥義無消費,"수혼 과부하: 내구 30% 이하에서 전투당 1회, 공격 +35%·행동 리셋·최종 오의 무소비"
+ui.tile_zone_owner_player,我方元素格：我方站上不扣血、不吃狀態，只傷敵方,友方元素格：友方站上不扣血、不吃状态，只伤敌方,Your zone: allies take no damage or status here; only foes are hurt,味方ゾーン：味方はダメージ・状態異常を受けず、敵だけが受ける,아군 지대: 아군은 피해·상태이상을 받지 않고 적만 받습니다
+ui.tile_zone_owner_enemy,敵方元素格：敵方站上不扣血，我方站上會受傷或吃狀態,敌方元素格：敌方站上不扣血，友方站上会受伤或吃状态,Enemy zone: foes are safe here; your units take damage or status,敵ゾーン：敵は無傷、味方が立つとダメージ・状態異常を受ける,적 지대: 적은 안전하고 아군이 서면 피해·상태이상을 받습니다
+ui.codex_zone_side,元素格有陣營歸屬（格角青點＝我方、紅點＝敵方）：自己陣營站上不扣血、不吃狀態，只傷對方。,元素格有阵营归属（格角青点＝友方、红点＝敌方）：自己阵营站上不扣血、不吃状态，只伤对方。,"Element zones belong to a side (cyan corner dot = yours, red = enemy): your own side takes no damage or status standing in them — only the foe does.",属性ゾーンには陣営がある（隅の青点＝味方、赤点＝敵）。自陣はダメージ・状態異常を受けず、相手だけが受ける。,"원소 지대에는 진영이 있습니다(모서리 청록 점=아군, 빨간 점=적). 자기 진영은 피해·상태이상을 받지 않고 상대만 받습니다."
