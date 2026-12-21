@@ -274,16 +274,18 @@ func can_traverse_spec(access: Array, flying: bool, p: Vector2i, footprint: Vect
 	if not in_bounds(p):
 		return false
 	var t := terrain(p)
-	# Chen 2026-12-20: a 2x2 body (triple/quad fusion or colossus) may
-	# never stand on forbidden terrain (ruin/block), even when flying or
-	# all-terrain. Flight only waives ordinary terrain access; a 1x1
-	# flyer may still hover over a ruin.
-	if bool(t.get("block", false)) and maxi(1, footprint.x) * maxi(1, footprint.y) > 1:
+	# Chen 2026-12-21: forbidden terrain (ruin/block) is no-standing for
+	# EVERYONE -- 1x1 flyers and all-terrain units included (stage 6
+	# screenshot: flying enemies parked on satellite ruins). Flight only
+	# waives ordinary terrain access; flyers and 2x2 triple/quad bodies
+	# may pass OVER a ruin in transit (see _footprint_passable) but never
+	# end a move there. This one
+	# predicate drives reachable/find_path/act_move, enemy AI, fusion
+	# anchors, split landings, knockback/pull and attack stances.
+	if bool(t.get("block", false)):
 		return false
 	if flying or access.has("all"):
 		return true
-	if bool(t.get("block", false)):
-		return false
 	var tags: Array = t.get("tags", ["land"] if not bool(t.get("block", false)) else [])
 	for tag: Variant in tags:
 		if access.has(str(tag)):
@@ -393,6 +395,10 @@ func move_cost(u: BattleUnit, p: Vector2i) -> int:
 	# mountains cost a triple/quad colossus only 2 (Chen balance pass).
 	var worst := 1
 	for cell: Vector2i in occupied_cells(u, p):
+		# Passing over a ruin in transit costs no extra (its cost 99 is
+		# the no-standing marker, not a movement price).
+		if bool(terrain(cell).block) and u.footprint.x * u.footprint.y > 1:
+			continue
 		var c := int(terrain(cell).cost)
 		if u.footprint.x * u.footprint.y > 1 and str(terrain(cell).id) == "mountain":
 			c = mini(c, 2)
@@ -421,9 +427,9 @@ func _path_field(u: BattleUnit) -> Dictionary:
 				continue
 			var terrain_ok := true
 			for cell: Vector2i in occupied_cells(u, n):
-				# Flying colossus may pass over forbidden terrain but
-				# reachable() below never lets it stop there.
-				if bool(terrain(cell).block) and u.flying and u.footprint.x * u.footprint.y > 1:
+				# Flyers and 2x2 triple/quad bodies may pass over forbidden
+				# terrain in transit; reachable() never lets them stop there.
+				if bool(terrain(cell).block) and _can_pass_over_ruin(u):
 					continue
 				if not can_traverse_terrain(u, cell):
 					terrain_ok = false
@@ -473,8 +479,8 @@ func find_path(u: BattleUnit, to: Vector2i) -> Array:
 	## movement rules as reachable(). Empty when `to` cannot be reached.
 	if to == u.pos:
 		return [u.pos]
-	# Passing over forbidden terrain is allowed for a flying colossus,
-	# stopping on it never is.
+	# Passing over forbidden terrain is allowed for flyers and 2x2
+	# triple/quad bodies; stopping on it never is.
 	if not _footprint_traversable(u, to) or not footprint_free(u, to):
 		return []
 	var field := _path_field(u)
@@ -490,7 +496,7 @@ func find_path(u: BattleUnit, to: Vector2i) -> Array:
 
 func targets_in_range(u: BattleUnit, from: Vector2i, rng_value: int, hostile: bool = true) -> Array:
 	# A hypothetical attack stance must itself be a legal footprint:
-	# every covered cell traversable (2x2 never on forbidden terrain)
+	# every covered cell traversable (nobody stands on forbidden terrain)
 	# and free of other units.
 	if from != u.pos and (not _footprint_traversable(u, from) or not footprint_free(u, from)):
 		return []
@@ -1162,6 +1168,25 @@ func _footprint_traversable(u: BattleUnit, anchor: Vector2i) -> bool:
 	for cell: Vector2i in occupied_cells(u, anchor):
 		if not can_traverse_terrain(u, cell):
 			return false
+	return true
+
+## Who may cross OVER forbidden terrain mid-move (Chen 2026-12-20/21):
+## any flyer, and any 2x2 triple/quad body -- player or enemy, flying
+## or not. Crossing is transit only; stopping there is never legal.
+func _can_pass_over_ruin(u: BattleUnit) -> bool:
+	return u.flying or u.footprint.x * u.footprint.y > 1
+
+## Transit-only legality for path/cost fields: flyers and 2x2 bodies
+## may cross over forbidden terrain mid-move, but reachable()/
+## find_path() destinations still require _footprint_traversable,
+## so nobody stops on a ruin.
+func _footprint_passable(u: BattleUnit, anchor: Vector2i) -> bool:
+	for cell: Vector2i in occupied_cells(u, anchor):
+		if can_traverse_terrain(u, cell):
+			continue
+		if _can_pass_over_ruin(u) and bool(terrain(cell).block):
+			continue
+		return false
 	return true
 
 func _do_shaped_skill(u: BattleUnit, id: String, s: Dictionary, target: BattleUnit) -> void:
@@ -2154,7 +2179,7 @@ func _cost_field(sources: Array, u: BattleUnit) -> Dictionary:
 			var n := cur + d
 			if not in_bounds(n):
 				continue
-			if not _footprint_traversable(u, n):
+			if not _footprint_passable(u, n):
 				continue
 			var nd := int(best[cur]) + move_cost(u, n)
 			if not best.has(n) or nd < int(best[n]):

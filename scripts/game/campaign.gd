@@ -20,6 +20,7 @@ var clear_counts: Dictionary = {}    # stage id -> cumulative clears (AI alert)
 var conqueror_badges: Dictionary = {}  # stage id -> true (alert Lv.2 clear)
 var legacy_quad := false             # pre-pacing saves keep quad blueprints
 var legacy_triples: Dictionary = {}  # triples unlocked before the 8-by-stage-10 trim; never confiscated
+var rank_rewards_claimed: Dictionary = {}  # stage id -> best rank tier already paid ("B"/"A"/"S")
 
 func new_game() -> void:
 	roster.clear()
@@ -35,6 +36,7 @@ func new_game() -> void:
 	conqueror_badges.clear()
 	legacy_quad = false
 	legacy_triples.clear()
+	rank_rewards_claimed.clear()
 	unlocked = 0
 	for id: String in ["tiger", "wolf", "eagle"]:
 		roster[id] = {"equip": {}, "soul": ""}
@@ -230,6 +232,33 @@ func replay_count(stage_index: int) -> int:
 func alert_level(stage_index: int) -> int:
 	var n := replay_count(stage_index)
 	return 2 if n >= 5 else (1 if n >= 3 else 0)
+
+## Replay cap after first clear (Chen 2026-12-21: stage 10 may be
+## replayed only twice for now, more opens later). Data-driven via the
+## stage's "replay_limit" (-1/absent = unlimited). Old saves already
+## past the cap keep their counts/badges/alert -- they are simply
+## paused until the cap is raised; nothing rolls back.
+func replay_limit(stage_index: int) -> int:
+	return int(GameData.stage(stage_index).get("replay_limit", -1))
+
+func replays_remaining(stage_index: int) -> int:
+	var limit := replay_limit(stage_index)
+	return -1 if limit < 0 else maxi(0, limit - replay_count(stage_index))
+
+func replay_capped(stage_index: int) -> bool:
+	return is_replay(stage_index) and replay_limit(stage_index) >= 0 \
+		and replay_count(stage_index) >= replay_limit(stage_index)
+
+func can_play_stage(stage_index: int) -> bool:
+	return stage_index >= 0 and stage_index < GameData.stage_count() \
+		and stage_index <= unlocked and not replay_capped(stage_index)
+
+## Best rank ever on a stage ("" when never cleared).
+func best_rank(stage_index: int) -> String:
+	return str((cleared.get(str(GameData.stage(stage_index).id), {}) as Dictionary).get("rank", ""))
+
+func rank_reward_claimed(stage_index: int) -> String:
+	return str(rank_rewards_claimed.get(str(GameData.stage(stage_index).id), ""))
 
 ## Difficulty gradient (Chen 2026-12-19): first clear is eased so new
 ## players progress lightly; replays restore full strength and stack the
@@ -445,7 +474,23 @@ func apply_victory(stage_index: int, turns: int, discovered: Dictionary, stats: 
 		codex_fusions[k] = true
 	for k: String in (discovered.get("reaction", {}) as Dictionary):
 		codex_reactions[k] = true
-	return {"gained": gained, "recruited": recruited, "rank": rank, "eval": eval, "first": first, "armor_unlocked": armor_unlocked, "codex_unlocked": codex_unlocked, "alert_level": alert, "alert_shards": alert_shards, "badge_new": badge_new, "clear_count": clear_count(stage_index)}
+	# Rank rewards (Chen 2026-12-21): paid for the best rank ever reached
+	# on this stage, whenever it is reached -- improving B->A->S pays only
+	# the difference, and an old save whose best rank predates this system
+	# claims its full entitlement on its next clear of the stage.
+	var best := best_rank(stage_index)
+	var claimed := rank_reward_claimed(stage_index)
+	var rank_gained: Array = []
+	if GameData.RANK_ORDER.find(best) > GameData.RANK_ORDER.find(claimed):
+		var total := GameData.rank_reward_total(stage_index, best)
+		var paid := GameData.rank_reward_total(stage_index, claimed)
+		for id2: String in total:
+			var diff := int(total[id2]) - int(paid.get(id2, 0))
+			if diff > 0:
+				add_item(id2, diff)
+				rank_gained.append([id2, diff])
+			rank_rewards_claimed[str(stage.id)] = best
+	return {"gained": gained, "rank_gained": rank_gained, "best_rank": best, "recruited": recruited, "rank": rank, "eval": eval, "first": first, "armor_unlocked": armor_unlocked, "codex_unlocked": codex_unlocked, "alert_level": alert, "alert_shards": alert_shards, "badge_new": badge_new, "clear_count": clear_count(stage_index)}
 
 func note_discoveries(discovered: Dictionary) -> void:
 	for k: String in (discovered.get("fusion", {}) as Dictionary):
@@ -463,7 +508,7 @@ func to_dict() -> Dictionary:
 		"unlocked": unlocked, "squad": squad.duplicate(),
 		"codex_fusions": codex_fusions.duplicate(true), "codex_reactions": codex_reactions.duplicate(true),
 		"seen_tips": seen_tips.duplicate(true), "unlocked_armors": unlocked_armors.duplicate(true), "codex_triple_advanced": codex_triple_advanced,
-		"clear_counts": clear_counts.duplicate(true), "conqueror_badges": conqueror_badges.duplicate(true), "legacy_quad": legacy_quad, "legacy_triples": legacy_triples.duplicate(true),
+		"clear_counts": clear_counts.duplicate(true), "conqueror_badges": conqueror_badges.duplicate(true), "legacy_quad": legacy_quad, "legacy_triples": legacy_triples.duplicate(true), "rank_rewards_claimed": rank_rewards_claimed.duplicate(true),
 	}
 
 func from_dict(d: Dictionary) -> bool:
@@ -552,6 +597,12 @@ func from_dict(d: Dictionary) -> bool:
 			cleared[sid] = {"turns": int((entry as Dictionary).get("turns", 0)) if (entry as Dictionary).get("turns", 0) is int or (entry as Dictionary).get("turns", 0) is float else 0,
 				"rank": rank if rank in ["S", "A", "B"] else "B",
 				"score": int((entry as Dictionary).get("score", 0)) if (entry as Dictionary).get("score", 0) is int or (entry as Dictionary).get("score", 0) is float else 0}
+	var rrc: Variant = d.get("rank_rewards_claimed", {})
+	rank_rewards_claimed.clear()
+	if rrc is Dictionary:
+		for sid3: Variant in rrc:
+			if str(rrc[sid3]) in ["B", "A", "S"]:
+				rank_rewards_claimed[str(sid3)] = str(rrc[sid3])
 	codex_triple_advanced = bool(d.get("codex_triple_advanced", false))
 	var unlocked_in: Variant = d.get("unlocked", 0)
 	unlocked = clampi(int(unlocked_in) if unlocked_in is int or unlocked_in is float else 0, 0, GameData.stage_count() - 1)

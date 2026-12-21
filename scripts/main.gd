@@ -84,7 +84,7 @@ func start_battle(index: int) -> void:
 		return
 	if campaign == null:
 		campaign = Campaign.load_saved()
-	if index < 0 or index >= GameData.stage_count() or index > campaign.unlocked:
+	if not campaign.can_play_stage(index):
 		return
 	_transitioning = true
 	stage_index = index

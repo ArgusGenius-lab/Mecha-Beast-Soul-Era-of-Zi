@@ -53,7 +53,7 @@ const UNITS := {
 	"wolf": {"name": "疾風狼", "element": "wind", "role": "機動型", "hp": 80, "atk": 26, "def": 9, "mov": 6, "rng": 1, "en": 5,
 		"flying": false, "terrain_access": ["land"], "tex": "u_wolf", "skills": ["gale_slash"], "desc": "移動力最高,擅長連斬與繞後。"},
 	"eagle": {"name": "蒼雷鷹", "element": "thunder", "role": "空戰型", "hp": 70, "atk": 24, "def": 8, "mov": 5, "rng": 2, "en": 5,
-		"flying": true, "terrain_access": ["all"], "tex": "u_eagle", "skills": ["thunder_dive"], "desc": "飛行單位,可在任何地形格移動並遠距離雷擊。"},
+		"flying": true, "terrain_access": ["all"], "tex": "u_eagle", "skills": ["thunder_dive"], "desc": "飛行單位,可穿越水域與廢墟上空(廢墟不可停留)並遠距離雷擊。"},
 		"rhino": {"name": "鐵犀", "element": "earth", "role": "重裝型", "hp": 150, "atk": 26, "def": 22, "mov": 3, "rng": 1, "en": 4,
 			"flying": false, "terrain_access": ["land"], "tex": "u_rhino", "skills": ["quake_ram"], "desc": "裝甲極厚的前線盾牌,衝撞造成震盪。"},
 	"turtle": {"name": "玄龜", "element": "water", "role": "支援型", "hp": 120, "atk": 18, "def": 18, "mov": 3, "rng": 2, "en": 6,
@@ -81,7 +81,7 @@ const UNITS := {
 	"aegis_guard": {"name": "重裝盾衛", "element": "earth", "role": "敵・重裝防線", "hp": 240, "atk": 34, "def": 34, "mov": 3, "rng": 1, "en": 0,
 		"flying": false, "terrain_access": ["land"], "tex": "e_bear", "skills": [], "tint": Color("9fb7ff"), "desc": ""},
 	"shadow_panther": {"name": "光學迷彩機械豹", "element": "light", "role": "敵・暗殺伏擊", "hp": 130, "atk": 40, "def": 16, "mov": 6, "rng": 1, "en": 0,
-		"flying": false, "terrain_access": ["land"], "tex": "e_hyena", "skills": [], "evade": 0.35, "evade_terrain": ["forest", "ruin", "mountain"], "tint": Color("c9a0ff"), "desc": ""},
+		"flying": false, "terrain_access": ["land"], "tex": "e_hyena", "skills": [], "evade": 0.35, "evade_terrain": ["forest", "mountain"], "tint": Color("c9a0ff"), "desc": ""},
 	"boss_swordsman": {"name": "雙刀劍豪機神", "element": "light", "role": "守層領主", "hp": 780, "atk": 46, "def": 30, "mov": 5, "rng": 2, "en": 0,
 		"flying": false, "terrain_access": ["land"], "footprint": [2, 2], "tex": "e_hyena", "skills": [], "boss": true, "aoe": 1, "scale": 1.5, "chase_strikes": 2, "tint": Color("ffe45c"),
 		"desc": ""},
@@ -453,7 +453,7 @@ const EQUIP := {
 	"reactor": {"name": "融合反應爐", "slot": "module", "tier": 3, "stats": {"fuse_bonus": 2, "atk": 4, "def": 3}, "series": "dragon", "glyph": "reactor", "color": Color("ff4fd8"), "desc": "合體持續 +2 回合,攻擊 +4,防禦 +3"},
 	"cas_falcon_wing": {"locked": true, "art_path": "res://assets/ai/armor/cas_falcon_wing.png", "name": "獵鷹高機動翼", "slot": "armor_set", "tier": 4, "stats": {"mov": 2}, "series": "cas", "glyph": "thruster", "color": Color("66ccff"), "flying": true, "style": "高機動空中突襲", "desc": "飛行適性(無視深水與障礙),移動力 +2"},
 	"cas_twin_cannon": {"locked": true, "art_path": "res://assets/ai/armor/cas_twin_cannon.png", "name": "邦聯雙管重炮", "slot": "armor_set", "tier": 4, "stats": {"atk": 10, "rng": 2, "mov": -1}, "series": "cas", "glyph": "cannon", "color": Color("8fb7ff"), "grants_skill": "fan_sweep", "style": "遠程火力壓制", "desc": "攻擊力 +10,射程 +2,移動力 -1,解鎖【扇形掃射】"},
-	"cas_shadow_cloak": {"locked": true, "art_path": "res://assets/ai/armor/cas_shadow_cloak.png", "name": "暗影光學披風", "slot": "armor_set", "tier": 4, "stats": {"def": 6, "hp": 15}, "series": "cas", "glyph": "shield", "color": Color("7a5cff"), "evade": 0.35, "evade_terrain": ["forest", "mountain", "ruin"], "first_crit": true, "style": "隱形暗殺刺客", "desc": "森林/山地/廢墟閃避 +35%,首擊必定暴擊"},
+	"cas_shadow_cloak": {"locked": true, "art_path": "res://assets/ai/armor/cas_shadow_cloak.png", "name": "暗影光學披風", "slot": "armor_set", "tier": 4, "stats": {"def": 6, "hp": 15}, "series": "cas", "glyph": "shield", "color": Color("7a5cff"), "evade": 0.35, "evade_terrain": ["forest", "mountain"], "first_crit": true, "style": "隱形暗殺刺客", "desc": "森林/山地閃避 +35%,首擊必定暴擊"},
 	"cas_particle_cannon": {"locked": true, "art_path": "res://assets/ai/armor/cas_particle_cannon.png", "name": "猩紅荷電粒子炮", "slot": "armor_set", "tier": 4, "stats": {"atk": 14}, "series": "cas", "glyph": "cannon", "color": Color("ff3355"), "grants_skill": "charged_particle_cannon", "style": "毀滅級貫穿砲擊", "desc": "攻擊力 +14,解鎖【荷電粒子炮】:未移動且滿EN施放,全圖直線貫穿,下回合過熱定身"},
 	"cas_titan_launcher": {"locked": true, "art_path": "res://assets/ai/armor/cas_titan_launcher.png", "name": "泰坦全彈發射倉", "slot": "armor_set", "tier": 4, "stats": {"def_mult": 1.25, "hp_mult": 1.2, "mov": -1}, "series": "cas", "glyph": "plate", "color": Color("ffb03b"), "grants_skill": "full_salvo", "style": "重武裝移動堡壘", "desc": "防禦 +25%,耐久 +20%,移動力 -1,解鎖必中【全彈齊射】(每場限用1次)"},
 	"cas_nano_matrix": {"locked": true, "art_path": "res://assets/ai/armor/cas_nano_matrix.png", "name": "原核奈米修復矩陣", "slot": "armor_set", "tier": 4, "stats": {"en": 2}, "series": "cas", "glyph": "core", "color": Color("4dffb8"), "aura_heal": 15, "grants_skill": "tactical_overclock", "style": "戰術醫療支援", "desc": "周圍友軍每回合回復 15% 耐久,解鎖【戰術超頻】"},
@@ -1003,12 +1003,12 @@ const STAGES: Array = [
 		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
 		"enemies": [["shadow_panther",7,2],["shadow_panther",8,4],["shadow_panther",7,6],["shadow_panther",10,1],["shadow_panther",10,7],["shadow_panther",12,4],["scorpion",13,2],["scorpion",13,6]],
 		"reward": {"alloy":5,"crystal":4,"cell":3,"shard":6},
-		"tips": ["機械豹在森林、廢墟與山地閃避率大增;把它們逼到開闊地或用必中範圍技處理。"],
+		"tips": ["機械豹在森林與山地閃避率大增;把它們逼到開闊地或用必中範圍技處理。"],
 	},
 	{
 		"id": "s10", "enemy_scale": 0.85, "replay_enemy_scale": 0.92, "name": "雙劍流光與極限連擊", "goal": "boss", "deploy": 5, "par": 12, "captured": "fox",
 		"summary": "幻狐在迷霧迴廊後被劍豪機神俘獲!對決中層守護者『雙刀劍豪機神』,救援幻狐並擊破領主。",
-		"goal_text": "擊破雙刀劍豪機神,且被俘的幻狐必須存活",
+		"goal_text": "擊破雙刀劍豪機神,且被俘的幻狐必須存活", "replay_limit": 2,
 		"features": ["combo", "pair", "triple", "zones", "terrain", "awaken", "enemy_fusion"],
 		"map": ["c...#.....#...c","..m....c....m..","....f.....f....",".#.....B.....#.","......c.c......",".#.....B.....#.","....f.....f....","..m....c....m..","c...#.....#...c"],
 		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
@@ -1018,6 +1018,36 @@ const STAGES: Array = [
 		"tips": ["幻狐被俘無法出擊,其幻光護盾能撐住首波攻勢;劍豪機神攻擊後會連續追擊,先派機體護衛中央救援。"],
 	},
 ]
+
+# Rank rewards (Chen 2026-12-21): NOT first-clear only -- reaching a
+# rank on a stage entitles its tier, improving the best rank later pays
+# the difference. Tiers stack by rarity: B = common alloy, A adds
+# crystal/cell, S (rarest) adds core shards. Amounts grow by stage band
+# (s1-4 / s5-8 / s9-10). Values are the INCREMENT each tier adds.
+const RANK_ORDER: Array[String] = ["B", "A", "S"]
+const RANK_REWARDS := [
+	{"B": {"alloy": 2}, "A": {"crystal": 2}, "S": {"cell": 2, "shard": 2}},
+	{"B": {"alloy": 3}, "A": {"crystal": 3, "cell": 1}, "S": {"cell": 2, "shard": 3}},
+	{"B": {"alloy": 4}, "A": {"crystal": 3, "cell": 2}, "S": {"crystal": 1, "cell": 2, "shard": 4}},
+]
+
+static func rank_band(stage_index: int) -> int:
+	return 0 if stage_index < 4 else (1 if stage_index < 8 else 2)
+
+## Increment granted by exactly this tier (not cumulative).
+static func rank_reward_tier(stage_index: int, rank: String) -> Dictionary:
+	return (RANK_REWARDS[rank_band(stage_index)] as Dictionary).get(rank, {})
+
+## Cumulative entitlement for having reached `rank` (B+A+S for S).
+static func rank_reward_total(stage_index: int, rank: String) -> Dictionary:
+	var out: Dictionary = {}
+	for r: String in RANK_ORDER:
+		var tier: Dictionary = rank_reward_tier(stage_index, r)
+		for id: String in tier:
+			out[id] = int(out.get(id, 0)) + int(tier[id])
+		if r == rank:
+			break
+	return out if RANK_ORDER.has(rank) else {}
 
 static func stage_count() -> int:
 	return STAGES.size()

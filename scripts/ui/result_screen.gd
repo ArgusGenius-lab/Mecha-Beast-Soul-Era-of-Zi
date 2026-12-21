@@ -85,6 +85,27 @@ func _ready() -> void:
 			chip.add_child(UiKit.icon_rect(UiKit.item_tex(str(g[0])), Vector2(44, 44)))
 			chip.add_child(UiKit.label("%s x%d" % [GameData.item_name(str(g[0])), int(g[1])], 16, UiKit.TEXT))
 			grid.add_child(chip)
+		var rank_gained: Array = rw.get("rank_gained", [])
+		if not rank_gained.is_empty():
+			v.add_child(UiKit.label(UiKit.T("result.rank_reward", {"r": str(rw.get("best_rank", rank))}), 18, UiKit.GOLD))
+			var rgrid := HFlowContainer.new()
+			rgrid.add_theme_constant_override("h_separation", 12)
+			rgrid.add_theme_constant_override("v_separation", 8)
+			v.add_child(rgrid)
+			for g2: Array in rank_gained:
+				var chip2 := HBoxContainer.new()
+				chip2.add_theme_constant_override("separation", 4)
+				chip2.add_child(UiKit.icon_rect(UiKit.item_tex(str(g2[0])), Vector2(44, 44)))
+				chip2.add_child(UiKit.label("%s x%d" % [GameData.item_name(str(g2[0])), int(g2[1])], 16, UiKit.GOLD))
+				rgrid.add_child(chip2)
+		elif str(rw.get("best_rank", "")) != "S":
+			var s_tier: Dictionary = GameData.rank_reward_tier(stage_index, "S")
+			var s_items: Array = []
+			for id3: String in s_tier:
+				s_items.append("%s x%d" % [GameData.item_name(id3), int(s_tier[id3])])
+			var hint := UiKit.wrap_label(UiKit.T("result.rank_reward_next", {"items": "+".join(PackedStringArray(s_items))}), 15, UiKit.MUTED)
+			hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(hint)
 		var armor_unlocked := str(rw.get("armor_unlocked", ""))
 		if armor_unlocked != "":
 			v.add_child(UiKit.label(UiKit.T("result.armor_unlocked", {"name": GameData.item_name(armor_unlocked)}), 19, UiKit.GOLD))
@@ -138,6 +159,7 @@ func _ready() -> void:
 	row.add_child(camp)
 	var again := UiKit.button(UiKit.T("再戰一次"), "normal", Vector2(0, 50), 20)
 	again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	again.disabled = campaign != null and not campaign.can_play_stage(stage_index)
 	again.pressed.connect(func() -> void: retry.emit())
 	row.add_child(again)
 	if win and stage_index + 1 < GameData.stage_count():

@@ -787,6 +787,9 @@ func _build_sortie() -> void:
 					sc = UiKit.GOOD
 				if campaign.has_badge(i):
 					status += "　★"
+				if campaign.replay_capped(i):
+					status += "　" + UiKit.T("ui.replay_capped_short")
+					sc = UiKit.MUTED
 			else:
 				status = UiKit.T("未攻略")
 				sc = UiKit.ORANGE_HI
@@ -801,6 +804,22 @@ func _build_sortie() -> void:
 	for id: String in (st.reward as Dictionary):
 		rw.append("%s x%d" % [GameData.item_name(id), int((st.reward as Dictionary)[id])])
 	right.add_child(UiKit.wrap_label(UiKit.T("ui.first_clear_reward", {"items": "、".join(PackedStringArray(rw))}), 13, UiKit.MUTED))
+	# Rank rewards B/A/S (rarity ladder, S rarest): reaching a rank pays
+	# its tier whenever achieved; improving pays the difference.
+	var rr_parts: Array = []
+	for rnk: String in GameData.RANK_ORDER:
+		var tier: Dictionary = GameData.rank_reward_tier(sel_stage, rnk)
+		var items: Array = []
+		for id2: String in tier:
+			items.append("%s x%d" % [GameData.item_name(id2), int(tier[id2])])
+		var mark := "✓" if GameData.RANK_ORDER.find(campaign.rank_reward_claimed(sel_stage)) >= GameData.RANK_ORDER.find(rnk) else ""
+		rr_parts.append("%s%s %s" % [mark, rnk, "+".join(PackedStringArray(items))])
+	right.add_child(UiKit.wrap_label(UiKit.T("ui.rank_rewards", {"items": "　".join(PackedStringArray(rr_parts))}), 13, UiKit.GOLD))
+	if campaign.replay_limit(sel_stage) >= 0 and campaign.is_replay(sel_stage):
+		if campaign.replay_capped(sel_stage):
+			right.add_child(UiKit.wrap_label(UiKit.T("ui.replay_capped", {"n": campaign.replay_limit(sel_stage)}), 14, UiKit.ORANGE_HI))
+		else:
+			right.add_child(UiKit.wrap_label(UiKit.T("ui.replay_remaining", {"n": campaign.replays_remaining(sel_stage)}), 13, UiKit.MUTED))
 	if str(st.get("codex_reward", "")) != "":
 		right.add_child(UiKit.label(UiKit.T("ui.codex_reward"), 14, UiKit.GOLD))
 	if not campaign.cleared.has(str(st.id)):
@@ -828,7 +847,7 @@ func _build_sortie() -> void:
 	# Chen 定案：出擊按鈕放在出擊編成機體列上方，手機橫向完整可見好按，
 	# 不再固定在內容底部被安全區/畫面下緣切掉。
 	var go := UiKit.button(UiKit.T("出擊!"), "primary", Vector2(0, 58), 26)
-	go.disabled = sel_stage > campaign.unlocked or campaign.squad.is_empty()
+	go.disabled = not campaign.can_play_stage(sel_stage) or campaign.squad.is_empty()
 	go.pressed.connect(func() -> void:
 		campaign.save()
 		sortie.emit(sel_stage))
