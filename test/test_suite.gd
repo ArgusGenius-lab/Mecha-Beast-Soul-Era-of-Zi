@@ -749,8 +749,30 @@ func _test_fusion() -> void:
 	for u: BattleUnit in b2.units:
 		if u.is_fused():
 			f2 = u
+	var split_events: Array = []
+	b2.event.connect(func(kind: String, data: Dictionary) -> void:
+		if kind == "split":
+			split_events.append(data))
 	b2.apply_damage(null, f2, 99999)
 	_check(not f2.alive, "fused destroyed")
+	_check(split_events.size() == 1 and bool(split_events[0].forced) and (split_events[0].part_uids as Array).size() == 2 and int(split_events[0].fusion_tier) == 2, "forced split event carries explosion snapshot + part uids")
+	_check(BattleView.explosion_seconds(1, false, false) < BattleView.explosion_seconds(2, false, false) and BattleView.explosion_seconds(2, false, false) < BattleView.explosion_seconds(3, false, false), "explosion staging grows with tier")
+	_check(BattleView.explosion_seconds(4, true, true) == 0.35, "reduced motion shortens explosion")
+	# View sequencing: killing strike -> ghost held -> explosion -> parts.
+	var bv := BattleView.new()
+	add_child(bv)
+	bv.set_state(b2)
+	bv._time = 10.0
+	bv.on_event("attack", {"uid": 999, "from": Vector2i(9, 7), "to": f2.pos, "element": "fire", "unit_id": "hyena"})
+	var sev: Dictionary = split_events[0].duplicate()
+	bv.on_event("split", sev)
+	_check(bv.ghosts.size() == 1 and float(bv.ghosts[0].t) < 0.0, "doomed fusion held as ghost until hit lands")
+	_check(bv._hidden_until.size() == 2 and bv.is_animating(), "released parts hidden during explosion")
+	bv._process(0.25)
+	_check(float(bv.ghosts[0].t) >= 0.0, "explosion starts on hit beat")
+	bv._process(1.0)
+	_check(bv._hidden_until.is_empty(), "parts appear after explosion")
+	bv.queue_free()
 	var tiger2 := _by_id(b2, "tiger")
 	_check(tiger2 != null and tiger2.hp == 1 and tiger2.has_status("stun"), "forced split leaves parts at 1 HP stunned")
 	_check(b2.outcome == "", "battle continues after forced split")
@@ -950,6 +972,14 @@ func _test_size_tiers() -> void:
 			_check(GameData.TRIPLE_NAMES.has(key), "apex in triple codex table " + key)
 		else:
 			_check(GameData.QUAD_NAMES.has(key), "apex in quad codex table " + key)
+	# --- codex detail data: every fusion exposes skills/stats for the detail page ---
+	for key: String in GameData.FUSIONS:
+		var fspec := GameData.fusion_spec(key.split("+"))
+		_check(not (fspec.skills as Array).is_empty() and int(fspec.mov) > 0 and int(fspec.rng) > 0, "codex detail spec " + key)
+		for sid_v: Variant in fspec.skills:
+			_check(GameData.skill_desc(str(sid_v)) != "", "codex detail skill desc " + key + " " + str(sid_v))
+	for dkey: String in ["ui.codex_detail.hint", "ui.codex_detail.stats", "ui.codex_detail.special", "ui.codex_detail.overdrive"]:
+		_check(I18n.has_key(dkey), "codex detail key " + dkey)
 	_check(GameData.fusion_name(["fox", "rhino", "tiger"]) == "太古滅世暴龍皇", "apex triple name order independent")
 	_check(GameData.fusion_name(["fox", "rhino", "eagle", "tiger"]) == "Zi・創世聖騎士", "apex quad name")
 	# --- 2x2 landing: corner leader falls back to the left-up anchor ---
@@ -1602,12 +1632,59 @@ func _test_zones_and_terrain() -> void:
 	tiger.en = 5
 	turtle.en = 5
 	_check(b.act_skill(tiger, "flame_claw", hy), "flame claw")
-	_check(b.zones.has(Vector2i(5, 5)) and str((b.zones[Vector2i(5, 5)] as Dictionary).type) == "fire", "fire zone placed")
+	_check(b.zones_at(Vector2i(5, 5)).size() == 1 and str((b.zones_at(Vector2i(5, 5))[0] as Dictionary).type) == "fire", "fire zone placed")
 	var hp_mid := hy.hp
 	_check(b.act_skill(turtle, "tide_cannon", hy), "tide cannon")
 	_check(b.stats.reactions >= 1, "water over fire reacts (steam)")
 	_check(hy.hp < hp_mid, "damage after reaction")
-	_check(b.zones.has(Vector2i(5, 5)) and str((b.zones[Vector2i(5, 5)] as Dictionary).type) == "steam", "steam zone left")
+	var stack_types: Array[String] = []
+	for z: Dictionary in b.zones_at(Vector2i(5, 5)):
+		stack_types.append(str(z.type))
+		_check(str(z.get("side", "")) == "player", "zone records creator side")
+	_check("steam" in stack_types and "fire" in stack_types and "water" in stack_types, "reaction stacks: fire+water+steam all remain")
+	# Own-side zones never hurt their creator's side, only the foe (Chen).
+	var zb := _battle(["zones"], ["tiger"], [["hyena", 5, 5]])
+	var zt := _by_id(zb, "tiger")
+	var zh := _by_id(zb, "hyena")
+	zt.pos = Vector2i(4, 5)
+	zb.place_zone(zt.pos, "lava", 0, 3, zt)
+	zb.place_zone(zh.pos, "lava", 0, 3, zt)
+	var zt_hp := zt.hp
+	var zh_hp := zh.hp
+	zb.begin_turn("player")
+	_check(zt.hp == zt_hp, "own lava zone does not hurt player unit")
+	zb.begin_turn("enemy")
+	_check(zh.hp == zh_hp - 12, "player lava zone hurts enemy unit")
+	var zb2 := _battle(["zones"], ["tiger"], [["hyena", 5, 5]])
+	var zt2 := _by_id(zb2, "tiger")
+	var zh2 := _by_id(zb2, "hyena")
+	zb2.place_zone(zt2.pos, "shock", 0, 3, zh2)
+	zb2.place_zone(zh2.pos, "shock", 0, 3, zh2)
+	var zt2_hp := zt2.hp
+	var zh2_hp := zh2.hp
+	zb2.begin_turn("enemy")
+	_check(zh2.hp == zh2_hp and not zh2.has_status("slow"), "own shock zone does not hurt enemy unit")
+	zb2.begin_turn("player")
+	_check(zt2.hp == zt2_hp - 8 and zt2.has_status("slow"), "enemy shock zone hurts and slows player unit")
+	# Stacked zones: both effects apply, each expires on its own timer.
+	var sb := _battle(["zones"], ["tiger"], [["hyena", 5, 5]])
+	var stiger := _by_id(sb, "tiger")
+	var shy := _by_id(sb, "hyena")
+	sb.place_zone(shy.pos, "lava", 0, 1, stiger)
+	sb.place_zone(shy.pos, "shock", 0, 3, stiger)
+	_check(sb.zones_at(shy.pos).size() == 2, "two zones stack on one tile")
+	var shy_hp := shy.hp
+	sb.begin_turn("enemy")
+	_check(shy.hp == shy_hp - 20 and shy.has_status("slow"), "stacked lava+shock both apply (12+8)")
+	sb.end_turn("enemy")
+	_check(sb.zones_at(shy.pos).size() == 1 and str((sb.zones_at(shy.pos)[0] as Dictionary).type) == "shock", "lava expires first, shock remains")
+	# Same type from opposite sides coexists; own side still safe.
+	sb.place_zone(stiger.pos, "lava", 0, 2, stiger)
+	sb.place_zone(stiger.pos, "lava", 0, 2, shy)
+	_check(sb.zones_at(stiger.pos).size() == 2, "same zone type from both sides stacks")
+	var st_hp := stiger.hp
+	sb.begin_turn("player")
+	_check(stiger.hp == st_hp - 12, "only enemy lava in stack hurts player")
 	# zone ticking
 	b.end_turn("enemy")
 	b.end_turn("enemy")
@@ -1746,6 +1823,24 @@ func _test_enemy_fusion() -> void:
 			fused_count += 1
 	_check(fused_count == 1 and b3.side_units("enemy").size() == 1, "enemy fusion completes")
 	_check(b3.side_units("enemy")[0].display_name == "雙頭暗影犬", "enemy fusion name")
+	_check(b3.side_units("enemy")[0].fusion_art == "enemy_fusion_twin_shadow_hound", "enemy fusion dedicated art")
+	# Every defined enemy fusion has dedicated skull art + 5-language name;
+	# undefined pairings never fuse (no generic/composite enemy fusion).
+	_check(GameData.ENEMY_FUSIONS.size() == 19, "enemy fusion table 19")
+	for key: String in GameData.ENEMY_FUSIONS:
+		var ids := key.split("+")
+		var espec := GameData.fusion_spec(ids, true)
+		_check(str(espec.art).begins_with("enemy_fusion_"), "enemy fusion art " + key)
+		_check(str(espec.art_path) == "res://assets/units/%s.png" % str(espec.art), "enemy fusion art path " + key)
+		_check(I18n.has_key("fusion.enemy." + key), "enemy fusion name key " + key)
+	_check(not GameData.enemy_fusion_defined(["hyena", "storm_raptor"]), "undefined enemy pair cannot fuse")
+	var b4 := _battle(["combo", "enemy_fusion"], ["tiger"], [["hyena", 8, 7], ["storm_raptor", 9, 7]])
+	b4.plan_enemy_fusion()
+	var flagged4 := 0
+	for u4: BattleUnit in b4.side_units("enemy"):
+		if u4.fusing_with != 0:
+			flagged4 += 1
+	_check(flagged4 == 0, "undefined enemy pair not telegraphed")
 
 func _test_victory() -> void:
 	var b := _battle(["combo"], ["tiger"], [["hyena", 8, 7]])
@@ -1902,6 +1997,13 @@ func _test_balance_audit() -> void:
 	sc.squad = ["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]
 	_check(sc.deployment_for(0).size() == 3 and sc.squad.size() == 6, "deployment does not cut squad")
 	_check(sc.deployment_for(9).size() == 5 and sc.squad.size() == 6, "s10 deployment excludes fox, squad kept")
+	# Sortie preview positions match battle spawn order (Chen).
+	var pos0 := sc.deployment_positions(0)
+	_check(pos0.size() == 3 and pos0["tiger"] == Vector2i(1, 3) and pos0["wolf"] == Vector2i(1, 5) and pos0["eagle"] == Vector2i(2, 4), "deploy preview positions match s1 spawns")
+	var pos9 := sc.deployment_positions(9)
+	_check(pos9.size() == 5 and not pos9.has("fox") and pos9["tiger"] == Vector2i(0, 3), "deploy preview s10 excludes captured fox")
+	for dkey2: String in ["ui.deploy_preview", "ui.deploy_preview_hint", "ui.deploy_position"]:
+		_check(I18n.has_key(dkey2), "deploy preview i18n " + dkey2)
 	# Corrupt/legacy save fields degrade instead of resetting.
 	var bad := {"roster": {"tiger": "oops", "unknown_unit": {}}, "inventory": {"alloy": "x", "cas_falcon_wing": 1},
 		"cleared": {"s10": {"turns": "x", "rank": "C"}, "fake": {}}, "unlocked": [1], "squad": "oops"}
@@ -2255,7 +2357,7 @@ func _test_localization() -> void:
 			for v: Variant in (table[id] as Dictionary).values():
 				if v is String:
 					texts.append(v)
-	for table: Dictionary in [GameData.PAIR_NAMES, GameData.TRIPLE_NAMES, GameData.QUAD_NAMES, GameData.ENEMY_PAIR_NAMES, GameData.STATUS_NAMES, GameData.ELEMENTS]:
+	for table: Dictionary in [GameData.PAIR_NAMES, GameData.TRIPLE_NAMES, GameData.QUAD_NAMES, GameData.ENEMY_FUSIONS, GameData.STATUS_NAMES, GameData.ELEMENTS]:
 		for id: String in table:
 			var v: Variant = table[id]
 			texts.append(str((v as Dictionary).get("name", "")) if v is Dictionary else str(v))
@@ -2378,9 +2480,10 @@ func _test_scenes() -> void:
 		await get_tree().process_frame
 	main.queue_free()
 	await get_tree().process_frame
-	# Sortie layout (Chen iPhone standalone): sortie button above the squad
-	# chips, chips in a 5-column vertical drag-scroll grid at original size,
-	# frames never overflow the compact content area (bottom cut-off bug).
+	# Sortie layout (Chen 2026-12-21): left column only stages 1-10;
+	# bottom-right left half enlarged deployment preview, right half
+	# squad avatar cards (3-column drag-scroll grid) + orange sortie
+	# button below the cards.
 	UiKit.ui_scale_override = 1.15
 	var camp_campaign := Campaign.new()
 	camp_campaign.new_game()
@@ -2400,31 +2503,35 @@ func _test_scenes() -> void:
 		var b := node as Button
 		if b.text == UiKit.T("出擊!"):
 			go_btn = b
-		elif b.custom_minimum_size == Vector2(0, 64) and b.size_flags_horizontal == Control.SIZE_EXPAND_FILL:
+		elif b.custom_minimum_size == Vector2(0, 50) and b.size_flags_horizontal == Control.SIZE_EXPAND_FILL:
 			chip_count += 1
 			chip_rects.append(b.get_global_rect())
 			chip_top = minf(chip_top, b.get_global_rect().position.y)
 	_check(go_btn != null, "sortie button exists")
 	if go_btn != null:
 		var gr := go_btn.get_global_rect()
-		_check(gr.position.y + gr.size.y <= chip_top, "sortie button above squad chips")
+		_check(gr.position.y >= chip_top, "sortie button below squad cards")
 		_check(gr.position.y >= 0.0 and gr.position.y + gr.size.y <= 720.0, "sortie button fully visible")
 	_check(chip_count == 6, "sortie chips show all 6 units")
-	# 5 欄等寬平均分配：同排格寬一致、整排不超出畫面寬（手機/桌面皆然，
+	# 3 欄等寬平均分配：同排格寬一致、整排不超出畫面寬（手機/桌面皆然，
 	# viewport 固定 1280 等比縮放，格寬隨容器平均分不寫死）。
-	if chip_rects.size() >= 5:
+	if chip_rects.size() >= 4:
 		var w0 := chip_rects[0].size.x
 		var equal_w := true
 		var row_right := 0.0
-		for i in range(5):
+		for i in range(3):
 			if absf(chip_rects[i].size.x - w0) > 1.5:
 				equal_w = false
 			row_right = maxf(row_right, chip_rects[i].position.x + chip_rects[i].size.x)
 		_check(equal_w, "squad chips equal width across row")
 		_check(row_right <= 1280.0, "squad chips row within screen width")
-		_check(chip_rects[5].position.y > chip_rects[0].position.y, "6th chip wraps to next row")
+		_check(chip_rects[3].position.y > chip_rects[0].position.y, "4th chip wraps to next row")
 	var grids := camp.find_children("*", "GridContainer", true, false)
-	_check(grids.size() == 1 and (grids[0] as GridContainer).columns == 5, "squad chips 5-column grid")
+	var has_three_col := false
+	for g: Node in grids:
+		if (g as GridContainer).columns == 3:
+			has_three_col = true
+	_check(has_three_col, "squad chips 3-column grid")
 	var scrolls := camp.find_children("*", "ScrollContainer", true, false)
 	var has_vertical := false
 	for node: Node in scrolls:
@@ -2466,6 +2573,11 @@ func _test_scenes() -> void:
 			title_lang_ok = true
 	_check(title_lang_ok, "title language in shared corner slot")
 	_check(UiKit.header_slot_rect("language").position.x > UiKit.header_slot_rect("back").position.x, "language rightmost header slot")
+	# One tap, one header action: touch + emulated mouse must not fall
+	# through to the same slot on the next screen (camp back -> title).
+	_check(UiKit.header_press_allowed("test_back_slot"), "header first tap allowed")
+	_check(not UiKit.header_press_allowed("test_back_slot"), "header duplicate tap blocked")
+	_check(UiKit.header_press_allowed("test_language_slot"), "header other slot still allowed")
 	title_scr.queue_free()
 	await get_tree().process_frame
 	UiKit.ui_scale_override = 0.0

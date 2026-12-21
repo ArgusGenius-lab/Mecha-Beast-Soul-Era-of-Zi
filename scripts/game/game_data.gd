@@ -186,11 +186,12 @@ static func fusion_spec(ids: Array, enemy: bool = false) -> Dictionary:
 	elif n >= 4:
 		mov = 4
 	var skill_id := "fusion_core_burst" if n == 2 else ("colossus_slam" if n == 3 else "beast_god_judgment")
+	var enemy_art := enemy_fusion_art(ids) if enemy else ""
 	return {
 		"name": fusion_name(ids, enemy),
 		"element": str(first.get("element", "fire")),
 		"tex": str(first.get("tex", "")),
-		"art": "fusion_emblem",
+		"art": enemy_art if enemy_art != "" else "fusion_emblem",
 		"fusion_tier": fusion_tier_for_count(n),
 		"form": form_for_count(n),
 		"footprint": [1, 1] if n == 2 else [2, 2],
@@ -204,11 +205,11 @@ static func fusion_spec(ids: Array, enemy: bool = false) -> Dictionary:
 		"flying": flying,
 		"skills": [skill_id, "fusion_strike"],
 		"aoe": 0 if n == 2 else 1,
-		"color": Color("ffd24a"),
-		"ring": "double",
-		"emblem": "",
+		"color": Color("c44aff") if enemy else Color("ffd24a"),
+		"ring": "spiked" if enemy else "double",
+		"emblem": "骷" if enemy else "",
 		"role": "",
-		"art_path": "",
+		"art_path": ("res://assets/units/%s.png" % enemy_art) if enemy_art != "" else "",
 	}
 
 static func fusion_role(ids: Array) -> String:
@@ -818,10 +819,38 @@ static func first_clear_unlock_preview(stage_index: int) -> Array:
 		out.append({"key": "ui.unlock_preview_shards", "params": {"n": shards}})
 	return out
 
-const ENEMY_PAIR_NAMES := {
-	"hyena+hyena": "雙頭暗影犬", "hyena+scorpion": "毒牙鬣蠍", "bear+hyena": "狂暴鬣熊", "scorpion+scorpion": "雙尾毒蠍王",
-	"bear+scorpion": "重砲熊蠍", "croc+hyena": "沼澤獵犬", "croc+scorpion": "劇毒鱷蠍", "bear+bear": "雙熊巨獸", "bear+croc": "鋼鐵熊鱷", "croc+croc": "雙顎鱷王",
+# Dedicated enemy pair fusions (Chen 2026-12-21): every enemy fusion that
+# can occur has its own name-matching skull-armor portrait in
+# assets/units/enemy_fusion_*.png. Enemy pairing (normal + dark fusion) is
+# restricted to this table so no generic/composite fusion can appear.
+const ENEMY_FUSIONS := {
+	"hyena+hyena": {"name": "雙頭暗影犬", "art": "enemy_fusion_twin_shadow_hound"},
+	"hyena+scorpion": {"name": "毒牙鬣蠍", "art": "enemy_fusion_venomfang_hyena_scorpion"},
+	"bear+hyena": {"name": "狂暴鬣熊", "art": "enemy_fusion_rampaging_hyena_bear"},
+	"scorpion+scorpion": {"name": "雙尾毒蠍王", "art": "enemy_fusion_twin_tail_scorpion_king"},
+	"bear+scorpion": {"name": "重砲熊蠍", "art": "enemy_fusion_heavy_cannon_bear_scorpion"},
+	"croc+hyena": {"name": "沼澤獵犬", "art": "enemy_fusion_swamp_hunting_hound"},
+	"croc+scorpion": {"name": "劇毒鱷蠍", "art": "enemy_fusion_venom_croc_scorpion"},
+	"bear+bear": {"name": "雙熊巨獸", "art": "enemy_fusion_twin_bear_behemoth"},
+	"bear+croc": {"name": "鋼鐵熊鱷", "art": "enemy_fusion_steel_bear_croc"},
+	"croc+croc": {"name": "雙顎鱷王", "art": "enemy_fusion_twin_jaw_croc_king"},
+	"storm_raptor+storm_raptor": {"name": "雙翼骷髏風暴鳥", "art": "enemy_fusion_twin_storm_raptor"},
+	"orbital_lancer+storm_raptor": {"name": "天穹骷髏槍騎", "art": "enemy_fusion_sky_lancer_raptor"},
+	"aegis_guard+defense_turret": {"name": "骷髏要塞砲衛", "art": "enemy_fusion_aegis_turret"},
+	"shadow_panther+shadow_panther": {"name": "雙影骷髏豹王", "art": "enemy_fusion_twin_shadow_panther"},
+	"orbital_lancer+shadow_panther": {"name": "暗影天槍獵手", "art": "enemy_fusion_shadow_sky_lancer"},
+	"aegis_guard+storm_raptor": {"name": "風暴骷髏盾衛", "art": "enemy_fusion_storm_aegis"},
+	"scorpion+shadow_panther": {"name": "毒影骷髏豹蠍", "art": "enemy_fusion_shadow_panther_scorpion"},
+	"aegis_guard+scorpion": {"name": "毒盾骷髏蠍衛", "art": "enemy_fusion_aegis_scorpion"},
+	"scorpion+storm_raptor": {"name": "毒翼骷髏蠍鳥", "art": "enemy_fusion_scorpion_storm_raptor"},
 }
+
+static func enemy_fusion_defined(ids: Array) -> bool:
+	return ids.size() == 2 and ENEMY_FUSIONS.has(fusion_key(ids))
+
+static func enemy_fusion_art(ids: Array) -> String:
+	var d: Dictionary = ENEMY_FUSIONS.get(fusion_key(ids), {})
+	return str(d.get("art", ""))
 
 static func canon_sort(ids: Array) -> Array:
 	var out: Array = ids.duplicate()
