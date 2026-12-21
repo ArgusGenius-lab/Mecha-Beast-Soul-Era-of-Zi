@@ -225,17 +225,29 @@ func _start() -> void:
 	_story_enabled = not campaign.cleared.has(str(stage.id))
 	state = BattleState.new()
 	var alert_lv := campaign.alert_level(stage_index)
-	var boss_cas := ""
+	var boss_cas_list: Array = []
 	if alert_lv > 0:
-		for cid: String in ["cas_falcon_wing", "cas_twin_cannon", "cas_shadow_cloak", "cas_particle_cannon", "cas_titan_launcher", "cas_nano_matrix"]:
-			if not campaign.is_armor_unlocked(cid):
-				boss_cas = cid
+		var cas_pool := ["cas_falcon_wing", "cas_twin_cannon", "cas_shadow_cloak", "cas_particle_cannon", "cas_titan_launcher", "cas_nano_matrix"]
+		# Prefer CAS sets the player cannot obtain yet; fill from the pool
+		# so Lv.4 always fields two distinct sets.
+		for cid: String in cas_pool:
+			if not campaign.is_armor_unlocked(cid) and boss_cas_list.size() < int(GameData.alert_rule(alert_lv).boss_cas):
+				boss_cas_list.append(cid)
+		for cid2: String in cas_pool:
+			if boss_cas_list.size() >= int(GameData.alert_rule(alert_lv).boss_cas):
 				break
-	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000, {"blueprints": campaign.unlocked_blueprints(), "alert_level": alert_lv, "boss_cas": boss_cas, "enemy_scale": campaign.enemy_scale_for(stage_index)})
+			if not boss_cas_list.has(cid2):
+				boss_cas_list.append(cid2)
+	var boss_cas := str(boss_cas_list[0]) if not boss_cas_list.is_empty() else ""
+	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000, {"blueprints": campaign.unlocked_blueprints(), "alert_level": alert_lv, "boss_cas": boss_cas, "boss_cas_list": boss_cas_list, "enemy_scale": campaign.enemy_scale_for(stage_index)})
 	if alert_lv == 1:
 		_push_log(UiKit.T("battle.alert_lv1_warn", {"name": GameData.item_name(boss_cas)}))
-	elif alert_lv >= 2:
+	elif alert_lv == 2:
 		_push_log(UiKit.T("battle.alert_lv2_warn"))
+	elif alert_lv == 3:
+		_push_log(UiKit.T("battle.alert_lv3_warn"))
+	elif alert_lv >= 4:
+		_push_log(UiKit.T("battle.alert_lv4_warn"))
 	state.event.connect(_on_event)
 	view.set_state(state)
 	state.begin_turn("player")
@@ -1020,8 +1032,12 @@ func _play_start_story() -> void:
 	var sequence: Array = []
 	if state.alert_level == 1:
 		sequence.append({"speaker": "系統", "text": "系統警告：AI已適應你的戰術，敵軍全體強化，首領更穿戴了未解封的CAS外掛！", "alert": true})
-	elif state.alert_level >= 2:
+	elif state.alert_level == 2:
 		sequence.append({"speaker": "系統", "text": "紅色警報：失控核心覺醒！敵軍精英可能發動黑暗合體，務必速戰速決！", "alert": true})
+	elif state.alert_level == 3:
+		sequence.append({"speaker": "系統", "text": "紫色警報：AI已完成戰術進化，普通敵軍升階為光學迷彩機械豹與重裝盾衛，務必逐台擊破！", "alert": true})
+	elif state.alert_level >= 4:
+		sequence.append({"speaker": "系統", "text": "黑金警報：最高警戒！首領穿戴雙CAS外掛，敵軍合體上限提升至三組——證明你是Zi紀元的霸主！", "alert": true})
 	if not _story_enabled and sequence.is_empty():
 		_show_briefing(true)
 		return

@@ -123,6 +123,8 @@ func _ready() -> void:
 			v.add_child(UiKit.label(UiKit.T("result.alert_bonus", {"n": int(rw.alert_shards)}), 17, UiKit.ORANGE_HI))
 		if bool(rw.get("badge_new", false)):
 			v.add_child(UiKit.label("★ " + UiKit.T("result.conqueror_badge"), 19, UiKit.GOLD))
+		if bool(rw.get("overlord_badge_new", false)):
+			v.add_child(UiKit.label("◆ " + UiKit.T("result.zi_overlord_badge"), 20, UiKit.GOLD))
 		var rec := str(rw.get("recruited", ""))
 		if rec != "":
 			v.add_child(HSeparator.new())

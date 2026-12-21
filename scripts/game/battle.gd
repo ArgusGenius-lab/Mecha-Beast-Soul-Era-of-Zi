@@ -50,9 +50,11 @@ var discovered := {"fusion": {}, "reaction": {}}
 var fusion_cooldown := 0
 var detached_cas: Array = []  # [{unit_id, item_id, side}] CAS returned to inventory (Tier-3/4 fusion, owner down/absent)
 var blueprints: Dictionary = {}  # unlocked fusion keys; empty = unrestricted (tests)
-var alert_level := 0             # AI alert replay level 0/1/2
-var boss_cas := ""               # CAS worn by the boss at alert Lv.1+
-var dark_fusions_used := 0       # alert Lv.2 dark pair fusions this battle
+var alert_level := 0             # AI alert replay level 0..4
+var boss_cas := ""               # first CAS worn by the boss at alert Lv.1+
+var boss_cas_list: Array = []    # all boss CAS sets (2 at alert Lv.4)
+var dark_fusions_used := 0       # alert Lv.2+ dark pair fusions this battle
+var alert_elites_upgraded := 0   # ordinary enemies promoted at alert Lv.3+
 var protected_lost := false      # trapped ally fell (kill() removes it from units)
 var protected_focus_count := 0   # enemy attacks on protected ally this phase (focus cap)
 var formation := ""  # squad formation judged once at setup; fusion keeps it
@@ -66,7 +68,7 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 	stage = stage_data
 	rows = stage_data.get("map", [])
 	cols = GameData.map_width(rows)
-	features = stage_data.get("features", [])
+	features = (stage_data.get("features", []) as Array).duplicate()
 	goal = str(stage_data.get("goal", "annihilate"))
 	rngen.seed = seed_value
 	units.clear()
@@ -81,9 +83,25 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 	fusion_cooldown = 0
 	detached_cas.clear()
 	blueprints = (options.get("blueprints", {}) as Dictionary).duplicate()
-	alert_level = clampi(int(options.get("alert_level", 0)), 0, 2)
+	alert_level = clampi(int(options.get("alert_level", 0)), 0, 4)
 	boss_cas = str(options.get("boss_cas", ""))
+	boss_cas_list = []
+	for cid: Variant in (options.get("boss_cas_list", []) as Array):
+		if GameData.is_cas_item(str(cid)) and not boss_cas_list.has(str(cid)):
+			boss_cas_list.append(str(cid))
+	if boss_cas_list.is_empty() and GameData.is_cas_item(boss_cas):
+		boss_cas_list.append(boss_cas)
+	if not boss_cas_list.is_empty():
+		boss_cas = str(boss_cas_list[0])
 	dark_fusions_used = 0
+	alert_elites_upgraded = 0
+	# Alert Lv.1+ farming on stages 1-6 deploys 5 units (Campaign) and
+	# enables pair/triple fusion there so formations and triple forms can
+	# be tested while farming; blueprint gating still applies.
+	if alert_level >= 1 and str(stage_data.get("id", "")) in ["s1", "s2", "s3", "s4", "s5", "s6"]:
+		for feat: String in ["pair", "triple"]:
+			if not features.has(feat):
+				features.append(feat)
 	protected_lost = false
 	protected_focus_count = 0
 	formation = ""
@@ -137,11 +155,18 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 			al.regen = int(buff.get("regen", 0))
 		al.display_name = I18n.t("battle.protected_ally", {"name": al.display_name})
 		units.append(al)
-	for e: Array in stage_data.get("enemies", []):
-		var en := BattleUnit.build(str(e[0]), "enemy")
+	var enemy_defs: Array = stage_data.get("enemies", [])
+	var elite_replacements := _alert_elite_replacements(enemy_defs)
+	for ei in range(enemy_defs.size()):
+		var e: Array = enemy_defs[ei]
+		var enemy_id := str(elite_replacements.get(ei, str(e[0])))
+		var en := BattleUnit.build(enemy_id, "enemy")
 		en.uid = next_uid
 		next_uid += 1
 		en.pos = Vector2i(int(e[1]), int(e[2]))
+		if elite_replacements.has(ei):
+			en.tint = Color("d9a0ff")
+			alert_elites_upgraded += 1
 		units.append(en)
 	stats.enemy_total = side_units("enemy").size()
 	var escale := float(options.get("enemy_scale", stage_data.get("enemy_scale", 1.0)))
@@ -167,15 +192,55 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 			u.atk = maxi(1, int(round(float(u.atk) * escale)))
 	_apply_alert()
 
-## Replay AI evolution: Lv.1 enemies +15% atk/def and the boss (or strongest
-## enemy) wears a CAS set the player cannot obtain yet; Lv.2 +25%.
+## Alert Lv.3+: promote two ordinary enemies to elite types (one
+## shadow panther, one aegis guard). Deterministic stage order, basic
+## types first; a promotion is skipped when the elite form could not
+## legally stand on that tile (e.g. a flyer parked over deep water).
+func _alert_elite_replacements(enemy_defs: Array) -> Dictionary:
+	var out: Dictionary = {}
+	var wanted := int(GameData.alert_rule(alert_level).elite_upgrades)
+	if wanted <= 0:
+		return out
+	var basic := ["hyena", "scorpion", "bear", "croc", "orbital_lancer", "storm_raptor"]
+	for upgrade_id: String in GameData.ALERT_ELITE_UPGRADES:
+		if out.size() >= wanted:
+			break
+		var best := -1
+		var best_score := 99
+		for i in range(enemy_defs.size()):
+			if out.has(i):
+				continue
+			var e: Array = enemy_defs[i]
+			var base_id := str(e[0])
+			var def_data: Dictionary = GameData.unit_def(base_id)
+			if bool(def_data.get("boss", false)) or base_id == upgrade_id:
+				continue
+			var fp: Array = def_data.get("footprint", [1, 1])
+			if int(fp[0]) != 1 or int(fp[1]) != 1:
+				continue
+			var probe := BattleUnit.build(upgrade_id, "enemy")
+			if not can_traverse_terrain(probe, Vector2i(int(e[1]), int(e[2]))):
+				continue
+			var score := 0 if basic.has(base_id) else 1
+			if score < best_score:
+				best_score = score
+				best = i
+		if best >= 0:
+			out[best] = upgrade_id
+	return out
+
+## Replay AI evolution (Chen 2026-12-21 four tiers): atk/def and HP
+## multipliers from GameData.ALERT_RULES; the boss (or strongest enemy)
+## wears 1 CAS set from Lv.1 and 2 sets at Lv.4.
 func _apply_alert() -> void:
 	if alert_level <= 0:
 		return
-	var mult := 1.25 if alert_level >= 2 else 1.15
+	var rule := GameData.alert_rule(alert_level)
+	var mult := float(rule.atk_def_mult)
+	var hp_mult := float(rule.hp_mult)
 	# Rescue stages: alert attack growth is capped at the Lv.1 rate so a
-	# trapped ally who cannot move/heal herself stays farmable at Lv.2;
-	# defence growth, boss CAS and dark fusion still raise the challenge.
+	# trapped ally who cannot move/heal herself stays farmable; defence
+	# growth, boss CAS and dark fusion still raise the challenge.
 	var has_protected := false
 	for pu: BattleUnit in side_units("player"):
 		if pu.protected_ally:
@@ -185,17 +250,25 @@ func _apply_alert() -> void:
 	for u: BattleUnit in side_units("enemy"):
 		u.atk = int(round(float(u.atk) * atk_mult))
 		u.def = int(round(float(u.def) * mult))
+		if hp_mult != 1.0:
+			u.max_hp = maxi(1, int(round(float(u.max_hp) * hp_mult)))
+			u.hp = u.max_hp
 		if boss_unit == null or (u.boss and not boss_unit.boss) or (u.boss == boss_unit.boss and u.max_hp > boss_unit.max_hp):
 			boss_unit = u
-	if boss_unit != null and GameData.is_cas_item(boss_cas):
-		boss_unit.equip["armor_set"] = boss_cas
-		BattleUnit.apply_cas_effects(boss_unit, [boss_cas])
-		boss_unit.tint = Color("ff5ad2")
+	var cas_wanted := mini(int(rule.boss_cas), boss_cas_list.size())
+	if boss_unit != null and cas_wanted > 0:
+		var worn: Array = boss_cas_list.slice(0, cas_wanted)
+		boss_unit.equip["armor_set"] = str(worn[0])
+		boss_unit.cas_loadout.clear()
+		for cid: Variant in worn:
+			boss_unit.cas_loadout.append({"item_id": str(cid), "owner_id": boss_unit.base_id})
+		BattleUnit.apply_cas_effects(boss_unit, worn)
+		boss_unit.tint = Color("ff5ad2") if cas_wanted < 2 else Color("ffd24a")
 
-## Alert Lv.2: two adjacent enemy elites, either below 60% HP, dark-fuse
-## into a high-tier beast (max 2 per battle). Returns true if fused.
+## Alert Lv.2+: two adjacent enemy elites, either below 60% HP, dark-fuse
+## into a high-tier beast (max 2 per battle, 3 at Lv.4). Returns true if fused.
 func try_dark_fusion() -> bool:
-	if alert_level < 2 or dark_fusions_used >= 2 or outcome != "":
+	if alert_level < 2 or dark_fusions_used >= int(GameData.alert_rule(alert_level).dark_fusion_cap) or outcome != "":
 		return false
 	var list: Array = []
 	for u: BattleUnit in side_units("enemy"):
@@ -2243,7 +2316,7 @@ func plan_enemy_fusion() -> void:
 			return
 		if u.is_fused():
 			fused_count += 1
-	if fused_count >= 2:
+	if fused_count >= int(GameData.alert_rule(alert_level).enemy_fusion_cap):
 		return
 	var list: Array = []
 	for u: BattleUnit in side_units("enemy"):

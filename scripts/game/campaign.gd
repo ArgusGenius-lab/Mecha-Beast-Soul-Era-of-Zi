@@ -18,6 +18,7 @@ var unlocked_armors: Dictionary = {}  # CAS armor id -> true (tower rewards)
 var codex_triple_advanced := false  # stage-10 reward: advanced triple-fusion codex
 var clear_counts: Dictionary = {}    # stage id -> cumulative clears (AI alert)
 var conqueror_badges: Dictionary = {}  # stage id -> true (alert Lv.2 clear)
+var zi_overlord_badges: Dictionary = {}  # stage id -> true (alert Lv.4 clear)
 var legacy_quad := false             # pre-pacing saves keep quad blueprints
 var legacy_triples: Dictionary = {}  # triples unlocked before the 8-by-stage-10 trim; never confiscated
 var rank_rewards_claimed: Dictionary = {}  # stage id -> best rank tier already paid ("B"/"A"/"S")
@@ -35,6 +36,7 @@ func new_game() -> void:
 	codex_triple_advanced = false
 	clear_counts.clear()
 	conqueror_badges.clear()
+	zi_overlord_badges.clear()
 	legacy_quad = false
 	legacy_triples.clear()
 	rank_rewards_claimed.clear()
@@ -263,11 +265,11 @@ func clear_count(stage_index: int) -> int:
 func replay_count(stage_index: int) -> int:
 	return maxi(0, clear_count(stage_index) - 1)
 
-## AI alert level for the NEXT run: Lv.1 at 3 replays, Lv.2 at 5 replays
-## (i.e. the 4th / 6th total clear triggers it).
+## AI alert level for the NEXT run (Chen 2026-12-21): stages 1-9 use
+## four tiers at 3 / 5 / 7 / 10 replays; stage 10 stays capped at Lv.2
+## with its 2-replay limit until the next story beat.
 func alert_level(stage_index: int) -> int:
-	var n := replay_count(stage_index)
-	return 2 if n >= 5 else (1 if n >= 3 else 0)
+	return GameData.alert_level_for_replays(replay_count(stage_index), stage_index)
 
 ## Replay cap after first clear (Chen 2026-12-21: stage 10 may be
 ## replayed only twice for now, more opens later). Data-driven via the
@@ -311,6 +313,9 @@ func enemy_scale_for(stage_index: int) -> float:
 func has_badge(stage_index: int) -> bool:
 	return bool(conqueror_badges.get(str(GameData.stage(stage_index).id), false))
 
+func has_overlord_badge(stage_index: int) -> bool:
+	return bool(zi_overlord_badges.get(str(GameData.stage(stage_index).id), false))
+
 # ---- squad ------------------------------------------------------------------------
 ## Unit captured for this stage (s10: fox joined at s9, then captured by the
 ## Swordmaster). It cannot deploy; it appears as the trapped ally instead.
@@ -320,7 +325,12 @@ func captured_unit(stage_index: int) -> String:
 	return str(GameData.stage(stage_index).get("captured", ""))
 
 func deploy_limit(stage_index: int) -> int:
-	return mini(MAX_SQUAD, int(GameData.stage(stage_index).get("deploy", 3)))
+	var limit := int(GameData.stage(stage_index).get("deploy", 3))
+	# Alert Lv.1+ on stages 1-6 unlocks a 5-unit deployment so farming
+	# can test formations and triple fusion (Chen 2026-12-21).
+	if stage_index < 6 and alert_level(stage_index) >= 1:
+		limit = maxi(limit, 5)
+	return mini(MAX_SQUAD, limit)
 
 func toggle_squad(unit_id: String, stage_index: int) -> bool:
 	if not roster.has(unit_id):
@@ -506,14 +516,18 @@ func apply_victory(stage_index: int, turns: int, discovered: Dictionary, stats: 
 	var alert := alert_level(stage_index)
 	var alert_shards := 0
 	var badge_new := false
+	var overlord_badge_new := false
 	if not first and alert > 0:
 		var base_shards := maxi(2, int((stage.get("reward", {}) as Dictionary).get("shard", 2)))
-		alert_shards = int(round(float(base_shards) * (0.6 if alert >= 2 else 0.3)))
+		alert_shards = int(round(float(base_shards) * float(GameData.alert_rule(alert).shard_mult)))
 		add_item("shard", alert_shards)
 		gained.append(["shard", alert_shards])
 		if alert >= 2 and not has_badge(stage_index):
 			conqueror_badges[str(stage.id)] = true
 			badge_new = true
+		if alert >= 4 and not has_overlord_badge(stage_index):
+			zi_overlord_badges[str(stage.id)] = true
+			overlord_badge_new = true
 	clear_counts[str(stage.id)] = clear_count(stage_index) + 1
 	var eval := evaluate_rank(stage_index, turns, stats)
 	var rank := str(eval.rank)
@@ -544,7 +558,7 @@ func apply_victory(stage_index: int, turns: int, discovered: Dictionary, stats: 
 				add_item(id2, diff)
 				rank_gained.append([id2, diff])
 			rank_rewards_claimed[str(stage.id)] = best
-	return {"gained": gained, "rank_gained": rank_gained, "best_rank": best, "recruited": recruited, "rank": rank, "eval": eval, "first": first, "armor_unlocked": armor_unlocked, "codex_unlocked": codex_unlocked, "alert_level": alert, "alert_shards": alert_shards, "badge_new": badge_new, "clear_count": clear_count(stage_index)}
+	return {"gained": gained, "rank_gained": rank_gained, "best_rank": best, "recruited": recruited, "rank": rank, "eval": eval, "first": first, "armor_unlocked": armor_unlocked, "codex_unlocked": codex_unlocked, "alert_level": alert, "alert_shards": alert_shards, "badge_new": badge_new, "overlord_badge_new": overlord_badge_new, "clear_count": clear_count(stage_index)}
 
 func note_discoveries(discovered: Dictionary) -> void:
 	for k: String in (discovered.get("fusion", {}) as Dictionary):
@@ -562,7 +576,7 @@ func to_dict() -> Dictionary:
 		"unlocked": unlocked, "squad": squad.duplicate(),
 		"codex_fusions": codex_fusions.duplicate(true), "codex_reactions": codex_reactions.duplicate(true),
 		"seen_tips": seen_tips.duplicate(true), "unlocked_armors": unlocked_armors.duplicate(true), "codex_triple_advanced": codex_triple_advanced,
-		"clear_counts": clear_counts.duplicate(true), "conqueror_badges": conqueror_badges.duplicate(true), "legacy_quad": legacy_quad, "legacy_triples": legacy_triples.duplicate(true), "rank_rewards_claimed": rank_rewards_claimed.duplicate(true), "cas_levels": cas_levels.duplicate(true),
+		"clear_counts": clear_counts.duplicate(true), "conqueror_badges": conqueror_badges.duplicate(true), "zi_overlord_badges": zi_overlord_badges.duplicate(true), "legacy_quad": legacy_quad, "legacy_triples": legacy_triples.duplicate(true), "rank_rewards_claimed": rank_rewards_claimed.duplicate(true), "cas_levels": cas_levels.duplicate(true),
 	}
 
 func from_dict(d: Dictionary) -> bool:
@@ -683,6 +697,14 @@ func from_dict(d: Dictionary) -> bool:
 	var cb: Variant = d.get("conqueror_badges", {})
 	if cb is Dictionary:
 		conqueror_badges = (cb as Dictionary).duplicate(true)
+	# Old saves predate the Lv.4 badge: absent field = none earned yet,
+	# existing conqueror badges/counts are untouched.
+	var ob: Variant = d.get("zi_overlord_badges", {})
+	zi_overlord_badges.clear()
+	if ob is Dictionary:
+		for sid4: Variant in ob:
+			if bool(ob[sid4]):
+				zi_overlord_badges[str(sid4)] = true
 	if d.has("legacy_triples"):
 		var lt: Variant = d.get("legacy_triples", {})
 		if lt is Dictionary:
