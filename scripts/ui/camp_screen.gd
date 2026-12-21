@@ -33,6 +33,11 @@ var _back_button: Button
 func setup(c: Campaign) -> void:
 	campaign = c
 	sel_stage = mini(c.unlocked, GameData.stage_count() - 1)
+	# Recruit scheduled before the selected stage joins as soon as camp
+	# opens on that stage (e.g. fox right after clearing s8), without
+	# needing to tap another stage first (Chen 2026-12-21).
+	if c.ensure_recruit(sel_stage) != "":
+		c.save()
 	if not c.roster.has(sel_unit):
 		sel_unit = str(c.roster.keys()[0])
 
@@ -909,6 +914,7 @@ func _codex_sets(lst: VBoxContainer) -> void:
 # Sortie tab
 # ======================================================================================
 func _build_sortie() -> void:
+	campaign.ensure_recruit(sel_stage)
 	var left := _frame(0, 0, 360, 594)
 	left.add_child(UiKit.label(UiKit.T("作戰地圖"), 18, UiKit.CYAN))
 	var stage_list := _scroll_in(left)

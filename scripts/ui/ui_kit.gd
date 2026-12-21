@@ -51,13 +51,25 @@ static func ui_scale() -> float:
 static func scaled_size(size: int) -> int:
 	return int(round(float(size) * ui_scale()))
 
+const TEX_CACHE_LIMIT := 48
+
 static func tex(path: String) -> Texture2D:
 	if _tex_cache.has(path):
-		return _tex_cache[path]
+		var hit: Texture2D = _tex_cache[path]
+		# Refresh recency (Dictionary keeps insertion order).
+		_tex_cache.erase(path)
+		_tex_cache[path] = hit
+		return hit
 	var t: Texture2D = null
 	if ResourceLoader.exists(path):
 		t = load(path) as Texture2D
 	_tex_cache[path] = t
+	# Cap decoded textures held forever: browsing the codex loads every
+	# 512px portrait, and an unbounded cache can OOM-kill iOS Safari
+	# when the next battle loads (Chen s9 crash 2026-12-21). Visible
+	# nodes keep their own references, so eviction only drops ours.
+	while _tex_cache.size() > TEX_CACHE_LIMIT:
+		_tex_cache.erase(_tex_cache.keys()[0])
 	return t
 
 static func fusion_tex(stem: String) -> Texture2D:
