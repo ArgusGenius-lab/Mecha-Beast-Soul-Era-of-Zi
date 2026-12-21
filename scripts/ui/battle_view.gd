@@ -148,7 +148,7 @@ const ULTIMATE_SKILLS: Array[String] = [
 	"colossus_slam", "charged_particle_cannon", "full_salvo",
 ]
 const ULT_BANNER_SECONDS := 1.8
-const ULT_HIT_DELAY := 1.08
+const ULT_HIT_DELAY := 1.8 # = banner: map effects start only after cut-in ends (Chen 2026-12-21)
 # Ultimate cut-in is a compact strip (Chen 2026-12-18): one fifth of the
 # board height, floating 2-3 tiles above the attacker, so the battlefield
 # strike/shape effects underneath stay visible. Fusion transform staging
@@ -166,7 +166,7 @@ static func ult_cutin_rect(board: Vector2, tile: float, anchor: Vector2) -> Rect
 	var y := clampf(anchor.y - ULT_CUTIN_TILES_ABOVE * tile - h, 2.0, maxf(2.0, board.y - h - 2.0))
 	return Rect2(x, y, w, h)
 const ULT_REDUCED_SECONDS := 0.7
-const ULT_REDUCED_HIT_DELAY := 0.3
+const ULT_REDUCED_HIT_DELAY := 0.7 # = reduced banner seconds
 const STRIKE_SECONDS := 0.45
 # Raised terrain sits *in* the map, not on it: warm rock/grass skirt tones
 # blend the foothill into the plain. No black drop-shadow blocks anywhere.
@@ -834,6 +834,9 @@ func on_event(kind: String, data: Dictionary) -> void:
 		# a forced split (fusion HP hit zero) waits for the killing hit
 		# exactly like a defeat, then explodes before its parts appear.
 		var hit_at := _last_attack_at + 0.2 / sp
+		# Ultimate: every map feedback (damage/status/reaction/zone...)
+		# waits until the cut-in display animation has fully ended.
+		hit_at = maxf(hit_at, _last_ult_hit_at)
 		if kind in ["defeat", "split"] and bool(data.get("forced", kind == "defeat")):
 			hit_at = maxf(hit_at, _last_ult_hit_at)
 			var boom := explosion_seconds(int(data.get("fusion_tier", 1)), bool(data.get("boss", false)), reduced()) / sp
@@ -861,28 +864,35 @@ func on_event(kind: String, data: Dictionary) -> void:
 				v.moving = not points.is_empty()
 		"attack", "skill", "combo":
 			var u2 := state.get_unit(int(data.uid))
+			var ult_now := kind == "skill" and is_ultimate_skill(str(data.get("skill_id", "")))
 			if u2 != null:
 				var v2 := _vis(u2)
 				var dir := (center_of(data.to) - center_of(data.from)).normalized()
-				v2.lunge = dir * 16.0
-				v2.lunge_t = 0.28 / sp
+				if ult_now:
+					# Map lunge waits for the cut-in to finish.
+					var lunge_tw := create_tween()
+					lunge_tw.tween_interval(ult_hit_delay(reduced()) / sp)
+					lunge_tw.tween_callback(func() -> void:
+						v2.lunge = dir * 16.0
+						v2.lunge_t = 0.28 / sp)
+				else:
+					v2.lunge = dir * 16.0
+					v2.lunge_t = 0.28 / sp
 			if kind == "combo":
 				var p := state.get_unit(int(data.partner))
 				if p != null:
 					var v3 := _vis(p)
 					v3.lunge = (center_of(data.to) - center_of(p.pos)).normalized() * 16.0
 					v3.lunge_t = 0.28 / sp
-			if kind == "skill" or kind == "combo":
+			if (kind == "skill" or kind == "combo") and not ult_now:
 				camera_punch(center_of(data.to))
 			if kind == "skill":
 				var col := GameData.element_color(str(data.element))
 				var skill_id := str(data.get("skill_id", ""))
 				var style := strike_fx_for_skill(skill_id)
-				# AoE shape effect fires the moment the skill is cast
-				# (delay 0), not after the cut-in hit beat, so the
-				# covered tiles light up immediately and stay through
-				# the hit. Splash/pierce skills get it too, not only
-				# shaped ultimates.
+				# AoE shape effect: non-ultimates fire at cast (delay 0);
+				# ultimates wait until the cut-in display animation ends,
+				# then the map effect executes (Chen 2026-12-21).
 				if u2 != null:
 					var cast_tiles: Array = []
 					if str(GameData.skill_def(skill_id).get("shape", "")) != "":
@@ -894,11 +904,12 @@ func on_event(kind: String, data: Dictionary) -> void:
 					if cast_tiles.is_empty() and is_ultimate_skill(skill_id):
 						cast_tiles = ult_shape_fx_tiles(u2.fusion_tier, data.to, u2.aoe, state.cols, state.rows.size())
 					if not cast_tiles.is_empty():
-						var cast_dur := (ult_hit_delay(reduced()) + 0.7) / sp if is_ultimate_skill(skill_id) else 0.65 / sp
+						var ult_cast := is_ultimate_skill(skill_id)
+						var cast_dur := 0.7 / sp if ult_cast else 0.65 / sp
 						_add_fx({"kind": "shape_fx", "style": style, "color": col,
 							"tiles": cast_tiles,
 							"from": center_of(data.from), "to": center_of(data.to),
-							"delay": 0.0, "dur": cast_dur})
+							"delay": ult_hit_delay(reduced()) / sp if ult_cast else 0.0, "dur": cast_dur})
 				if is_ultimate_skill(skill_id):
 					# Cut-in first: attacker vs defender portraits + skill
 					# banner, then the strike lands on the defender portrait
@@ -950,11 +961,12 @@ func on_event(kind: String, data: Dictionary) -> void:
 		"damage":
 			var tgt := state.get_unit(int(data.uid))
 			var pos: Vector2 = center_of(data.pos)
-			_add_fx({"kind": "text", "pos": pos + Vector2(randf_range(-8, 8), -26), "text": str(int(data.amount)), "color": Color("ffd0d0") if str(data.side) == "player" else Color.WHITE, "dur": 0.8 / sp, "size": 22, "delay": _hit_delay})
-			_add_fx({"kind": "burst", "pos": pos, "color": Color("ffb36b"), "dur": 0.3 / sp, "count": int(round(8.0 * density() + 3.0)), "delay": _hit_delay})
-			if _hit_delay > 0.0:
+			var dmg_delay := maxf(0.0, _last_ult_hit_at - _time) if _last_ult_hit_at > _last_attack_at else _hit_delay
+			_add_fx({"kind": "text", "pos": pos + Vector2(randf_range(-8, 8), -26), "text": str(int(data.amount)), "color": Color("ffd0d0") if str(data.side) == "player" else Color.WHITE, "dur": 0.8 / sp, "size": 22, "delay": dmg_delay})
+			_add_fx({"kind": "burst", "pos": pos, "color": Color("ffb36b"), "dur": 0.3 / sp, "count": int(round(8.0 * density() + 3.0)), "delay": dmg_delay})
+			if dmg_delay > 0.0:
 				var tw2 := create_tween()
-				tw2.tween_interval(_hit_delay)
+				tw2.tween_interval(dmg_delay)
 				tw2.tween_callback(func() -> void:
 					_spawn_hit_sparks(pos)
 					camera_shake(3.0, 0.1))
