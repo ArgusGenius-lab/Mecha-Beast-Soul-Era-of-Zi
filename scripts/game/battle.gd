@@ -55,6 +55,7 @@ var boss_cas := ""               # CAS worn by the boss at alert Lv.1+
 var dark_fusions_used := 0       # alert Lv.2 dark pair fusions this battle
 var protected_lost := false      # trapped ally fell (kill() removes it from units)
 var protected_focus_count := 0   # enemy attacks on protected ally this phase (focus cap)
+var formation := ""  # squad formation judged once at setup; fusion keeps it
 var _undo: Dictionary = {}
 
 # ----------------------------------------------------------------------------
@@ -84,16 +85,31 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 	dark_fusions_used = 0
 	protected_lost = false
 	protected_focus_count = 0
+	formation = ""
 	stats = {"kills": 0, "losses": 0, "fusions": 0, "reactions": 0, "combos": 0, "turns": 1, "damage_taken": 0, "player_max_hp": 0, "enemy_total": 0, "defeat_reason": ""}
 	var spawns: Array = stage_data.get("spawns", [])
 	for i in range(mini(roster.size(), spawns.size())):
 		var entry: Dictionary = roster[i]
-		var u := BattleUnit.build(str(entry.get("id", "tiger")), "player", entry.get("equip", {}), str(entry.get("soul", "")))
+		var u := BattleUnit.build(str(entry.get("id", "tiger")), "player", entry.get("equip", {}), str(entry.get("soul", "")), entry.get("cas_levels", {}))
 		u.uid = next_uid
 		next_uid += 1
 		var sp: Array = spawns[i]
 		u.pos = Vector2i(int(sp[0]), int(sp[1]))
 		units.append(u)
+	# Squad formation: judged once from deployed elements (protected
+	# ally excluded), never cancelled by fusion (Chen 2026-12-21).
+	var deployed_elements: Array = []
+	for pu: BattleUnit in side_units("player"):
+		deployed_elements.append(pu.element)
+	formation = GameData.formation_for(deployed_elements)
+	if formation != "":
+		var bonus_en := int(GameData.formation_effect(formation, "initial_en"))
+		var resonance_turns := int(GameData.formation_effect(formation, "resonance_turns"))
+		for pu2: BattleUnit in side_units("player"):
+			if bonus_en > 0:
+				pu2.en = mini(pu2.max_en, pu2.en + bonus_en)
+			if resonance_turns > 0:
+				pu2.status["resonance"] = resonance_turns
 	for u: BattleUnit in side_units("player"):
 		stats.player_max_hp = int(stats.player_max_hp) + u.max_hp
 	for a: Array in stage_data.get("allies", []):
@@ -411,7 +427,7 @@ func _path_field(u: BattleUnit) -> Dictionary:
 	var best: Dictionary = {u.pos: 0}
 	var parent: Dictionary = {}
 	var open: Array = [u.pos]
-	var limit := eff_mov(u)
+	var limit := u.bonus_move_left if u.bonus_move_left > 0 else eff_mov(u)
 	if limit <= 0:
 		return {"best": best, "parent": parent}
 	while not open.is_empty():
@@ -546,16 +562,24 @@ func _crit_mult(att: BattleUnit) -> float:
 func calc_damage(att: BattleUnit, target: BattleUnit, power: float, element: String, skill: bool = false, def_ignore: float = 0.0) -> int:
 	var raw := eff_atk(att) * power * GameData.element_mult(element, target.element)
 	if skill:
-		raw *= 1.0 + float(att.skill_pow) / 100.0
+		raw *= (1.0 + float(att.skill_pow) / 100.0) * att.skill_mult
 	if target.has_status("overheat"):
 		raw *= OVERHEAT_DAMAGE_MULT  # anchored: evasion -50pp and +25% damage taken
-	var factor := 100.0 / (100.0 + eff_def(target) * (1.0 - clampf(def_ignore, 0.0, 1.0)) * 3.0)
+	var factor := 100.0 / (100.0 + eff_def(target) * (1.0 - clampf(def_ignore + att.def_ignore, 0.0, 1.0)) * 3.0)
 	var dmg := maxi(1, int(round(raw * factor)))
 	if att.side == "enemy":
 		dmg = maxi(1, int(round(float(dmg) * _tune("gameplay.enemy.damage_multiplier", 1.0))))
 	return dmg
 
+const NEGATIVE_STATUSES: Array[String] = ["burn", "slow", "weak", "blind", "silence", "stun", "freeze", "armor_break", "overheat"]
+
 func add_status(u: BattleUnit, name: String, turns: int) -> void:
+	# Yinyang formation: 30% status resistance for player units.
+	if u.side == "player" and formation == "yinyang" and NEGATIVE_STATUSES.has(name) \
+			and rngen.randf() < GameData.formation_effect(formation, "status_resist"):
+		event.emit("resist", {"uid": u.uid, "pos": u.pos})
+		say(I18n.t("battle.formation_resist", {"name": u.display_name}))
+		return
 	if u.boss and name in ["stun", "silence", "freeze"]:
 		# Boss control immunity converts to weak + armor_break for
 		# 1 turn instead of doing nothing (Chen balance pass).
@@ -570,7 +594,7 @@ func add_status(u: BattleUnit, name: String, turns: int) -> void:
 
 const APEX_FINAL_SKILL := {"tiger+eagle+rhino+fox": "genesis_final", "wolf+rhino+turtle+fox": "abyss_final"}
 
-func apply_damage(src: BattleUnit, target: BattleUnit, amount: int) -> void:
+func apply_damage(src: BattleUnit, target: BattleUnit, amount: int, is_reflect: bool = false) -> void:
 	if not target.alive:
 		return
 	var remaining := amount
@@ -585,10 +609,17 @@ func apply_damage(src: BattleUnit, target: BattleUnit, amount: int) -> void:
 		stats.damage_taken = int(stats.damage_taken) + mini(remaining, maxi(0, target.hp))
 	target.hp -= remaining
 	event.emit("damage", {"uid": target.uid, "amount": remaining, "pos": target.pos, "side": target.side})
+	# Genbu resonance reflect: 25% of damage taken back to the attacker,
+	# never chains into another reflect.
+	var reflect_dmg := int(round(float(remaining) * target.reflect_pct)) if not is_reflect and src != null and src != target and src.alive and target.reflect_pct > 0.0 else 0
 	if target.hp <= 0:
 		_on_zero(target, src)
 	else:
 		_maybe_overdrive(target)
+	if reflect_dmg > 0 and src.alive:
+		event.emit("reflect", {"uid": target.uid, "target_uid": src.uid, "amount": reflect_dmg, "pos": src.pos})
+		say(I18n.t("battle.reflect", {"name": target.display_name, "amount": reflect_dmg}))
+		apply_damage(target, src, reflect_dmg, true)
 
 ## Tier-4 apex red-HP burst: once per battle at HP<=30%, resets action
 ## and unlocks the final skill. Battle-local state only, never saved.
@@ -624,6 +655,10 @@ func kill(u: BattleUnit, _src: BattleUnit = null) -> void:
 	if not u.alive:
 		return
 	u.alive = false
+	# Suzaku resonance: killer restores EN.
+	if _src != null and _src.alive and _src.kill_en > 0 and _src.side != u.side:
+		_src.en = mini(_src.max_en, _src.en + _src.kill_en)
+		event.emit("kill_en", {"uid": _src.uid, "amount": _src.kill_en, "pos": _src.pos})
 	if u.protected_ally:
 		protected_lost = true
 	units.erase(u)
@@ -678,7 +713,8 @@ func trigger_reaction(key: String, center: Vector2i, source: BattleUnit, atk_val
 			continue
 		reacted.append(t)
 		var factor := 100.0 / (100.0 + eff_def(t) * 3.0)
-		var dmg := maxi(1, int(round(atk_value * float(r.dmg) * factor)))
+		var reaction_mult := GameData.formation_effect(formation, "reaction_mult", 1.0) if side == "player" else 1.0
+		var dmg := maxi(1, int(round(atk_value * float(r.dmg) * reaction_mult * factor)))
 		apply_damage(source, t, dmg)
 		if t.alive and bool(r.get("cleanse", false)):
 			for good: String in ["power", "resonance", "awake", "shield"]:
@@ -717,6 +753,7 @@ func begin_turn(side: String) -> void:
 			continue
 		u.acted = false
 		u.moved = false
+		u.bonus_move_left = 0
 		_undo.erase(u.uid)
 		if u.max_en > 0:
 			u.en = mini(u.max_en, u.en + 1 + int(_tune("gameplay.energy.regen_bonus", 0.0)))
@@ -725,6 +762,10 @@ func begin_turn(side: String) -> void:
 			for ally: BattleUnit in side_units(side):
 				if ally.alive and ally != u and unit_dist(u, ally) <= 1:
 					passive_heal.call(ally, u.aura_heal)
+		# Genbu resonance: refresh shield to 10% max HP each own turn
+		# (refresh, never stacks above the larger existing shield).
+		if u.turn_shield_pct > 0 and u.alive:
+			u.shield_hp = maxi(u.shield_hp, int(ceil(float(u.max_hp) * float(u.turn_shield_pct) / 100.0)))
 		# Zone / hazard effects apply once even when several footprint
 		# cells of a 2x2 unit stand in them.
 		var zone_dmg := 0
@@ -930,12 +971,24 @@ func _undo_lock(u: BattleUnit) -> void:
 	if _undo.has(u.uid):
 		(_undo[u.uid] as Dictionary).ok = false
 
+## May move now: normal unmoved action, or seiryu hit-and-run bonus
+## move pending after attacking/using a skill.
+func can_move(u: BattleUnit) -> bool:
+	if u == null or not u.alive or phase != "player" or u.side != "player" or u.protected_ally or outcome != "":
+		return false
+	return u.bonus_move_left > 0 or (not u.acted and not u.moved)
+
 func act_move(u: BattleUnit, to: Vector2i) -> bool:
-	if not can_act(u) or u.moved:
+	if not can_move(u):
 		return false
 	if not reachable(u).has(to) or to == u.pos:
 		return false
+	var was_bonus := u.bonus_move_left > 0
 	_move_unit(u, to)
+	if was_bonus:
+		u.bonus_move_left = 0
+		u.moved = true
+		_undo.erase(u.uid)  # hit-and-run move cannot be undone into a second action
 	return true
 
 func can_undo(u: BattleUnit) -> bool:
@@ -985,6 +1038,15 @@ func _credit_effective_fusion(u: BattleUnit) -> void:
 		u.fusion_credit_pending = false
 		stats.fusions = int(stats.fusions) + 1
 
+## End a unit's action; seiryu resonance grants a hit-and-run bonus
+## move (player units; enemy AI simply does not spend it).
+func _finish_action(u: BattleUnit) -> void:
+	u.acted = true
+	u.moved = true
+	if u.alive and u.post_action_move > 0:
+		u.bonus_move_left = u.post_action_move
+		event.emit("bonus_move", {"uid": u.uid, "amount": u.post_action_move, "pos": u.pos})
+
 func act_attack(u: BattleUnit, target: BattleUnit) -> bool:
 	if not can_act(u) or target == null or not target.alive or target.side == u.side:
 		return false
@@ -999,8 +1061,7 @@ func act_attack(u: BattleUnit, target: BattleUnit) -> bool:
 	if u.aoe > 0:
 		_splash(u, pos, u.aoe, 0.65, u.element, target)
 	_attack_effects(u, target)
-	u.acted = true
-	u.moved = true
+	_finish_action(u)
 	check_outcome()
 	return true
 
@@ -1301,8 +1362,7 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 				say(I18n.t("battle.skill_used", {"user": u.display_name, "skill": GameData.skill_name(id)}))
 	if u.overdrive_unlocked and id == final_skill_id(u):
 		u.overdrive_unlocked = false  # final art fires once per overdrive
-	u.acted = true
-	u.moved = true
+	_finish_action(u)
 	check_outcome()
 	return true
 
@@ -1343,12 +1403,12 @@ func combo_preview(u: BattleUnit, p: BattleUnit) -> Dictionary:
 	var a := u.element
 	var b := p.element
 	if a == b:
-		return {"name": I18n.t("combo.same.name"), "mult": 1.3, "desc": I18n.t("combo.same.desc")}
+		return {"name": I18n.t("combo.same.name"), "mult": 1.3 + GameData.formation_effect(formation, "combo_add"), "desc": I18n.t("combo.same.desc")}
 	if a == "light" or b == "light":
 		var lk := GameData.pair_key(a, b)
-		return {"name": GameData.reaction_name(lk), "mult": 1.0, "desc": GameData.reaction_desc(lk), "reaction": lk}
+		return {"name": GameData.reaction_name(lk), "mult": 1.0 + GameData.formation_effect(formation, "combo_add"), "desc": GameData.reaction_desc(lk), "reaction": lk}
 	var key := GameData.pair_key(a, b)
-	return {"name": GameData.reaction_name(key), "mult": 1.0, "desc": GameData.reaction_desc(key), "reaction": key}
+	return {"name": GameData.reaction_name(key), "mult": 1.0 + GameData.formation_effect(formation, "combo_add"), "desc": GameData.reaction_desc(key), "reaction": key}
 
 func act_combo(u: BattleUnit, p: BattleUnit, target: BattleUnit) -> bool:
 	if not combo_partners(u).has(p) or target == null or not target.alive or target.side == u.side:
@@ -1382,10 +1442,8 @@ func act_combo(u: BattleUnit, p: BattleUnit, target: BattleUnit) -> bool:
 	elif u.element == "light" or p.element == "light":
 		pass  # handled as holy purification reaction above
 	_attack_effects(u, target)
-	u.acted = true
-	u.moved = true
-	p.acted = true
-	p.moved = true
+	_finish_action(u)
+	_finish_action(p)
 	stats.combos = int(stats.combos) + 1
 	check_outcome()
 	return true
@@ -1617,13 +1675,13 @@ func _cas_entries(sources: Array, leaves: Array) -> Array:
 			var key := str(entry.get("owner_id", "")) + "|" + str(entry.get("item_id", ""))
 			if GameData.is_cas_item(str(entry.get("item_id", ""))) and not seen.has(key):
 				seen[key] = true
-				out.append({"item_id": str(entry.item_id), "owner_id": str(entry.owner_id), "side": src.side})
+				out.append({"item_id": str(entry.item_id), "owner_id": str(entry.owner_id), "side": src.side, "level": int(entry.get("level", 0))})
 	for leaf: BattleUnit in leaves:
 		var item_id := str(leaf.equip.get("armor_set", ""))
 		var key := leaf.base_id + "|" + item_id
 		if GameData.is_cas_item(item_id) and not seen.has(key):
 			seen[key] = true
-			out.append({"item_id": item_id, "owner_id": leaf.base_id, "side": leaf.side})
+			out.append({"item_id": item_id, "owner_id": leaf.base_id, "side": leaf.side, "level": leaf.cas_level})
 	return out
 
 ## CAS item ids a fusion option would inherit (pair) or detach (Tier-3/4),
@@ -1659,7 +1717,7 @@ func _record_cas_detached(owner_id: String, item_id: String, side: String, pos: 
 func _rebuild_leaf_stats(leaf: BattleUnit, equip: Dictionary) -> void:
 	var hp_ratio := leaf.hp_ratio()
 	var en_ratio := clampf(float(leaf.en) / float(maxi(1, leaf.max_en)), 0.0, 1.0) if leaf.max_en > 0 else 0.0
-	var plain := BattleUnit.build(leaf.base_id, leaf.side, equip, leaf.soul)
+	var plain := BattleUnit.build(leaf.base_id, leaf.side, equip, leaf.soul, {str(equip.get("armor_set", "")): leaf.cas_level})
 	leaf.equip = equip
 	leaf.skills = plain.skills.duplicate()
 	leaf.flying = plain.flying
@@ -1672,6 +1730,13 @@ func _rebuild_leaf_stats(leaf: BattleUnit, equip: Dictionary) -> void:
 	leaf.skill_pow = plain.skill_pow
 	leaf.regen = plain.regen
 	leaf.fuse_bonus = plain.fuse_bonus
+	leaf.skill_mult = plain.skill_mult
+	leaf.kill_en = plain.kill_en
+	leaf.reflect_pct = plain.reflect_pct
+	leaf.turn_shield_pct = plain.turn_shield_pct
+	leaf.post_action_move = plain.post_action_move
+	leaf.def_ignore = plain.def_ignore
+	leaf.cas_level = plain.cas_level
 	leaf.atk = plain.atk
 	leaf.def = plain.def
 	leaf.mov = plain.mov
@@ -1753,6 +1818,14 @@ func make_fused(leaves: Array, leader: BattleUnit, enemy: bool, sources: Array =
 		fb += l.fuse_bonus
 		f.skill_pow = maxi(f.skill_pow, l.skill_pow)
 		f.regen = maxi(f.regen, l.regen)
+		f.skill_mult = maxf(f.skill_mult, l.skill_mult)
+		f.kill_en = maxi(f.kill_en, l.kill_en)
+		f.reflect_pct = maxf(f.reflect_pct, l.reflect_pct)
+		f.turn_shield_pct = maxi(f.turn_shield_pct, l.turn_shield_pct)
+		f.post_action_move = maxi(f.post_action_move, l.post_action_move)
+		f.def_ignore = maxf(f.def_ignore, l.def_ignore)
+		if l.has_status("resonance"):
+			f.status["resonance"] = maxi(int(f.status.get("resonance", 0)), int(l.status.get("resonance", 0)))
 	# HP/EN inheritance: average of the source units' current ratios,
 	# applied to the new unit's own maxima.
 	# Weight by source part count and read the sources' CURRENT hp, so a
@@ -1818,8 +1891,11 @@ func make_fused(leaves: Array, leader: BattleUnit, enemy: bool, sources: Array =
 	if n == 2:
 		var kept: Array = cas_entries.slice(0, CAS_MAX_SLOTS)
 		for entry: Dictionary in kept:
-			f.cas_loadout.append({"item_id": str(entry.item_id), "owner_id": str(entry.owner_id)})
-		BattleUnit.apply_cas_effects(f, f.cas_items())
+			f.cas_loadout.append({"item_id": str(entry.item_id), "owner_id": str(entry.owner_id), "level": int(entry.get("level", 0))})
+		var cas_levels_map: Dictionary = {}
+		for entry2: Dictionary in kept:
+			cas_levels_map[str(entry2.item_id)] = int(entry2.get("level", 0))
+		BattleUnit.apply_cas_effects(f, f.cas_items(), cas_levels_map)
 		if not enemy:
 			# Total fuse_bonus from every source caps at +2 turns.
 			f.fuse_turns += mini(f.fuse_bonus, maxi(0, 2 - mini(fb, 2)))

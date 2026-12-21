@@ -495,6 +495,32 @@ func _build_forge() -> void:
 		forge_b = ""
 		_refresh())
 	mid.add_child(clear_btn)
+	# CAS fragment enhancement (warehouse): unlocked owned CAS sets only;
+	# locked sets stay hidden here too.
+	var cas_ids: Array = []
+	for cid: String in GameData.EQUIP:
+		if GameData.is_cas_item(cid) and campaign.is_armor_unlocked(cid) and campaign.cas_owned(cid):
+			cas_ids.append(cid)
+	if not cas_ids.is_empty():
+		mid.add_child(HSeparator.new())
+		mid.add_child(UiKit.label(UiKit.T("ui.cas_enhance"), 16, UiKit.CYAN))
+		for cid2: String in cas_ids:
+			var lv := campaign.cas_level(cid2)
+			var cost := GameData.cas_enhance_cost(cid2, lv)
+			var cost_parts: Array = []
+			for mid2: String in cost:
+				cost_parts.append("%s x%d" % [GameData.item_name(mid2), int(cost[mid2])])
+			var label_text := UiKit.T("ui.cas_enhance_max", {"name": GameData.item_name(cid2), "lv": lv}) if cost.is_empty() else UiKit.T("ui.cas_enhance_next", {"name": GameData.item_name(cid2), "lv": lv, "next": lv + 1, "cost": "、".join(PackedStringArray(cost_parts))})
+			var eb := UiKit.button(label_text, "good", Vector2(0, 40), 13)
+			eb.disabled = not campaign.can_enhance_cas(cid2)
+			var target_id := cid2
+			eb.pressed.connect(func() -> void:
+				if campaign.enhance_cas(target_id):
+					forge_msg = UiKit.T("ui.cas_enhance_done", {"name": GameData.item_name(target_id), "lv": campaign.cas_level(target_id)})
+					forge_msg_color = UiKit.GOOD
+					campaign.save()
+				_refresh())
+			mid.add_child(eb)
 	var msg := UiKit.wrap_label(forge_msg, 15, forge_msg_color)
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mid.add_child(msg)
@@ -698,6 +724,20 @@ func _codex_elements(lst: VBoxContainer) -> void:
 	lst.add_child(UiKit.label(UiKit.T("狀態異常"), 16, UiKit.CYAN))
 	lst.add_child(UiKit.wrap_label(UiKit.T("暈眩:無法行動。減速:移動 -2。弱化:攻擊 ×0.7。視障:射程 -1。封技:無法使用技能。灼燒:每回合受 6 點傷害。強化:攻擊 ×1.3。"), 13, UiKit.TEXT))
 
+## Series whose every item is still locked (sacred-beast sets before
+## stage 11 / tower) stay completely hidden, tab included.
+func _visible_series() -> Array:
+	var out: Array = []
+	for sid: String in GameData.series_list():
+		var any_visible := false
+		for id: String in GameData.EQUIP:
+			if GameData.equip_series_id(id) == sid and not (GameData.equip_locked(id) and not campaign.is_armor_unlocked(id)):
+				any_visible = true
+				break
+		if any_visible:
+			out.append(sid)
+	return out
+
 func _codex_sets(lst: VBoxContainer) -> void:
 	# Filter tabs are generated from the series data table: adding a series
 	# entry in GameData.SERIES automatically adds its tab here.
@@ -710,14 +750,14 @@ func _codex_sets(lst: VBoxContainer) -> void:
 		codex_series_filter = ""
 		_refresh())
 	filters.add_child(all_btn)
-	for sid: String in GameData.series_list():
+	for sid: String in _visible_series():
 		var b := UiKit.button(UiKit.T("{n}系列", {"n": GameData.series_name(sid)}), "normal", Vector2(150, 38), 14)
 		UiKit.set_selected(b, codex_series_filter == sid)
 		b.pressed.connect(func() -> void:
 			codex_series_filter = sid
 			_refresh())
 		filters.add_child(b)
-	for sid: String in GameData.series_list():
+	for sid: String in _visible_series():
 		if codex_series_filter != "" and codex_series_filter != sid:
 			continue
 		var s: Dictionary = GameData.series_def(sid)
@@ -841,6 +881,11 @@ func _build_sortie() -> void:
 	right.add_child(HSeparator.new())
 	var limit := campaign.deploy_limit(sel_stage)
 	right.add_child(UiKit.label(UiKit.T("ui.deploy_count", {"count": campaign.deployment_for(sel_stage).size(), "limit": limit}), 16, UiKit.CYAN))
+	var formation_id := campaign.formation_for_stage(sel_stage)
+	if formation_id != "":
+		right.add_child(UiKit.wrap_label(UiKit.T("ui.formation_active", {"name": GameData.formation_name(formation_id), "desc": GameData.formation_desc(formation_id)}), 14, UiKit.GOLD))
+	else:
+		right.add_child(UiKit.wrap_label(UiKit.T("ui.formation_none"), 12, UiKit.DIM))
 	var captured_id := campaign.captured_unit(sel_stage)
 	if captured_id != "":
 		right.add_child(UiKit.wrap_label(UiKit.T("ui.captured_notice", {"name": GameData.unit_name(captured_id)}), 14, UiKit.BAD))

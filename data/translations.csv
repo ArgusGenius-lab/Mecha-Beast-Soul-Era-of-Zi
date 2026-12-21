@@ -975,3 +975,42 @@ terrain.lava.desc,移動消耗 2;非火屬性地面機體每回合受傷,移动�
 terrain.mountain.desc,移動消耗 3(三機合體 2);地屬性共鳴地形,移动消耗 3(三机合体 2);地属性共鸣地形,Move cost 3 (2 for triple fusions); Earth resonance terrain,移動コスト3(三機合体は2)。地属性共鳴地形,이동 비용 3(3기 합체 2); 땅 속성 공명 지형
 terrain.crystal.desc,我方機體停留可取得能量晶,我方机体停留可取得能量晶,An allied unit stopping here gains an energy crystal,自軍機が止まるとエネルギー結晶を入手,아군 기체가 정지하면 에너지 크리스털 획득
 terrain.base.desc,佔領目標據點;光屬性共鳴地形,占领目标据点;光属性共鸣地形,Capture objective; Light resonance terrain,占領目標の拠点。光属性共鳴地形,점령 목표 거점; 빛 속성 공명 지형
+series.suzaku.name,朱雀,朱雀,Vermilion Bird,朱雀,주작
+series.suzaku.desc,"全裝合體【朱雀共鳴】:技能傷害 +15%,擊殺目標回復 2 EN。","全装合体【朱雀共鸣】:技能伤害 +15%,击杀目标回复 2 EN。","Full-Set Fusion [Vermilion Resonance]: skill damage +15%, kills restore 2 EN.",全装合体【朱雀共鳴】：スキル威力+15%、撃破でEN2回復。,"풀세트 합체【주작 공명】: 스킬 피해 +15%, 처치 시 EN 2 회복."
+series.genbu.name,玄武,玄武,Black Tortoise,玄武,현무
+series.genbu.desc,"全裝合體【玄武共鳴】:受擊反彈 25% 傷害,每回合獲得最大耐久 10% 護盾。","全装合体【玄武共鸣】:受击反弹 25% 伤害,每回合获得最大耐久 10% 护盾。",Full-Set Fusion [Tortoise Resonance]: reflect 25% damage taken; gain a 10% max-HP shield each turn.,全装合体【玄武共鳴】：被ダメージ25%反射、毎ターン最大耐久10%の盾。,"풀세트 합체【현무 공명】: 받은 피해 25% 반사, 매 턴 최대 내구 10% 보호막."
+series.seiryu.name,青龍,青龙,Azure Dragon,青龍,청룡
+series.seiryu.desc,"全裝合體【青龍共鳴】:移動力 +1,攻擊或技能後可再移動 2 格。","全装合体【青龙共鸣】:移动力 +1,攻击或技能后可再移动 2 格。",Full-Set Fusion [Azure Resonance]: Move +1; may move 2 more tiles after attacking or using a skill.,全装合体【青龍共鳴】：移動力+1、攻撃/スキル後に2マス再移動。,"풀세트 합체【청룡 공명】: 이동력 +1, 공격/스킬 후 2칸 추가 이동."
+item.suzaku_blade,朱雀炎刃,朱雀炎刃,Vermilion Flame Blade,朱雀炎刃,주작 염인
+item.suzaku_blade.desc,攻擊力 +14,攻击力 +14,Attack +14,攻撃力+14,공격력 +14
+item.suzaku_plume,朱雀羽甲,朱雀羽甲,Vermilion Plume Armor,朱雀羽甲,주작 우갑
+item.suzaku_plume.desc,"防禦 +10,耐久 +30","防御 +10,耐久 +30","Defense +10, HP +30",防御+10、耐久+30,"방어 +10, 내구 +30"
+item.suzaku_core,朱雀爆炎核,朱雀爆炎核,Vermilion Blast Core,朱雀爆炎核,주작 폭염핵
+item.suzaku_core.desc,技能威力 +30%,技能威力 +30%,Skill power +30%.,スキル威力+30%。,스킬 위력 +30%.
+item.genbu_breaker,玄武破甲錘,玄武破甲锤,Tortoise Armor-Breaker,玄武破甲槌,현무 파갑추
+item.genbu_breaker.desc,"攻擊力 +10,攻擊無視 20% 防禦","攻击力 +10,攻击无视 20% 防御",Attack +10; attacks ignore 20% defense.,攻撃力+10、防御20%無視。,"공격력 +10, 방어 20% 무시."
+item.genbu_shell,玄武重殼,玄武重壳,Tortoise Heavy Shell,玄武重殻,현무 중갑
+item.genbu_shell.desc,"防禦 +16,耐久 +50","防御 +16,耐久 +50","Defense +16, HP +50",防御+16、耐久+50,"방어 +16, 내구 +50"
+item.genbu_matrix,玄武再生矩陣,玄武再生矩阵,Tortoise Regen Matrix,玄武再生マトリクス,현무 재생 매트릭스
+item.genbu_matrix.desc,每回合回復 10% 耐久,每回合回复 10% 耐久,Restore 10% HP each turn.,毎ターン耐久10%回復。,매 턴 내구 10% 회복.
+item.seiryu_lance,青龍疾風槍,青龙疾风枪,Azure Gale Lance,青龍疾風槍,청룡 질풍창
+item.seiryu_lance.desc,"攻擊力 +12,射程 +1","攻击力 +12,射程 +1","Attack +12, range +1.",攻撃力+12、射程+1。,"공격력 +12, 사거리 +1."
+item.seiryu_scale,青龍風鱗,青龙风鳞,Azure Wind Scale,青龍風鱗,청룡 풍린
+item.seiryu_scale.desc,"防禦 +10,閃避 +15%","防御 +10,闪避 +15%","Defense +10, evasion +15%.",防御+10、回避+15%。,"방어 +10, 회피 +15%."
+item.seiryu_thruster,青龍蒼嵐推進器,青龙苍岚推进器,Azure Storm Thruster,青龍蒼嵐スラスター,청룡 창람 추진기
+item.seiryu_thruster.desc,移動力 +2,移动力 +2,Move +2,移動力+2,이동력 +2
+formation.wuxing.name,五行輪轉,五行轮转,Five-Element Cycle,五行輪転,오행 윤전
+formation.wuxing.desc,"五種基礎屬性齊聚:元素反應傷害 +25%,初始 EN +1。","五种基础属性齐聚:元素反应伤害 +25%,初始 EN +1。","All five base elements deployed: reaction damage +25%, starting EN +1.",五属性集結：反応ダメージ+25%、初期EN+1。,"다섯 기초 속성 집결: 반응 피해 +25%, 시작 EN +1."
+formation.yinyang.name,陰陽調和,阴阳调和,Yin-Yang Harmony,陰陽調和,음양 조화
+formation.yinyang.desc,"光屬性與三種以上基礎屬性調和:連攜倍率 +0.15,狀態抵抗 +30%。","光属性与三种以上基础属性调和:连携倍率 +0.15,状态抵抗 +30%。","Light plus three or more base elements: combo multiplier +0.15, status resistance +30%.",光と三属性以上：連携倍率+0.15、状態耐性+30%。,"빛과 기초 속성 3종 이상: 연계 배율 +0.15, 상태 저항 +30%."
+formation.unipolar.name,單極強襲,单极强袭,Unipolar Assault,単極強襲,단극 강습
+formation.unipolar.desc,同屬性三台以上:開戰全員獲得屬性共鳴 5 回合。,同属性三台以上:开战全员获得属性共鸣 5 回合。,Three or more of one element: all units start with Elemental Resonance for 5 turns.,同属性三機以上：全員が属性共鳴5ターンで開戦。,같은 속성 3기 이상: 전원 속성 공명 5턴으로 개전.
+ui.formation_active,陣法【{name}】:{desc},阵法【{name}】:{desc},Formation [{name}]: {desc},陣形【{name}】：{desc},진법【{name}】: {desc}
+ui.formation_none,陣法:未成立(五行齊聚/光+三屬性/同屬性三台可觸發),阵法:未成立(五行齐聚/光+三属性/同属性三台可触发),No formation (five elements / Light+3 elements / 3 of one element triggers one).,陣形なし（五属性/光+三属性/同属性三機で発動）。,진법 없음(오행/빛+3속성/같은 속성 3기로 발동).
+ui.cas_enhance,CAS 碎片強化(+5 上限),CAS 碎片强化(+5 上限),CAS Fragment Enhancement (max +5),CAS欠片強化（+5上限）,CAS 파편 강화(+5 상한)
+ui.cas_enhance_next,{name} +{lv} → +{next}({cost}),{name} +{lv} → +{next}({cost}),{name} +{lv} → +{next} ({cost}),{name} +{lv} → +{next}（{cost}）,{name} +{lv} → +{next}({cost})
+ui.cas_enhance_max,{name} +{lv}(已滿),{name} +{lv}(已满),{name} +{lv} (MAX),{name} +{lv}（最大）,{name} +{lv}(최대)
+ui.cas_enhance_done,{name} 強化至 +{lv}!,{name} 强化至 +{lv}!,{name} enhanced to +{lv}!,{name}を+{lv}に強化！,{name} +{lv} 강화 완료!
+ui.bonus_move_hint,青龍共鳴:可再移動 {n} 格(點擊藍色格子)。,青龙共鸣:可再移动 {n} 格(点击蓝色格子)。,Azure Resonance: move {n} more tiles (tap a blue tile).,青龍共鳴：あと{n}マス移動可（青マスをタップ）。,청룡 공명: {n}칸 추가 이동 가능(파란 칸 탭).
+battle.formation_resist,{name} 以陰陽調和抵抗了狀態!,{name} 以阴阳调和抵抗了状态!,{name} resisted the status via Yin-Yang Harmony!,{name}は陰陽調和で状態を防いだ！,{name} 음양 조화로 상태를 저항했다!
+battle.reflect,{name} 反彈了 {amount} 點傷害!,{name} 反弹了 {amount} 点伤害!,{name} reflected {amount} damage!,{name}は{amount}ダメージを反射した！,{name} {amount} 피해를 반사했다!

@@ -551,6 +551,9 @@ func _refresh_actions() -> void:
 	if busy or state.phase != "player":
 		_panel_actions.add_child(UiKit.label(UiKit.T("敵方行動中…") if state.phase == "enemy" else "…", 16, UiKit.MUTED))
 		return
+	if selected != null and selected.bonus_move_left > 0:
+		_panel_actions.add_child(UiKit.wrap_label(UiKit.T("ui.bonus_move_hint", {"n": selected.bonus_move_left}), 14, UiKit.GOLD))
+		return
 	if selected == null or not state.can_act(selected):
 		var hint := UiKit.T("選擇一台尚未行動的我方機體。")
 		if selected != null and selected.acted:
@@ -693,7 +696,7 @@ func select_unit(u: BattleUnit) -> void:
 	menu_page = "main"
 	mode = "move" if not u.moved else "action"
 	if u.acted:
-		mode = "idle"
+		mode = "move" if u.bonus_move_left > 0 else "idle"
 	_refresh_all()
 
 func deselect() -> void:
@@ -732,7 +735,7 @@ func click_tile(tile: Vector2i) -> void:
 	var u := state.unit_at(tile)
 	# Empty tile: show its terrain effect, keep selection/mode/targeting
 	# untouched (Chen 2026-12-21). A reachable blue tile still moves.
-	if u == null and not (mode == "move" and selected != null and not selected.moved and state.reachable(selected).has(tile)):
+	if u == null and not (mode == "move" and selected != null and state.can_move(selected) and state.reachable(selected).has(tile)):
 		inspect_tile = tile
 		hover_tile = tile
 		_refresh_info()
@@ -749,7 +752,7 @@ func click_tile(tile: Vector2i) -> void:
 			# tapping that blue anchor must move, not read as tapping itself
 			# (Chen 2026-12-21: fused unit would not move). Check the move
 			# destination before the tap-self branch.
-			if mode == "move" and selected != null and not selected.moved \
+			if mode == "move" and selected != null and state.can_move(selected) \
 					and tile != selected.pos and state.reachable(selected).has(tile) \
 					and (u == null or u == selected):
 				_do_move(tile)
@@ -765,7 +768,7 @@ func click_tile(tile: Vector2i) -> void:
 				else:
 					inspect = u
 					_refresh_all()
-			elif selected != null and mode == "move" and not selected.moved and state.reachable(selected).has(tile):
+			elif selected != null and mode == "move" and state.can_move(selected) and state.reachable(selected).has(tile):
 				_do_move(tile)
 			else:
 				deselect()
@@ -805,7 +808,9 @@ func _after_action(next_mode: String = "idle") -> void:
 	if state.outcome != "":
 		_on_outcome()
 		return
-	if selected != null and (not selected.alive or selected.acted or not state.units.has(selected)):
+	if selected != null and selected.alive and selected.bonus_move_left > 0 and state.units.has(selected):
+		mode = "move"  # seiryu hit-and-run: stay selected for bonus move
+	elif selected != null and (not selected.alive or selected.acted or not state.units.has(selected)):
 		selected = null
 		mode = "idle"
 	else:
@@ -819,14 +824,14 @@ func _check_auto_end() -> void:
 	if over or busy or state.phase != "player" or state.outcome != "":
 		return
 	for u: BattleUnit in state.side_units("player"):
-		if not u.protected_ally and not u.acted:
+		if not u.protected_ally and (not u.acted or u.bonus_move_left > 0):
 			return
 	var generation := _battle_generation
 	await _sleep(0.5)
 	if generation != _battle_generation or busy or over or state.phase != "player" or state.outcome != "":
 		return
 	for u2: BattleUnit in state.side_units("player"):
-		if not u2.protected_ally and not u2.acted:
+		if not u2.protected_ally and (not u2.acted or u2.bonus_move_left > 0):
 			return
 	_on_end_pressed()
 

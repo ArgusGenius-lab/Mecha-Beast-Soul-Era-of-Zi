@@ -451,6 +451,18 @@ const EQUIP := {
 	"blast_core": {"name": "爆燃核心", "slot": "module", "tier": 2, "stats": {"skill_pow": 25}, "series": "flare", "glyph": "core", "color": Color("ff5a2b"), "desc": "技能威力 +25%"},
 	"arc_core": {"name": "電弧核心", "slot": "module", "tier": 2, "stats": {"skill_pow": 15, "mov": 1}, "series": "storm", "glyph": "core", "color": Color("ffe033"), "desc": "技能威力 +15%,移動力 +1"},
 	"reactor": {"name": "融合反應爐", "slot": "module", "tier": 3, "stats": {"fuse_bonus": 2, "atk": 4, "def": 3}, "series": "dragon", "glyph": "reactor", "color": Color("ff4fd8"), "desc": "合體持續 +2 回合,攻擊 +4,防禦 +3"},
+	# Sacred-beast Tier-3 sets (Chen 2026-12-21): locked until stage 11 /
+	# AI Trial Tower, hidden from codex/warehouse/forge until unlocked via
+	# Campaign.unlock_armor (same gate as CAS). No recipes yet.
+	"suzaku_blade": {"locked": true, "name": "朱雀炎刃", "slot": "weapon", "tier": 3, "stats": {"atk": 14}, "series": "suzaku", "glyph": "claw", "color": Color("ff4a3b"), "desc": "攻擊力 +14"},
+	"suzaku_plume": {"locked": true, "name": "朱雀羽甲", "slot": "armor", "tier": 3, "stats": {"def": 10, "hp": 30}, "series": "suzaku", "glyph": "plate", "color": Color("ff7a4a"), "desc": "防禦 +10,耐久 +30"},
+	"suzaku_core": {"locked": true, "name": "朱雀爆炎核", "slot": "module", "tier": 3, "stats": {"skill_pow": 30}, "series": "suzaku", "glyph": "core", "color": Color("ffb03b"), "desc": "技能威力 +30%"},
+	"genbu_breaker": {"locked": true, "name": "玄武破甲錘", "slot": "weapon", "tier": 3, "stats": {"atk": 10}, "series": "genbu", "glyph": "cannon", "color": Color("4aa8ff"), "def_ignore": 0.2, "desc": "攻擊力 +10,攻擊無視 20% 防禦"},
+	"genbu_shell": {"locked": true, "name": "玄武重殼", "slot": "armor", "tier": 3, "stats": {"def": 16, "hp": 50}, "series": "genbu", "glyph": "shield", "color": Color("3b7aff"), "desc": "防禦 +16,耐久 +50"},
+	"genbu_matrix": {"locked": true, "name": "玄武再生矩陣", "slot": "module", "tier": 3, "stats": {"regen": 10}, "series": "genbu", "glyph": "repair", "color": Color("4dffb8"), "desc": "每回合回復 10% 耐久"},
+	"seiryu_lance": {"locked": true, "name": "青龍疾風槍", "slot": "weapon", "tier": 3, "stats": {"atk": 12, "rng": 1}, "series": "seiryu", "glyph": "fang", "color": Color("57e0a0"), "desc": "攻擊力 +12,射程 +1"},
+	"seiryu_scale": {"locked": true, "name": "青龍風鱗", "slot": "armor", "tier": 3, "stats": {"def": 10}, "series": "seiryu", "glyph": "scale", "color": Color("3bd6c8"), "evade": 0.15, "desc": "防禦 +10,閃避 +15%"},
+	"seiryu_thruster": {"locked": true, "name": "青龍蒼嵐推進器", "slot": "module", "tier": 3, "stats": {"mov": 2}, "series": "seiryu", "glyph": "thruster", "color": Color("8affd6"), "desc": "移動力 +2"},
 	"cas_falcon_wing": {"locked": true, "art_path": "res://assets/ai/armor/cas_falcon_wing.png", "name": "獵鷹高機動翼", "slot": "armor_set", "tier": 4, "stats": {"mov": 2}, "series": "cas", "glyph": "thruster", "color": Color("66ccff"), "flying": true, "style": "高機動空中突襲", "desc": "飛行適性(無視深水與障礙),移動力 +2"},
 	"cas_twin_cannon": {"locked": true, "art_path": "res://assets/ai/armor/cas_twin_cannon.png", "name": "邦聯雙管重炮", "slot": "armor_set", "tier": 4, "stats": {"atk": 10, "rng": 2, "mov": -1}, "series": "cas", "glyph": "cannon", "color": Color("8fb7ff"), "grants_skill": "fan_sweep", "style": "遠程火力壓制", "desc": "攻擊力 +10,射程 +2,移動力 -1,解鎖【扇形掃射】"},
 	"cas_shadow_cloak": {"locked": true, "art_path": "res://assets/ai/armor/cas_shadow_cloak.png", "name": "暗影光學披風", "slot": "armor_set", "tier": 4, "stats": {"def": 6, "hp": 15}, "series": "cas", "glyph": "shield", "color": Color("7a5cff"), "evade": 0.35, "evade_terrain": ["forest", "mountain"], "first_crit": true, "style": "隱形暗殺刺客", "desc": "森林/山地閃避 +35%,首擊必定暴擊"},
@@ -468,6 +480,9 @@ const SERIES := {
 	"flare": {"name": "烈焰", "desc": "全裝合體【烈焰共鳴】:攻擊力 +15%,攻擊使敵人灼燒。", "color": Color("ff6a2b"), "glyph": "claw", "order": 10, "enabled": true, "bonus": true, "resonance": {"pieces": 3, "effects": {"atk_mult": 1.15}}},
 	"storm": {"name": "雷霆", "desc": "全裝合體【雷霆共鳴】:移動力 +1,攻擊使敵人減速。", "color": Color("ffd93b"), "glyph": "cannon", "order": 20, "enabled": true, "bonus": true, "resonance": {"pieces": 3, "effects": {"mov_add": 1}}},
 	"dragon": {"name": "龍皇", "desc": "全裝合體【龍皇共鳴】:全能力 +12%,合體持續 +1 回合。", "color": Color("3de08a"), "glyph": "fang", "order": 30, "enabled": true, "bonus": true, "resonance": {"pieces": 3, "effects": {"hp_mult": 1.12, "atk_mult": 1.12, "def_mult": 1.12, "fuse_bonus_add": 1}}},
+	"suzaku": {"name": "朱雀", "desc": "全裝合體【朱雀共鳴】:技能傷害 +15%,擊殺目標回復 2 EN。", "color": Color("ff4a3b"), "glyph": "claw", "order": 32, "enabled": true, "bonus": true, "locked": true, "resonance": {"pieces": 3, "effects": {"skill_mult": 1.15, "kill_en": 2}}},
+	"genbu": {"name": "玄武", "desc": "全裝合體【玄武共鳴】:受擊反彈 25% 傷害,每回合獲得最大耐久 10% 護盾。", "color": Color("4aa8ff"), "glyph": "shield", "order": 34, "enabled": true, "bonus": true, "locked": true, "resonance": {"pieces": 3, "effects": {"reflect_pct": 0.25, "turn_shield_pct": 10}}},
+	"seiryu": {"name": "青龍", "desc": "全裝合體【青龍共鳴】:移動力 +1,攻擊或技能後可再移動 2 格。", "color": Color("57e0a0"), "glyph": "fang", "order": 36, "enabled": true, "bonus": true, "locked": true, "resonance": {"pieces": 3, "effects": {"mov_add": 1, "post_action_move": 2}}},
 	"cas": {"name": "CAS外掛武裝", "desc": "外掛換裝武裝系列:每件賦予專屬戰術效果或技能。", "color": Color("66ccff"), "glyph": "cannon", "order": 40, "enabled": true, "bonus": false, "resonance": {}},
 }
 const DEFAULT_SERIES := "general"
@@ -525,6 +540,75 @@ static func series_has_bonus(id: String) -> bool:
 
 static func series_resonance_pieces(id: String) -> int:
 	return int(series_resonance(id).get("pieces", 3))
+
+# CAS fragment enhancement +5 (Chen 2026-12-21): cost to go from level
+# N to N+1 is CAS_ENHANCE_COSTS[N]. Assault profile per level: atk+1,
+# def+1, hp+5; support profile (nano matrix): hp+8, def+1.
+const CAS_ENHANCE_MAX := 5
+const CAS_ENHANCE_COSTS: Array = [
+	{"shard": 2, "alloy": 2},
+	{"shard": 3, "crystal": 2},
+	{"shard": 4, "cell": 2},
+	{"shard": 5, "crystal": 2, "cell": 2},
+	{"shard": 6, "crystal": 3, "cell": 3},
+]
+const CAS_SUPPORT := ["cas_nano_matrix"]
+
+static func cas_enhance_cost(item_id: String, level: int) -> Dictionary:
+	if not is_cas_item(item_id) or level < 0 or level >= CAS_ENHANCE_MAX:
+		return {}
+	return (CAS_ENHANCE_COSTS[level] as Dictionary).duplicate()
+
+## Cumulative stat bonus of a CAS set enhanced to `level`.
+static func cas_enhance_stats(item_id: String, level: int) -> Dictionary:
+	var lv := clampi(level, 0, CAS_ENHANCE_MAX)
+	if lv <= 0 or not is_cas_item(item_id):
+		return {}
+	if CAS_SUPPORT.has(item_id):
+		return {"hp": 8 * lv, "def": lv}
+	return {"atk": lv, "def": lv, "hp": 5 * lv}
+
+# Squad formations (Chen 2026-12-21): judged once at battle start from
+# the deployed elements; fusion does not cancel the formation. Priority
+# wuxing > yinyang > unipolar so one formation applies at a time.
+const FORMATIONS := {
+	"wuxing": {"name": "五行輪轉", "desc": "五種基礎屬性齊聚:元素反應傷害 +25%,初始 EN +1。", "reaction_mult": 1.25, "initial_en": 1},
+	"yinyang": {"name": "陰陽調和", "desc": "光屬性與三種以上基礎屬性調和:連攜倍率 +0.15,狀態抵抗 +30%。", "combo_add": 0.15, "status_resist": 0.3},
+	"unipolar": {"name": "單極強襲", "desc": "同屬性三台以上:開戰全員獲得屬性共鳴 5 回合。", "resonance_turns": 5},
+}
+const BASE_ELEMENTS: Array[String] = ["fire", "water", "wind", "thunder", "earth"]
+
+static func formation_for(elements: Array) -> String:
+	var counts: Dictionary = {}
+	for e: Variant in elements:
+		counts[str(e)] = int(counts.get(str(e), 0)) + 1
+	var base_kinds := 0
+	for e2: String in BASE_ELEMENTS:
+		if counts.has(e2):
+			base_kinds += 1
+	if base_kinds >= 5:
+		return "wuxing"
+	if counts.has("light") and base_kinds >= 3:
+		return "yinyang"
+	for e3: String in counts:
+		if int(counts[e3]) >= 3:
+			return "unipolar"
+	return ""
+
+static func formation_name(id: String) -> String:
+	if id == "" or not FORMATIONS.has(id):
+		return ""
+	var key := "formation." + id + ".name"
+	return I18n.t(key) if I18n.has_key(key) else str((FORMATIONS[id] as Dictionary).name)
+
+static func formation_desc(id: String) -> String:
+	if id == "" or not FORMATIONS.has(id):
+		return ""
+	var key := "formation." + id + ".desc"
+	return I18n.t(key) if I18n.has_key(key) else str((FORMATIONS[id] as Dictionary).desc)
+
+static func formation_effect(id: String, key: String, fallback: float = 0.0) -> float:
+	return float((FORMATIONS.get(id, {}) as Dictionary).get(key, fallback))
 
 static func is_cas_item(item_id: String) -> bool:
 	var d: Dictionary = EQUIP.get(item_id, {})
@@ -1025,10 +1109,12 @@ const STAGES: Array = [
 # crystal/cell, S (rarest) adds core shards. Amounts grow by stage band
 # (s1-4 / s5-8 / s9-10). Values are the INCREMENT each tier adds.
 const RANK_ORDER: Array[String] = ["B", "A", "S"]
+# Down-tuned ~30-40% (other-AI balance review, Chen adopted 2026-12-21):
+# all-10-stage S total = alloy 16, crystal 12, cell 12, shard 12.
 const RANK_REWARDS := [
-	{"B": {"alloy": 2}, "A": {"crystal": 2}, "S": {"cell": 2, "shard": 2}},
-	{"B": {"alloy": 3}, "A": {"crystal": 3, "cell": 1}, "S": {"cell": 2, "shard": 3}},
-	{"B": {"alloy": 4}, "A": {"crystal": 3, "cell": 2}, "S": {"crystal": 1, "cell": 2, "shard": 4}},
+	{"B": {"alloy": 1}, "A": {"crystal": 1, "cell": 1}, "S": {"shard": 1}},
+	{"B": {"alloy": 2}, "A": {"crystal": 1, "cell": 1}, "S": {"shard": 1}},
+	{"B": {"alloy": 2}, "A": {"crystal": 2, "cell": 2}, "S": {"shard": 2}},
 ]
 
 static func rank_band(stage_index: int) -> int:

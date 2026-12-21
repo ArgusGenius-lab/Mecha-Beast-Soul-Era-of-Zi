@@ -41,6 +41,7 @@ func _run() -> void:
 	_test_pacing()
 	_test_balance_audit()
 	_test_rank()
+	_test_sacred_formation_cas()
 	_test_localization()
 	_test_tuning()
 	_test_assets()
@@ -168,7 +169,7 @@ func _test_data() -> void:
 	_check(GameData.fusion_name(["wolf", "tiger"]) == I18n.t("fusion.tiger+wolf"), "pair name order independent")
 	# equipment series: data-driven, fallback never null
 	var series_ids := GameData.series_list()
-	_check(series_ids == ["general", "flare", "storm", "dragon", "cas"], "series list dynamic order")
+	_check(series_ids == ["general", "flare", "storm", "dragon", "suzaku", "genbu", "seiryu", "cas"], "series list dynamic order")
 	var series_counts := {}
 	for eid: String in GameData.EQUIP:
 		var sid := GameData.equip_series_id(eid)
@@ -2028,7 +2029,7 @@ func _test_rank() -> void:
 	_check((out_b2.rank_gained as Array).is_empty(), "same rank never pays twice")
 	var shard_b := rc2.count("shard")
 	var out_s := rc2.apply_victory(1, par2 - 2, {}, good_stats)
-	_check(str(out_s.best_rank) == "S" and (out_s.rank_gained as Array).has(["shard", 2]) and rc2.count("shard") >= shard_b + 2, "improving to S pays rare shard difference")
+	_check(str(out_s.best_rank) == "S" and (out_s.rank_gained as Array).has(["shard", 1]) and rc2.count("shard") >= shard_b + 1, "improving to S pays rare shard difference")
 	_check(rc2.rank_reward_claimed(1) == "S", "claimed tier tracks best rank")
 	var out_s2 := rc2.apply_victory(1, par2 + 5, {}, poor_stats)
 	_check((out_s2.rank_gained as Array).is_empty() and rc2.count("alloy") >= alloy_b, "worse replay after S pays nothing, nothing confiscated")
@@ -2044,7 +2045,7 @@ func _test_rank() -> void:
 	_check(mig_r.from_dict(ld) and mig_r.best_rank(1) == "S" and mig_r.rank_reward_claimed(1) == "", "legacy S unclaimed, not confiscated")
 	var shard_l := mig_r.count("shard")
 	var out_l := mig_r.apply_victory(1, par2 + 5, {}, poor_stats)
-	_check((out_l.rank_gained as Array).has(["shard", 2]) and mig_r.count("shard") >= shard_l + 2, "legacy S claims full reward on next clear")
+	_check((out_l.rank_gained as Array).has(["shard", 1]) and mig_r.count("shard") >= shard_l + 1, "legacy S claims full reward on next clear")
 	# Stage 10 replay cap: first clear + 2 replays, then paused.
 	var cap := Campaign.new()
 	cap.new_game()
@@ -2096,6 +2097,110 @@ func _test_rank() -> void:
 		b2.apply_damage(null, u, 99999)
 	b2.check_outcome()
 	_check(b2.outcome == "defeat" and str(b2.stats.defeat_reason) == "wipe", "battle records wipe defeat reason")
+
+func _test_sacred_formation_cas() -> void:
+	# Rank reward down-tuned table (Chen adopted 2026-12-21).
+	_check(GameData.rank_reward_total(0, "S") == {"alloy": 1, "crystal": 1, "cell": 1, "shard": 1}, "rank rewards band1 S total")
+	_check(GameData.rank_reward_total(4, "S") == {"alloy": 2, "crystal": 1, "cell": 1, "shard": 1}, "rank rewards band2 S total")
+	_check(GameData.rank_reward_total(9, "S") == {"alloy": 2, "crystal": 2, "cell": 2, "shard": 2}, "rank rewards band3 S total")
+	var totals := {}
+	for i in range(10):
+		for id: String in GameData.rank_reward_total(i, "S"):
+			totals[id] = int(totals.get(id, 0)) + int(GameData.rank_reward_total(i, "S")[id])
+	_check(totals == {"alloy": 16, "crystal": 12, "cell": 12, "shard": 12}, "rank rewards all-10 S totals 16/12/12/12")
+	# Sacred-beast sets: locked, hidden from items_of_kind, resonance data.
+	var camp := Campaign.new()
+	camp.new_game()
+	for sid: String in ["suzaku", "genbu", "seiryu"]:
+		_check(GameData.series_has_bonus(sid), "sacred series resonance " + sid)
+		for id: String in GameData.EQUIP:
+			if GameData.equip_series_id(id) == sid:
+				_check(GameData.equip_locked(id) and not camp.is_armor_unlocked(id), "sacred item locked " + id)
+				_check(not camp.items_of_kind("equip").has(id), "sacred item hidden " + id)
+				_check(I18n.has_key("item." + id) and I18n.has_key("item." + id + ".desc"), "sacred item i18n " + id)
+		_check(I18n.has_key("series." + sid + ".name") and I18n.has_key("series." + sid + ".desc"), "sacred series i18n " + sid)
+	_check(camp.unlock_armor("suzaku_blade") and camp.count("suzaku_blade") == 1 and camp.is_armor_unlocked("suzaku_blade"), "unlock_armor grants sacred item")
+	# Resonance stats via build.
+	var suz := BattleUnit.build("eagle", "player", {"weapon": "suzaku_blade", "armor": "suzaku_plume", "module": "suzaku_core"})
+	_check(suz.set_id == "suzaku" and suz.skill_mult == 1.15 and suz.kill_en == 2 and suz.skill_pow == 30, "suzaku resonance build")
+	var gen := BattleUnit.build("rhino", "player", {"weapon": "genbu_breaker", "armor": "genbu_shell", "module": "genbu_matrix"})
+	_check(gen.set_id == "genbu" and gen.reflect_pct == 0.25 and gen.turn_shield_pct == 10 and gen.regen == 10 and gen.def_ignore == 0.2, "genbu resonance build")
+	var sei := BattleUnit.build("wolf", "player", {"weapon": "seiryu_lance", "armor": "seiryu_scale", "module": "seiryu_thruster"})
+	_check(sei.set_id == "seiryu" and sei.post_action_move == 2 and sei.evade == 0.15, "seiryu resonance build")
+	# Suzaku skill mult + kill EN, genbu reflect + turn shield, seiryu hit-and-run.
+	var b := _battle(["combo", "zones"], ["eagle"], [["hyena", 3, 1]])
+	var eagle := _by_id(b, "eagle")
+	eagle.skill_mult = 1.15
+	eagle.kill_en = 2
+	eagle.en = 1
+	var hyena: BattleUnit = b.side_units("enemy")[0]
+	var plain_dmg := b.calc_damage(eagle, hyena, 1.0, eagle.element, true)
+	eagle.skill_mult = 1.0
+	_check(plain_dmg > b.calc_damage(eagle, hyena, 1.0, eagle.element, true), "suzaku skill damage +15%")
+	hyena.hp = 1
+	b.apply_damage(eagle, hyena, 50)
+	_check(not hyena.alive and eagle.en == 3, "suzaku kill restores 2 EN")
+	var b2 := _battle([], ["rhino"], [["hyena", 2, 1]])
+	var rhino := _by_id(b2, "rhino")
+	rhino.reflect_pct = 0.25
+	rhino.turn_shield_pct = 10
+	var hy2: BattleUnit = b2.side_units("enemy")[0]
+	var hy2_hp: int = hy2.hp
+	b2.apply_damage(hy2, rhino, 40)
+	_check(hy2.hp == hy2_hp - 10, "genbu reflects 25%")
+	b2.begin_turn("player")
+	_check(rhino.shield_hp == int(ceil(float(rhino.max_hp) * 0.1)), "genbu turn shield 10%")
+	var b3 := _battle([], ["wolf"], [["hyena", 2, 1]])
+	var wolf := _by_id(b3, "wolf")
+	wolf.post_action_move = 2
+	_check(b3.act_attack(wolf, b3.side_units("enemy")[0]) and wolf.acted and wolf.bonus_move_left == 2 and b3.can_move(wolf), "seiryu bonus move pending after attack")
+	_check(b3.act_move(wolf, wolf.pos + Vector2i(0, 2)) and wolf.bonus_move_left == 0 and not b3.can_move(wolf), "seiryu hit-and-run move 2 spent once")
+	# Formations.
+	_check(GameData.formation_for(["fire", "water", "wind", "thunder", "earth"]) == "wuxing", "formation wuxing")
+	_check(GameData.formation_for(["light", "fire", "wind", "thunder"]) == "yinyang", "formation yinyang")
+	_check(GameData.formation_for(["fire", "fire", "fire", "wind"]) == "unipolar", "formation unipolar")
+	_check(GameData.formation_for(["fire", "wind", "thunder"]) == "", "formation none early squad")
+	var bf := _battle(["combo", "zones"], ["tiger", "wolf", "eagle", "rhino", "turtle"], [["hyena", 8, 4]])
+	_check(bf.formation == "wuxing" and _by_id(bf, "tiger").en == 4, "wuxing initial EN +1 at setup")
+	var by := _battle(["combo"], ["fox", "tiger", "wolf", "eagle"], [["hyena", 8, 4]])
+	_check(by.formation == "yinyang", "yinyang at setup")
+	_check(absf(float(by.combo_preview(_by_id(by, "tiger"), _by_id(by, "wolf")).mult) - 1.15) < 0.001, "yinyang combo +0.15")
+	var resisted := 0
+	for i in range(200):
+		var fox := _by_id(by, "fox")
+		fox.status.erase("burn")
+		by.add_status(fox, "burn", 2)
+		if not fox.has_status("burn"):
+			resisted += 1
+	_check(resisted > 20 and resisted < 100, "yinyang status resist ~30pct (%d/200)" % resisted)
+	# CAS enhancement: cost, stats, save round-trip, locked cannot enhance.
+	var cc := Campaign.new()
+	cc.new_game()
+	_check(not cc.can_enhance_cas("cas_falcon_wing"), "locked CAS cannot enhance")
+	cc.unlock_armor("cas_falcon_wing")
+	cc.unlock_armor("cas_nano_matrix")
+	cc.inventory["shard"] = 30
+	cc.inventory["crystal"] = 10
+	cc.inventory["cell"] = 10
+	cc.inventory["alloy"] = 10
+	_check(cc.enhance_cas("cas_falcon_wing") and cc.cas_level("cas_falcon_wing") == 1 and cc.count("shard") == 28, "CAS enhance +1 cost")
+	for i in range(4):
+		cc.enhance_cas("cas_falcon_wing")
+	_check(cc.cas_level("cas_falcon_wing") == 5 and not cc.can_enhance_cas("cas_falcon_wing"), "CAS enhance cap +5")
+	_check(GameData.cas_enhance_stats("cas_falcon_wing", 5) == {"atk": 5, "def": 5, "hp": 25}, "CAS assault enhance stats")
+	_check(GameData.cas_enhance_stats("cas_nano_matrix", 5) == {"hp": 40, "def": 5}, "CAS support enhance stats")
+	var with_cas := BattleUnit.build("eagle", "player", {"armor_set": "cas_falcon_wing"}, "", {"cas_falcon_wing": 5})
+	var plain_cas := BattleUnit.build("eagle", "player", {"armor_set": "cas_falcon_wing"})
+	_check(with_cas.atk == plain_cas.atk + 5 and with_cas.max_hp == plain_cas.max_hp + 25 and with_cas.cas_level == 5, "CAS enhance applied in build")
+	var saved := cc.to_dict()
+	var loaded := Campaign.new()
+	_check(loaded.from_dict(saved) and loaded.cas_level("cas_falcon_wing") == 5, "CAS level save round-trip")
+	var old_save := cc.to_dict()
+	old_save.erase("cas_levels")
+	var loaded_old := Campaign.new()
+	_check(loaded_old.from_dict(old_save) and loaded_old.cas_level("cas_falcon_wing") == 0, "old save without cas_levels loads")
+	for k: String in ["formation.wuxing.name", "formation.yinyang.desc", "formation.unipolar.name", "ui.formation_active", "ui.cas_enhance", "ui.bonus_move_hint", "battle.reflect", "battle.formation_resist"]:
+		_check(I18n.has_key(k), "formation/cas key " + k)
 
 func _test_localization() -> void:
 	var keys: Array = I18n.catalog_keys()

@@ -43,6 +43,14 @@ var evade_terrain: Array = []
 var first_crit := false
 var first_strike_used := false
 var aura_heal := 0
+var skill_mult := 1.0  # sacred-beast resonance: skill damage multiplier
+var kill_en := 0  # EN restored on kill (suzaku resonance)
+var reflect_pct := 0.0  # damage reflected to attacker (genbu resonance)
+var turn_shield_pct := 0  # shield % of max HP each own turn (genbu)
+var post_action_move := 0  # bonus move after attack/skill (seiryu)
+var bonus_move_left := 0  # pending hit-and-run move budget this turn
+var def_ignore := 0.0  # armor penetration from weapon (genbu breaker)
+var cas_level := 0  # enhancement level of equipped CAS set
 var fusion_key := ""
 var fusion_art := ""
 var fusion_tier := 1  # 1 single, 2 pair (1x1), 3 triple / 4 quad colossus (2x2)
@@ -122,7 +130,7 @@ func has_cas(item_id: String) -> bool:
 ## take the strongest single set instead of compounding; flying,
 ## evade terrain, first-crit and granted skills union. Current HP
 ## keeps its ratio across the max-HP change; move/range floor at 1.
-static func apply_cas_effects(u: BattleUnit, item_ids: Array) -> void:
+static func apply_cas_effects(u: BattleUnit, item_ids: Array, levels: Dictionary = {}) -> void:
 	var flat: Dictionary = {}
 	var hp_mult := 1.0
 	var def_mult := 1.0
@@ -131,6 +139,9 @@ static func apply_cas_effects(u: BattleUnit, item_ids: Array) -> void:
 		if not GameData.is_cas_item(item_id):
 			continue
 		var item: Dictionary = GameData.EQUIP[item_id]
+		var enh: Dictionary = GameData.cas_enhance_stats(item_id, int(levels.get(item_id, 0)))
+		for ek: String in enh:
+			flat[ek] = float(flat.get(ek, 0.0)) + float(enh[ek])
 		for k: String in (item.get("stats", {}) as Dictionary):
 			var v := float((item.stats as Dictionary)[k])
 			if k == "hp_mult":
@@ -171,7 +182,7 @@ func hp_ratio() -> float:
 	return float(hp) / float(maxi(1, max_hp))
 
 ## Build a unit from a definition id, optional equipment and soul stone.
-static func build(id: String, side_name: String, equip_map: Dictionary = {}, soul_id: String = "") -> BattleUnit:
+static func build(id: String, side_name: String, equip_map: Dictionary = {}, soul_id: String = "", cas_levels: Dictionary = {}) -> BattleUnit:
 	var def_data: Dictionary = GameData.unit_def(id)
 	var u := BattleUnit.new()
 	u.side = side_name
@@ -213,6 +224,11 @@ static func build(id: String, side_name: String, equip_map: Dictionary = {}, sou
 		var item: Dictionary = GameData.EQUIP[item_id]
 		for k: String in (item.get("stats", {}) as Dictionary):
 			bonus[k] = float(bonus.get(k, 0.0)) + float((item.stats as Dictionary)[k])
+		if GameData.is_cas_item(item_id):
+			u.cas_level = clampi(int(cas_levels.get(item_id, 0)), 0, GameData.CAS_ENHANCE_MAX)
+			var enh2: Dictionary = GameData.cas_enhance_stats(item_id, u.cas_level)
+			for ek2: String in enh2:
+				bonus[ek2] = float(bonus.get(ek2, 0.0)) + float(enh2[ek2])
 		var set_name: String = GameData.equip_series_id(item_id)
 		if GameData.series_has_bonus(set_name):
 			set_counts[set_name] = int(set_counts.get(set_name, 0)) + 1
@@ -240,6 +256,7 @@ static func build(id: String, side_name: String, equip_map: Dictionary = {}, sou
 			if not u.evade_terrain.has(str(tg)):
 				u.evade_terrain.append(str(tg))
 		u.first_crit = u.first_crit or bool(ed.get("first_crit", false))
+		u.def_ignore = maxf(u.def_ignore, float(ed.get("def_ignore", 0.0)))
 		u.aura_heal = maxi(u.aura_heal, int(ed.get("aura_heal", 0)))
 		var gs := str(ed.get("grants_skill", ""))
 		if gs != "" and not u.skills.has(gs):
@@ -258,6 +275,11 @@ static func build(id: String, side_name: String, equip_map: Dictionary = {}, sou
 	def_v *= float(fx.get("def_mult", 1.0))
 	mov_v += float(fx.get("mov_add", 0))
 	u.fuse_bonus += int(fx.get("fuse_bonus_add", 0))
+	u.skill_mult = float(fx.get("skill_mult", 1.0))
+	u.kill_en = int(fx.get("kill_en", 0))
+	u.reflect_pct = float(fx.get("reflect_pct", 0.0))
+	u.turn_shield_pct = int(fx.get("turn_shield_pct", 0))
+	u.post_action_move = int(fx.get("post_action_move", 0))
 	u.max_hp = int(round(hp_v))
 	u.hp = u.max_hp
 	u.atk = int(round(atk_v))

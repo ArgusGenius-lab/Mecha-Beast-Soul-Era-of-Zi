@@ -21,6 +21,7 @@ var conqueror_badges: Dictionary = {}  # stage id -> true (alert Lv.2 clear)
 var legacy_quad := false             # pre-pacing saves keep quad blueprints
 var legacy_triples: Dictionary = {}  # triples unlocked before the 8-by-stage-10 trim; never confiscated
 var rank_rewards_claimed: Dictionary = {}  # stage id -> best rank tier already paid ("B"/"A"/"S")
+var cas_levels: Dictionary = {}  # CAS item id -> enhancement level 0..5
 
 func new_game() -> void:
 	roster.clear()
@@ -37,6 +38,7 @@ func new_game() -> void:
 	legacy_quad = false
 	legacy_triples.clear()
 	rank_rewards_claimed.clear()
+	cas_levels.clear()
 	unlocked = 0
 	for id: String in ["tiger", "wolf", "eagle"]:
 		roster[id] = {"equip": {}, "soul": ""}
@@ -65,6 +67,40 @@ func unlock_armor(item_id: String) -> bool:
 		return false
 	unlocked_armors[item_id] = true
 	add_item(item_id, 1)
+	return true
+
+## CAS fragment enhancement (Chen 2026-12-21): +5 max, cost table and
+## per-level stats are data-driven in GameData. Only unlocked CAS sets
+## the player owns (inventory or equipped) can be enhanced.
+func cas_level(item_id: String) -> int:
+	return clampi(int(cas_levels.get(item_id, 0)), 0, GameData.CAS_ENHANCE_MAX)
+
+func cas_owned(item_id: String) -> bool:
+	if count(item_id) > 0:
+		return true
+	for entry: Dictionary in roster.values():
+		if str((entry.equip as Dictionary).get("armor_set", "")) == item_id:
+			return true
+	return false
+
+func can_enhance_cas(item_id: String) -> bool:
+	if not GameData.is_cas_item(item_id) or not is_armor_unlocked(item_id) or not cas_owned(item_id):
+		return false
+	var cost := GameData.cas_enhance_cost(item_id, cas_level(item_id))
+	if cost.is_empty():
+		return false
+	for id: String in cost:
+		if count(id) < int(cost[id]):
+			return false
+	return true
+
+func enhance_cas(item_id: String) -> bool:
+	if not can_enhance_cas(item_id):
+		return false
+	var cost := GameData.cas_enhance_cost(item_id, cas_level(item_id))
+	for id: String in cost:
+		add_item(id, -int(cost[id]))
+	cas_levels[item_id] = cas_level(item_id) + 1
 	return true
 
 func items_of_kind(kind: String) -> Array:
@@ -328,8 +364,15 @@ func battle_roster(stage_index: int) -> Array:
 	var out: Array = []
 	for id: Variant in deployment_for(stage_index):
 		var entry: Dictionary = roster[str(id)]
-		out.append({"id": str(id), "equip": (entry.equip as Dictionary).duplicate(), "soul": str(entry.soul)})
+		out.append({"id": str(id), "equip": (entry.equip as Dictionary).duplicate(), "soul": str(entry.soul), "cas_levels": cas_levels.duplicate()})
 	return out
+
+## Formation the current deployment would trigger (sortie preview).
+func formation_for_stage(stage_index: int) -> String:
+	var elements: Array = []
+	for id: Variant in deployment_for(stage_index):
+		elements.append(str(GameData.unit_def(str(id)).get("element", "")))
+	return GameData.formation_for(elements)
 
 # ---- progress ---------------------------------------------------------------------
 ## Clear rank S/A/B (highest S, lowest B), 100 pts: speed 35 (turns vs
@@ -508,7 +551,7 @@ func to_dict() -> Dictionary:
 		"unlocked": unlocked, "squad": squad.duplicate(),
 		"codex_fusions": codex_fusions.duplicate(true), "codex_reactions": codex_reactions.duplicate(true),
 		"seen_tips": seen_tips.duplicate(true), "unlocked_armors": unlocked_armors.duplicate(true), "codex_triple_advanced": codex_triple_advanced,
-		"clear_counts": clear_counts.duplicate(true), "conqueror_badges": conqueror_badges.duplicate(true), "legacy_quad": legacy_quad, "legacy_triples": legacy_triples.duplicate(true), "rank_rewards_claimed": rank_rewards_claimed.duplicate(true),
+		"clear_counts": clear_counts.duplicate(true), "conqueror_badges": conqueror_badges.duplicate(true), "legacy_quad": legacy_quad, "legacy_triples": legacy_triples.duplicate(true), "rank_rewards_claimed": rank_rewards_claimed.duplicate(true), "cas_levels": cas_levels.duplicate(true),
 	}
 
 func from_dict(d: Dictionary) -> bool:
@@ -532,12 +575,12 @@ func from_dict(d: Dictionary) -> bool:
 				var equip_scan: Variant = (entry_v as Dictionary).get("equip", {})
 				if equip_scan is Dictionary:
 					for item_v: Variant in (equip_scan as Dictionary).values():
-						if GameData.is_cas_item(str(item_v)):
+						if GameData.equip_locked(str(item_v)):
 							unlocked_armors[str(item_v)] = true
 	var inv_scan: Variant = d.get("inventory", {})
 	if inv_scan is Dictionary:
 		for id2: Variant in inv_scan:
-			if GameData.is_cas_item(str(id2)):
+			if GameData.equip_locked(str(id2)):
 				unlocked_armors[str(id2)] = true
 	var r: Variant = d.get("roster", {})
 	if r is Dictionary and not (r as Dictionary).is_empty():
@@ -603,6 +646,12 @@ func from_dict(d: Dictionary) -> bool:
 		for sid3: Variant in rrc:
 			if str(rrc[sid3]) in ["B", "A", "S"]:
 				rank_rewards_claimed[str(sid3)] = str(rrc[sid3])
+	var cl: Variant = d.get("cas_levels", {})
+	cas_levels.clear()
+	if cl is Dictionary:
+		for id8: Variant in cl:
+			if GameData.is_cas_item(str(id8)) and ((cl as Dictionary)[id8] is int or (cl as Dictionary)[id8] is float):
+				cas_levels[str(id8)] = clampi(int((cl as Dictionary)[id8]), 0, GameData.CAS_ENHANCE_MAX)
 	codex_triple_advanced = bool(d.get("codex_triple_advanced", false))
 	var unlocked_in: Variant = d.get("unlocked", 0)
 	unlocked = clampi(int(unlocked_in) if unlocked_in is int or unlocked_in is float else 0, 0, GameData.stage_count() - 1)
