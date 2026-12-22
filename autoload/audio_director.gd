@@ -19,6 +19,24 @@ const CUES := {
 	"fusion.transform.tier4": {"path": "", "bus": "SFX"},
 	"ultimate.cast": {"path": "", "bus": "SFX"},
 	"enemy.impact": {"path": "", "bus": "SFX"},
+	# Attack voice: strike style + element layer + result feedback
+	# (Chen 2026-12-22). All synthesized below; no audio assets.
+	"attack.claw": {"path": "", "bus": "SFX"}, "attack.bite": {"path": "", "bus": "SFX"},
+	"attack.peck": {"path": "", "bus": "SFX"}, "attack.ram": {"path": "", "bus": "SFX"},
+	"attack.cannon": {"path": "", "bus": "SFX"}, "attack.pierce": {"path": "", "bus": "SFX"},
+	"attack.slash": {"path": "", "bus": "SFX"}, "attack.dive": {"path": "", "bus": "SFX"},
+	"attack.blast": {"path": "", "bus": "SFX"}, "attack.beam": {"path": "", "bus": "SFX"},
+	"attack.barrage": {"path": "", "bus": "SFX"}, "attack.holyblade": {"path": "", "bus": "SFX"},
+	"attack.ice": {"path": "", "bus": "SFX"}, "attack.storm": {"path": "", "bus": "SFX"},
+	"attack.howl": {"path": "", "bus": "SFX"}, "attack.flash": {"path": "", "bus": "SFX"},
+	"attack.mist": {"path": "", "bus": "SFX"}, "attack.heal": {"path": "", "bus": "SFX"},
+	"attack.buff": {"path": "", "bus": "SFX"},
+	"element.fire": {"path": "", "bus": "SFX"}, "element.water": {"path": "", "bus": "SFX"},
+	"element.wind": {"path": "", "bus": "SFX"}, "element.thunder": {"path": "", "bus": "SFX"},
+	"element.earth": {"path": "", "bus": "SFX"}, "element.light": {"path": "", "bus": "SFX"},
+	"result.hit": {"path": "", "bus": "SFX"}, "result.evade": {"path": "", "bus": "SFX"},
+	"result.crit": {"path": "", "bus": "SFX"}, "result.shield": {"path": "", "bus": "SFX"},
+	"result.defeat": {"path": "", "bus": "SFX"}, "result.reaction": {"path": "", "bus": "SFX"},
 	"score.reward": {"path": "", "bus": "SFX"},
 	"game.pause": {"path": "", "bus": "UI"},
 	"game.victory": {"path": "", "bus": "SFX"},
@@ -33,6 +51,8 @@ var _music_index := 0
 var _music_cue := ""
 var _pending_music_cue := ""
 var _last_spoken := {}
+var _last_attack_audio := {}
+var _cue_last_msec := {}
 var _sine_table := PackedFloat32Array()
 var _unlocked := false
 var _headless := false
@@ -187,21 +207,55 @@ func _kill_music_tween() -> void:
 	_music_tween = null
 
 
-func play_cue(cue_id: String, pitch_scale: float = 1.0) -> bool:
+func play_cue(cue_id: String, pitch_scale: float = 1.0, volume_db: float = 0.0) -> bool:
 	var stream: AudioStream = _streams.get(cue_id)
 	if stream == null or CUES.get(cue_id, {}).get("kind", "") == "music":
 		return false
 	if not _unlocked and not _headless:
 		return false
+	# Area skills report one damage event per victim in the same beat;
+	# collapse identical result feedback so it reads as one impact, not
+	# a stack of clipped copies. Distinct results still layer.
+	if cue_id.begins_with("result."):
+		var now := Time.get_ticks_msec()
+		if now - int(_cue_last_msec.get(cue_id, -1000)) < 90:
+			return true
+		_cue_last_msec[cue_id] = now
 	if _headless:
 		return true
 	var cue: Dictionary = CUES[cue_id]
 	var players := _ui_players if str(cue.get("bus", "SFX")) == "UI" else _sfx_players
 	var player := _claim_voice(players)
 	player.stream = stream
+	player.volume_db = clampf(volume_db, -24.0, 0.0)
 	player.pitch_scale = clampf(pitch_scale, 0.75, 1.35)
 	player.play()
 	return true
+
+
+const ATTACK_STYLES: Array[String] = ["claw", "bite", "peck", "ram", "cannon",
+	"pierce", "slash", "dive", "blast", "beam", "barrage", "holyblade",
+	"ice", "storm", "howl", "flash", "mist", "heal", "buff"]
+const ATTACK_ELEMENTS: Array[String] = ["fire", "water", "wind", "thunder", "earth", "light"]
+
+
+func last_attack_audio() -> Dictionary:
+	return _last_attack_audio.duplicate()
+
+
+func play_attack(style: String, element: String = "") -> bool:
+	## One attack = its strike voice (claw/cannon/beam...) with the
+	## element layer underneath at lower gain, so a fire claw and a
+	## thunder claw are recognizably different attacks.
+	var safe_style := style if ATTACK_STYLES.has(style) else "flash"
+	var safe_element := element if ATTACK_ELEMENTS.has(element) else ""
+	_last_attack_audio = {"style": safe_style, "element": safe_element,
+		"style_cue": "attack." + safe_style,
+		"element_cue": "element." + safe_element if not safe_element.is_empty() else ""}
+	var played := play_cue("attack." + safe_style, randf_range(0.97, 1.03))
+	if not safe_element.is_empty():
+		played = play_cue("element." + safe_element, randf_range(0.98, 1.02), -9.0) or played
+	return played
 
 
 
@@ -339,6 +393,15 @@ func _load_streams() -> void:
 		register_stream("fusion.transform.tier4", _make_mechanical_stream(3.2, 4))
 	if not _streams.has("ultimate.cast"):
 		register_stream("ultimate.cast", _make_mechanical_stream(2.05, 3, true))
+	for style: String in ATTACK_STYLES:
+		if not _streams.has("attack." + style):
+			register_stream("attack." + style, _make_attack_stream(style))
+	for element: String in ATTACK_ELEMENTS:
+		if not _streams.has("element." + element):
+			register_stream("element." + element, _make_element_stream(element))
+	for result: String in ["hit", "evade", "crit", "shield", "defeat", "reaction"]:
+		if not _streams.has("result." + result):
+			register_stream("result." + result, _make_result_stream(result))
 
 
 # --- procedural music -------------------------------------------------------
@@ -582,6 +645,172 @@ func _make_mechanical_stream(duration: float, tier: int, ultimate: bool = false)
 		_add_tone(mix, lock_at, duration * 0.22, _midi_freq(midi), 0.09, 1, 0.004, 1.8)
 	if ultimate:
 		_add_sweep(mix, lock_at, duration * 0.2, 900.0, 2600.0, 0.1, 2)
+	return _finish_stream(mix, 0.94, false)
+
+
+# --- attack / element / result voices ---------------------------------------
+# Short synthesized one-shots matched to the strike FX vocabulary the
+# battle view already uses, so what the player sees is what they hear:
+# claws tear, cannons boom, beams hum, ice cracks. Element layers sit
+# under the strike; result cues land with the damage beat.
+func _make_attack_stream(style: String) -> AudioStreamWAV:
+	var dur := 0.45
+	match style:
+		"blast", "barrage": dur = 0.8
+		"beam", "holyblade": dur = 0.7
+		"cannon", "ram", "dive", "howl", "storm": dur = 0.6
+		"heal", "buff", "mist": dur = 0.55
+	var mix := PackedFloat32Array()
+	mix.resize(int(dur * SYNTH_RATE))
+	match style:
+		"claw":
+			for i in range(3):
+				_add_sweep(mix, i * 0.07, 0.16, 2600.0 - i * 350.0, 700.0, 0.34, 1)
+				_add_noise(mix, i * 0.07, 0.12, 0.2, 0.92, 1100 + i)
+		"bite":
+			_add_sweep(mix, 0.0, 0.3, 180.0, 90.0, 0.3, 2)
+			for t: float in [0.02, 0.16]:
+				_add_noise(mix, t, 0.05, 0.42, 0.55, 1200 + int(t * 100.0))
+				_add_tone(mix, t, 0.09, 2400.0, 0.16, 1, 0.002, 3.0)
+		"peck":
+			for i in range(3):
+				_add_sweep(mix, i * 0.09, 0.08, 3400.0, 1500.0, 0.3, 1)
+				_add_noise(mix, i * 0.09, 0.04, 0.22, 0.95, 1300 + i)
+		"ram":
+			_add_sweep(mix, 0.05, 0.4, 160.0, 40.0, 0.62)
+			_add_noise(mix, 0.05, 0.22, 0.34, 0.3, 1400)
+			_add_noise(mix, 0.0, 0.08, 0.12, 0.7, 1401)
+		"cannon":
+			_add_sweep(mix, 0.0, 0.45, 220.0, 45.0, 0.66)
+			_add_noise(mix, 0.0, 0.18, 0.44, 0.45, 1500)
+			_add_sweep(mix, 0.0, 0.2, 1800.0, 500.0, 0.14, 2)
+		"pierce":
+			_add_sweep(mix, 0.0, 0.16, 700.0, 2400.0, 0.2, 2)
+			_add_sweep(mix, 0.14, 0.26, 3000.0, 900.0, 0.3, 1)
+			_add_noise(mix, 0.14, 0.1, 0.16, 0.95, 1600)
+		"slash":
+			_add_sweep(mix, 0.0, 0.28, 3200.0, 600.0, 0.36, 1)
+			_add_noise(mix, 0.02, 0.2, 0.2, 0.9, 1700)
+			_add_tone(mix, 0.1, 0.16, 5200.0, 0.08, 0, 0.004, 2.5)
+		"dive":
+			_add_sweep(mix, 0.0, 0.38, 2400.0, 300.0, 0.3, 1)
+			_add_noise(mix, 0.0, 0.36, 0.16, 0.85, 1800)
+			_add_sweep(mix, 0.36, 0.2, 180.0, 50.0, 0.5)
+			_add_noise(mix, 0.36, 0.14, 0.3, 0.4, 1801)
+		"blast":
+			_add_sweep(mix, 0.0, 0.65, 200.0, 36.0, 0.7)
+			_add_noise(mix, 0.0, 0.5, 0.46, 0.35, 1900)
+			_add_noise(mix, 0.03, 0.3, 0.24, 0.8, 1901)
+		"beam":
+			_add_sweep(mix, 0.0, 0.12, 300.0, 900.0, 0.24, 2)
+			_add_tone(mix, 0.08, 0.5, 880.0, 0.2, 2, 0.03, 0.5)
+			_add_tone(mix, 0.08, 0.5, 1320.0, 0.12, 2, 0.03, 0.5)
+			_add_noise(mix, 0.08, 0.5, 0.1, 0.9, 2000)
+		"barrage":
+			for i in range(6):
+				var t := i * 0.09
+				_add_sweep(mix, t, 0.24, 200.0, 48.0, 0.42)
+				_add_noise(mix, t, 0.12, 0.28, 0.5, 2100 + i)
+		"holyblade":
+			_add_sweep(mix, 0.0, 0.34, 3600.0, 800.0, 0.3, 1)
+			for i in range(4):
+				_add_tone(mix, i * 0.07, 0.4, _midi_freq(74 + i * 4), 0.13, 1, 0.003, 2.0)
+		"ice":
+			for i in range(5):
+				_add_tone(mix, i * 0.05, 0.18, 3600.0 + i * 420.0, 0.14, 0, 0.002, 3.0)
+				_add_noise(mix, i * 0.05, 0.05, 0.16, 0.97, 2200 + i)
+			_add_sweep(mix, 0.1, 0.3, 1800.0, 500.0, 0.16, 0)
+		"storm":
+			_add_noise(mix, 0.0, 0.55, 0.3, 0.75, 2300)
+			_add_sweep(mix, 0.0, 0.5, 500.0, 1600.0, 0.14, 1)
+			_add_noise(mix, 0.3, 0.2, 0.36, 0.6, 2301)
+			_add_sweep(mix, 0.3, 0.26, 160.0, 44.0, 0.4)
+		"howl":
+			_add_sweep(mix, 0.0, 0.5, 140.0, 320.0, 0.42, 2)
+			_add_sweep(mix, 0.0, 0.5, 210.0, 470.0, 0.24, 2)
+			_add_noise(mix, 0.05, 0.4, 0.12, 0.5, 2400)
+		"mist":
+			_add_sweep(mix, 0.0, 0.45, 900.0, 1800.0, 0.14, 0)
+			_add_noise(mix, 0.0, 0.45, 0.1, 0.85, 2500)
+		"heal":
+			for i in range(3):
+				_add_tone(mix, i * 0.11, 0.34, _midi_freq(69 + i * 5), 0.16, 1, 0.005, 1.6)
+		"buff":
+			for i in range(4):
+				_add_tone(mix, i * 0.08, 0.26, _midi_freq(62 + i * 4), 0.15, 2, 0.004, 1.4)
+			_add_sweep(mix, 0.0, 0.34, 400.0, 1400.0, 0.1, 1)
+		_:
+			_add_sweep(mix, 0.0, 0.24, 2000.0, 500.0, 0.34, 2)
+			_add_noise(mix, 0.0, 0.14, 0.24, 0.85, 2600)
+	return _finish_stream(mix, 0.92, false)
+
+
+func _make_element_stream(element: String) -> AudioStreamWAV:
+	var mix := PackedFloat32Array()
+	mix.resize(int(0.5 * SYNTH_RATE))
+	match element:
+		"fire":
+			_add_noise(mix, 0.0, 0.42, 0.4, 0.55, 3100)
+			_add_sweep(mix, 0.0, 0.3, 300.0, 900.0, 0.16, 2)
+			for i in range(4):
+				_add_noise(mix, 0.08 + i * 0.08, 0.04, 0.14, 0.95, 3101 + i)
+		"water":
+			_add_noise(mix, 0.0, 0.34, 0.34, 0.7, 3200)
+			_add_sweep(mix, 0.02, 0.3, 1100.0, 350.0, 0.2, 0)
+			_add_sweep(mix, 0.14, 0.24, 800.0, 300.0, 0.14, 0)
+		"wind":
+			_add_noise(mix, 0.0, 0.46, 0.36, 0.88, 3300)
+			_add_sweep(mix, 0.0, 0.42, 600.0, 1900.0, 0.1, 0)
+		"thunder":
+			_add_noise(mix, 0.0, 0.09, 0.5, 0.97, 3400)
+			_add_sweep(mix, 0.0, 0.16, 3800.0, 900.0, 0.26, 2)
+			_add_sweep(mix, 0.06, 0.36, 150.0, 46.0, 0.36)
+		"earth":
+			_add_noise(mix, 0.0, 0.3, 0.3, 0.3, 3500)
+			_add_sweep(mix, 0.04, 0.38, 130.0, 40.0, 0.52)
+			for i in range(3):
+				_add_noise(mix, 0.1 + i * 0.09, 0.05, 0.16, 0.45, 3501 + i)
+		"light":
+			for i in range(3):
+				_add_tone(mix, i * 0.06, 0.38, _midi_freq(81 + i * 4), 0.15, 1, 0.004, 1.8)
+			_add_sweep(mix, 0.0, 0.36, 1600.0, 3200.0, 0.1, 0)
+	return _finish_stream(mix, 0.85, false)
+
+
+func _make_result_stream(result: String) -> AudioStreamWAV:
+	var dur := 0.35
+	if result == "defeat":
+		dur = 0.95
+	elif result == "reaction":
+		dur = 0.65
+	var mix := PackedFloat32Array()
+	mix.resize(int(dur * SYNTH_RATE))
+	match result:
+		"hit":
+			_add_sweep(mix, 0.0, 0.2, 320.0, 90.0, 0.5)
+			_add_noise(mix, 0.0, 0.12, 0.36, 0.6, 4100)
+			_add_tone(mix, 0.0, 0.16, 2100.0, 0.12, 1, 0.002, 3.0)
+		"evade":
+			_add_noise(mix, 0.0, 0.3, 0.34, 0.92, 4200)
+			_add_sweep(mix, 0.0, 0.28, 700.0, 2200.0, 0.12, 0)
+		"crit":
+			_add_sweep(mix, 0.0, 0.22, 2600.0, 5200.0, 0.3, 2)
+			_add_tone(mix, 0.05, 0.26, 4200.0, 0.16, 1, 0.002, 2.4)
+			_add_noise(mix, 0.0, 0.1, 0.24, 0.95, 4300)
+		"shield":
+			_add_tone(mix, 0.0, 0.32, 1560.0, 0.26, 0, 0.003, 1.6)
+			_add_tone(mix, 0.0, 0.28, 2340.0, 0.14, 0, 0.003, 1.8)
+			_add_noise(mix, 0.0, 0.06, 0.12, 0.9, 4400)
+		"defeat":
+			_add_sweep(mix, 0.0, 0.8, 210.0, 32.0, 0.72)
+			_add_noise(mix, 0.0, 0.6, 0.5, 0.38, 4500)
+			_add_noise(mix, 0.05, 0.35, 0.26, 0.85, 4501)
+			for i in range(4):
+				_add_noise(mix, 0.35 + i * 0.13, 0.06, 0.16, 0.5, 4510 + i)
+		"reaction":
+			_add_sweep(mix, 0.0, 0.3, 400.0, 1600.0, 0.28, 2)
+			_add_sweep(mix, 0.24, 0.36, 240.0, 55.0, 0.5)
+			_add_noise(mix, 0.24, 0.32, 0.36, 0.55, 4600)
 	return _finish_stream(mix, 0.94, false)
 
 

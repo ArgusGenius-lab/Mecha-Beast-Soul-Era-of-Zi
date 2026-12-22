@@ -972,6 +972,18 @@ func _play_explosion(data: Dictionary) -> void:
 		_spawn_explosion(center, power)
 	camera_punch(center)
 	camera_shake(4.0 * power, 0.22)
+	AudioDirector.play_cue("result.defeat", 0.92 if power > 1.3 else 1.0)
+
+func _play_attack_audio(style: String, element: String, delay: float = 0.0) -> void:
+	# Strike voice + element layer, timed with the visual strike:
+	# ultimates wait for the cut-in to end, everything else fires now.
+	if delay > 0.001:
+		var tw := create_tween()
+		tw.tween_interval(delay)
+		tw.tween_callback(func() -> void: AudioDirector.play_attack(style, element))
+	else:
+		AudioDirector.play_attack(style, element)
+
 
 # ---- events -----------------------------------------------------------------
 func on_event(kind: String, data: Dictionary) -> void:
@@ -1078,6 +1090,8 @@ func on_event(kind: String, data: Dictionary) -> void:
 				var col := GameData.element_color(str(data.element))
 				var skill_id := str(data.get("skill_id", ""))
 				var style := strike_fx_for_skill(skill_id)
+				_play_attack_audio(style, str(data.get("element", "")),
+					ult_hit_delay(reduced()) / sp if ult_now else 0.0)
 				# AoE shape effect: non-ultimates fire at cast (delay 0);
 				# ultimates wait until the cut-in display animation ends,
 				# then the map effect executes (Chen 2026-12-21).
@@ -1137,10 +1151,12 @@ func on_event(kind: String, data: Dictionary) -> void:
 						"dur": STRIKE_SECONDS / sp, "block": true})
 					_add_fx({"kind": "text", "subtitle": true, "pos": center_of(data.from) + Vector2(0, -76), "text": str(data.name), "color": col, "dur": 0.9 / sp, "size": 22})
 			elif kind == "combo":
+				_play_attack_audio("slash", u2.element if u2 != null else "")
 				_add_fx({"kind": "text", "subtitle": true, "pos": center_of(data.from) + Vector2(0, -76), "text": UiKit.T("fx.combo", {"name": str(data.name)}), "color": UiKit.GOLD, "dur": 1.0 / sp, "size": 22})
 				_add_fx({"kind": "strike", "style": "slash", "a": center_of(data.from), "b": center_of(data.to), "color": UiKit.GOLD, "dur": STRIKE_SECONDS / sp, "block": true})
 			else:
 				var acol := GameData.element_color(str(data.get("element", "")))
+				_play_attack_audio(strike_fx_for_unit(str(data.get("unit_id", "")), bool(data.get("fused", false))), str(data.get("element", "")))
 				if u2 != null and u2.aoe > 0:
 					_add_fx({"kind": "shape_fx", "style": "blast", "color": acol,
 						"tiles": state.tiles_within(data.to, u2.aoe),
@@ -1155,6 +1171,13 @@ func on_event(kind: String, data: Dictionary) -> void:
 			var dmg_delay := maxf(0.0, _last_ult_hit_at - _time) if _last_ult_hit_at > _last_attack_at else _hit_delay
 			_add_fx({"kind": "text", "pos": pos + Vector2(randf_range(-8, 8), -26), "text": str(int(data.amount)), "color": Color("ffd0d0") if str(data.side) == "player" else Color.WHITE, "dur": 0.8 / sp, "size": 22, "delay": dmg_delay})
 			_add_fx({"kind": "burst", "pos": pos, "color": Color("ffb36b"), "dur": 0.3 / sp, "count": int(round(8.0 * density() + 3.0)), "delay": dmg_delay})
+			if int(data.amount) > 0:
+				if dmg_delay > 0.001:
+					var hit_tw := create_tween()
+					hit_tw.tween_interval(dmg_delay)
+					hit_tw.tween_callback(func() -> void: AudioDirector.play_cue("result.hit", randf_range(0.96, 1.05)))
+				else:
+					AudioDirector.play_cue("result.hit", randf_range(0.96, 1.05))
 			if dmg_delay > 0.0:
 				var tw2 := create_tween()
 				tw2.tween_interval(dmg_delay)
@@ -1175,10 +1198,17 @@ func on_event(kind: String, data: Dictionary) -> void:
 			_play_explosion(data)
 			vis.erase(int(data.uid))
 		"reaction":
+			AudioDirector.play_cue("result.reaction")
 			var c: Color = data.color
 			_add_fx({"kind": "ring", "pos": center_of(data.center), "color": c, "radius": 64.0 + 56.0 * float(data.radius), "dur": 0.6 / sp, "block": true})
 			_add_fx({"kind": "burst", "pos": center_of(data.center), "color": c, "dur": 0.5 / sp, "count": int(round(18.0 * density() + 6.0))})
 			_add_fx({"kind": "text", "pos": center_of(data.center) + Vector2(0, -52), "text": str(data.name), "color": c, "dur": 1.3 / sp, "size": 24})
+		"evade":
+			AudioDirector.play_cue("result.evade")
+		"crit":
+			AudioDirector.play_cue("result.crit")
+		"shield_absorb":
+			AudioDirector.play_cue("result.shield")
 		"overdrive":
 			var ou := state.get_unit(int(data.uid))
 			var opos := center_of(data.pos)
