@@ -4194,6 +4194,21 @@ func _test_audio() -> void:
 	AudioDirector.set_attack_sfx_enabled(true)
 	_check(AudioDirector.play_attack("claw", "fire"), "attack sfx on plays again")
 	_check(bool(SaveStore.get_audio_settings().get("attack_sfx_enabled", false)), "attack sfx toggle persisted on")
+	# Global switches, page by page (Chen 2026-12-22): title / command /
+	# camp / result request music.title, battle requests music.gameplay;
+	# with BGM off every page stays silent, with it on every page plays.
+	AudioDirector.set_music_enabled(false)
+	for page_cue: String in ["music.title", "music.title", "music.title", "music.gameplay", "music.title"]:
+		_check(not AudioDirector.play_music(page_cue) and AudioDirector.current_music_cue() == "", "bgm off silent on page " + page_cue)
+	AudioDirector.set_music_enabled(true)
+	_check(AudioDirector.current_music_cue() == "music.title", "bgm on resumes last page track")
+	for page_cue2: String in ["music.title", "music.gameplay", "music.title"]:
+		_check(AudioDirector.play_music(page_cue2) and AudioDirector.current_music_cue() == page_cue2, "bgm on plays on page " + page_cue2)
+	AudioDirector.set_attack_sfx_enabled(false)
+	for cue_id: String in AudioDirector.get_cue_ids():
+		if AudioDirector.is_attack_sfx_cue(cue_id):
+			_check(not AudioDirector.play_cue(cue_id), "attack sfx off silent cue " + cue_id)
+	AudioDirector.set_attack_sfx_enabled(true)
 	# Battle-view strike vocabulary is fully covered by attack cues.
 	for style2: String in ["claw", "bite", "peck", "ram", "cannon", "pierce", "slash", "dive", "blast", "beam", "barrage", "holyblade", "ice", "storm", "howl", "flash", "mist", "heal", "buff"]:
 		_check(AudioDirector.ATTACK_STYLES.has(style2), "strike fx style has voice " + style2)

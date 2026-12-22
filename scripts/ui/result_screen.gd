@@ -27,8 +27,15 @@ func _ready() -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.full(bg)
 	add_child(bg)
-	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(132, 38), 15)
-	UiKit.at(language, 1124, 18, 132, 38)
+	var bgm_toggle := UiKit.audio_toggle_button("bgm", Vector2(220, 52))
+	UiKit.at(bgm_toggle, 16, 6, 220, 52)
+	add_child(bgm_toggle)
+	var sfx_toggle := UiKit.audio_toggle_button("attack_sfx", Vector2(220, 52))
+	UiKit.at(sfx_toggle, 16, 66, 220, 52)
+	add_child(sfx_toggle)
+	var language := UiKit.header_button(I18n.locale_label(), "language")
+	var lang_rect := UiKit.header_slot_rect("language")
+	UiKit.at(language, lang_rect.position.x, lang_rect.position.y, lang_rect.size.x, lang_rect.size.y)
 	language.pressed.connect(func() -> void:
 		I18n.cycle_locale()
 		language_changed.emit())

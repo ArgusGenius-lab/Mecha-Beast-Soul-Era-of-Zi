@@ -30,6 +30,8 @@ var _res_box: HBoxContainer
 var _header_title: Label
 var _back_button: Button
 var _language_button: Button
+var _bgm_toggle: Button
+var _sfx_toggle: Button
 var _locale_refresh_pending := false
 var _locale_dirty := false
 
@@ -127,6 +129,16 @@ func _ready() -> void:
 		b.pressed.connect(func() -> void: _switch(t))
 		tabs.add_child(b)
 		_tab_buttons[t] = b
+	# Global audio switches on every page (Chen 2026-12-22): right of
+	# the tabs, ending at the same 1248 safe line as the language box.
+	var toggle_y := 100.0 if compact else 68.0
+	var toggle_h := 56.0 if compact else 40.0
+	_bgm_toggle = UiKit.audio_toggle_button("bgm", Vector2(168, toggle_h))
+	UiKit.at(_bgm_toggle, 832, toggle_y, 168, toggle_h)
+	add_child(_bgm_toggle)
+	_sfx_toggle = UiKit.audio_toggle_button("attack_sfx", Vector2(240, toggle_h))
+	UiKit.at(_sfx_toggle, 1008, toggle_y, 240, toggle_h)
+	add_child(_sfx_toggle)
 	I18n.locale_changed.connect(_on_locale_changed)
 	_content = Control.new()
 	UiKit.at(_content, 16, 164 if compact else 114, 1248, 544 if compact else 594)
@@ -142,6 +154,10 @@ func _sync_header_locale() -> void:
 		_back_button.text = UiKit.T("返回指揮中心")
 	if is_instance_valid(_language_button):
 		_language_button.text = I18n.locale_label()
+	if is_instance_valid(_bgm_toggle):
+		_bgm_toggle.text = UiKit.bgm_toggle_label()
+	if is_instance_valid(_sfx_toggle):
+		_sfx_toggle.text = UiKit.attack_sfx_toggle_label()
 	for key: String in _tab_buttons:
 		if is_instance_valid(_tab_buttons[key]):
 			_tab_buttons[key].text = UiKit.T(key)
