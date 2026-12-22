@@ -1356,6 +1356,48 @@ func _test_size_tiers() -> void:
 			if bool(qb.terrain(cell9).block):
 				quad_covers = true
 	_check(not quad_covers and quad_reach.has(Vector2i(6, 4)), "quad passes over ruin, never stands on it")
+	# --- 2x2 blue-cell click resolution (Chen 2026-12-22: empty blue
+	# cells sometimes would not move). Blue marks are the union of all
+	# reachable footprints; any covered cell resolves to a landing
+	# anchor whose footprint covers the clicked cell.
+	var ba := _battle(["pair", "triple"], ["tiger", "wolf", "eagle"], [["hyena", 11, 8]])
+	_by_id(ba, "tiger").pos = Vector2i(2, 2)
+	_by_id(ba, "wolf").pos = Vector2i(3, 2)
+	_by_id(ba, "eagle").pos = Vector2i(2, 3)
+	_check(ba.act_fuse(_by_id(ba, "tiger"), [_by_id(ba, "wolf"), _by_id(ba, "eagle")]), "triple for anchor resolution")
+	var col_a := _fused_unit(ba)
+	col_a.mov = 3
+	col_a.acted = false
+	col_a.moved = false
+	_check(ba.move_anchor_for_cell(col_a, Vector2i(6, 3)) == Vector2i(5, 2), "blue union cell resolves to covering anchor")
+	_check(ba.move_anchor_for_cell(col_a, Vector2i(3, 2)) == Vector2i(3, 2), "exact anchor resolves to itself")
+	_check(ba.move_anchor_for_cell(col_a, Vector2i(3, 3)) == Vector2i(3, 3), "own body cell that is a reachable anchor moves there")
+	_check(ba.move_anchor_for_cell(col_a, col_a.pos) == col_a.pos, "own anchor cell resolves to tap-self")
+	_check(ba.move_anchor_for_cell(col_a, Vector2i(11, 0)) == Vector2i(-1, -1), "uncovered cell resolves to none")
+	var anchor_a := ba.move_anchor_for_cell(col_a, Vector2i(6, 3))
+	_check(ba.act_move(col_a, anchor_a) and col_a.pos == Vector2i(5, 2) and ba.occupied_cells(col_a).has(Vector2i(6, 3)), "resolved anchor move covers clicked cell")
+	# Ruin cells never resolve (no standing), far-side cells do.
+	tri.pos = Vector2i(3, 4)
+	tri.moved = false
+	tri.acted = false
+	_check(tb.move_anchor_for_cell(tri, Vector2i(5, 4)) == Vector2i(-1, -1), "ruin cell never resolves to a landing")
+	var far_anchor := tb.move_anchor_for_cell(tri, Vector2i(7, 5))
+	_check(far_anchor.x >= 0 and tb.occupied_cells(tri, far_anchor).has(Vector2i(7, 5)), "far-side blue cell resolves across ruin")
+	# Skill cast/hit range preview data (Chen 2026-12-22 confirm flow).
+	var bsk := _battle(["pair", "triple"], ["tiger", "wolf", "eagle"], [["hyena", 5, 3], ["scorpion", 6, 3]])
+	_by_id(bsk, "tiger").pos = Vector2i(2, 2)
+	_by_id(bsk, "wolf").pos = Vector2i(3, 2)
+	_by_id(bsk, "eagle").pos = Vector2i(2, 3)
+	_check(bsk.act_fuse(_by_id(bsk, "tiger"), [_by_id(bsk, "wolf"), _by_id(bsk, "eagle")]), "triple for skill range preview")
+	var col_s := _fused_unit(bsk)
+	col_s.skills = ["primordial_tyrant_cannon"]
+	var cast_tiles := bsk.skill_cast_tiles(col_s, "primordial_tyrant_cannon")
+	_check(cast_tiles.has(Vector2i(5, 3)) and not cast_tiles.has(col_s.pos), "cast range covers aim cell, excludes own footprint")
+	var hit_tiles := bsk.skill_hit_tiles(col_s, "primordial_tyrant_cannon", _by_id(bsk, "hyena"))
+	_check(hit_tiles == bsk.skill_shape_tiles(col_s, "primordial_tyrant_cannon", Vector2i(5, 3)), "hit range equals shaped skill tiles")
+	_check(hit_tiles.has(Vector2i(5, 3)) and hit_tiles.has(Vector2i(9, 2)), "hit range covers both beam rows")
+	for k2: String in ["ui.skill_cast_range", "ui.skill_hit_range", "ui.skill_aim_hint", "ui.skill_confirm_hint"]:
+		_check(I18n.has_key(k2), "skill confirm key " + k2)
 	var ruin_reach := bm.reachable(colossus)
 	var reach_covers_ruin := false
 	for anchor2: Vector2i in ruin_reach:
@@ -2798,6 +2840,7 @@ func _test_scenes() -> void:
 		_check(screen.get("inspect") == enemy0 and screen.get("selected") == tiger and screen.get("mode") == "move", "click enemy previews without dropping selection")
 		_check((battle_view.get("underlay_fills") as Dictionary).values().has(BattleScreen.ENEMY_MOVE_FILL), "enemy move preview orange")
 		_check((battle_view.get("underlay_fills") as Dictionary).values().has(BattleScreen.ENEMY_ATTACK_FILL), "enemy attack preview red")
+		_check((battle_view.get("underlay_outlines") as Dictionary).values().has(BattleScreen.ENEMY_ATTACK_DEEP_OUTLINE), "enemy attack deep-red frame")
 		_check((battle_view.get("fills") as Dictionary).values().has(BattleScreen.PLAYER_MOVE_FILL), "player move marks stay blue on top")
 		screen.call("deselect")
 		screen.call("click_tile", enemy0.pos)
@@ -2816,6 +2859,42 @@ func _test_scenes() -> void:
 		await get_tree().process_frame
 		_check((battle_view.get("fills") as Dictionary).values().has(BattleScreen.PLAYER_ATTACK_FILL), "player attack range vivid magenta")
 		_check((battle_view.get("underlay_fills") as Dictionary).is_empty(), "enemy preview hidden while targeting")
+		# Skill two-step confirm (Chen 2026-12-22): first tap aims
+		# (cast + hit ranges shown, nothing cast), second tap casts.
+		var sid0: String = str(tiger.skills[0])
+		tiger.en = 99
+		tiger.acted = false
+		var aim_cell := Vector2i(-1, -1)
+		for dcell: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var cand: Vector2i = tiger.pos + dcell
+			if st.in_bounds(cand) and (st.unit_at(cand) == null or st.unit_at(cand) == enemy0):
+				aim_cell = cand
+				break
+		enemy0.pos = aim_cell
+		enemy0.hp = enemy0.max_hp
+		screen.call("select_unit", tiger)
+		screen.set("pending", {"skill": sid0, "aim_uid": -1})
+		screen.set("mode", "skill_target")
+		screen.call("_refresh_all")
+		await get_tree().process_frame
+		_check((battle_view.get("fills") as Dictionary).values().has(BattleScreen.PLAYER_ATTACK_FILL), "skill cast range shown")
+		screen.call("click_tile", enemy0.pos)
+		await get_tree().process_frame
+		_check(not tiger.acted and screen.get("mode") == "skill_target", "first tap aims without casting")
+		_check(int((screen.get("pending") as Dictionary).get("aim_uid", -1)) == enemy0.uid, "aimed target recorded")
+		_check((battle_view.get("fills") as Dictionary).values().has(BattleScreen.PLAYER_ATTACK_SHAPE_FILL), "skill hit range shown after aim")
+		var legend_skill := false
+		for node3: Node in screen.find_children("*", "Label", true, false):
+			if (node3 as Label).text == UiKit.T("ui.skill_hit_range"):
+				legend_skill = true
+		_check(legend_skill, "skill range legend shown")
+		screen.call("click_tile", enemy0.pos)
+		await get_tree().process_frame
+		_check(tiger.acted, "second tap confirms and casts")
+		var skill_busy_guard := 0
+		while bool(screen.get("busy")) and skill_busy_guard < 600:
+			skill_busy_guard += 1
+			await get_tree().process_frame
 		screen.set("mode", "move")
 		screen.call("click_tile", Vector2i(tiger.pos.x + 1, tiger.pos.y))
 		await get_tree().process_frame
