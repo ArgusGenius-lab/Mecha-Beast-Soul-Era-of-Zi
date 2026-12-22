@@ -397,6 +397,29 @@ func _test_apex_ultimates() -> void:
 	var aihp := aitiger.hp
 	eai._ai_act(aif)
 	_check(aitiger.hp < aihp and aitiger.has_status("armor_break"), "enemy AI fires widened ult at second row")
+	# Enemy codex (Chen 2026-12-22): 12 base + 19 enemy fusions, recorded
+	# by defeating + clearing, silhouette until then, old-save backfill.
+	var eentries := GameData.enemy_codex_entries()
+	_check(eentries.size() == 31, "enemy codex 31 entries")
+	_check(GameData.ENEMY_ORDER.size() == 12 and GameData.ENEMY_FUSIONS.size() == 19, "enemy codex 12+19")
+	for ee: Dictionary in eentries:
+		_check(int(ee.hp) > 0 and int(ee.atk) > 0 and str(ee.art_path) != "", "enemy codex stats/art " + str(ee.key))
+	var kb := _battle(["pair"], ["tiger"], [["hyena", 5, 3], ["scorpion", 6, 3]])
+	kb.kill(_by_id(kb, "hyena"))
+	_check(kb.discovered.enemy.has("hyena"), "kill records enemy discovery")
+	var kcamp := Campaign.new()
+	kcamp.new_game()
+	kcamp.note_discoveries(kb.discovered)
+	_check(kcamp.codex_enemies.is_empty(), "defeat records no enemy codex")
+	kcamp.apply_victory(0, 5, kb.discovered, {})
+	_check(kcamp.codex_enemies.has("hyena") and not kcamp.codex_enemies.has("scorpion"), "victory records defeated only")
+	_check(kcamp.blueprint_unlocked("tiger+wolf"), "enemy codex independent of blueprints")
+	var old := Campaign.new()
+	_check(old.from_dict({"cleared": {"s1": {"turns": 5, "rank": "A", "score": 70}, "s6": {"turns": 9, "rank": "B", "score": 50}}}), "old save loads for enemy backfill")
+	_check(old.codex_enemies.has("hyena") and old.codex_enemies.has("scorpion") and old.codex_enemies.has("orbital_lancer") and old.codex_enemies.has("storm_raptor"), "old save backfills cleared-stage enemies")
+	_check(not old.codex_enemies.has("boss_swordsman") and not old.codex_enemies.has("hyena+hyena"), "uncleared/fusion enemies stay silhouette")
+	var rt := Campaign.new()
+	_check(rt.from_dict(kcamp.to_dict()) and rt.codex_enemies.has("hyena"), "enemy codex save roundtrip")
 
 func _test_skill_effects() -> void:
 	# Every skill description carries a numeric effect line generated from

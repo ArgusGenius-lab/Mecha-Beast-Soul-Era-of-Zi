@@ -43,7 +43,7 @@ var next_uid := 1
 var enemy_queue: Array = []
 var rngen := RandomNumberGenerator.new()
 var stats := {"kills": 0, "losses": 0, "fusions": 0, "reactions": 0, "combos": 0, "turns": 1, "damage_taken": 0, "player_max_hp": 0, "enemy_total": 0, "defeat_reason": ""}
-var discovered := {"fusion": {}, "reaction": {}}
+var discovered := {"fusion": {}, "reaction": {}, "enemy": {}}
 ## Player-side fusion cooldown: set from FUSION_RULES by part count after
 ## fusing or splitting, decremented at the start of each player turn.
 ## Enemy fusion is exempt.
@@ -748,6 +748,9 @@ func kill(u: BattleUnit, _src: BattleUnit = null) -> void:
 	u.cas_loadout.clear()
 	if u.side == "enemy":
 		stats.kills = int(stats.kills) + u.part_count()
+		# Enemy codex: recorded on defeat, granted only on victory
+		# (Campaign.apply_victory); a lost battle records nothing.
+		discovered.enemy[u.fusion_key if u.is_fused() else u.base_id] = true
 	else:
 		stats.losses = int(stats.losses) + u.part_count()
 	if u.fusing_with != 0:
