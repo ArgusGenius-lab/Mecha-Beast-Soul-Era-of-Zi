@@ -44,6 +44,7 @@ func _run() -> void:
 	_test_rank()
 	_test_sacred_formation_cas()
 	_test_localization()
+	_test_audio()
 	_test_tuning()
 	_test_assets()
 	await _test_scenes()
@@ -4089,3 +4090,42 @@ func _test_drag_scroll() -> void:
 		await get_tree().process_frame
 	_check(absf(v.position.y + max_scroll) < 1.5, "drag scroll: grab-release mid-spring still settles (offset %.1f)" % v.position.y)
 	sc.queue_free()
+
+
+func _test_audio() -> void:
+	# Chen 2026-12-22: synthesized BGM + mechanical fusion/ult sounds +
+	# robotic five-language skill-name voice.
+	var title := AudioDirector.cue_stream("music.title") as AudioStreamWAV
+	var battle := AudioDirector.cue_stream("music.gameplay") as AudioStreamWAV
+	_check(title != null and title.loop_mode == AudioStreamWAV.LOOP_FORWARD, "title music synthesized loop")
+	_check(battle != null and battle.loop_mode == AudioStreamWAV.LOOP_FORWARD, "battle music synthesized loop")
+	_check(title != null and absf(title.get_length() - 16.0) < 0.05, "title music 8 bars at 120bpm")
+	_check(battle != null and battle.get_length() > 13.0 and battle.get_length() < 14.5, "battle music 8 bars at 144bpm")
+	_check(AudioDirector.cue_volume_linear("music.title") >= 0.5 and AudioDirector.cue_volume_linear("music.title") <= 0.6, "title music volume 50-60 percent")
+	_check(AudioDirector.cue_volume_linear("music.gameplay") >= 0.5 and AudioDirector.cue_volume_linear("music.gameplay") <= 0.6, "battle music volume 50-60 percent")
+	for cue_id: String in ["fusion.transform", "fusion.transform.tier3", "fusion.transform.tier4", "ultimate.cast"]:
+		_check(AudioDirector.cue_stream(cue_id) != null, "mechanical cue exists " + cue_id)
+	var tier3 := AudioDirector.cue_stream("fusion.transform.tier3") as AudioStreamWAV
+	var tier4 := AudioDirector.cue_stream("fusion.transform.tier4") as AudioStreamWAV
+	_check(tier3 != null and absf(tier3.get_length() - 2.6) < 0.05, "triple fusion mechanical sound matches staging")
+	_check(tier4 != null and absf(tier4.get_length() - 3.2) < 0.05, "quad fusion mechanical sound matches staging")
+	# Pending-until-first-gesture behaviour (browser autoplay policy).
+	AudioDirector.stop_music(0.0)
+	AudioDirector.set("_unlocked", false)
+	AudioDirector.set("_headless", false)
+	_check(not AudioDirector.play_music("music.title"), "music waits for first gesture")
+	_check(AudioDirector.pending_music_cue() == "music.title", "pending title music remembered")
+	AudioDirector.set("_headless", true)
+	AudioDirector.unlock_audio()
+	_check(AudioDirector.current_music_cue() == "music.title", "first gesture starts pending music")
+	# Five-language robotic voice locale mapping + spoken config.
+	_check(AudioDirector.voice_locale_for("zh_TW") == "zh-TW", "voice zh-TW")
+	_check(AudioDirector.voice_locale_for("zh_CN") == "zh-CN", "voice zh-CN")
+	_check(AudioDirector.voice_locale_for("en") == "en-US", "voice en-US")
+	_check(AudioDirector.voice_locale_for("ja") == "ja-JP", "voice ja-JP")
+	_check(AudioDirector.voice_locale_for("ko") == "ko-KR", "voice ko-KR")
+	I18n.set_locale("ja", false)
+	_check(AudioDirector.speak_skill("テスト技"), "skill voice speaks localized name")
+	_check(str(AudioDirector.last_spoken().get("lang", "")) == "ja-JP", "skill voice follows current language")
+	_check(float(AudioDirector.last_spoken().get("pitch", 1.0)) < 0.6, "skill voice robotic low pitch")
+	I18n.set_locale("zh_TW", false)
