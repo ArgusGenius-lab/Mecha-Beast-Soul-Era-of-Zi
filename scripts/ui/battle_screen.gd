@@ -1134,7 +1134,15 @@ func _play_end_story(result: String, data: Dictionary) -> void:
 		else:
 			finished.emit(result, data)
 		return
-	var sequence := StoryDialogue.load_lines(stage_index, "end")
+	# Victory plays the stage "end" story; defeat plays its own retreat
+	# story (Chen, 2026-12-22: defeat must not reuse the victory lines).
+	# _story_enabled is only true before the first clear, so replay
+	# defeats go straight to results with no story and no advice,
+	# matching the first-failure advice rule.
+	var sequence := StoryDialogue.load_lines(stage_index, "end" if result == "victory" else "defeat")
+	if result != "victory" and campaign.is_first_attempt(stage_index):
+		for tip_key: String in Campaign.defeat_story_tips(stage_index, state.stats):
+			sequence.append({"speaker": "副官", "text": tip_key})
 	if sequence.is_empty():
 		finished.emit(result, data)
 		return
