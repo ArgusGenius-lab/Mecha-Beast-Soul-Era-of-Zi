@@ -2,8 +2,8 @@ class_name BattleView
 extends Control
 ## Draws the current stage map, units, zones, highlights and combat effects. Input is reported through signals.
 
-signal tile_clicked(tile: Vector2i)
-signal tile_hovered(tile: Vector2i)
+signal tile_clicked(tile: Vector2i, point: Vector2)
+signal tile_hovered(tile: Vector2i, point: Vector2)
 signal cancelled
 
 const GRID_ORIGIN := Vector2.ZERO
@@ -498,6 +498,9 @@ var fills: Dictionary = {}       # Vector2i -> Color
 var outlines: Dictionary = {}    # Vector2i -> Color
 var underlay_fills: Dictionary = {}    # enemy range preview, drawn first
 var underlay_outlines: Dictionary = {} # so player marks stay on top
+var block_outlines: Array = [] # [{anchor, size, color, width}] footprint-sized
+                               # move blocks (2x2 bodies land as one block)
+var _last_hover_point := Vector2(-999, -999)
 var selected_uid := 0
 var hover := Vector2i(-1, -1)
 var vis: Dictionary = {}         # uid -> visual state
@@ -659,6 +662,7 @@ func clear_marks() -> void:
 	outlines.clear()
 	underlay_fills.clear()
 	underlay_outlines.clear()
+	block_outlines.clear()
 	queue_redraw()
 
 func is_animating() -> bool:
@@ -1363,6 +1367,11 @@ func tile_at(pos: Vector2) -> Vector2i:
 	var q := pos - GRID_ORIGIN
 	return Vector2i(floori(q.x / tile_size), floori(q.y / tile_size))
 
+## Precise board position in tile coordinates (6.1, 3.2), so a 2x2
+## move block can be tapped by its center, not its top-left cell.
+func point_at(pos: Vector2) -> Vector2:
+	return (pos - GRID_ORIGIN) / tile_size
+
 func _fusion_cutin_active() -> bool:
 	for reveal: Dictionary in fusion_reveals.values():
 		if fusion_blocks_input(int(reveal.get("tier", 2))):
@@ -1376,22 +1385,28 @@ func _gui_input(event: InputEvent) -> void:
 	if _fusion_cutin_active():
 		return
 	if event is InputEventMouseMotion:
-		var t := tile_at((event as InputEventMouseMotion).position)
-		if t != hover:
+		var mp := (event as InputEventMouseMotion).position
+		var t := tile_at(mp)
+		var pt := point_at(mp)
+		# Emit on tile change, and also when the point moves enough
+		# within a tile to change which 2x2 block is nearest.
+		if t != hover or pt.distance_to(_last_hover_point) >= 0.25:
 			hover = t
-			tile_hovered.emit(t)
+			_last_hover_point = pt
+			tile_hovered.emit(t, pt)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 		var mb := event as InputEventMouseButton
 		var tile := tile_at(mb.position)
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			tile_clicked.emit(tile)
+			tile_clicked.emit(tile, point_at(mb.position))
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			cancelled.emit()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_MOUSE_EXIT:
 		hover = Vector2i(-1, -1)
-		tile_hovered.emit(hover)
+		_last_hover_point = Vector2(-999, -999)
+		tile_hovered.emit(hover, _last_hover_point)
 
 # ---- drawing ----------------------------------------------------------------
 func _draw() -> void:
@@ -2985,6 +3000,12 @@ func _draw_marks() -> void:
 	for p: Vector2i in fills:
 		var c: Color = fills[p]
 		draw_colored_polygon(cell_polygon(p, 1.0), c)
+	for b: Dictionary in block_outlines:
+		var ba: Vector2i = b.anchor
+		var bs: Vector2i = b.size
+		var br := Rect2(GRID_ORIGIN + Vector2(ba) * tile_size + Vector2(2, 2),
+			Vector2(bs) * tile_size - Vector2(4, 4))
+		draw_rect(br, b.color, false, float(b.width), true)
 	for p: Vector2i in outlines:
 		var c2: Color = outlines[p]
 		draw_polyline(cell_polygon(p, 2.0), c2, 3.0, true)

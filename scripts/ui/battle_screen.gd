@@ -37,6 +37,7 @@ var busy := false
 var over := false
 var log_lines: Array = []
 var hover_tile := Vector2i(-1, -1)
+var hover_point := Vector2(-999, -999) # precise tap/hover in tile coords
 var inspect_tile := Vector2i(-1, -1)  # clicked empty tile (Chen 2026-12-21)
 
 var _top: Control
@@ -389,23 +390,36 @@ func _refresh_marks() -> void:
 			if selected != null:
 				var reach := state.reachable(selected)
 				if state.can_move(selected):
-					# Blue = union of every reachable footprint; every
-					# blue cell is clickable (move_anchor_for_cell
-					# resolves it to a landing anchor), anchors are
-					# drawn stronger, and hovering a blue cell outlines
-					# the exact 2x2 footprint that would land there.
+					# Blue = union of every reachable footprint, drawn
+					# uniformly (Chen 2026-12-22: no stronger top-left
+					# anchor cell -- a 2x2 body moves as one 2x2 block).
+					# Each reachable destination is outlined as a full
+					# footprint-sized block; tapping near a block's
+					# center lands exactly on that block
+					# (move_anchor_for_point), and hovering fills +
+					# thick-outlines the exact block that would land.
 					for p: Vector2i in reach:
 						for cell: Vector2i in state.occupied_cells(selected, p):
 							view.fills[cell] = PLAYER_MOVE_FILL
+					var big := selected.footprint.x * selected.footprint.y > 1
 					for p: Vector2i in reach:
-						if selected.footprint.x * selected.footprint.y > 1:
-							view.fills[p] = PLAYER_MOVE_ANCHOR_FILL
-						view.outlines[p] = PLAYER_MOVE_OUTLINE
+						if big:
+							if p != selected.pos:
+								view.block_outlines.append({"anchor": p, "size": selected.footprint,
+									"color": Color(PLAYER_MOVE_OUTLINE, 0.55), "width": 2.0})
+						else:
+							view.outlines[p] = PLAYER_MOVE_OUTLINE
 					if state.in_bounds(hover_tile):
-						var anchor := state.move_anchor_for_cell(selected, hover_tile)
+						var anchor := state.move_anchor_for_point(selected, hover_point) \
+							if hover_point.x > -100.0 else state.move_anchor_for_cell(selected, hover_tile)
 						if anchor.x >= 0 and anchor != selected.pos:
 							for cell2: Vector2i in state.occupied_cells(selected, anchor):
-								view.outlines[cell2] = PLAYER_MOVE_OUTLINE
+								view.fills[cell2] = PLAYER_MOVE_ANCHOR_FILL
+							if big:
+								view.block_outlines.append({"anchor": anchor, "size": selected.footprint,
+										"color": Color(1, 1, 1, 0.95), "width": 4.0})
+							else:
+								view.outlines[anchor] = Color(1, 1, 1, 0.95)
 				# attackable enemies from current position
 				for t: BattleUnit in state.targets_in_range(selected, selected.pos, state.eff_rng(selected)):
 					_mark_unit_outline(t, PLAYER_ATTACK_OUTLINE)
@@ -461,8 +475,9 @@ func _skill_aim_unit() -> BattleUnit:
 		return null
 	return u
 
-func _on_hover(tile: Vector2i) -> void:
+func _on_hover(tile: Vector2i, point: Vector2 = Vector2(-999, -999)) -> void:
 	hover_tile = tile
+	hover_point = point
 	_refresh_marks()
 	_refresh_info()
 
@@ -677,7 +692,9 @@ func _refresh_actions() -> void:
 
 func _actions_main(u: BattleUnit) -> void:
 	if not u.moved:
-		_panel_actions.add_child(UiKit.wrap_label(UiKit.T("點擊藍色格子移動,或直接選擇指令。"), 12, UiKit.DIM))
+		var move_hint := UiKit.T("ui.move_block_hint") if u.footprint.x * u.footprint.y > 1 \
+			else UiKit.T("點擊藍色格子移動,或直接選擇指令。")
+		_panel_actions.add_child(UiKit.wrap_label(move_hint, 12, UiKit.DIM))
 	var targets := state.targets_in_range(u, u.pos, state.eff_rng(u))
 	_add_action(UiKit.T("攻擊"), "primary", func() -> void: _set_mode("attack"), not targets.is_empty())
 	if not u.skills.is_empty():
@@ -860,16 +877,19 @@ func cancel_action() -> void:
 		_:
 			deselect()
 
-func click_tile(tile: Vector2i) -> void:
+func click_tile(tile: Vector2i, point: Vector2 = Vector2(-999, -999)) -> void:
 	if over or not state.in_bounds(tile):
 		return
 	var u := state.unit_at(tile)
-	# Resolved move destination for this click: any blue cell (union of
-	# reachable footprints) maps to its landing anchor, so 2x2 bodies
-	# move when tapping any covered empty cell, not only the anchor.
+	# Resolved move destination for this click: the outlined 2x2 block
+	# whose center is nearest the precise tap point (Chen 2026-12-22),
+	# so tapping the block directly lands the body on that block --
+	# no hunting the top-left anchor cell. Tile-only clicks (tests)
+	# fall back to the covered-cell resolver.
 	var move_anchor := Vector2i(-1, -1)
 	if mode == "move" and selected != null and state.can_move(selected):
-		move_anchor = state.move_anchor_for_cell(selected, tile)
+		move_anchor = state.move_anchor_for_point(selected, point) \
+			if point.x > -100.0 else state.move_anchor_for_cell(selected, tile)
 	# Skill confirm: once aimed, tapping any hit-range cell (empty or
 	# the target itself) casts; handled in the skill_target branch.
 	var skill_confirm_cell := false

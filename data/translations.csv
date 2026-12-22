@@ -1134,3 +1134,4 @@ ui.skill_cast_range,釋放範圍,施放范围,Cast range,発動範囲,시전 범
 ui.skill_hit_range,命中範圍,命中范围,Hit range,命中範囲,명중 범위
 ui.skill_aim_hint,點選目標預覽命中範圍，再點一次確認施放；取消鈕、右鍵或 Esc 可取消。,点选目标预览命中范围，再点一次确认施放；取消钮、右键或 Esc 可取消。,"Tap a target to preview the hit range, tap again to cast. Cancel button, right-click or Esc cancels.",対象をタップで命中範囲を確認、もう一度タップで発動。キャンセル・右クリック・Escで取消。,대상을 눌러 명중 범위를 확인하고 다시 눌러 시전하세요. 취소 버튼·우클릭·Esc로 취소.
 ui.skill_confirm_hint,再點一次目標或命中格確認施放；點其他目標改瞄準，取消鈕、右鍵或 Esc 取消。,再点一次目标或命中格确认施放；点其他目标改瞄准，取消钮、右键或 Esc 取消。,"Tap the target or a hit cell again to cast; tap another target to re-aim. Cancel button, right-click or Esc cancels.",対象か命中マスをもう一度タップで発動。他の対象で狙い直し、キャンセル・右クリック・Escで取消。,대상이나 명중 칸을 다시 눌러 시전하세요. 다른 대상을 누르면 다시 조준 · 취소 버튼·우클릭·Esc로 취소.
+ui.move_block_hint,"點擊藍色 2×2 範圍移動,或直接選擇指令。","点击蓝色 2×2 范围移动,或直接选择指令。","Tap a blue 2x2 block to move, or select a command directly.",青い2×2範囲をタップして移動するか、直接コマンドを選ぼう。,"파란 2×2 범위를 눌러 이동하거나 명령을 직접 선택하세요."
