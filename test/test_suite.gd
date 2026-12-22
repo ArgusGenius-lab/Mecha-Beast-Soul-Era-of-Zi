@@ -3140,6 +3140,30 @@ func _test_scenes() -> void:
 		if tb.text == I18n.locale_label() and tb.get_global_rect() == UiKit.header_slot_rect("language"):
 			title_lang_ok = true
 	_check(title_lang_ok, "title language in shared corner slot")
+	# Title size (Chen 2026-12-22): English/Korean as large as zh_TW,
+	# centered in the 1200px box, never overflowing the screen.
+	for tloc: String in ["zh_TW", "zh_CN", "en", "ja", "ko"]:
+		I18n.set_locale(tloc, false)
+		var tscr := TitleScreen.new()
+		add_child(tscr)
+		for i in 3:
+			await get_tree().process_frame
+		var tlabel: Label = null
+		for node: Node in tscr.find_children("*", "Label", true, false):
+			var cand := node as Label
+			if cand.text == I18n.t("鋼鐵獸魂：Zi紀元"):
+				tlabel = cand
+		_check(tlabel != null, "title label found " + tloc)
+		if tlabel != null:
+			var tfont := tlabel.get_theme_font("font")
+			var tsize := tlabel.get_theme_font_size("font_size")
+			_check(tsize >= 80, "title large " + tloc + " size=" + str(tsize))
+			_check(tfont.get_string_size(tlabel.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tsize).x <= 1140.0, "title fits box " + tloc)
+			_check(tlabel.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER and tlabel.position.x == 40.0 and tlabel.size.x == 1200.0, "title centered " + tloc + " rect=" + str(tlabel.get_global_rect()))
+		tscr.queue_free()
+		await get_tree().process_frame
+	I18n.set_locale("zh_TW", false)
+	await get_tree().process_frame
 	_check(UiKit.header_slot_rect("language").position.x > UiKit.header_slot_rect("back").position.x, "language rightmost header slot")
 	# One tap, one header action: touch + emulated mouse must not fall
 	# through to the same slot on the next screen (camp back -> title).

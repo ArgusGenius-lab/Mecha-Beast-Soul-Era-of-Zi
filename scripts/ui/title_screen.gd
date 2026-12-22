@@ -55,13 +55,24 @@ func _ready() -> void:
 	var emblem := UiKit.icon_rect(UiKit.tex("res://assets/ui/emblem_fuse.png"), Vector2(112, 112))
 	UiKit.at(emblem, 584, 96, 112, 112)
 	add_child(emblem)
-	var title_size := 46 if I18n.current_locale() in ["en", "ko"] else 88
-	var title := UiKit.label(UiKit.T("鋼鐵獸魂：Zi紀元"), title_size, Color.WHITE)
+	# All locales start at the zh_TW title size (88); long titles shrink
+	# only as far as needed to stay inside the 1200px centered box, so
+	# English/Korean read as large as Traditional Chinese (Chen
+	# 2026-12-22) without ever overflowing the screen, even when the
+	# small-phone ui_scale bump is active.
+	var title_text := UiKit.T("鋼鐵獸魂：Zi紀元")
+	var title := UiKit.label(title_text, 88, Color.WHITE)
+	var title_font := title.get_theme_font("font")
+	var title_size := 88
+	while title_size > 40 and title_font.get_string_size(title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.scaled_size(title_size)).x > 1140.0:
+		title_size -= 2
+	title.add_theme_font_size_override("font_size", UiKit.scaled_size(title_size))
 	title.clip_text = false
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title.add_theme_color_override("font_outline_color", Color("c85a10"))
 	title.add_theme_constant_override("outline_size", 14)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	UiKit.at(title, 40, 200, 1200, 130)
 	add_child(title)
 	var sub := UiKit.label(UiKit.T("獸型機甲 - 合成 - 合體 戰棋"), 24, UiKit.CYAN)
