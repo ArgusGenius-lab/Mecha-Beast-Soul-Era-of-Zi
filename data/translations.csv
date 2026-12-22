@@ -609,6 +609,9 @@ AI 試煉塔,AI 試煉塔,AI 试炼塔,AI Trial Tower,AI試練塔,AI 시련탑
 線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。,線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。,线上连线功能尚未开放。目前游戏仍是单机本地存档，不会在此假装建立连线或配对。未来可接入房间、配对、重播与赛季服务。,"Online play is not open yet. The game is still single-player with local saves; no fake connections or matchmaking here. Rooms, replays and seasons may come later.",オンライン機能は未開放だ。現在はシングルプレイのローカルセーブのみで、接続やマッチングのふりはしない。将来ルームやリプレイ、シーズンに対応予定。,"온라인 기능은 아직 열리지 않았습니다. 현재 게임은 싱글 플레이 로컬 저장이며, 연결이나 매칭을 흉내 내지 않습니다. 향후 방, 리플레이, 시즌이 추가될 수 있습니다."
 ui.fusion_cooldown,合體冷卻：{turns} 回合,合体冷却：{turns} 回合,Fusion CD: {turns},合体クールダウン：{turns}ターン,합체 쿨다운: {turns}턴
 ui.fusion_cooldown.desc,合體系統冷卻中，{turns} 回合後可再次合體。,合体系统冷却中，{turns} 回合后可再次合体。,Fusion system cooling down. Ready again in {turns} turn(s).,合体システム冷却中。あと{turns}ターンで再合体可能。,합체 시스템 쿨다운 중. {turns}턴 후 다시 합체할 수 있습니다.
+ui.fusion_limit,合體上限 {active}/{limit},合体上限 {active}/{limit},Fusion limit {active}/{limit},合体上限 {active}/{limit},합체 상한 {active}/{limit}
+ui.fusion_limit.desc,場上我方合體已達上限 {active}/{limit}，先分離一台才能再次合體。,场上我方合体已达上限 {active}/{limit}，先分离一台才能再次合体。,"Ally fusions at limit {active}/{limit}. Split one before fusing again.",味方合体は上限 {active}/{limit}。分離してから再合体せよ。,"아군 합체 상한 {active}/{limit}. 하나를 분리한 뒤 다시 합체하세요."
+ui.fusion_colossus_limit,2×2 合體上限 1 台：第二台只能二機合體，且不能連鎖升級三機。,2×2 合体上限 1 台：第二台只能二机合体，且不能连锁升级三机。,"Only one 2×2 fusion at a time: the second must stay a pair and cannot chain to triple.",2×2合体は1体まで：二体目は二機合体のみで三機へ連鎖できない。,"2×2 합체는 1기까지: 두 번째는 2기 합체만 가능하고 3기로 연쇄할 수 없습니다."
 skill.fusion_core_burst,雙核爆裂,双核爆裂,Twin-Core Burst,双核爆裂,쌍핵 폭발
 skill.fusion_core_burst.desc,雙機合體專屬技，雙核心同時爆發並在目標格留下元素。,双机合体专属技，双核心同时爆发并在目标格留下元素。,"A twin-fusion exclusive: both cores detonate at once, leaving an element on the target tile.",双機合体専用技。双コアが同時に爆発し、対象マスに元素を残す。,2기 합체 전용기. 두 코어가 동시에 폭발하며 대상 칸에 원소를 남긴다.
 skill.colossus_slam,巨像崩擊,巨像崩击,Colossus Slam,巨像崩撃,거상 붕격

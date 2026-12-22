@@ -1039,6 +1039,95 @@ func _test_fusion() -> void:
 	_check(tri.fuse_turns == 3 and b6.fusion_cooldown == 2, "triple fusion lasts 3 turns, cooldown 2")
 	_check(wolf != null and eagle != null and rhino != null, "refs")
 
+	# --- simultaneous player-fusion cap by deployed count (Chen 2026-12-22) ---
+	# Deployed <=4: at most 1 player fusion; chain-upgrading it is legal.
+	var bl4 := _battle(["pair", "triple", "quad"], ["tiger", "wolf", "eagle", "rhino"], [["hyena", 9, 7]])
+	_check(bl4.deployed_player_count == 4 and bl4.player_fusion_limit() == 1, "deploy 4 fusion limit 1")
+	_check(bl4.act_fuse(_by_id(bl4, "tiger"), [_by_id(bl4, "wolf")]), "deploy4 first pair fuses")
+	bl4.fusion_cooldown = 0
+	_check(bl4.fusion_options(_by_id(bl4, "eagle")).is_empty(), "deploy4 second fusion blocked at limit 1")
+	_check(not bl4.act_fuse(_by_id(bl4, "eagle"), [_by_id(bl4, "rhino")]), "deploy4 act_fuse second pair fails")
+	_check(bl4.fusion_limit_reason(_by_id(bl4, "eagle")) != "", "deploy4 limit reason localized")
+	var bl4_pair: BattleUnit = null
+	for u5: BattleUnit in bl4.units:
+		if u5.is_fused():
+			bl4_pair = u5
+	_by_id(bl4, "eagle").pos = Vector2i(2, 1)
+	_by_id(bl4, "rhino").pos = Vector2i(6, 1)
+	bl4_pair.acted = false
+	var bl4_chain := false
+	for o6: Dictionary in bl4.fusion_options(bl4_pair):
+		bl4_chain = bl4_chain or int(o6.total) == 3
+	_check(bl4_chain, "deploy4 chain upgrade of sole fusion still legal")
+	# Deployed >=5: two pair fusions; global cooldown gates the second,
+	# durations tick independently, manual split of one leaves the other.
+	var bl5 := _battle(["pair", "triple", "quad"], ["tiger", "wolf", "eagle", "rhino", "turtle"], [["hyena", 9, 7]])
+	_check(bl5.deployed_player_count == 5 and bl5.player_fusion_limit() == 2, "deploy 5 fusion limit 2")
+	_check(bl5.act_fuse(_by_id(bl5, "tiger"), [_by_id(bl5, "wolf")]), "deploy5 first pair fuses")
+	_check(bl5.fusion_cooldown == 1 and bl5.fusion_options(_by_id(bl5, "eagle")).is_empty(), "global cooldown gates second fusion")
+	bl5.begin_turn("player")
+	_check(bl5.fusion_cooldown == 0, "global cooldown clears for second fusion")
+	_check(bl5.act_fuse(_by_id(bl5, "eagle"), [_by_id(bl5, "rhino")]), "deploy5 second pair fuses")
+	_check(bl5.active_player_fusions().size() == 2, "two player fusions active")
+	bl5.fusion_cooldown = 0
+	_check(bl5.fusion_options(_by_id(bl5, "turtle")).is_empty(), "deploy5 third fusion blocked at limit 2")
+	var bl5_pairs: Array = bl5.active_player_fusions()
+	bl5_pairs[0].fuse_turns = 2
+	bl5_pairs[1].fuse_turns = 4
+	bl5.begin_turn("player")
+	_check(bl5_pairs[0].fuse_turns == 1 and bl5_pairs[1].fuse_turns == 3, "two fusions tick durations independently")
+	_check(bl5.fusion_split_warning(bl5_pairs[0]) != "" and bl5.fusion_split_warning(bl5_pairs[1]) == "", "split warning only for expiring fusion")
+	bl5_pairs[1].acted = false
+	_check(bl5.act_split(bl5_pairs[1]), "manual split second fusion")
+	_check(bl5.active_player_fusions().size() == 1 and bl5.active_player_fusions()[0] == bl5_pairs[0], "manual split leaves other fusion")
+	_check(bl5.fusion_cooldown == 1, "split starts global cooldown")
+	# Expiry of one fusion leaves the other standing.
+	var bl5b := _battle(["pair", "triple"], ["tiger", "wolf", "eagle", "rhino", "turtle"], [["hyena", 9, 7]])
+	bl5b.act_fuse(_by_id(bl5b, "tiger"), [_by_id(bl5b, "wolf")])
+	bl5b.fusion_cooldown = 0
+	bl5b.act_fuse(_by_id(bl5b, "eagle"), [_by_id(bl5b, "rhino")])
+	var bl5b_pairs: Array = bl5b.active_player_fusions()
+	bl5b_pairs[0].fuse_turns = 1
+	bl5b_pairs[1].fuse_turns = 3
+	bl5b.begin_turn("player")
+	_check(bl5b.active_player_fusions().size() == 1 and bl5b.active_player_fusions()[0] == bl5b_pairs[1], "expiry split leaves other fusion")
+	# One 2x2 colossus max: beside a triple the second fusion is pair-only
+	# and that pair cannot chain to triple; the colossus may chain to quad.
+	var bl6 := _battle(["pair", "triple", "quad"], ["tiger", "wolf", "eagle", "rhino", "turtle", "fox"], [["hyena", 9, 7]])
+	_check(bl6.act_fuse(_by_id(bl6, "tiger"), [_by_id(bl6, "wolf"), _by_id(bl6, "eagle")]), "deploy6 triple colossus fuses")
+	bl6.fusion_cooldown = 0
+	var bl6_totals: Array = []
+	for o7: Dictionary in bl6.fusion_options(_by_id(bl6, "rhino")):
+		bl6_totals.append(int(o7.total))
+	_check(bl6_totals.has(2) and not bl6_totals.has(3), "beside colossus second fusion pair only")
+	_check(bl6.act_fuse(_by_id(bl6, "rhino"), [_by_id(bl6, "turtle")]), "second pair beside colossus fuses")
+	bl6.fusion_cooldown = 0
+	var bl6_pair: BattleUnit = null
+	var bl6_tri: BattleUnit = null
+	for u6: BattleUnit in bl6.units:
+		if u6.is_fused() and u6.part_count() == 2:
+			bl6_pair = u6
+		if u6.is_fused() and u6.part_count() == 3:
+			bl6_tri = u6
+	_by_id(bl6, "fox").pos = Vector2i(3, 1)
+	bl6_pair.acted = false
+	bl6_tri.acted = false
+	_check(bl6.fusion_options(bl6_pair).is_empty(), "pair beside colossus cannot chain to triple")
+	_check(not bl6.act_fuse(bl6_pair, [_by_id(bl6, "fox")]), "pair chain beside colossus act_fuse fails")
+	_check(bl6.fusion_limit_reason(bl6_pair) != "", "colossus limit reason localized")
+	var bl6_quad := false
+	for o8: Dictionary in bl6.fusion_options(bl6_tri):
+		bl6_quad = bl6_quad or int(o8.total) == 4
+	_check(bl6_quad, "colossus itself may chain to quad beside pair")
+	# Beside a pair (no colossus yet) the second fusion may be the triple.
+	var bl7 := _battle(["pair", "triple", "quad"], ["tiger", "wolf", "eagle", "rhino", "turtle", "fox"], [["hyena", 9, 7]])
+	bl7.act_fuse(_by_id(bl7, "tiger"), [_by_id(bl7, "wolf")])
+	bl7.fusion_cooldown = 0
+	var bl7_triple := false
+	for o9: Dictionary in bl7.fusion_options(_by_id(bl7, "eagle")):
+		bl7_triple = bl7_triple or int(o9.total) == 3
+	_check(bl7_triple, "beside pair second fusion may be sole triple")
+
 func _test_size_tiers() -> void:
 	# --- visual scale pure functions (tile = 64) ---
 	_check(is_equal_approx(BattleView.tier_art_scale(1), 0.82), "tier1 art 0.82 tile")
