@@ -1374,6 +1374,15 @@ func _test_size_tiers() -> void:
 	_check(ba.move_anchor_for_cell(col_a, Vector2i(3, 3)) == Vector2i(3, 3), "own body cell that is a reachable anchor moves there")
 	_check(ba.move_anchor_for_cell(col_a, col_a.pos) == col_a.pos, "own anchor cell resolves to tap-self")
 	_check(ba.move_anchor_for_cell(col_a, Vector2i(11, 0)) == Vector2i(-1, -1), "uncovered cell resolves to none")
+	# 2x2 block tap (Chen 2026-12-22): tapping near the CENTER of an
+	# outlined 2x2 block lands exactly on that block, from any of its
+	# four cells -- no hunting the top-left anchor cell.
+	_check(ba.move_anchor_for_point(col_a, Vector2(6.0, 3.0)) == Vector2i(5, 2), "tap 2x2 block center lands on that block")
+	_check(ba.move_anchor_for_point(col_a, Vector2(6.4, 3.4)) == Vector2i(5, 2), "tap bottom-right cell of block still lands on block")
+	_check(ba.move_anchor_for_point(col_a, Vector2(5.6, 2.6)) == Vector2i(5, 2), "tap top-left cell inner side lands on block")
+	_check(ba.move_anchor_for_point(col_a, Vector2(4.0, 3.0)) == Vector2i(3, 2), "tap forward block center moves one block forward")
+	_check(ba.move_anchor_for_point(col_a, Vector2(11.5, 0.5)) == Vector2i(-1, -1), "tap outside every block resolves to none")
+	_check(I18n.has_key("ui.move_block_hint"), "2x2 block move hint key")
 	var anchor_a := ba.move_anchor_for_cell(col_a, Vector2i(6, 3))
 	_check(ba.act_move(col_a, anchor_a) and col_a.pos == Vector2i(5, 2) and ba.occupied_cells(col_a).has(Vector2i(6, 3)), "resolved anchor move covers clicked cell")
 	# Ruin cells never resolve (no standing), far-side cells do.
@@ -2916,6 +2925,30 @@ func _test_scenes() -> void:
 		await get_tree().process_frame
 		screen.call("click_tile", Vector2i(tiger.pos.x + 1, tiger.pos.y))
 		await get_tree().process_frame
+	# 2x2 move blocks in the scene (Chen 2026-12-22): destinations are
+		# outlined as full 2x2 blocks (no stronger top-left anchor cell),
+		# hovering a block thick-outlines the exact landing footprint.
+		tiger.footprint = Vector2i(2, 2)
+		tiger.moved = false
+		tiger.acted = false
+		screen.call("select_unit", tiger)
+		screen.set("mode", "move")
+		screen.set("hover_tile", tiger.pos + Vector2i(1, 0))
+		screen.set("hover_point", Vector2(tiger.pos) + Vector2(2.0, 1.0))
+		screen.call("_refresh_marks")
+		await get_tree().process_frame
+		var blocks: Array = battle_view.get("block_outlines")
+		_check(not blocks.is_empty(), "2x2 destinations outlined as blocks")
+		var all_2x2 := true
+		var hover_block := false
+		for b: Dictionary in blocks:
+			if b.size != Vector2i(2, 2):
+				all_2x2 = false
+			if float(b.width) >= 4.0:
+				hover_block = true
+		_check(all_2x2, "every move block is footprint-sized 2x2")
+		_check(hover_block, "hovered 2x2 block thick-outlined")
+		tiger.footprint = Vector2i.ONE
 	main.queue_free()
 	await get_tree().process_frame
 	# Sortie layout (Chen 2026-12-21): left column only stages 1-10;
@@ -3214,6 +3247,15 @@ func _test_season2() -> void:
 	var b_alert := BattleState.new()
 	b_alert.setup(GameData.stage(8), _roster(["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]), 7, {"first_clear": true, "alert_level": 1})
 	_check(is_equal_approx(b_alert.enemy_prob_scale(), 1.0) and is_equal_approx(b_alert.chase_chance(), 0.65), "alert>0 restores enemy procs to 100%")
+	# First-clear definition (Chen 2026-12-22 confirm): a stage that has
+	# never been cleared stays first-clear across defeats/retries --
+	# is_replay only turns true once `cleared` records the stage, and
+	# alert derives from replay clears, so uncleared alert is 0.
+	var camp_fc := Campaign.new()
+	camp_fc.new_game()
+	_check(not camp_fc.is_replay(8) and camp_fc.alert_level(8) == 0, "uncleared stage is first-clear, alert 0 (retries included)")
+	camp_fc.cleared[str(GameData.stage(8).id)] = {"turns": 9, "rank": "A", "score": 70}
+	_check(camp_fc.is_replay(8), "cleared stage becomes replay (procs restore)")
 	ally.hp = 0
 	ally.alive = false
 	_check(b10.check_outcome() and b10.outcome == "defeat", "protected ally death defeats")

@@ -624,6 +624,36 @@ func move_anchor_for_cell(u: BattleUnit, cell: Vector2i) -> Vector2i:
 			best_key = key
 	return best
 
+## Resolve a precise tap/hover point (in tile coordinates, e.g.
+## Vector2(6.1, 3.2)) to a move destination (Chen 2026-12-22: 2x2
+## bodies should move as a 2x2 block, tapped directly -- not by
+## hunting the top-left anchor cell). Every reachable footprint is a
+## block; the block whose CENTER is nearest the point wins, so
+## tapping anywhere near the middle of the outlined 2x2 block lands
+## the body exactly on that block. Ties: cheaper move, then nearer
+## the unit. Falls back to the cell resolver when the point is
+## outside every block (e.g. legacy tile-only clicks).
+func move_anchor_for_point(u: BattleUnit, point: Vector2) -> Vector2i:
+	if u == null:
+		return Vector2i(-1, -1)
+	if point.x < -100.0:
+		return Vector2i(-1, -1)
+	var reach := reachable(u)
+	var best := Vector2i(-1, -1)
+	var best_key: Array = []
+	for anchor: Vector2i in reach:
+		var rect := Rect2(Vector2(anchor), Vector2(u.footprint))
+		if not rect.has_point(point):
+			continue
+		var center := Vector2(anchor) + Vector2(u.footprint) * 0.5
+		var key := [point.distance_squared_to(center), int(reach[anchor]), dist(anchor, u.pos)]
+		if best.x < 0 or key < best_key:
+			best = anchor
+			best_key = key
+	if best.x >= 0:
+		return best
+	return move_anchor_for_cell(u, Vector2i(floori(point.x), floori(point.y)))
+
 func find_path(u: BattleUnit, to: Vector2i) -> Array:
 	## Orthogonal step-by-step path (start..to inclusive) following the same
 	## movement rules as reachable(). Empty when `to` cannot be reached.
