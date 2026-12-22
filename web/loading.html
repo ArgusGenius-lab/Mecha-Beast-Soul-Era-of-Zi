@@ -3,16 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <link rel="manifest" href="./manifest.json">
+  <link rel="manifest" href="./index.manifest.json">
   <script>
-    // ZIP packages ship ./manifest.json (tools/package_web.sh). GitHub Pages
-    // builds cannot copy it (workflow is not writable by the GitHub App), so
-    // fall back to the manifest Godot's PWA export generates.
+    // Default to the manifest Godot's PWA export always generates
+    // (display fullscreen, orientation landscape, relative icon paths):
+    // it exists in every build, so there is never a window where the
+    // page points at a missing manifest. ZIP packages also ship the
+    // richer ./manifest.json (short_name/scope/theme, copied by
+    // tools/package_web.sh); upgrade to it when present. GitHub Pages
+    // builds cannot copy it (workflow is not writable by the GitHub
+    // App), so Pages simply keeps the Godot manifest. The old order
+    // (manifest.json first, HEAD-fetch fallback) raced: on Pages the
+    // first link 404'd until the fetch resolved. Godot also injects
+    // its own manifest link in the head include; browsers use the
+    // first manifest link in tree order, which is this one.
     fetch('./manifest.json', { method: 'HEAD' }).then((r) => {
-      if (!r.ok) document.querySelector('link[rel="manifest"]').href = './index.manifest.json';
-    }).catch(() => {
-      document.querySelector('link[rel="manifest"]').href = './index.manifest.json';
-    });
+      if (r.ok) document.querySelector('link[rel="manifest"]').href = './manifest.json';
+    }).catch(() => { /* keep the Godot manifest */ });
     // PWA cache refresh: the Godot service worker serves index.pck
     // cache-first, and iOS standalone can keep an old worker (and old game
     // build) long after a new deploy. Check for an update on every launch;
@@ -209,8 +216,9 @@
       document.addEventListener('fullscreenchange', () => { fitCanvas(); setTimeout(fitCanvas, 300); });
       document.addEventListener('webkitfullscreenchange', () => { fitCanvas(); setTimeout(fitCanvas, 300); });
       // Biggest-screen path: browsers require a user gesture for
-      // fullscreen, so the first tap anywhere tries fullscreen + landscape
-      // lock once per session (Android/desktop/iPad). iPhone Safari has no
+      // fullscreen, so the first pointer press anywhere (touch, pen or
+      // mouse) tries fullscreen + landscape lock once per session
+      // (Android/desktop/iPad). iPhone Safari has no
       // element fullscreen at all: show the add-to-home-screen hint instead
       // of pretending. Standalone (home-screen) launches skip both.
       const fsTexts = {
@@ -223,7 +231,6 @@
       const standalone = window.matchMedia('(display-mode: fullscreen)').matches ||
         window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
       const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
-      const isTouch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
       const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       // Dismissal lasts 7 days, not forever: store the dismissal timestamp.
       // The old permanent value '1' (and any non-timestamp) counts as
@@ -245,9 +252,20 @@
           ev.stopPropagation(); hint.hidden = true; try { localStorage.setItem('sbs-fs-hint-dismissed', String(Date.now())); } catch (e) {}
         }, { once: true });
       };
-      if (!standalone && isIOS && !fsHintDismissed) showFsHint();
-      document.addEventListener('pointerdown', () => {
-        if (standalone || fsTried || !isTouch) return;
+      // Only devices with no element fullscreen at all (iPhone Safari)
+      // get the add-to-home-screen hint; iPad Safari supports the
+      // webkit-prefixed API and must not see iPhone wording.
+      if (!standalone && isIOS && !fsSupported && !fsHintDismissed) showFsHint();
+      document.addEventListener('pointerdown', (ev) => {
+        if (standalone || fsTried) return;
+        // Any first user gesture counts: touch, pen or desktop mouse
+        // (Android/desktop first click goes fullscreen too). Right /
+        // middle clicks are not a play gesture, and clicks on the
+        // hint's close button or the loading retry button must not
+        // burn the one attempt (retry reloads; the hint is guidance).
+        if (ev.button !== undefined && ev.button !== 0) return;
+        if (ev.target && ev.target.closest &&
+            ev.target.closest('#fs-hint, #loading-retry')) return;
         fsTried = true;
         try { sessionStorage.setItem('sbs-fs-tried', '1'); } catch (e) {}
         if (!fsSupported) return;  // iPhone: hint above is the honest path

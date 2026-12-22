@@ -447,7 +447,12 @@ static func is_standalone() -> bool:
 		if _standalone_cache >= 0:
 			return _standalone_cache == 1
 		var js: Object = Engine.get_singleton("JavaScriptBridge")
-		_standalone_cache = 1 if bool(js.eval("!!(window.matchMedia('(display-mode: fullscreen)').matches||window.matchMedia('(display-mode: standalone)').matches||navigator.standalone)")) else 0
+		# Exclude element fullscreen: display-mode: fullscreen also matches
+		# during requestFullscreen in some browsers, and the shell's
+		# first-gesture auto-fullscreen can fire before the title screen
+		# first asks. A home-screen launch has no fullscreenElement, so
+		# this keeps the toggle visible (and exitable) in a browser tab.
+		_standalone_cache = 1 if bool(js.eval("!!((window.matchMedia('(display-mode: fullscreen)').matches||window.matchMedia('(display-mode: standalone)').matches||navigator.standalone)&&!document.fullscreenElement&&!document.webkitFullscreenElement)")) else 0
 		return _standalone_cache == 1
 	return false
 
