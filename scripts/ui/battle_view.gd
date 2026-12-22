@@ -253,9 +253,9 @@ static func fusion_seconds(tier: int, reduced_motion: bool) -> float:
 static func fusion_shake_amp(tier: int) -> float:
 	match fusion_fx_style(tier):
 		"apex":
-			return 12.0
+			return 15.0
 		"colossus":
-			return 10.0
+			return 12.0
 		_:
 			return 5.0
 
@@ -271,11 +271,46 @@ static func fusion_shake_seconds(tier: int) -> float:
 static func fusion_pillar_scale(tier: int) -> float:
 	match fusion_fx_style(tier):
 		"apex":
-			return 2.2
+			return 2.6
 		"colossus":
-			return 1.7
+			return 2.0
 		_:
 			return 1.0
+
+## Animation size grading (Chen 2026-12-22): pair staging keeps its
+## classic size, triple reveals bigger, quad bigger still -- portrait,
+## pillar, shockwave and camera all scale by tier, enemy fusions share
+## the same dispatch (red). Resting unit size is untouched. Particle
+## counts stay under the live-particle cap; reduced motion keeps its
+## short durations and skips particles/camera as before.
+static func fusion_anim_scale(tier: int) -> float:
+	match fusion_fx_style(tier):
+		"apex":
+			return 1.45
+		"colossus":
+			return 1.22
+		_:
+			return 1.0
+
+static func fusion_camera_zoom(tier: int) -> float:
+	match fusion_fx_style(tier):
+		"apex":
+			return 1.26
+		"colossus":
+			return 1.30
+		_:
+			return FUSION_ZOOM
+
+static func fusion_particle_count(tier: int, pair_count: int) -> int:
+	# Pair counts are the classic values; triple/quad scale up but the
+	# _particle_budget live cap (260) still bounds phone cost.
+	match fusion_fx_style(tier):
+		"apex":
+			return int(round(float(pair_count) * 1.75))
+		"colossus":
+			return int(round(float(pair_count) * 1.4))
+		_:
+			return pair_count
 
 static func fusion_flash_k(tier: int) -> float:
 	## Reveal progress of the flash/shake beat: the apex wipe into the
@@ -662,16 +697,14 @@ func camera_fusion(focus: Vector2, tier: int = 2) -> void:
 	## already settled before the cut-in page fades back to the battlefield.
 	if reduced():
 		return
-	var zoom := FUSION_ZOOM
+	var zoom := fusion_camera_zoom(tier)
 	var hold := 0.55
 	var settle := 0.30
 	match fusion_fx_style(tier):
 		"colossus":
-			zoom = 1.22
 			hold = 0.80
 			settle = 0.35
 		"apex":
-			zoom = 1.18
 			hold = 0.45
 	_cam_focus = focus
 	if _cam_tween != null and _cam_tween.is_valid():
@@ -697,12 +730,12 @@ func _track_particles(particles: CPUParticles2D) -> void:
 		_live_particles = maxi(0, _live_particles - particles.amount)
 		particles.queue_free())
 
-func _spawn_converging(pos: Vector2) -> void:
+func _spawn_converging(pos: Vector2, tier: int = 2) -> void:
 	## Gold/cyan energy particles pulled inward toward the fusion point.
 	for cfg: Array in [[Color("ffd24a"), 34], [Color("9ff3ff"), 22]]:
 		var particles := CPUParticles2D.new()
 		particles.position = pos
-		particles.amount = _particle_budget(int(cfg[1]))
+		particles.amount = _particle_budget(fusion_particle_count(tier, int(cfg[1])))
 		if particles.amount <= 0:
 			particles.queue_free()
 			continue
@@ -710,7 +743,7 @@ func _spawn_converging(pos: Vector2) -> void:
 		particles.one_shot = true
 		particles.explosiveness = 0.85
 		particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
-		particles.emission_sphere_radius = _px(95.0)
+		particles.emission_sphere_radius = _px(95.0) * fusion_anim_scale(tier)
 		particles.direction = Vector2.ZERO
 		particles.spread = 180.0
 		particles.gravity = Vector2.ZERO
@@ -725,10 +758,10 @@ func _spawn_converging(pos: Vector2) -> void:
 		particles.emitting = true
 		_track_particles(particles)
 
-func _spawn_pillar(pos: Vector2) -> void:
+func _spawn_pillar(pos: Vector2, tier: int = 2) -> void:
 	var particles := CPUParticles2D.new()
 	particles.position = pos + Vector2(0, _px(26.0))
-	particles.amount = _particle_budget(40)
+	particles.amount = _particle_budget(fusion_particle_count(tier, 40))
 	if particles.amount <= 0:
 		particles.queue_free()
 		return
@@ -736,7 +769,7 @@ func _spawn_pillar(pos: Vector2) -> void:
 	particles.one_shot = true
 	particles.explosiveness = 0.25
 	particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	particles.emission_rect_extents = Vector2(_px(16.0), _px(4.0))
+	particles.emission_rect_extents = Vector2(_px(16.0) * fusion_pillar_scale(tier), _px(4.0))
 	particles.direction = Vector2(0, -1)
 	particles.spread = 7.0
 	particles.gravity = Vector2(0, -160)
@@ -1063,11 +1096,11 @@ func on_event(kind: String, data: Dictionary) -> void:
 				"tex": str(data.get("fusion_art", _fusion_art(data.get("ids", []))))}
 			if fusion_fx_style(tier) != "apex":
 				# The apex name lives on the cut-in banner instead.
-				_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -64), "text": UiKit.T("fx.fusion_transform", {"name": str(data.name)}), "color": UiKit.GOLD, "dur": dur, "size": 24})
+				_add_fx({"kind": "text", "pos": center_of(data.pos) + Vector2(0, -64), "text": UiKit.T("fx.fusion_transform", {"name": str(data.name)}), "color": UiKit.GOLD, "dur": dur, "size": 28 if tier >= 3 else 24})
 			camera_fusion(reveal_pos, tier)
 			if not reduced():
-				_spawn_converging(reveal_pos)
-				_spawn_pillar(reveal_pos)
+				_spawn_converging(reveal_pos, tier)
+				_spawn_pillar(reveal_pos, tier)
 			AudioDirector.play_cue("fusion.transform")
 			if fu != null:
 				var vf := _vis(fu)
@@ -1241,23 +1274,23 @@ func _process(delta: float) -> void:
 			reveal.flashed = true
 			camera_shake(fusion_shake_amp(tier), fusion_shake_seconds(tier))
 			if not reduced() and fusion_fx_style(tier) != "apex":
-				var burst_n := 44 if fusion_fx_style(tier) == "colossus" else 30
+				var burst_n := fusion_particle_count(tier, 30)
 				_spawn_particles(reveal.pos, burst_n, reveal.get("accent", Color("ffd24a")), 0.96, 420.0, 0.55, 3.6)
-				_spawn_particles(reveal.pos, 16, Color(1, 1, 1, 0.95), 0.98, 520.0, 0.4, 2.6)
+				_spawn_particles(reveal.pos, fusion_particle_count(tier, 16), Color(1, 1, 1, 0.95), 0.98, 520.0 * fusion_anim_scale(tier), 0.4, 2.6)
 		if fusion_fx_style(tier) == "colossus" and rk >= 0.78 and not bool(reveal.get("landed", false)):
 			# Squash bottom of the press-down landing: second, heavier thud.
 			reveal.landed = true
-			camera_shake(7.0, 0.25)
+			camera_shake(9.0, 0.25)
 			if not reduced():
-				_spawn_particles(reveal.pos + Vector2(0, _px(30.0)), 26, Color("c9a877"), 0.9, 300.0, 0.6, 3.4)
+				_spawn_particles(reveal.pos + Vector2(0, _px(30.0)), fusion_particle_count(tier, 26), Color("c9a877"), 0.9, 300.0, 0.6, 3.4)
 		fusion_reveals[uid] = reveal
 		if float(reveal.t) >= float(reveal.dur):
 			fusion_reveals.erase(uid)
 			if fusion_fx_style(tier) == "apex" and not reduced():
 				# Cut-in page has faded: the colossus is simply standing
 				# there, ringed by the tail of its own shockwave.
-				_add_fx({"kind": "ring", "pos": reveal.pos, "color": reveal.get("color", UiKit.GOLD), "radius": 92.0, "dur": 0.5 / sp})
-				_spawn_particles(reveal.pos, 22, reveal.get("accent", UiKit.GOLD), 0.94, 360.0, 0.5, 3.2)
+				_add_fx({"kind": "ring", "pos": reveal.pos, "color": reveal.get("color", UiKit.GOLD), "radius": 92.0 * fusion_anim_scale(tier), "dur": 0.5 / sp})
+				_spawn_particles(reveal.pos, fusion_particle_count(tier, 22), reveal.get("accent", UiKit.GOLD), 0.94, 360.0 * fusion_anim_scale(tier), 0.5, 3.2)
 	for g: Dictionary in ghosts:
 		g.t = float(g.t) + delta
 	ghosts = ghosts.filter(func(g: Dictionary) -> bool: return float(g.t) < float(g.dur))
@@ -3157,7 +3190,7 @@ func _draw_fusion_transform(u: BattleUnit, c: Vector2, sz: float, mod: Color, re
 	var pillar_a := smoothstep(0.28, 0.48, k) * (1.0 - smoothstep(0.74, 0.96, k))
 	if pillar_a > 0.01:
 		var pw := _px(34.0) * fusion_pillar_scale(tier) * (1.0 - 0.45 * k)
-		var top := c.y - _px(190.0)
+		var top := c.y - _px(190.0) * fusion_anim_scale(tier)
 		var bottom := c.y + _px(34.0)
 		if style == "pair":
 			draw_rect(Rect2(c.x - pw, top, pw * 2.0, bottom - top), Color(1.0, 0.82, 0.35, 0.20 * pillar_a))
@@ -3169,9 +3202,10 @@ func _draw_fusion_transform(u: BattleUnit, c: Vector2, sz: float, mod: Color, re
 	# converging charge dots
 	if k < 0.62:
 		var conv := smoothstep(0.0, 0.58, k)
-		for i in range(24):
-			var ang := TAU * float(i) / 24.0 + _time * 3.0
-			var r := _px(96.0) * (1.0 - conv) + _px(8.0)
+		var dot_n := int(round(24.0 * fusion_anim_scale(tier)))
+		for i in range(dot_n):
+			var ang := TAU * float(i) / float(dot_n) + _time * 3.0
+			var r := _px(96.0) * fusion_anim_scale(tier) * (1.0 - conv) + _px(8.0)
 			var dot_col := Color("ffd24a") if i % 2 == 0 else Color("9ff3ff")
 			draw_circle(c + Vector2(cos(ang), sin(ang) * 0.72) * r, _px(2.6), Color(dot_col, 0.9 * (1.0 - k)))
 	# source units fly/slide into the lead position, then dissolve
@@ -3193,15 +3227,15 @@ func _draw_fusion_transform(u: BattleUnit, c: Vector2, sz: float, mod: Color, re
 		var wk := clampf((k - 0.60) / 0.40, 0.0, 1.0)
 		var wave_a := accent if style != "pair" else UiKit.GOLD
 		var wave_b := col.lerp(Color.WHITE, 0.4) if style != "pair" else Color(0.72, 0.96, 1.0)
-		draw_arc(c, _px(30.0 + 110.0 * wk), 0, TAU, 56, Color(wave_a, 0.9 * (1.0 - wk)), _px(4.0 * (1.0 - wk) + 1.0))
-		draw_arc(c, _px(18.0 + 76.0 * wk), 0, TAU, 48, Color(wave_b, 0.8 * (1.0 - wk)), _px(3.0))
+		draw_arc(c, _px(30.0 + 110.0 * wk) * fusion_anim_scale(tier), 0, TAU, 56, Color(wave_a, 0.9 * (1.0 - wk)), _px(4.0 * (1.0 - wk) + 1.0))
+		draw_arc(c, _px(18.0 + 76.0 * wk) * fusion_anim_scale(tier), 0, TAU, 48, Color(wave_b, 0.8 * (1.0 - wk)), _px(3.0))
 		if style == "colossus" and not reduced():
 			_draw_colossus_ground(c, sz, wk, col)
 		var pop_scale := fusion_landing_scale(wk, tier)
 		# Colossus presses down from above: oversize rides high, the squash
 		# sits low, the bounce lifts it back to the resting center.
 		var y_off := -(pop_scale - 1.0) * sz * 0.16 if style == "colossus" else 0.0
-		_draw_fusion_unit(u, c + Vector2(0, y_off), sz * pop_scale, mod, reveal)
+		_draw_fusion_unit(u, c + Vector2(0, y_off), sz * pop_scale * fusion_anim_scale(tier), mod, reveal)
 		if style == "colossus" and not reduced():
 			_draw_colossus_roar(c, sz, wk, col, accent)
 
@@ -3865,7 +3899,7 @@ func _draw_fusion_cutins(font: Font) -> void:
 		var col: Color = reveal.get("color", UiKit.GOLD)
 		var accent: Color = reveal.get("accent", UiKit.GOLD)
 		var center := Vector2(size.x * 0.5, size.y * 0.44)
-		var psz := minf(size.y * 0.80, size.x * 0.60)
+		var psz := minf(size.y * 0.92, size.x * 0.68)
 		# --- backdrop: element gradient bands over near-black
 		var bands := 24
 		for i in range(bands):
@@ -3880,14 +3914,14 @@ func _draw_fusion_cutins(font: Font) -> void:
 		draw_colored_polygon(glow, Color(col, 0.08 * alpha))
 		if not red:
 			# speed lines racing outward from the center band
-			for i in range(22):
+			for i in range(30):
 				var ly := fmod(float(i) * 53.0 + _time * 260.0, size.y + 30.0) - 15.0
 				var lx := fmod(float(i) * 197.0, size.x)
 				var dir := 1.0 if lx < size.x * 0.5 else -1.0
 				draw_line(Vector2(lx, ly), Vector2(lx - dir * (70.0 + float(i % 5) * 26.0), ly),
 					Color(col.lerp(Color.WHITE, 0.35), 0.20 * alpha), 2.0)
 			# star dust drifting up, deterministic scatter with twinkle
-			for i in range(46):
+			for i in range(64):
 				var sx := fmod(float(i) * 137.5, size.x)
 				var sy := fmod(float(i) * 89.3 - _time * (24.0 + float(i % 4) * 9.0), size.y)
 				if sy < 0.0:
