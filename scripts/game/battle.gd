@@ -1284,6 +1284,95 @@ func skill_targets(u: BattleUnit, id: String) -> Array:
 		return out3
 	return targets_in_range(u, u.pos, r)
 
+## Click-to-inspect enemy ranges (Chen 2026-12-22). `move` is every cell
+## the enemy footprint can stop on next enemy turn (reachable() already
+## applies terrain access/cost, deep water, ruin no-standing, occupancy
+## and 2x2 footprint rules); `attack` is the threat zone: basic attacks
+## after moving (plus basic splash) and offensive skills the enemy AI
+## can actually cast from its current position next turn (AI casts
+## skills before moving), including shaped/pierce/splash skills and
+## next-turn EN regen. Stun/freeze/overheat means it will not act.
+func enemy_range_preview(u: BattleUnit) -> Dictionary:
+	var move_cells: Dictionary = {}
+	var attack_cells: Dictionary = {}
+	var anchors: Dictionary = {}
+	if u == null or not u.alive or u.side != "enemy":
+		return {"move": move_cells, "attack": attack_cells, "anchors": anchors, "controlled": false}
+	for cell: Vector2i in occupied_cells(u):
+		move_cells[cell] = true
+	if u.has_status("stun") or u.has_status("freeze") or u.has_status("overheat"):
+		return {"move": move_cells, "attack": attack_cells, "anchors": anchors, "controlled": true}
+	anchors = reachable(u)
+	var basic_cells: Dictionary = {}
+	for anchor: Vector2i in anchors:
+		var body := occupied_cells(u, anchor)
+		for cell2: Vector2i in body:
+			move_cells[cell2] = true
+			for q: Vector2i in tiles_within(cell2, eff_rng(u)):
+				if not body.has(q):
+					basic_cells[q] = true
+	for q2: Vector2i in basic_cells:
+		attack_cells[q2] = true
+		if u.aoe > 0:
+			for splash_cell: Vector2i in tiles_within(q2, u.aoe):
+				attack_cells[splash_cell] = true
+	# Offensive skills from the current stance. EN regenerates +1 at the
+	# start of the enemy turn, so preview what will be castable then.
+	var next_en := mini(u.max_en, u.en + 1) if u.max_en > 0 else 0
+	if not silenced(u):
+		for sid_v: Variant in skill_list(u):
+			var sid := str(sid_v)
+			var s := skill_info(u, sid)
+			var kind := str(s.get("kind", "attack"))
+			if kind not in ["attack", "fusion"] or float(s.get("pow", 0.0)) <= 0.0:
+				continue
+			var limit := int(s.get("battle_limit", 0))
+			if limit > 0 and int(u.skill_uses.get(sid, 0)) >= limit:
+				continue
+			if bool(s.get("full_en", false)) and (u.max_en <= 0 or next_en < u.max_en):
+				continue
+			if next_en < int(s.get("cost", 0)):
+				continue
+			var skill_cells: Dictionary = {}
+			if bool(s.get("pierce", false)):
+				# Straight full-map line from the anchor, as act_skill fires it.
+				for dir: Vector2i in DIRS:
+					var p := u.pos + dir
+					while in_bounds(p):
+						skill_cells[p] = true
+						p += dir
+			elif str(s.get("shape", "")) == "radius":
+				for p2: Vector2i in skill_shape_tiles(u, sid, u.pos):
+					skill_cells[p2] = true
+			elif str(s.get("shape", "")) in ["line", "fan"]:
+				var center := u.pos + Vector2i(u.footprint.x / 2, u.footprint.y / 2)
+				for dir2: Vector2i in DIRS:
+					for p3: Vector2i in skill_shape_tiles(u, sid, center + dir2 * maxi(1, skill_range(u, sid))):
+						skill_cells[p3] = true
+			elif str(s.get("shape", "")) != "":
+				var aim_cells: Dictionary = {}
+				for cell3: Vector2i in occupied_cells(u):
+					for aim: Vector2i in tiles_within(cell3, skill_range(u, sid)):
+						aim_cells[aim] = true
+				for aim2: Vector2i in aim_cells:
+					for p4: Vector2i in skill_shape_tiles(u, sid, aim2):
+						skill_cells[p4] = true
+			else:
+				var own := occupied_cells(u)
+				for cell4: Vector2i in own:
+					for q3: Vector2i in tiles_within(cell4, skill_range(u, sid)):
+						if not own.has(q3):
+							skill_cells[q3] = true
+			var splash_r := int(s.get("splash", 0))
+			if kind == "fusion" and u.part_count() >= 3:
+				splash_r = maxi(splash_r, 1 if u.part_count() == 3 else 2)
+			for p5: Vector2i in skill_cells:
+				attack_cells[p5] = true
+				if splash_r > 0:
+					for splash_cell2: Vector2i in tiles_within(p5, splash_r):
+						attack_cells[splash_cell2] = true
+	return {"move": move_cells, "attack": attack_cells, "anchors": anchors, "controlled": false}
+
 ## --- Apex ultimate shapes (data-driven via skill "shape") -----------------
 func _shape_dir(u: BattleUnit, target_pos: Vector2i) -> Vector2i:
 	var c := u.pos + Vector2i(u.footprint.x / 2, u.footprint.y / 2)
