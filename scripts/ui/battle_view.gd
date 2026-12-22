@@ -361,9 +361,9 @@ static func ult_has_impact_frame(tier: int) -> bool:
 ## 2-row-wide line/charge/fan ultimates (Chen 2026-12-22) get the
 ## deluxe map演出: twin beams / shockwaves / particles / ground
 ## cracks spanning both rows. Data-driven from shape_width.
-static func is_wide_line_skill(skill_id: String) -> bool:
+static func is_wide_line_skill(skill_id: String, body_width: int = 1) -> bool:
 	var d := GameData.skill_def(skill_id)
-	return str(d.get("shape", "")) in ["line", "fan"] and int(d.get("shape_width", 1)) >= 2
+	return str(d.get("shape", "")) in ["line", "fan"] and maxi(int(d.get("shape_width", 1)), body_width) >= 2
 
 ## Hard particle cap so the deluxe演出 never janks a phone:
 ## at most 3 sparks per hit tile, 60 total; reduced-motion = none.
@@ -943,7 +943,7 @@ func on_event(kind: String, data: Dictionary) -> void:
 						var ult_cast := is_ultimate_skill(skill_id)
 						var cast_dur := 0.7 / sp if ult_cast else 0.65 / sp
 						_add_fx({"kind": "shape_fx", "style": style, "color": col,
-							"tiles": cast_tiles, "wide": is_wide_line_skill(skill_id),
+							"tiles": cast_tiles, "wide": is_wide_line_skill(skill_id, maxi(u2.footprint.x, u2.footprint.y)),
 							"from": center_of(data.from), "to": center_of(data.to),
 							"body_center": center_of(u2.pos) + Vector2((u2.footprint.x - 1) * tile_size * 0.5, (u2.footprint.y - 1) * tile_size * 0.5),
 							"delay": ult_hit_delay(reduced()) / sp if ult_cast else 0.0, "dur": cast_dur})

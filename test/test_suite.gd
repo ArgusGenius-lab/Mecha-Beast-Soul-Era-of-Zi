@@ -343,6 +343,60 @@ func _test_apex_ultimates() -> void:
 	var thp := tiger.hp
 	be._ai_act(ef)
 	_check(tiger.hp < thp, "enemy AI uses shaped ultimate")
+	# Enemy triple/quad line/charge/fan ultimates + overdrive final are
+	# 2 rows wide too (Chen 2026-12-22): shared skill defs/shape_tiles,
+	# footprint is the width floor, numbers unchanged. Enemy at (6,3)
+	# 2x2 fires left; tiger on row 4 (second row) is targetable and the
+	# row-3 wolf is hit by the same cast.
+	for espec: Array in [[3, "primordial_tyrant_cannon"], [3, "triceratops_siege_charge"], [4, "abyss_dragoon_halberd"], [4, "abyss_final"]]:
+		var eb := _battle(["pair", "triple", "quad"], ["tiger", "wolf", "eagle"], [["hyena", 5, 3], ["scorpion", 6, 3], ["bear", 7, 3], ["croc", 8, 3]])
+		var eleaves: Array = []
+		for eid: String in ["hyena", "scorpion", "bear", "croc"].slice(0, int(espec[0])):
+			eleaves.append(_by_id(eb, eid))
+		var ef2 := eb.make_fused(eleaves, eleaves[0], true, eleaves)
+		for eleaf: BattleUnit in eleaves:
+			eb.units.erase(eleaf)
+		ef2.pos = Vector2i(6, 3)
+		ef2.skills = [str(espec[1])]
+		ef2.en = 10
+		ef2.max_en = 10
+		if str(espec[1]) == "abyss_final":
+			ef2.fusion_key = "wolf+rhino+turtle+fox"
+			ef2.overdrive_unlocked = true
+		eb.units.append(ef2)
+		eb.phase = "enemy"
+		var etiger := _by_id(eb, "tiger")
+		var ewolf := _by_id(eb, "wolf")
+		etiger.pos = Vector2i(3, 4)
+		ewolf.pos = Vector2i(3, 3)
+		for pu: BattleUnit in [etiger, ewolf]:
+			pu.hp = 500
+			pu.max_hp = 500
+			pu.evade = 0.0
+		_check(ef2.footprint == Vector2i(2, 2), "enemy wide caster 2x2 " + str(espec[1]))
+		_check(eb.skill_targets(ef2, str(espec[1])).has(etiger), "enemy second-row targetable " + str(espec[1]))
+		_check(eb.skill_shape_tiles(ef2, str(espec[1]), etiger.pos).has(Vector2i(3, 3)) and eb.skill_shape_tiles(ef2, str(espec[1]), etiger.pos).has(Vector2i(3, 4)), "enemy shape covers both rows " + str(espec[1]))
+		_check(eb.act_skill(ef2, str(espec[1]), etiger), "enemy wide ult fires " + str(espec[1]))
+		_check(etiger.hp < 500 and ewolf.hp < 500, "enemy wide ult hits both rows " + str(espec[1]))
+	# Enemy AI also picks the widened ult when only a second-row player
+	# is in the line.
+	var eai := _battle(["pair", "triple"], ["tiger"], [["hyena", 5, 3], ["scorpion", 6, 3], ["bear", 7, 3]])
+	var aileaves: Array = [_by_id(eai, "hyena"), _by_id(eai, "scorpion"), _by_id(eai, "bear")]
+	var aif := eai.make_fused(aileaves, aileaves[0], true, aileaves)
+	for aileaf: BattleUnit in aileaves:
+		eai.units.erase(aileaf)
+	aif.pos = Vector2i(6, 3)
+	aif.skills = ["primordial_tyrant_cannon"]
+	aif.en = 10
+	aif.max_en = 10
+	eai.units.append(aif)
+	eai.phase = "enemy"
+	var aitiger := _by_id(eai, "tiger")
+	aitiger.pos = Vector2i(3, 4)
+	aitiger.evade = 0.0
+	var aihp := aitiger.hp
+	eai._ai_act(aif)
+	_check(aitiger.hp < aihp and aitiger.has_status("armor_break"), "enemy AI fires widened ult at second row")
 
 func _test_skill_effects() -> void:
 	# Every skill description carries a numeric effect line generated from

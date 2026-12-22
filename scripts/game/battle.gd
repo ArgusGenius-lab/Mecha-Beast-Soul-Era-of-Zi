@@ -1280,8 +1280,11 @@ func _shape_dir(u: BattleUnit, target_pos: Vector2i) -> Vector2i:
 ## Tiles hit by a shaped skill aimed at target_pos. Lines/fans anchor
 ## from the footprint leading edge; data-driven "shape_width" (Chen
 ## 2026-12-22) lets 2x2 triple/quad ultimates strike 2 rows wide, as
-## wide as the body. Preview highlight and cast FX read this same
-## function, so they always show every hit tile.
+## wide as the body -- player or enemy alike: the caster footprint is
+## the width floor, so an enemy triple/quad line/charge/fan ultimate
+## (or overdrive final) is 2 rows even if its def omits shape_width.
+## Preview highlight and cast FX read this same function, so they
+## always show every hit tile. Numbers/effects are untouched.
 func skill_shape_tiles(u: BattleUnit, id: String, target_pos: Vector2i) -> Array:
 	var s := skill_info(u, id)
 	var shape := str(s.get("shape", ""))
@@ -1293,7 +1296,8 @@ func skill_shape_tiles(u: BattleUnit, id: String, target_pos: Vector2i) -> Array
 		"line", "fan":
 			var dir := _shape_dir(u, target_pos)
 			var perp := Vector2i(dir.y, dir.x)
-			var width := maxi(1, int(s.get("shape_width", 1)))
+			var body_width := u.footprint.y if dir.x != 0 else u.footprint.x
+			var width := maxi(maxi(1, int(s.get("shape_width", 1))), body_width)
 			var edge := u.pos
 			var best := -999
 			for cell: Vector2i in occupied_cells(u):
