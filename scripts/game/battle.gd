@@ -1359,7 +1359,7 @@ func skill_targets(u: BattleUnit, id: String) -> Array:
 		# Only targets the shape actually covers when aimed at them.
 		var out3: Array = []
 		for t: BattleUnit in targets_in_range(u, u.pos, r):
-			if skill_shape_targets(u, id, t.pos).has(t):
+			if skill_shape_targets(u, id, skill_aim_pos(u, id, t)).has(t):
 				out3.append(t)
 		return out3
 	return targets_in_range(u, u.pos, r)
@@ -1400,7 +1400,7 @@ func skill_hit_tiles(u: BattleUnit, id: String, target: BattleUnit) -> Array:
 	if kind in ["heal", "buff"]:
 		return occupied_cells(target)
 	if str(s.get("shape", "")) != "":
-		return skill_shape_tiles(u, id, target.pos)
+		return skill_shape_tiles(u, id, skill_aim_pos(u, id, target))
 	if bool(s.get("pierce", false)):
 		var dir := _shape_dir(u, target.pos)
 		if dir == Vector2i.ZERO:
@@ -1510,11 +1510,51 @@ func enemy_range_preview(u: BattleUnit) -> Dictionary:
 
 ## --- Apex ultimate shapes (data-driven via skill "shape") -----------------
 func _shape_dir(u: BattleUnit, target_pos: Vector2i) -> Vector2i:
-	var c := u.pos + Vector2i(u.footprint.x / 2, u.footprint.y / 2)
-	var d := target_pos - c
-	if absi(d.x) >= absi(d.y):
-		return Vector2i(signi(d.x) if d.x != 0 else 1, 0)
-	return Vector2i(0, signi(d.y) if d.y != 0 else 1)
+	# Direction from the caster BODY (footprint rectangle) to the aim
+	# point, not from an arbitrary center cell to the target anchor.
+	# Chen 2026-12-22 stage 10: a 2x2 triple at (2,2) aiming at the 2x2
+	# boss anchored at (4,1) -- bodies touch along the east edge (boss
+	# cell (4,2) beside caster cell (3,2)), but center-to-anchor delta
+	# (1,-2) read as NORTH, so the 2-row charge fired up the wrong
+	# columns and the boss was not even a legal target. Rectangle
+	# distance gives dx=1, dy=-1 -> east, matching the touching edge.
+	var dx := target_pos.x - clampi(target_pos.x, u.pos.x, u.pos.x + u.footprint.x - 1)
+	var dy := target_pos.y - clampi(target_pos.y, u.pos.y, u.pos.y + u.footprint.y - 1)
+	if dx == 0 and dy == 0:
+		var c := u.pos + Vector2i(u.footprint.x / 2, u.footprint.y / 2)
+		var d := target_pos - c
+		dx = d.x
+		dy = d.y
+	if absi(dx) >= absi(dy):
+		return Vector2i(signi(dx) if dx != 0 else 1, 0)
+	return Vector2i(0, signi(dy) if dy != 0 else 1)
+
+## Aim cell for a shaped skill against `target`: line/fan skills may
+## aim at ANY cell of a multi-tile target's footprint (the cell the
+## shape actually covers), not only its top-left anchor. Preview,
+## cast, knockback direction and FX all read this same cell, so a
+## 2x2 boss standing diagonally adjacent is targetable exactly when
+## the 2-row shape reaches its body. Other shapes keep the anchor.
+func skill_aim_pos(u: BattleUnit, id: String, target: BattleUnit) -> Vector2i:
+	if target == null:
+		return u.pos
+	var shape := str(skill_info(u, id).get("shape", ""))
+	if shape not in ["line", "fan"]:
+		return target.pos
+	var best := target.pos
+	var best_score := 1_000_000
+	for cell: Vector2i in occupied_cells(target):
+		if not skill_shape_targets(u, id, cell).has(target):
+			continue
+		var score := 1_000_000
+		for own: Vector2i in occupied_cells(u):
+			score = mini(score, dist(own, cell))
+		if cell == target.pos:
+			score -= 1  # prefer the anchor when it already works
+		if score < best_score:
+			best_score = score
+			best = cell
+	return best
 
 ## Tiles hit by a shaped skill aimed at target_pos. Lines/fans anchor
 ## from the footprint leading edge; data-driven "shape_width" (Chen
@@ -1634,7 +1674,7 @@ func _footprint_passable(u: BattleUnit, anchor: Vector2i) -> bool:
 	return true
 
 func _do_shaped_skill(u: BattleUnit, id: String, s: Dictionary, target: BattleUnit) -> void:
-	var aim := target.pos
+	var aim := skill_aim_pos(u, id, target)
 	var dir := _shape_dir(u, aim)
 	var victims := skill_shape_targets(u, id, aim)
 	var crit := _crit_mult(u)
@@ -1686,7 +1726,7 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 	u.en -= int(s.cost)
 	if int(s.get("battle_limit", 0)) > 0:
 		u.skill_uses[id] = int(u.skill_uses.get(id, 0)) + 1
-	event.emit("skill", {"uid": u.uid, "name": GameData.skill_name(id), "skill_id": id, "unit_name": u.display_name, "side": u.side, "from": u.pos, "to": target.pos, "element": s.element, "kind": kind})
+	event.emit("skill", {"uid": u.uid, "name": GameData.skill_name(id), "skill_id": id, "unit_name": u.display_name, "side": u.side, "from": u.pos, "to": target.pos, "aim": skill_aim_pos(u, id, target), "element": s.element, "kind": kind})
 	match kind:
 		"heal":
 			heal(target, int(ceil(float(target.max_hp) * float(s.heal))))

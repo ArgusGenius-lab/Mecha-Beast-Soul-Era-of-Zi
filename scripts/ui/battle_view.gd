@@ -997,7 +997,7 @@ func on_event(kind: String, data: Dictionary) -> void:
 				if u2 != null:
 					var cast_tiles: Array = []
 					if str(GameData.skill_def(skill_id).get("shape", "")) != "":
-						cast_tiles = state.skill_shape_tiles(u2, skill_id, data.to)
+						cast_tiles = state.skill_shape_tiles(u2, skill_id, data.get("aim", data.to))
 					elif skill_id == "fusion_strike" and u2.part_count() >= 3:
 						cast_tiles = state.tiles_within(data.to, 1 if u2.part_count() == 3 else 2)
 					else:
