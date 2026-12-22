@@ -291,6 +291,118 @@ func _test_apex_ultimates() -> void:
 	_check(charge_tiles.has(Vector2i(4, 2)) and charge_tiles.has(Vector2i(7, 3)) and not charge_tiles.has(Vector2i(2, 1)), "charge fires east 2 rows, not north")
 	_check(b3s.act_skill(f3s, "triceratops_siege_charge", boss3), "screenshot charge casts")
 	_check(boss3.hp < 500 and boss3.pos.x > 4 and f3s.en == 0, "boss hit, knocked east, EN spent")
+	# Unified 2x2 hit rules (Chen 2026-12-22): any occupied cell
+	# overlapping the effect tiles hits, direction aims at the nearest
+	# occupied cell, and one cast settles damage/status exactly once
+	# per unit however many of its cells are covered. Diagonal edge:
+	# the 2-row tyrant line (rows 3-4, x2-7) clips exactly ONE cell
+	# (8,4) of the 2x2 boss anchored at (8,4).
+	var bu := _apex_battle(["tiger", "rhino", "fox"], [["bear", 8, 4]])
+	bu.features.append("zones")
+	var fu := _fused_unit(bu)
+	var bossu := _by_id(bu, "bear")
+	bossu.footprint = Vector2i(2, 2)
+	bossu.evade = 0.0
+	var line_tiles := bu.skill_hit_tiles(fu, "primordial_tyrant_cannon", bossu)
+	var overlap := 0
+	for cell_u: Vector2i in bu.occupied_cells(bossu):
+		if line_tiles.has(cell_u):
+			overlap += 1
+	_check(overlap == 1, "diagonal line clips exactly one boss cell")
+	_check(bu.skill_targets(fu, "primordial_tyrant_cannon").has(bossu), "edge-clipped 2x2 boss is line target")
+	_check(bu.nearest_cell(fu, bossu) == Vector2i(8, 4), "aim nearest occupied cell")
+	var expect_u := bu.calc_damage(fu, bossu, 2.0, "fire", true, 0.4)
+	_check(bu.act_skill(fu, "primordial_tyrant_cannon", bossu), "edge-clipped line casts")
+	_check(bossu.hp == 500 - expect_u and bossu.has_status("armor_break"), "edge hit settles damage once")
+	var zone_ok := true
+	for zt: Vector2i in line_tiles:
+		var has_fire := false
+		for z: Dictionary in bu.zones_at(zt):
+			if str(z.type) == "fire":
+				has_fire = true
+		if not has_fire:
+			zone_ok = false
+	_check(zone_ok, "shaped zone seeds every covered floor tile")
+	# Fan edge: fan tiles clip one cell of a boss at (4,6); a boss at
+	# (4,5) has two cells covered yet settles once.
+	var bf := _apex_battle(["wolf", "rhino", "turtle", "fox"], [["bear", 4, 6]])
+	var ff := _fused_unit(bf)
+	var bossf := _by_id(bf, "bear")
+	bossf.footprint = Vector2i(2, 2)
+	_check(bf.skill_shape_targets(ff, "abyss_dragoon_halberd", Vector2i(4, 3)).has(bossf), "fan edge one cell hits 2x2")
+	bf = _apex_battle(["wolf", "rhino", "turtle", "fox"], [["bear", 4, 5]])
+	ff = _fused_unit(bf)
+	var hyf := _by_id(bf, "bear")
+	hyf.footprint = Vector2i(2, 2)
+	hyf.evade = 0.0
+	var expect_f := bf.calc_damage(ff, hyf, 1.85, "earth", true)
+	_check(bf.act_skill(ff, "abyss_dragoon_halberd", hyf), "fan casts at 2x2")
+	_check(hyf.hp == 500 - expect_f, "fan two cells settle once")
+	# Cross/box/radius center on the nearest cell, settle once.
+	var bc := _apex_battle(["eagle", "rhino", "fox"], [["bear", 6, 4]])
+	var fc := _fused_unit(bc)
+	var bossc := _by_id(bc, "bear")
+	bossc.footprint = Vector2i(2, 2)
+	bossc.evade = 0.0
+	_check(bc.skill_aim_pos(fc, "sky_pterosaur_tempest", bossc) == Vector2i(6, 4), "cross aims nearest cell")
+	var expect_c := bc.calc_damage(fc, bossc, 1.8, "wind", true)
+	_check(bc.act_skill(fc, "sky_pterosaur_tempest", bossc) and bossc.hp == 500 - expect_c, "cross multi-cell settles once")
+	var bb := _apex_battle(["tiger", "eagle", "rhino", "fox"], [["bear", 6, 4]])
+	var fb := _fused_unit(bb)
+	var bossb := _by_id(bb, "bear")
+	bossb.footprint = Vector2i(2, 2)
+	bossb.evade = 0.0
+	var expect_b := bb.calc_damage(fb, bossb, 2.1, "light", true)
+	_check(bb.act_skill(fb, "genesis_paladin_blade", bossb) and bossb.hp == 500 - expect_b and bossb.has_status("stun"), "box four cells settle once")
+	var br := _apex_battle(["rhino", "turtle", "fox"], [["bear", 4, 4]])
+	var fr := _fused_unit(br)
+	var bossr := _by_id(br, "bear")
+	bossr.footprint = Vector2i(2, 2)
+	bossr.evade = 0.0
+	var expect_r := br.calc_damage(fr, bossr, 1.7, "water", true)
+	_check(br.act_skill(fr, "glacial_mammoth_rampart", bossr) and bossr.hp == 500 - expect_r, "radius multi-cell settles once")
+	# Splash: union around every cell of the 2x2 primary target, so
+	# the far-side unit is splashed; a 2x2 splash victim settles once.
+	var bs := _battle(["pair"], ["tiger"], [["bear", 4, 3], ["hyena", 6, 3], ["scorpion", 5, 5]])
+	var tiger_s := _by_id(bs, "tiger")
+	tiger_s.pos = Vector2i(1, 3)
+	tiger_s.skills = ["fan_sweep"]
+	tiger_s.en = 10
+	tiger_s.max_en = 10
+	var bear_s := _by_id(bs, "bear")
+	bear_s.footprint = Vector2i(2, 2)
+	bear_s.hp = 500
+	bear_s.max_hp = 500
+	bear_s.evade = 0.0
+	var hy_s := _by_id(bs, "hyena")
+	hy_s.hp = 500
+	hy_s.max_hp = 500
+	var sc_s := _by_id(bs, "scorpion")
+	sc_s.footprint = Vector2i(2, 2)
+	sc_s.hp = 500
+	sc_s.max_hp = 500
+	_check(bs.skill_hit_tiles(tiger_s, "fan_sweep", bear_s).has(Vector2i(6, 3)), "splash preview covers far side of 2x2")
+	var expect_sc := bs.calc_damage(tiger_s, sc_s, 1.1 * 0.65, "thunder")
+	_check(bs.act_skill(tiger_s, "fan_sweep", bear_s), "splash skill casts")
+	_check(hy_s.hp < 500, "far-side unit splashed")
+	_check(sc_s.hp == 500 - expect_sc, "2x2 splash victim settles once")
+	# Pierce: direction to nearest cell, diagonal 2x2 boss hit once;
+	# a body the straight line cannot cross is not a legal target.
+	var bp2 := _battle(["pair"], ["tiger"], [["bear", 4, 1], ["hyena", 4, 6]])
+	var tiger_p := _by_id(bp2, "tiger")
+	tiger_p.pos = Vector2i(2, 2)
+	tiger_p.skills = ["charged_particle_cannon"]
+	tiger_p.en = tiger_p.max_en
+	tiger_p.moved = false
+	var boss_p := _by_id(bp2, "bear")
+	boss_p.footprint = Vector2i(2, 2)
+	boss_p.hp = 500
+	boss_p.max_hp = 500
+	boss_p.evade = 0.0
+	_check(bp2.skill_targets(tiger_p, "charged_particle_cannon").has(boss_p), "diagonal 2x2 boss is pierce target")
+	_check(not bp2.skill_targets(tiger_p, "charged_particle_cannon").has(_by_id(bp2, "hyena")), "off-line unit not pierce target")
+	var expect_p := bp2.calc_damage(tiger_p, boss_p, 2.4, "light", true, 0.3)
+	_check(bp2.act_skill(tiger_p, "charged_particle_cannon", boss_p) and boss_p.hp == 500 - expect_p, "pierce two cells settle once")
 	# Pterosaur cross sure-hit vs evasive
 	var b4 := _apex_battle(["eagle", "rhino", "fox"], [["bear", 6, 3], ["hyena", 6, 4], ["scorpion", 8, 3]])
 	var f4 := _fused_unit(b4)

@@ -875,10 +875,21 @@ func _add_zone(p: Vector2i, type: String, turns: int, side: String) -> void:
 	zones[p] = stack
 
 func place_zone(center: Vector2i, element: String, radius: int, turns: int, source: BattleUnit) -> void:
+	place_zone_tiles(tiles_within(center, radius), element, turns, source, center)
+
+## Element zones on an explicit tile set (Chen 2026-12-22 unified 2x2
+## hit rules): a shaped skill seeds every legal floor tile its shape
+## covers, independent of unit-hit deduplication; block terrain is
+## skipped and at most one reaction triggers per cast.
+func place_zone_tiles(tiles: Array, element: String, turns: int, source: BattleUnit, center: Vector2i) -> void:
 	var side := source.side if source != null else "player"
 	var reaction_key := ""
 	var reaction_at := center
-	for p: Vector2i in tiles_within(center, radius):
+	var seen: Dictionary = {}
+	for p: Vector2i in tiles:
+		if seen.has(p):
+			continue
+		seen[p] = true
 		if bool(terrain(p).block):
 			continue
 		if reaction_key == "":
@@ -1231,13 +1242,46 @@ func act_wait(u: BattleUnit) -> bool:
 	u.moved = true
 	return true
 
-func _splash(src: BattleUnit, center: Vector2i, radius: int, power: float, element: String, skip: BattleUnit) -> void:
-	var hit: Array = []
-	for p: Vector2i in tiles_within(center, radius):
-		var t := unit_at(p)
-		if t == null or t == skip or t.side == src.side or hit.has(t):
+## Unified multi-tile hit rule (Chen 2026-12-22): a 2x2 unit is hit
+## when ANY of its occupied cells overlaps the effect tiles, and it
+## settles exactly once per cast/splash no matter how many of its
+## cells are covered (deduplicated by uid). Every range effect --
+## line/fan/cross/box/radius shapes, pierce and splash -- resolves
+## its victims through this one helper.
+func units_overlapping(tiles: Array, hostile_to: BattleUnit) -> Array:
+	var tile_set: Dictionary = {}
+	for p: Vector2i in tiles:
+		tile_set[p] = true
+	var seen: Dictionary = {}
+	var out: Array = []
+	for t: BattleUnit in units:
+		if not t.alive or t.side == hostile_to.side or seen.has(t.uid):
 			continue
-		hit.append(t)
+		for cell: Vector2i in occupied_cells(t):
+			if tile_set.has(cell):
+				seen[t.uid] = true
+				out.append(t)
+				break
+	return out
+
+## Splash area around a (possibly 2x2) primary target: union of the
+## radius around EVERY occupied cell, so a unit hugging the far side
+## of a 2x2 body is splashed exactly like one beside the anchor.
+func splash_tiles(center: Vector2i, radius: int, center_unit: BattleUnit = null) -> Array:
+	var origins: Array = occupied_cells(center_unit) if center_unit != null else [center]
+	var seen: Dictionary = {}
+	var out: Array = []
+	for origin: Vector2i in origins:
+		for p: Vector2i in tiles_within(origin, radius):
+			if not seen.has(p):
+				seen[p] = true
+				out.append(p)
+	return out
+
+func _splash(src: BattleUnit, center: Vector2i, radius: int, power: float, element: String, skip: BattleUnit) -> void:
+	for t: BattleUnit in units_overlapping(splash_tiles(center, radius, skip), src):
+		if t == skip:
+			continue
 		apply_damage(src, t, calc_damage(src, t, power, element))
 
 func _attack_effects(att: BattleUnit, target: BattleUnit) -> void:
@@ -1362,6 +1406,14 @@ func skill_targets(u: BattleUnit, id: String) -> Array:
 			if skill_shape_targets(u, id, skill_aim_pos(u, id, t)).has(t):
 				out3.append(t)
 		return out3
+	if bool(s.get("pierce", false)):
+		# Only targets the straight pierce line actually crosses (any
+		# occupied cell), never a diagonal body the line would miss.
+		var out4: Array = []
+		for t2: BattleUnit in targets_in_range(u, u.pos, r):
+			if units_overlapping(pierce_tiles(u, t2), u).has(t2):
+				out4.append(t2)
+		return out4
 	return targets_in_range(u, u.pos, r)
 
 ## Cells a skill can be aimed at (cast range, Chen 2026-12-22 skill
@@ -1402,21 +1454,13 @@ func skill_hit_tiles(u: BattleUnit, id: String, target: BattleUnit) -> Array:
 	if str(s.get("shape", "")) != "":
 		return skill_shape_tiles(u, id, skill_aim_pos(u, id, target))
 	if bool(s.get("pierce", false)):
-		var dir := _shape_dir(u, target.pos)
-		if dir == Vector2i.ZERO:
-			dir = Vector2i.RIGHT
-		var line: Array = []
-		var p := u.pos + dir
-		while in_bounds(p):
-			line.append(p)
-			p += dir
-		return line
+		return pierce_tiles(u, target)
 	var splash_r := int(s.get("splash", 0))
 	if kind == "fusion":
 		var n := u.part_count()
 		splash_r = maxi(splash_r, 1 if n == 3 else (2 if n >= 4 else 0))
 	if splash_r > 0:
-		return tiles_within(target.pos, splash_r)
+		return splash_tiles(target.pos, splash_r, target)
 	return occupied_cells(target)
 
 ## Click-to-inspect enemy ranges (Chen 2026-12-22). `move` is every cell
@@ -1470,12 +1514,11 @@ func enemy_range_preview(u: BattleUnit) -> Dictionary:
 				continue
 			var skill_cells: Dictionary = {}
 			if bool(s.get("pierce", false)):
-				# Straight full-map line from the anchor, as act_skill fires it.
+				# Straight full-map lines from the footprint edge, as
+				# act_skill fires them (2 rows for a 2x2 caster).
 				for dir: Vector2i in DIRS:
-					var p := u.pos + dir
-					while in_bounds(p):
+					for p: Vector2i in pierce_tiles_dir(u, dir):
 						skill_cells[p] = true
-						p += dir
 			elif str(s.get("shape", "")) == "radius":
 				for p2: Vector2i in skill_shape_tiles(u, sid, u.pos):
 					skill_cells[p2] = true
@@ -1529,16 +1572,63 @@ func _shape_dir(u: BattleUnit, target_pos: Vector2i) -> Vector2i:
 		return Vector2i(signi(dx) if dx != 0 else 1, 0)
 	return Vector2i(0, signi(dy) if dy != 0 else 1)
 
+## Occupied cell of `target` nearest the caster body (anchor wins
+## ties). Directional skills aim at this cell, never blindly at the
+## top-left anchor of a 2x2 body (Chen 2026-12-22).
+func nearest_cell(u: BattleUnit, target: BattleUnit) -> Vector2i:
+	var best := target.pos
+	var best_score := 1_000_000
+	for cell: Vector2i in occupied_cells(target):
+		var score := 1_000_000
+		for own: Vector2i in occupied_cells(u):
+			score = mini(score, dist(own, cell))
+		if cell == target.pos:
+			score -= 1
+		if score < best_score:
+			best_score = score
+			best = cell
+	return best
+
+## Pierce line tiles in a cardinal direction: from every leading-edge
+## cell of the caster footprint (2 rows for a 2x2 caster, matching
+## line/fan width), straight to the board edge.
+func pierce_tiles_dir(u: BattleUnit, dir: Vector2i) -> Array:
+	var bases: Array = []
+	var best := -999
+	for cell: Vector2i in occupied_cells(u):
+		best = maxi(best, cell.x * dir.x + cell.y * dir.y)
+	for cell2: Vector2i in occupied_cells(u):
+		if cell2.x * dir.x + cell2.y * dir.y == best:
+			bases.append(cell2)
+	var out: Array = []
+	for base: Vector2i in bases:
+		var p := base + dir
+		while in_bounds(p):
+			if not out.has(p):
+				out.append(p)
+			p += dir
+	return out
+
+## Pierce tiles aimed at `target`: direction from the caster body to
+## the target's nearest occupied cell.
+func pierce_tiles(u: BattleUnit, target: BattleUnit) -> Array:
+	return pierce_tiles_dir(u, _shape_dir(u, nearest_cell(u, target)))
+
 ## Aim cell for a shaped skill against `target`: line/fan skills may
 ## aim at ANY cell of a multi-tile target's footprint (the cell the
 ## shape actually covers), not only its top-left anchor. Preview,
 ## cast, knockback direction and FX all read this same cell, so a
 ## 2x2 boss standing diagonally adjacent is targetable exactly when
-## the 2-row shape reaches its body. Other shapes keep the anchor.
+## the 2-row shape reaches its body. Cross/box center on the nearest
+## occupied cell; radius aims at the caster itself.
 func skill_aim_pos(u: BattleUnit, id: String, target: BattleUnit) -> Vector2i:
 	if target == null:
 		return u.pos
 	var shape := str(skill_info(u, id).get("shape", ""))
+	if shape == "radius":
+		return u.pos
+	if shape in ["cross", "box"]:
+		return nearest_cell(u, target)
 	if shape not in ["line", "fan"]:
 		return target.pos
 	var best := target.pos
@@ -1623,16 +1713,7 @@ func skill_shape_tiles(u: BattleUnit, id: String, target_pos: Vector2i) -> Array
 	return out
 
 func skill_shape_targets(u: BattleUnit, id: String, target_pos: Vector2i) -> Array:
-	var tiles := skill_shape_tiles(u, id, target_pos)
-	var out: Array = []
-	for t: BattleUnit in units:
-		if not t.alive or t.side == u.side:
-			continue
-		for cell: Vector2i in occupied_cells(t):
-			if tiles.has(cell):
-				out.append(t)
-				break
-	return out
+	return units_overlapping(skill_shape_tiles(u, id, target_pos), u)
 
 func _displace(u: BattleUnit, t: BattleUnit, dir: Vector2i, steps: int) -> bool:
 	## Knockback/pull with collision: stops before walls/units; returns
@@ -1700,7 +1781,8 @@ func _do_shaped_skill(u: BattleUnit, id: String, s: Dictionary, target: BattleUn
 				add_status(t, "stun", 1)
 		if bool(s.get("pull", false)):
 			# Pull toward the fan center line / caster front.
-			var to_center := Vector2i(signi(aim.x - t.pos.x), signi(aim.y - t.pos.y))
+			var near := nearest_cell(u, t)
+			var to_center := Vector2i(signi(aim.x - near.x), signi(aim.y - near.y))
 			if to_center != Vector2i.ZERO and unit_dist(u, t) > 1:
 				_displace(u, t, to_center, 1)
 	if float(s.get("ally_shield", 0.0)) > 0.0:
@@ -1710,7 +1792,17 @@ func _do_shaped_skill(u: BattleUnit, id: String, s: Dictionary, target: BattleUn
 			add_status(ally, "shield", 2)
 			event.emit("shield", {"uid": ally.uid, "amount": amount, "pos": ally.pos})
 	if has_feature("zones") and bool(s.get("zone", false)):
-		place_zone(aim, str(s.element), 1 if u.has_status("resonance") else 0, 2, u)
+		# Every legal floor tile the shape covers seeds the element
+		# zone (resonance widens by one ring), even where a 2x2 victim
+		# was deduplicated to a single damage settlement.
+		var zone_tiles := skill_shape_tiles(u, id, aim)
+		if u.has_status("resonance"):
+			var widened: Dictionary = {}
+			for zp: Vector2i in zone_tiles:
+				for zq: Vector2i in tiles_within(zp, 1):
+					widened[zq] = true
+			zone_tiles = widened.keys()
+		place_zone_tiles(zone_tiles, str(s.element), 2, u, aim)
 	_attack_effects(u, target)
 	say(I18n.t("battle.skill_used", {"user": u.display_name, "skill": GameData.skill_name(id)}))
 
@@ -1746,18 +1838,14 @@ func act_skill(u: BattleUnit, id: String, target: BattleUnit) -> bool:
 			if str(s.get("shape", "")) != "":
 				_do_shaped_skill(u, id, s, target)
 			elif bool(s.get("pierce", false)):
-				var dir := _shape_dir(u, target.pos)  # straight line, never diagonal
-				if dir == Vector2i.ZERO:
-					dir = Vector2i.RIGHT
-				var p := u.pos + dir
-				var pierced: Array = []
-				while p.x >= 0 and p.y >= 0 and p.x < cols and p.y < rows.size():
-					var t := unit_at(p)
-					if t != null and t.side != u.side and not pierced.has(t):
-						pierced.append(t)
-						if not _evaded(u, t, bool(s.get("sure_hit", false))):
-							apply_damage(u, t, int(round(float(calc_damage(u, t, float(s.pow), str(s.element), true, float(s.get("def_ignore", 0.0)))) * crit)))
-					p += dir
+				# Straight line toward the nearest occupied cell, never
+				# diagonal; any-cell overlap hits, each unit once.
+				hit = false
+				for t: BattleUnit in units_overlapping(pierce_tiles(u, target), u):
+					if not _evaded(u, t, bool(s.get("sure_hit", false))):
+						if t == target:
+							hit = true
+						apply_damage(u, t, int(round(float(calc_damage(u, t, float(s.pow), str(s.element), true, float(s.get("def_ignore", 0.0)))) * crit)))
 			elif true:
 				hit = not _evaded(u, target, bool(s.get("sure_hit", false)))
 				for i in range(hits if hit else 0):
