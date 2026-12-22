@@ -293,22 +293,22 @@ const SKILLS := {
 		"desc": "嵐潮巨鯊皇專屬技，嵐潮天嚎使目標減速，留下水元素。"},
 	"celestial_judgment": {"name": "蒼穹裁決", "element": "light", "cost": 4, "rng": 4, "pow": 2.1, "kind": "attack", "stun": true, "zone": true,
 		"desc": "Zi・蒼穹天騎士專屬技，蒼穹之力裁決目標並使其暈眩，留下光元素。"},
-	"primordial_tyrant_cannon": {"name": "太古・滅世荷電粒子炮", "element": "fire", "cost": 4, "rng": 6, "pow": 2.0, "kind": "attack", "shape": "line", "shape_len": 6, "def_ignore": 0.4, "status": "armor_break", "turns": 2, "zone": true,
-		"desc": "太古滅世暴龍皇大絕招，前方1×6格直線貫穿光柱，無視40%防禦並破甲2回合。"},
+	"primordial_tyrant_cannon": {"name": "太古・滅世荷電粒子炮", "element": "fire", "cost": 4, "rng": 6, "pow": 2.0, "kind": "attack", "shape": "line", "shape_len": 6, "shape_width": 2, "def_ignore": 0.4, "status": "armor_break", "turns": 2, "zone": true,
+		"desc": "太古滅世暴龍皇大絕招，前方2×6格直線貫穿光柱，無視40%防禦並破甲2回合。"},
 	"glacial_mammoth_rampart": {"name": "極地・絕對零度大地震", "element": "water", "cost": 4, "rng": 2, "pow": 1.7, "kind": "attack", "shape": "radius", "shape_len": 2, "freeze_chance": 0.75, "ally_shield": 0.2, "zone": true,
 		"desc": "極地冰河猛獁神大絕招，周圍2格敵軍冰爆，高機率凍結定身1回合，友軍獲得護盾。"},
-	"triceratops_siege_charge": {"name": "太古・三犄角大地衝鋒", "element": "earth", "cost": 4, "rng": 4, "pow": 1.9, "kind": "attack", "shape": "line", "shape_len": 4, "knockback": 2, "stun_on_block": true, "zone": true,
-		"desc": "重裝三角戰車龍大絕招，直線突進4格貫穿並擊退敵軍2格，撞擊障礙追加暈眩。"},
+	"triceratops_siege_charge": {"name": "太古・三犄角大地衝鋒", "element": "earth", "cost": 4, "rng": 4, "pow": 1.9, "kind": "attack", "shape": "line", "shape_len": 4, "shape_width": 2, "knockback": 2, "stun_on_block": true, "zone": true,
+		"desc": "重裝三角戰車龍大絕招，2排寬直線突進4格貫穿並擊退敵軍2格，撞擊障礙追加暈眩。"},
 	"sky_pterosaur_tempest": {"name": "蒼穹・天罰雷暴轟炸", "element": "wind", "cost": 4, "rng": 5, "pow": 1.8, "kind": "attack", "shape": "cross", "sure_hit": true, "zone": true,
 		"desc": "蒼穹風神翼龍王大絕招，遠程十字5格空襲，無視地形遮蔽與閃避。"},
 	"genesis_paladin_blade": {"name": "聖裁・天穹創世光翼斬", "element": "light", "cost": 4, "rng": 4, "pow": 2.1, "kind": "attack", "shape": "box", "shape_len": 1, "stun": true, "zone": true,
 		"desc": "Zi・創世聖騎士大絕招，飛躍鎖定3×3九宮格聖光巨劍審判。"},
-	"abyss_dragoon_halberd": {"name": "深淵・魔龍終末全彈掃蕩", "element": "earth", "cost": 4, "rng": 3, "pow": 1.85, "kind": "attack", "shape": "fan", "shape_len": 3, "pull": true, "zone": true,
-		"desc": "Zi・深淵龍騎戰神大絕招，前方超廣角扇形全彈齊射並向中心牽引敵軍。"},
+	"abyss_dragoon_halberd": {"name": "深淵・魔龍終末全彈掃蕩", "element": "earth", "cost": 4, "rng": 3, "pow": 1.85, "kind": "attack", "shape": "fan", "shape_len": 3, "shape_width": 2, "pull": true, "zone": true,
+		"desc": "Zi・深淵龍騎戰神大絕招，前方2排寬超廣角扇形全彈齊射並向中心牽引敵軍。"},
 	"genesis_final": {"name": "終焉・原核創世斬", "element": "light", "cost": 5, "rng": 5, "pow": 2.8, "kind": "attack", "shape": "box", "shape_len": 2, "def_ignore": 0.5, "stun": true, "zone": true,
 		"desc": "獸魂過載最終奧義，5×5原核創世斬審判全域，無視50%防禦。"},
-	"abyss_final": {"name": "終焉・深淵魔龍滅世戟", "element": "earth", "cost": 5, "rng": 4, "pow": 2.6, "kind": "attack", "shape": "fan", "shape_len": 4, "pull": true, "def_ignore": 0.3, "zone": true,
-		"desc": "獸魂過載最終奧義，超廣角滅世戟掃蕩並牽引敵軍至中心。"},
+	"abyss_final": {"name": "終焉・深淵魔龍滅世戟", "element": "earth", "cost": 5, "rng": 4, "pow": 2.6, "kind": "attack", "shape": "fan", "shape_len": 4, "shape_width": 2, "pull": true, "def_ignore": 0.3, "zone": true,
+		"desc": "獸魂過載最終奧義，2排寬超廣角滅世戟掃蕩並牽引敵軍至中心。"},
 	"quad_final": {"name": "終焉・四象原核爆發", "element": "light", "cost": 5, "rng": 5, "pow": 2.7, "kind": "attack", "shape": "box", "shape_len": 2, "def_ignore": 0.4, "stun": true, "zone": true,
 		"desc": "獸魂過載最終奧義，5×5原核爆發審判全域。"},
 	"twinfang_overdrive": {"name": "雙牙裂界", "element": "fire", "cost": 3, "rng": 2, "pow": 1.85, "kind": "attack", "stun": true, "zone": true,
@@ -372,9 +372,9 @@ static func skill_effect_text(id: String, info: Dictionary = {}) -> String:
 	var slen := int(s.get("shape_len", 1))
 	match shape:
 		"line":
-			parts.append(I18n.t("ui.skill_effect.shape_line", {"len": slen}))
+			parts.append(I18n.t("ui.skill_effect.shape_line", {"len": slen, "width": int(s.get("shape_width", 1))}))
 		"fan":
-			parts.append(I18n.t("ui.skill_effect.shape_fan", {"len": slen}))
+			parts.append(I18n.t("ui.skill_effect.shape_fan", {"len": slen, "width": int(s.get("shape_width", 1))}))
 		"radius":
 			parts.append(I18n.t("ui.skill_effect.shape_radius", {"len": slen}))
 		"cross":
