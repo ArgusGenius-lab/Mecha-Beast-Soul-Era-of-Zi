@@ -1277,8 +1277,11 @@ func _shape_dir(u: BattleUnit, target_pos: Vector2i) -> Vector2i:
 		return Vector2i(signi(d.x) if d.x != 0 else 1, 0)
 	return Vector2i(0, signi(d.y) if d.y != 0 else 1)
 
-## Tiles hit by a shaped skill aimed at target_pos. 2x2 casters anchor
-## lines/fans from the footprint edge cell nearest the target.
+## Tiles hit by a shaped skill aimed at target_pos. Lines/fans anchor
+## from the footprint leading edge; data-driven "shape_width" (Chen
+## 2026-12-22) lets 2x2 triple/quad ultimates strike 2 rows wide, as
+## wide as the body. Preview highlight and cast FX read this same
+## function, so they always show every hit tile.
 func skill_shape_tiles(u: BattleUnit, id: String, target_pos: Vector2i) -> Array:
 	var s := skill_info(u, id)
 	var shape := str(s.get("shape", ""))
@@ -1290,6 +1293,7 @@ func skill_shape_tiles(u: BattleUnit, id: String, target_pos: Vector2i) -> Array
 		"line", "fan":
 			var dir := _shape_dir(u, target_pos)
 			var perp := Vector2i(dir.y, dir.x)
+			var width := maxi(1, int(s.get("shape_width", 1)))
 			var edge := u.pos
 			var best := -999
 			for cell: Vector2i in occupied_cells(u):
@@ -1297,13 +1301,26 @@ func skill_shape_tiles(u: BattleUnit, id: String, target_pos: Vector2i) -> Array
 				if score > best:
 					best = score
 					edge = cell
+			var bases: Array = [edge]
+			if width > 1:
+				bases.clear()
+				for cell2: Vector2i in occupied_cells(u):
+					if cell2.x * dir.x + cell2.y * dir.y == best:
+						bases.append(cell2)
+				bases.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+					return a.x * perp.x + a.y * perp.y < b.x * perp.x + b.y * perp.y)
+				var grow := 1
+				while bases.size() < width:
+					bases.append((bases[bases.size() - 1] as Vector2i) + perp * grow)
+					grow += 1
 			for step in range(1, length + 1):
-				var center := edge + dir * step
 				var half := 0 if shape == "line" else step - 1
-				for off in range(-half, half + 1):
-					var p := center + perp * off
-					if in_bounds(p) and not out.has(p):
-						out.append(p)
+				for base: Vector2i in bases:
+					var center := base + dir * step
+					for off in range(-half, half + 1):
+						var p := center + perp * off
+						if in_bounds(p) and not out.has(p):
+							out.append(p)
 		"radius":
 			var own := occupied_cells(u)
 			for cell2: Vector2i in own:

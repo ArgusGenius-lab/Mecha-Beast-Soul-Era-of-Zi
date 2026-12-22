@@ -247,10 +247,11 @@ func _apex_battle(ids: Array, enemy_specs: Array) -> BattleState:
 	return b
 
 func _test_apex_ultimates() -> void:
-	# Tyrant 1x6 line + armor break + def ignore
+	# Tyrant 2x6 line (2 rows wide, Chen 2026-12-22) + armor break
 	var b := _apex_battle(["tiger", "rhino", "fox"], [["bear", 4, 3], ["hyena", 7, 3], ["scorpion", 4, 5]])
 	var f := _fused_unit(b)
-	_check(b.skill_shape_tiles(f, "primordial_tyrant_cannon", Vector2i(4, 3)).size() == 6, "tyrant line 6 tiles")
+	var tyrant_tiles := b.skill_shape_tiles(f, "primordial_tyrant_cannon", Vector2i(4, 3))
+	_check(tyrant_tiles.size() == 12 and tyrant_tiles.has(Vector2i(8, 3)) and tyrant_tiles.has(Vector2i(8, 4)) and not tyrant_tiles.has(Vector2i(8, 5)), "tyrant line 2x6 both rows")
 	var bear := _by_id(b, "bear")
 	_check(b.act_skill(f, "primordial_tyrant_cannon", bear), "tyrant ult fires")
 	_check(bear.hp < 500 and bear.has_status("armor_break"), "tyrant hits + armor break")
@@ -293,6 +294,24 @@ func _test_apex_ultimates() -> void:
 	_check(b6.act_skill(f6, "abyss_dragoon_halberd", _by_id(b6, "bear")), "abyss ult fires")
 	_check(_by_id(b6, "bear").hp < 500, "abyss fan hits")
 	_check(hy6.pos.y < 5 or hy6.hp < 500, "abyss fan reaches/pulls flank")
+	# 2-row-wide line/charge/fan ultimates (Chen 2026-12-22): data-driven
+	# shape_width=2 on exactly these four; preview/FX share shape_tiles.
+	for wid: String in ["primordial_tyrant_cannon", "triceratops_siege_charge", "abyss_dragoon_halberd", "abyss_final"]:
+		_check(int(GameData.skill_def(wid).get("shape_width", 1)) == 2, "shape width 2 " + wid)
+	_check(b3.skill_shape_tiles(f3, "triceratops_siege_charge", Vector2i(4, 3)).size() == 8, "triceratops charge 2x4 tiles")
+	_check(b6.skill_shape_tiles(f6, "abyss_dragoon_halberd", Vector2i(5, 3)).size() == 12, "abyss fan 2-wide base 12 tiles")
+	_check(b6.skill_shape_tiles(f6, "abyss_final", Vector2i(5, 3)).size() == 20, "abyss final fan 2-wide base 20 tiles")
+	# Second-row enemy is hit by the widened beam; numbers unchanged.
+	var bw := _apex_battle(["tiger", "rhino", "fox"], [["bear", 4, 4], ["scorpion", 6, 5]])
+	var fw := _fused_unit(bw)
+	_check(bw.skill_targets(fw, "primordial_tyrant_cannon").has(_by_id(bw, "bear")), "second-row targetable")
+	_check(bw.act_skill(fw, "primordial_tyrant_cannon", _by_id(bw, "bear")), "widened beam fires at second row")
+	_check(_by_id(bw, "bear").hp < 500 and _by_id(bw, "bear").has_status("armor_break"), "second-row enemy hit + armor break")
+	_check(_by_id(bw, "scorpion").hp == 500, "third row still spared")
+	_check(float(GameData.skill_def("primordial_tyrant_cannon").pow) == 2.0 and float(GameData.skill_def("primordial_tyrant_cannon").def_ignore) == 0.4, "tyrant numbers unchanged")
+	_check(float(GameData.skill_def("triceratops_siege_charge").pow) == 1.9 and int(GameData.skill_def("triceratops_siege_charge").knockback) == 2, "triceratops numbers unchanged")
+	_check(float(GameData.skill_def("abyss_dragoon_halberd").pow) == 1.85 and float(GameData.skill_def("abyss_final").pow) == 2.6 and float(GameData.skill_def("abyss_final").def_ignore) == 0.3, "abyss numbers unchanged")
+	_check(GameData.skill_effect_text("primordial_tyrant_cannon").contains("2×6"), "effect text 2x6")
 	# Overdrive: all tier4, atk+35%, action reset, final free, once only
 	f5.acted = true
 	var atk_before := b5.eff_atk(f5)
@@ -372,6 +391,13 @@ func _test_skill_effects() -> void:
 	_check(BV.aoe_fx_tiles("full_salvo", Vector2i(1, 1), Vector2i(0, 0), 12, 9).size() == 3, "full salvo corner aoe fx clipped")
 	_check(BV.aoe_fx_tiles("charged_particle_cannon", Vector2i(1, 3), Vector2i(4, 3), 12, 9).size() == 10, "particle cannon aoe fx full line")
 	_check(BV.aoe_fx_tiles("flame_claw", Vector2i(1, 1), Vector2i(2, 1), 12, 9).is_empty(), "single target no aoe fx")
+	# Deluxe 2-row演出 only for the four wide line/charge/fan ults.
+	for wid2: String in ["primordial_tyrant_cannon", "triceratops_siege_charge", "abyss_dragoon_halberd", "abyss_final"]:
+		_check(BV.is_wide_line_skill(wid2), "wide fx skill " + wid2)
+	for nid: String in ["glacial_mammoth_rampart", "sky_pterosaur_tempest", "genesis_paladin_blade", "genesis_final", "charged_particle_cannon", "fan_sweep"]:
+		_check(not BV.is_wide_line_skill(nid), "not wide fx skill " + nid)
+	_check(BV.wide_fx_particle_budget(20, false) == 60 and BV.wide_fx_particle_budget(12, false) == 36, "wide fx particle cap")
+	_check(BV.wide_fx_particle_budget(20, true) == 0, "wide fx reduced-motion no particles")
 	_check(GameData.skill_effect_text("fusion_strike", b3.skill_info(f3, "fusion_strike")).contains("140%"), "fusion strike desc 140%")
 
 func _test_cas_balance() -> void:

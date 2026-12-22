@@ -839,24 +839,24 @@ fusion.tiger+eagle+rhino+fox.role,人型騎士・創世聖騎型,人型骑士・
 fusion.wolf+rhino+turtle+fox,Zi・深淵龍騎戰神,Zi・深渊龙骑战神,Zi Abyss Dragoon,Zi・深淵龍騎戦神,Zi・심연 용기 전신
 fusion.wolf+rhino+turtle+fox.role,人型騎士・深淵龍騎型,人型骑士・深渊龙骑型,Humanoid Knight · Abyss Dragoon,人型騎士・深淵龍騎型,인형 기사 · 심연 용기형
 skill.primordial_tyrant_cannon,太古・滅世荷電粒子炮,太古・灭世荷电粒子炮,Primordial World-Ender Particle Cannon,太古・滅世荷電粒子砲,태고・멸세 하전 입자포
-skill.primordial_tyrant_cannon.desc,太古滅世暴龍皇大絕招，前方1×6格直線貫穿光柱，無視40%防禦並破甲2回合。,太古灭世暴龙皇大绝招，前方1×6格直线贯穿光柱，无视40%防御并破甲2回合。,Primordial Tyrant King ultimate: a 1x6 piercing beam that ignores 40% DEF and breaks armor for 2 turns.,太古滅世暴龍皇の大技。前方1×6マス貫通光柱、防御40%無視＋破甲2ターン。,"태고 멸세 폭룡황 궁극기. 전방 1×6 관통 광선, 방어 40% 무시, 파갑 2턴."
+skill.primordial_tyrant_cannon.desc,太古滅世暴龍皇大絕招，前方2×6格直線貫穿光柱，無視40%防禦並破甲2回合。,太古灭世暴龙皇大绝招，前方2×6格直线贯穿光柱，无视40%防御并破甲2回合。,Primordial Tyrant King ultimate: a 2x6 piercing beam that ignores 40% DEF and breaks armor for 2 turns.,太古滅世暴龍皇の大技。前方2×6マス貫通光柱、防御40%無視＋破甲2ターン。,"태고 멸세 폭룡황 궁극기. 전방 2×6 관통 광선, 방어 40% 무시, 파갑 2턴."
 skill.glacial_mammoth_rampart,極地・絕對零度大地震,极地・绝对零度大地震,Polar Absolute-Zero Quake,極地・絶対零度大地震,극지・절대영도 대지진
 skill.glacial_mammoth_rampart.desc,極地冰河猛獁神大絕招，周圍2格敵軍冰爆，高機率凍結定身1回合，友軍獲得護盾。,极地冰河猛犸神大绝招，周围2格敌军冰爆，高几率冻结定身1回合，友军获得护盾。,"Glacial Mammoth God ultimate: ice burst on enemies within 2 tiles, high freeze chance, allies gain shields.",極地冰河猛獁神の大技。周囲2マスの敵に氷爆、高確率で凍結、味方にシールド。,"극지 빙하 맘모스신 궁극기. 주변 2칸 빙폭, 높은 동결 확률, 아군 보호막."
 skill.triceratops_siege_charge,太古・三犄角大地衝鋒,太古・三犄角大地冲锋,Primordial Tri-Horn Earth Charge,太古・三犄角大地突撃,태고・삼뿔 대지 돌격
-skill.triceratops_siege_charge.desc,重裝三角戰車龍大絕招，直線突進4格貫穿並擊退敵軍2格，撞擊障礙追加暈眩。,重装三角战车龙大绝招，直线突进4格贯穿并击退敌军2格，撞击障碍追加眩晕。,"Triceratops Siege Dragon ultimate: charge 4 tiles through enemies, knock them back 2, stun on obstacle impact.",重装三角戦車龍の大技。直線4マス突進貫通、敵を2マス吹き飛ばし、障害物衝突でスタン。,"중장 트리케라톱스 전차룡 궁극기. 직선 4칸 관통 돌격, 2칸 넉백, 장애물 충돌 시 기절."
+skill.triceratops_siege_charge.desc,重裝三角戰車龍大絕招，2排寬直線突進4格貫穿並擊退敵軍2格，撞擊障礙追加暈眩。,重装三角战车龙大绝招，2排宽直线突进4格贯穿并击退敌军2格，撞击障碍追加眩晕。,"Triceratops Siege Dragon ultimate: charge 2 tiles wide and 4 tiles through enemies, knock them back 2, stun on obstacle impact.",重装三角戦車龍の大技。2列幅で直線4マス突進貫通、敵を2マス吹き飛ばし、障害物衝突でスタン。,"중장 트리케라톱스 전차룡 궁극기. 2줄 너비 직선 4칸 관통 돌격, 2칸 넉백, 장애물 충돌 시 기절."
 skill.sky_pterosaur_tempest,蒼穹・天罰雷暴轟炸,苍穹・天罚雷暴轰炸,Skyfall Divine Thunder Bombardment,蒼穹・天罰雷暴爆撃,창궁・천벌 뇌폭 폭격
 skill.sky_pterosaur_tempest.desc,蒼穹風神翼龍王大絕招，遠程十字5格空襲，無視地形遮蔽與閃避。,苍穹风神翼龙王大绝招，远程十字5格空袭，无视地形遮蔽与闪避。,Sky Pterosaur King ultimate: long-range cross-shaped airstrike that ignores cover and evasion.,蒼穹風神翼龍王の大技。遠距離十字5マス空襲、地形遮蔽と回避を無視。,"창궁 풍신 익룡왕 궁극기. 원거리 십자 5칸 공습, 지형 엄폐와 회피 무시."
 skill.genesis_paladin_blade,聖裁・天穹創世光翼斬,圣裁・天穹创世光翼斩,Sacred Verdict: Genesis Wing Slash,聖裁・天穹創世光翼斬,성재・천궁 창세 광익참
 skill.genesis_paladin_blade.desc,Zi・創世聖騎士大絕招，飛躍鎖定3×3九宮格聖光巨劍審判。,Zi・创世圣骑士大绝招，飞跃锁定3×3九宫格圣光巨剑审判。,Zi Genesis Paladin ultimate: a leaping 3x3 holy greatsword judgment.,Zi・創世聖騎士の大技。跳躍して3×3範囲に聖光巨剣の裁き。,Zi・창세 성기사 궁극기. 도약해 3×3 범위에 성광 거검 심판.
 skill.abyss_dragoon_halberd,深淵・魔龍終末全彈掃蕩,深渊・魔龙终末全弹扫荡,Abyssal Demon-Dragon Final Barrage,深淵・魔龍終末全弾掃討,심연・마룡 종말 전탄 소탕
-skill.abyss_dragoon_halberd.desc,Zi・深淵龍騎戰神大絕招，前方超廣角扇形全彈齊射並向中心牽引敵軍。,Zi・深渊龙骑战神大绝招，前方超广角扇形全弹齐射并向中心牵引敌军。,Zi Abyss Dragoon ultimate: ultra-wide fan barrage that pulls enemies toward the center.,Zi・深淵龍騎戦神の大技。前方超広角扇形全弾斉射、敵を中心へ牽引。,"Zi・심연 용기전신 궁극기. 전방 초광각 부채꼴 전탄 사격, 적을 중심으로 견인."
+skill.abyss_dragoon_halberd.desc,Zi・深淵龍騎戰神大絕招，前方2排寬超廣角扇形全彈齊射並向中心牽引敵軍。,Zi・深渊龙骑战神大绝招，前方2排宽超广角扇形全弹齐射并向中心牵引敌军。,Zi Abyss Dragoon ultimate: 2-tile-wide ultra-wide fan barrage that pulls enemies toward the center.,Zi・深淵龍騎戦神の大技。前方2列幅超広角扇形全弾斉射、敵を中心へ牽引。,"Zi・심연 용기전신 궁극기. 전방 2줄 너비 초광각 부채꼴 전탄 사격, 적을 중심으로 견인."
 全螢幕：開,全螢幕：開,全屏：开,Fullscreen: On,フルスクリーン：オン,전체화면: 켜짐
 全螢幕：關,全螢幕：關,全屏：关,Fullscreen: Off,フルスクリーン：オフ,전체화면: 꺼짐
 此瀏覽器無法開啟全螢幕，請使用 itch 頁面的全螢幕按鈕。,此瀏覽器無法開啟全螢幕，請使用 itch 頁面的全螢幕按鈕。,此浏览器无法开启全屏，请使用 itch 页面的全屏按钮。,Fullscreen is unavailable in this browser. Please use the fullscreen button on the itch page.,このブラウザではフルスクリーンにできません。itchページのフルスクリーンボタンをご利用ください。,이 브라우저에서는 전체화면을 열 수 없습니다. itch 페이지의 전체화면 버튼을 사용해 주세요.
 skill.genesis_final,終焉・原核創世斬,终焉・原核创世斩,Finale: Core Genesis Slash,終焉・原核創世斬,종언・원핵 창세참
 skill.genesis_final.desc,獸魂過載最終奧義，5×5原核創世斬審判全域，無視50%防禦，過載後無消耗。,兽魂过载最终奥义，5×5原核创世斩审判全域，无视50%防御，过载后无消耗。,"Overdrive final art: 5x5 core genesis judgment ignoring 50% DEF, free after overdrive.",獣魂過載の最終奥義。5×5原核創世斬、防御50%無視、過載後は無消費。,"수혼 과부하 최종 오의. 5×5 원핵 창세참, 방어 50% 무시, 과부하 후 무소비."
 skill.abyss_final,終焉・深淵魔龍滅世戟,终焉・深渊魔龙灭世戟,Finale: Abyssal World-Ender Halberd,終焉・深淵魔龍滅世戟,종언・심연 마룡 멸세극
-skill.abyss_final.desc,獸魂過載最終奧義，超廣角滅世戟掃蕩並牽引敵軍至中心，過載後無消耗。,兽魂过载最终奥义，超广角灭世戟扫荡并牵引敌军至中心，过载后无消耗。,"Overdrive final art: ultra-wide world-ender sweep pulling enemies to the center, free after overdrive.",獣魂過載の最終奥義。超広角滅世戟で敵を中心へ牽引、過載後は無消費。,"수혼 과부하 최종 오의. 초광각 멸세극으로 적을 중심으로 견인, 과부하 후 무소비."
+skill.abyss_final.desc,獸魂過載最終奧義，2排寬超廣角滅世戟掃蕩並牽引敵軍至中心，過載後無消耗。,兽魂过载最终奥义，2排宽超广角灭世戟扫荡并牵引敌军至中心，过载后无消耗。,"Overdrive final art: 2-tile-wide ultra-wide world-ender sweep pulling enemies to the center, free after overdrive.",獣魂過載の最終奥義。2列幅超広角滅世戟で敵を中心へ牽引、過載後は無消費。,"수혼 과부하 최종 오의. 2줄 너비 초광각 멸세극으로 적을 중심으로 견인, 과부하 후 무소비."
 skill.quad_final,終焉・四象原核爆發,终焉・四象原核爆发,Finale: Four-Beast Core Burst,終焉・四象原核爆発,종언・사상 원핵 폭발
 skill.quad_final.desc,獸魂過載最終奧義，5×5原核爆發審判全域，過載後無消耗。,兽魂过载最终奥义，5×5原核爆发审判全域，过载后无消耗。,"Overdrive final art: 5x5 core burst judgment, free after overdrive.",獣魂過載の最終奥義。5×5原核爆発の裁き、過載後は無消費。,"수혼 과부하 최종 오의. 5×5 원핵 폭발 심판, 과부하 후 무소비."
 battle.overdrive,{name} 獸魂過載・紅血最終爆發！攻擊+35%，行動重置，解鎖最終奧義【{skill}】（無消耗）！,{name} 兽魂过载・红血最终爆发！攻击+35%，行动重置，解锁最终奥义【{skill}】（无消耗）！,"{name} unleashes Beast-Soul Overdrive! ATK +35%, action reset, final art 【{skill}】 unlocked (free)!",{name}獣魂過載・紅血最終爆発！攻撃+35%、行動リセット、最終奥義【{skill}】解放（無消費）！,"{name} 수혼 과부하・홍혈 최종 폭발! 공격 +35%, 행동 리셋, 최종 오의 【{skill}】 해금(무소비)!"
@@ -937,8 +937,8 @@ ui.skill_effect.prefix,效果：,效果：,Effect: ,効果：,효과:
 ui.skill_effect.damage,傷害 {pow}%（普攻=100%）,伤害 {pow}%（普攻=100%）,Damage {pow}% (normal attack = 100%),ダメージ{pow}%（通常攻撃=100%）,피해 {pow}% (일반 공격=100%)
 ui.skill_effect.damage_hits,傷害 {pow}%×{hits} 擊（合計 {total}%）,伤害 {pow}%×{hits} 击（合计 {total}%）,Damage {pow}% x{hits} hits (total {total}%),ダメージ{pow}%×{hits}撃（合計{total}%）,피해 {pow}%×{hits}타 (합계 {total}%)
 ui.skill_effect.heal,回復最大耐久 {pct}%＋解除異常,回复最大耐久 {pct}%＋解除异常,Heal {pct}% max HP + cleanse,最大耐久{pct}%回復＋異常解除,최대 내구 {pct}% 회복+이상 해제
-ui.skill_effect.shape_line,前方 1×{len} 格直線全體,前方 1×{len} 格直线全体,All foes in a 1x{len} line ahead,前方1×{len}マス直線全体,전방 1×{len}칸 직선 전체
-ui.skill_effect.shape_fan,前方扇形 {len} 格全體,前方扇形 {len} 格全体,All foes in a {len}-tile fan ahead,前方扇形{len}マス全体,전방 부채꼴 {len}칸 전체
+ui.skill_effect.shape_line,前方 {width}×{len} 格直線全體,前方 {width}×{len} 格直线全体,All foes in a {width}x{len} line ahead,前方{width}×{len}マス直線全体,전방 {width}×{len}칸 직선 전체
+ui.skill_effect.shape_fan,前方 {width} 排寬扇形 {len} 格全體,前方 {width} 排宽扇形 {len} 格全体,"All foes in a {width}-wide, {len}-tile fan ahead",前方{width}列幅扇形{len}マス全体,전방 {width}줄 너비 부채꼴 {len}칸 전체
 ui.skill_effect.shape_radius,自身周圍 {len} 格全體,自身周围 {len} 格全体,All foes within {len} tiles,自身周囲{len}マス全体,자신 주변 {len}칸 전체
 ui.skill_effect.shape_cross,目標十字 5 格全體,目标十字 5 格全体,All foes in a 5-tile cross,対象十字5マス全体,대상 십자 5칸 전체
 ui.skill_effect.shape_box,目標 {size}×{size} 格全體,目标 {size}×{size} 格全体,All foes in a {size}x{size} area,対象{size}×{size}マス全体,대상 {size}×{size}칸 전체

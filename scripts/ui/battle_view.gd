@@ -358,6 +358,18 @@ static func ult_has_starfield(tier: int) -> bool:
 static func ult_has_impact_frame(tier: int) -> bool:
 	return tier >= 4
 
+## 2-row-wide line/charge/fan ultimates (Chen 2026-12-22) get the
+## deluxe map演出: twin beams / shockwaves / particles / ground
+## cracks spanning both rows. Data-driven from shape_width.
+static func is_wide_line_skill(skill_id: String) -> bool:
+	var d := GameData.skill_def(skill_id)
+	return str(d.get("shape", "")) in ["line", "fan"] and int(d.get("shape_width", 1)) >= 2
+
+## Hard particle cap so the deluxe演出 never janks a phone:
+## at most 3 sparks per hit tile, 60 total; reduced-motion = none.
+static func wide_fx_particle_budget(tile_count: int, reduced_motion: bool) -> int:
+	return 0 if reduced_motion else mini(tile_count * 3, 60)
+
 static func aoe_fx_tiles(skill_id: String, from_tile: Vector2i, target: Vector2i, cols: int, rows: int, shape_tiles: Array = []) -> Array:
 	## Tiles an AoE skill covers, for the immediate cast effect. Shaped
 	## ultimates pass their exact gameplay tiles; splash skills cover the
@@ -931,8 +943,9 @@ func on_event(kind: String, data: Dictionary) -> void:
 						var ult_cast := is_ultimate_skill(skill_id)
 						var cast_dur := 0.7 / sp if ult_cast else 0.65 / sp
 						_add_fx({"kind": "shape_fx", "style": style, "color": col,
-							"tiles": cast_tiles,
+							"tiles": cast_tiles, "wide": is_wide_line_skill(skill_id),
 							"from": center_of(data.from), "to": center_of(data.to),
+							"body_center": center_of(u2.pos) + Vector2((u2.footprint.x - 1) * tile_size * 0.5, (u2.footprint.y - 1) * tile_size * 0.5),
 							"delay": ult_hit_delay(reduced()) / sp if ult_cast else 0.0, "dur": cast_dur})
 				if is_ultimate_skill(skill_id):
 					# Cut-in first: attacker vs defender portraits + skill
@@ -3555,6 +3568,104 @@ func _draw_shape_fx(e: Dictionary, k: float) -> void:
 		draw_line(a, b, Color(col, 0.45 * fade), tile_size * 0.72)
 		draw_line(a, b, Color(col.lerp(Color.WHITE, 0.55), 0.95 * fade), tile_size * 0.30)
 		draw_line(a, b, Color(1, 1, 1, fade), tile_size * 0.10)
+	if bool(e.get("wide", false)) and not tiles.is_empty():
+		_draw_wide_line_fx(e, k, fade, tiles, col, style)
+
+func _draw_wide_line_fx(e: Dictionary, k: float, fade: float, tiles: Array, col: Color, style: String) -> void:
+	## Deluxe 2-row演出 over the exact hit tiles: twin beams (beam),
+	## twin shockwave trails + chevrons (ram), tracer barrage (fan),
+	## plus glowing ground cracks, expanding shock rings and capped
+	## sparks. Reduced-motion keeps the static twin-row glow + cracks
+	## only -- no moving particles or expanding rings.
+	var red := reduced()
+	var origin: Vector2 = e.get("body_center", e.from)
+	var target: Vector2 = e.to
+	var axis := target - origin
+	var dir := Vector2.RIGHT
+	if absf(axis.x) >= absf(axis.y):
+		dir = Vector2(signf(axis.x) if axis.x != 0.0 else 1.0, 0)
+	else:
+		dir = Vector2(0, signf(axis.y) if axis.y != 0.0 else 1.0)
+	var perp := Vector2(dir.y, dir.x)
+	# Farthest hit-tile centre along the axis = beam/trail end.
+	var far := origin
+	var far_score := -1.0e9
+	for tile: Vector2i in tiles:
+		var c0 := center_of(tile)
+		var score := (c0 - origin).dot(dir)
+		if score > far_score:
+			far_score = score
+			far = c0
+	var mid := origin + dir * far_score
+	var half_gap := tile_size * 0.5
+	match style:
+		"beam":
+			# Twin parallel beams, one per row, white-hot cores.
+			for side: float in [-1.0, 1.0]:
+				var a2 := origin + perp * half_gap * side
+				var b2 := mid + perp * half_gap * side
+				draw_line(a2, b2, Color(col, 0.40 * fade), tile_size * 0.62)
+				draw_line(a2, b2, Color(col.lerp(Color.WHITE, 0.55), 0.95 * fade), tile_size * 0.26)
+				draw_line(a2, b2, Color(1, 1, 1, fade), tile_size * 0.09)
+			# Energy arcs jumping between the twin beams.
+			if not red:
+				for i in range(5):
+					var t0 := fmod(float(i) * 0.23 + k * 1.4, 1.0)
+					var p0 := origin.lerp(mid, t0)
+					draw_line(p0 - perp * half_gap, p0 + perp * half_gap + dir * tile_size * 0.18, Color(1, 1, 1, 0.65 * fade), 2.0)
+		"ram":
+			# Twin shockwave trails ploughing both rows + chevrons.
+			for side2: float in [-1.0, 1.0]:
+				var a3 := origin + perp * half_gap * side2
+				var b3 := mid + perp * half_gap * side2
+				draw_line(a3, b3, Color(col, 0.35 * fade), tile_size * 0.55)
+				draw_line(a3, b3, Color(col.lerp(Color.WHITE, 0.45), 0.85 * fade), tile_size * 0.16)
+			for tile2: Vector2i in tiles:
+				var c2 := center_of(tile2)
+				var tip := c2 + dir * tile_size * 0.30
+				draw_line(tip, c2 - dir * tile_size * 0.12 + perp * tile_size * 0.30, Color(1, 1, 1, 0.8 * fade), 3.5)
+				draw_line(tip, c2 - dir * tile_size * 0.12 - perp * tile_size * 0.30, Color(1, 1, 1, 0.8 * fade), 3.5)
+		_:
+			# Fan barrage: tracer from the body to every hit tile.
+			for tile3: Vector2i in tiles:
+				draw_line(origin, center_of(tile3), Color(col.lerp(Color.WHITE, 0.4), 0.38 * fade), 2.5)
+	# Glowing ground cracks on every hit tile (deterministic, static
+	# under reduced-motion).
+	for tile4: Vector2i in tiles:
+		var c4 := center_of(tile4)
+		for seg in range(2):
+			var ang := _tile_hash(tile4, 710.0 + float(seg)) * TAU
+			var p1 := c4 + Vector2(cos(ang), sin(ang)) * tile_size * 0.08
+			var p2 := c4 + Vector2(cos(ang + 0.7), sin(ang + 0.7)) * tile_size * 0.30
+			var p3 := c4 + Vector2(cos(ang - 0.5), sin(ang - 0.5)) * tile_size * 0.46
+			draw_line(p1, p2, Color(0.05, 0.02, 0.02, 0.85 * fade), 3.5)
+			draw_line(p2, p3, Color(0.05, 0.02, 0.02, 0.85 * fade), 2.5)
+			draw_line(p1, p2, Color(col.lerp(Color.WHITE, 0.35), 0.9 * fade), 1.6)
+			draw_line(p2, p3, Color(col.lerp(Color.WHITE, 0.35), 0.9 * fade), 1.2)
+	if red:
+		return
+	# Expanding shock rings, staggered outward from the caster.
+	for tile5: Vector2i in tiles:
+		var c5 := center_of(tile5)
+		var dist_tiles := (c5 - origin).dot(dir) / tile_size
+		var local := clampf(k * 1.5 - dist_tiles * 0.09, 0.0, 1.0)
+		if local > 0.0 and local < 1.0:
+			draw_arc(c5, tile_size * (0.16 + 0.42 * local), 0, TAU, 24, Color(col.lerp(Color.WHITE, 0.5), (1.0 - local) * fade), 3.0)
+	# Sparks: hard-capped budget, deterministic per tile.
+	var budget := wide_fx_particle_budget(tiles.size(), false)
+	var spawned := 0
+	for tile6: Vector2i in tiles:
+		if spawned >= budget:
+			break
+		var c6 := center_of(tile6)
+		for i in range(3):
+			if spawned >= budget:
+				break
+			spawned += 1
+			var ph := fmod(k * 1.6 + _tile_hash(tile6, 720.0 + float(i)), 1.0)
+			var ang2 := _tile_hash(tile6, 730.0 + float(i)) * TAU
+			var p4 := c6 + Vector2(cos(ang2), sin(ang2)) * tile_size * 0.38 * ph + Vector2(0, -tile_size * 0.55 * ph)
+			draw_circle(p4, 3.2 * (1.0 - ph) + 0.8, Color(col.lerp(Color.WHITE, 0.6), (1.0 - ph) * fade))
 
 func _draw_ult_banners(font: Font) -> void:
 	## Ultimate cut-in as a compact strip (Chen 2026-12-18): one fifth of
