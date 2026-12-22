@@ -250,7 +250,7 @@ func _start() -> void:
 			if not boss_cas_list.has(cid2):
 				boss_cas_list.append(cid2)
 	var boss_cas := str(boss_cas_list[0]) if not boss_cas_list.is_empty() else ""
-	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000, {"blueprints": campaign.unlocked_blueprints(), "alert_level": alert_lv, "boss_cas": boss_cas, "boss_cas_list": boss_cas_list, "enemy_scale": campaign.enemy_scale_for(stage_index)})
+	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000, {"blueprints": campaign.unlocked_blueprints(), "alert_level": alert_lv, "boss_cas": boss_cas, "boss_cas_list": boss_cas_list, "enemy_scale": campaign.enemy_scale_for(stage_index), "first_clear": not campaign.is_replay(stage_index)})
 	if alert_lv == 1:
 		_push_log(UiKit.T("battle.alert_lv1_warn", {"name": GameData.item_name(boss_cas)}))
 	elif alert_lv == 2:

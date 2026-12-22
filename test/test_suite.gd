@@ -2997,6 +2997,22 @@ func _test_season2() -> void:
 			boss = u
 	_check(ally != null and not b10.can_act(ally), "protected ally present and not controllable")
 	_check(boss != null and boss.chase_strikes == 2, "boss chase strikes")
+	# Enemy proc scaling (Chen 2026-12-22): first clear halves enemy
+	# chances (panther evade 35% -> 17.5%, boss chase 65% -> 32.5%);
+	# replay and alert > 0 restore the original 100%.
+	var b_first := BattleState.new()
+	b_first.setup(GameData.stage(8), _roster(["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]), 7, {"first_clear": true})
+	var panther_first := _by_id(b_first, "shadow_panther")
+	_check(panther_first != null and is_equal_approx(b_first.evade_chance(panther_first), 0.175), "first clear panther evade halved to 17.5%")
+	_check(is_equal_approx(b_first.chase_chance(), 0.325), "first clear boss chase halved to 32.5%")
+	var b_replay := BattleState.new()
+	b_replay.setup(GameData.stage(8), _roster(["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]), 7, {"first_clear": false})
+	var panther_replay := _by_id(b_replay, "shadow_panther")
+	_check(panther_replay != null and is_equal_approx(b_replay.evade_chance(panther_replay), 0.35), "replay panther evade back to 35%")
+	_check(is_equal_approx(b_replay.chase_chance(), 0.65), "replay boss chase back to 65%")
+	var b_alert := BattleState.new()
+	b_alert.setup(GameData.stage(8), _roster(["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]), 7, {"first_clear": true, "alert_level": 1})
+	_check(is_equal_approx(b_alert.enemy_prob_scale(), 1.0) and is_equal_approx(b_alert.chase_chance(), 0.65), "alert>0 restores enemy procs to 100%")
 	ally.hp = 0
 	ally.alive = false
 	_check(b10.check_outcome() and b10.outcome == "defeat", "protected ally death defeats")
