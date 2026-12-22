@@ -879,6 +879,27 @@ const ENEMY_FUSIONS := {
 # values; battle applies stage/alert multipliers on top.
 const ENEMY_ORDER: Array[String] = ["hyena", "scorpion", "bear", "croc", "boss_croc", "boss_bear", "orbital_lancer", "storm_raptor", "defense_turret", "aegis_guard", "shadow_panther", "boss_swordsman"]
 
+## Skill rows for the enemy codex (Chen 2026-12-22): generated from the
+## same skill data battle executes. Base enemies currently have no
+## exclusive skills (basic attacks + traits; alert bosses may gain CAS
+## skills in battle), enemy pair fusions carry fusion_core_burst +
+## fusion_strike. Future enemy skills in UNITS appear automatically.
+static func enemy_skill_entries(skill_ids: Array, element: String, rng: int, part_count: int) -> Array:
+	var out: Array = []
+	for sid_v: Variant in skill_ids:
+		var sid := str(sid_v)
+		var info: Dictionary
+		if sid == "fusion_strike":
+			info = {"element": element, "cost": 2, "rng": rng, "pow": 1.5 if part_count == 2 else 1.4,
+				"splash_pow": 0.9 if part_count >= 3 else 0.0, "splash_radius": 1 if part_count == 3 else 2}
+		else:
+			info = skill_def(sid).duplicate()
+			if sid in ["fusion_core_burst", "colossus_slam", "beast_god_judgment"]:
+				info["element"] = element
+		if not info.is_empty():
+			out.append({"id": sid, "info": info})
+	return out
+
 static func enemy_codex_entries() -> Array:
 	var out: Array = []
 	for id: String in ENEMY_ORDER:
@@ -890,7 +911,8 @@ static func enemy_codex_entries() -> Array:
 			"boss": bool(d.get("boss", false)), "flying": bool(d.get("flying", false)),
 			"water": (d.get("terrain_access", []) as Array).has("water"),
 			"aoe": int(d.get("aoe", 0)), "evade": float(d.get("evade", 0.0)),
-			"chase": int(d.get("chase_strikes", 1)), "footprint": d.get("footprint", [1, 1])})
+			"chase": int(d.get("chase_strikes", 1)), "footprint": d.get("footprint", [1, 1]),
+			"skills": enemy_skill_entries(d.get("skills", []), str(d.get("element", "")), int(d.get("rng", 1)), 1)})
 	for key: String in ENEMY_FUSIONS:
 		var ids: Array = key.split("+")
 		var spec := fusion_spec(ids, true)
@@ -911,7 +933,8 @@ static func enemy_codex_entries() -> Array:
 			"boss": false, "flying": bool(spec.get("flying", false)),
 			"water": (spec.get("terrain_access", []) as Array).has("water"),
 			"aoe": int(spec.get("aoe", 0)), "evade": 0.0, "chase": 1,
-			"footprint": spec.get("footprint", [1, 1])})
+			"footprint": spec.get("footprint", [1, 1]),
+			"skills": enemy_skill_entries(spec.get("skills", []), str(spec.get("element", "")), int(spec.get("rng", 1)), ids.size())})
 	return out
 
 static func enemy_fusion_defined(ids: Array) -> bool:

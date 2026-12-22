@@ -1072,6 +1072,7 @@ ui.codex_enemy.unknown_sub,尚未收錄：擊破並通關後顯示檔案,尚未�
 ui.codex_enemy.boss,首領單位,首领单位,Boss unit,ボス機体,보스 기체
 ui.codex_enemy.evade,森林／山地閃避 {pct}%,森林／山地闪避 {pct}%,{pct}% evasion in forest/mountains,森林・山地で回避 {pct}%,숲/산지 회피 {pct}%
 ui.codex_enemy.chase,攻擊後連續追擊,攻击后连续追击,Follow-up strike after attacking,攻撃後に追撃,공격 후 연속 추격
+ui.codex_enemy.no_skill,無專屬技能，以普通攻擊為主；警戒首領穿 CAS 時可能獲得 CAS 技能,无专属技能，以普通攻击为主；警戒首领穿 CAS 时可能获得 CAS 技能,"No exclusive skill — basic attacks; alert bosses wearing CAS may gain CAS skills",専用スキルなし、通常攻撃が主体。警戒ボスがCAS装着時はCASスキルを得る場合がある,"전용 스킬 없음, 일반 공격 위주. 경계 보스가 CAS 착용 시 CAS 스킬을 얻을 수 있음"
 unit.hyena.role,敵・突擊,敌・突击,Enemy · Assault,敵・突撃,적 · 돌격
 unit.scorpion.role,敵・砲擊,敌・炮击,Enemy · Artillery,敵・砲撃,적 · 포격
 unit.bear.role,敵・重裝,敌・重装,Enemy · Heavy,敵・重装,적 · 중장

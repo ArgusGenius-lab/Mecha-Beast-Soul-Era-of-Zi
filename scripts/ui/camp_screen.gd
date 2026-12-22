@@ -883,6 +883,19 @@ func _codex_enemies(lst: VBoxContainer) -> void:
 			traits.append(UiKit.T("ui.codex_enemy.chase"))
 		if not traits.is_empty():
 			sub += "\n" + "・".join(PackedStringArray(traits))
+		# Enemy skills (Chen 2026-12-22): name / EN / range / numeric effect,
+		# so replay team-building can plan around them. Recorded entries only.
+		sub += "\n" + UiKit.T("技能") + "："
+		var eskills: Array = e.get("skills", [])
+		if eskills.is_empty():
+			sub += UiKit.T("ui.codex_enemy.no_skill")
+		else:
+			for sk: Dictionary in eskills:
+				var sinfo: Dictionary = sk.info
+				sub += "\n・" + UiKit.T("ui.skill_button", {"name": GameData.skill_name(str(sk.id)), "cost": int(sinfo.get("cost", 0)), "range": int(sinfo.get("rng", 0))}) + "　" + GameData.element_name(str(sinfo.get("element", e.element)))
+				var seff := GameData.skill_effect_text(str(sk.id), sinfo)
+				if seff != "":
+					sub += "\n　" + seff
 		_codex_row(lst, title, sub if known else UiKit.T("ui.codex_enemy.unknown_sub"), Color("ff6a6a"), known, [], str(e.art_path), not known)
 
 func _codex_reactions(lst: VBoxContainer) -> void:
