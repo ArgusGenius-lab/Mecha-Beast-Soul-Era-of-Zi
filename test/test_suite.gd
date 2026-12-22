@@ -3140,6 +3140,47 @@ func _test_pacing() -> void:
 		if fu.fusing_with != 0:
 			telegraph4 = true
 	_check(not telegraph4, "alert lv4 enemy fusion groups capped at 3")
+	# Balance 2026-12-22: Thundertide Lance 4 EN -> 3 EN (pair-fusion tier).
+	_check(int(GameData.skill_def("thundertide_lance").cost) == 3, "thundertide lance costs 3 EN")
+	# Enemy-fusion burst guardrails at alert Lv.4 on stage 8 (no boss:
+	# strongest aegis carries falcon wing + twin cannon).
+	var b8 := BattleState.new()
+	b8.setup(GameData.stage(7), _roster(["tiger", "wolf", "eagle", "rhino", "turtle"]), 7, {"alert_level": 4, "boss_cas_list": ["cas_falcon_wing", "cas_twin_cannon"], "enemy_scale": 0.95})
+	var carrier: BattleUnit = null
+	var turret8: BattleUnit = null
+	for eu8: BattleUnit in b8.side_units("enemy"):
+		if eu8.cas_count() > 0:
+			carrier = eu8
+		if eu8.base_id == "defense_turret" and turret8 == null:
+			turret8 = eu8
+	_check(carrier != null and carrier.base_id == "aegis_guard" and carrier.cas_count() == 2, "stage8 lv4 strongest aegis carries 2 CAS")
+	# Only adjacent defined pair is carrier+turret: CAS carrier must not fuse.
+	var slot8 := 0
+	for eu8b: BattleUnit in b8.side_units("enemy"):
+		if eu8b == carrier:
+			eu8b.pos = Vector2i(5, 4)
+		elif eu8b == turret8:
+			eu8b.pos = Vector2i(6, 4)
+		else:
+			eu8b.pos = Vector2i(1 + slot8 * 3, 0)
+			slot8 += 1
+	b8.plan_enemy_fusion()
+	_check(carrier.fusing_with == 0 and turret8.fusing_with == 0, "boss-CAS carrier never enemy-fuses")
+	carrier.hp = int(float(carrier.max_hp) * 0.5)
+	_check(not b8.try_dark_fusion(), "boss-CAS carrier never dark-fuses")
+	# A non-carrier aegis+turret fusion: EN pool 6 starting at 3 (one big
+	# skill now, not burst+strike back to back), range capped at 5.
+	var aegis8: BattleUnit = null
+	for eu8c: BattleUnit in b8.side_units("enemy"):
+		if eu8c.base_id == "aegis_guard" and eu8c != carrier:
+			aegis8 = eu8c
+	var fortress := b8.make_fused([aegis8, turret8], aegis8, true, [aegis8, turret8])
+	_check(fortress.max_en == 6 and fortress.en == 3, "enemy fusion EN pool 6 starts at 3")
+	_check(b8.eff_rng(fortress) == 5, "skull fortress turret guard range 5")
+	fortress.rng = 7
+	_check(b8.eff_rng(fortress) == 5, "enemy fusion range capped at 5 even with CAS bonus")
+	fortress.en -= int(GameData.skill_def("fusion_core_burst").cost)
+	_check(fortress.en < 2, "after twin-core burst no EN left for fusion strike next turn")
 
 # ----------------------------------------------------------------------------
 func _test_drag_scroll() -> void:
