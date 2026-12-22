@@ -1488,6 +1488,15 @@ func _test_battle_feel() -> void:
 	_check(BattleView.fusion_fx_color(true, Color.WHITE) != Color.WHITE, "enemy fusion staging red")
 	_check(BattleView.fusion_flash_k(4) < BattleView.fusion_flash_k(3), "apex wipe flash lands before colossus burst")
 	_check(BattleView.fusion_blocks_input(4) and not BattleView.fusion_blocks_input(3) and not BattleView.fusion_blocks_input(2), "only apex cut-in swallows board input")
+	# Grandeur ladder (Chen 2026-12-22): pair classic, colossus ult-style
+	# banner, apex densest; counts bounded, reduced banner still fades.
+	_check(int(BattleView.fusion_grandeur(2).speed_lines) == 0 and not bool(BattleView.fusion_grandeur(2).banner), "pair fusion staging unchanged")
+	_check(int(BattleView.fusion_grandeur(3).speed_lines) > 0 and bool(BattleView.fusion_grandeur(3).banner), "colossus gains ult-style banner")
+	_check(int(BattleView.fusion_grandeur(4).speed_lines) > int(BattleView.fusion_grandeur(3).speed_lines) and int(BattleView.fusion_grandeur(4).star_dust) > int(BattleView.fusion_grandeur(3).star_dust) and int(BattleView.fusion_grandeur(4).rays) > int(BattleView.fusion_grandeur(3).rays), "apex grandeur densest")
+	_check(int(BattleView.fusion_grandeur(4).speed_lines) + int(BattleView.fusion_grandeur(4).star_dust) <= 160, "apex grandeur draw calls bounded for phones")
+	_check(BattleView.fusion_banner_alpha(2, 0.8, false) == 0.0 and BattleView.fusion_banner_alpha(3, 0.4, false) == 0.0, "no banner before colossus burst")
+	_check(BattleView.fusion_banner_alpha(3, 0.8, false) > 0.9 and BattleView.fusion_banner_alpha(3, 1.0, false) == 0.0, "colossus banner rides burst then fades")
+	_check(BattleView.fusion_banner_alpha(3, 0.8, true) > 0.9, "colossus reduced banner plain fade")
 	_check(BattleView.fusion_landing_scale(0.0, 3) > 1.3, "colossus presses down from oversize")
 	_check(BattleView.fusion_landing_scale(0.45, 3) < 1.0, "colossus squash dips under resting size")
 	_check(BattleView.fusion_landing_scale(0.72, 3) > 1.0, "colossus bounces back over resting size")
