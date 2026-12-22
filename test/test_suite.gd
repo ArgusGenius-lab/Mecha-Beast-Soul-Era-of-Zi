@@ -2183,6 +2183,19 @@ func _test_balance_audit() -> void:
 	var ec2 := Campaign.new()
 	_check(ec2.from_dict(ec.to_dict()) and ec2.squad.is_empty() and not ec2.can_sortie(0), "empty squad survives save reload")
 	_check(I18n.has_key("ui.deploy_empty"), "deploy empty hint i18n")
+	# Switching stages resets deployment to 0/limit (Chen 2026-12-22):
+	# numbering follows fresh selection order, picks cap at the limit.
+	var swc := Campaign.new()
+	swc.new_game()
+	for id: String in ["turtle", "rhino", "fox"]:
+		swc.roster[id] = {"equip": {}, "soul": ""}
+	swc.squad = ["fox", "eagle", "wolf", "tiger", "rhino", "turtle"]
+	swc.clear_squad()
+	_check(swc.squad.is_empty() and swc.deployment_for(0).is_empty() and not swc.can_sortie(0), "stage switch clears squad to 0/limit")
+	_check(swc.toggle_squad("fox", 0) and swc.toggle_squad("tiger", 0) and swc.toggle_squad("wolf", 0), "reselect after reset")
+	_check(swc.deployment_for(0) == ["fox", "tiger", "wolf"], "spawn numbering follows selection order")
+	_check(not swc.toggle_squad("eagle", 0) and swc.deployment_for(0).size() == 3, "selection capped at stage deploy limit")
+	_check(swc.toggle_squad("fox", 0) and swc.toggle_squad("eagle", 0) and swc.deployment_for(0) == ["tiger", "wolf", "eagle"], "deselect frees a numbered slot")
 	# Squad holding only the captured fox deploys nobody on s10.
 	var fc := Campaign.new()
 	fc.new_game()
@@ -2804,6 +2817,38 @@ func _test_scenes() -> void:
 				if (node5 as Button).text == UiKit.T("出擊!"):
 					go_after = node5 as Button
 			_check(go_after != null and go_after.disabled, "sortie disabled after clearing last chip (" + last_id + ")")
+	# Switching stage on the sortie page resets deployment to 0/limit
+	# (Chen 2026-12-22): press the real stage-1 list button while on
+	# stage 9 with a full squad; picks clear and sortie disables.
+	camp.set("sel_stage", 8)
+	camp_campaign.squad = ["fox", "eagle", "wolf"]
+	camp.call("_refresh")
+	for i in 4:
+		await get_tree().process_frame
+	var stage1_btn: Button = null
+	for node6: Node in camp.find_children("*", "Button", true, false):
+		var sb := node6 as Button
+		if sb.custom_minimum_size != Vector2(0, 48):
+			continue
+		for lbl2: Node in sb.find_children("*", "Label", true, false):
+			if (lbl2 as Label).text.begins_with(UiKit.T("ui.stage_title", {"i": 1, "n": ""}).strip_edges()):
+				stage1_btn = sb
+	_check(stage1_btn != null and not stage1_btn.disabled, "stage1 list button found")
+	if stage1_btn != null:
+		stage1_btn.pressed.emit()
+		for i in 4:
+			await get_tree().process_frame
+		_check(camp.get("sel_stage") == 0 and camp_campaign.squad.is_empty() and camp_campaign.deployment_for(0).is_empty(), "switching stage resets deployment to 0")
+		var zero_count := false
+		var go_zero: Button = null
+		for node7: Node in camp.find_children("*", "Label", true, false):
+			if (node7 as Label).text == UiKit.T("ui.deploy_count", {"count": 0, "limit": camp_campaign.deploy_limit(0)}):
+				zero_count = true
+		for node8: Node in camp.find_children("*", "Button", true, false):
+			if (node8 as Button).text == UiKit.T("出擊!"):
+				go_zero = node8 as Button
+		_check(zero_count, "deploy count shows 0/limit after stage switch")
+		_check(go_zero != null and go_zero.disabled, "sortie disabled after stage-switch reset")
 	camp_campaign.squad = ["tiger", "wolf", "eagle"]
 	camp.call("_refresh")
 	for i in 4:

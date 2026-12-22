@@ -334,6 +334,12 @@ func deploy_limit(stage_index: int) -> int:
 		limit = maxi(limit, 5)
 	return mini(MAX_SQUAD, limit)
 
+## Switching stages starts deployment selection from 0/limit (Chen
+## 2026-12-22): the previous stage's squad and its spawn numbering are
+## not carried over, so units are numbered in fresh selection order.
+func clear_squad() -> void:
+	squad = []
+
 func toggle_squad(unit_id: String, stage_index: int) -> bool:
 	if not roster.has(unit_id):
 		return false
@@ -344,7 +350,10 @@ func toggle_squad(unit_id: String, stage_index: int) -> bool:
 		return true
 	if unit_id == captured_unit(stage_index):
 		return false
-	if squad.size() >= MAX_SQUAD:
+	# Cap selection at this stage's deploy limit so every selected unit
+	# gets a spawn number; selecting past the limit used to leave
+	# unnumbered chips that silently did not deploy.
+	if deployment_for(stage_index).size() >= deploy_limit(stage_index):
 		return false
 	squad.append(unit_id)
 	return true

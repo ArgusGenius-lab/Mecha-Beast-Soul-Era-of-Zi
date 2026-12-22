@@ -45,6 +45,20 @@ func open_tab(name: String) -> void:
 	if TABS.has(name):
 		tab = name
 
+## Tapping a different stage enters its sortie page with deployment
+## reset to 0/limit (Chen 2026-12-22): re-pick from scratch so spawn
+## numbers follow the new selection order instead of the last stage's
+## squad. Tapping the already-selected stage keeps the current picks.
+func _select_stage(i: int) -> void:
+	if i == sel_stage:
+		return
+	sel_stage = i
+	deploy_highlight_id = ""
+	campaign.ensure_recruit(i)
+	campaign.clear_squad()
+	campaign.save()
+	_refresh()
+
 func _ready() -> void:
 	UiKit.full(self)
 	var bg := TextureRect.new()
@@ -985,11 +999,7 @@ func _build_sortie() -> void:
 		UiKit.style_button(b, "normal")
 		UiKit.set_selected(b, i == sel_stage)
 		b.disabled = locked
-		b.pressed.connect(func() -> void:
-			sel_stage = i
-			deploy_highlight_id = ""
-			campaign.ensure_recruit(i)
-			_refresh())
+		b.pressed.connect(func() -> void: _select_stage(i))
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 0)
 		UiKit.full(col)
