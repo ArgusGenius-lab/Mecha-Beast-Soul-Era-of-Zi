@@ -147,8 +147,8 @@ const ULTIMATE_SKILLS: Array[String] = [
 	"genesis_paladin_blade", "abyss_dragoon_halberd", "genesis_final", "abyss_final", "quad_final",
 	"colossus_slam", "charged_particle_cannon", "full_salvo",
 ]
-const ULT_BANNER_SECONDS := 1.8
-const ULT_HIT_DELAY := 1.8 # = banner: map effects start only after cut-in ends (Chen 2026-12-21)
+const ULT_BANNER_SECONDS := 2.05
+const ULT_HIT_DELAY := 2.05 # = banner: map effects start only after cut-in ends (Chen 2026-12-21)
 # Ultimate cut-in is a compact strip (Chen 2026-12-18): one fifth of the
 # board height, floating 2-3 tiles above the attacker, so the battlefield
 # strike/shape effects underneath stay visible. Fusion transform staging
@@ -165,6 +165,7 @@ static func ult_cutin_rect(board: Vector2, tile: float, anchor: Vector2) -> Rect
 	var x := clampf(anchor.x - w * 0.5, 2.0, maxf(2.0, board.x - w - 2.0))
 	var y := clampf(anchor.y - ULT_CUTIN_TILES_ABOVE * tile - h, 2.0, maxf(2.0, board.y - h - 2.0))
 	return Rect2(x, y, w, h)
+const ULT_GRAND_FX_SECONDS := 0.9 # map strike/shape linger after cut-in (Chen 2026-12-22)
 const ULT_REDUCED_SECONDS := 0.7
 const ULT_REDUCED_HIT_DELAY := 0.7 # = reduced banner seconds
 const STRIKE_SECONDS := 0.45
@@ -200,9 +201,9 @@ static func explosion_seconds(tier: int, boss: bool, reduced_motion: bool) -> fl
 	if reduced_motion:
 		return 0.35
 	if tier >= 3 or boss:
-		return 0.85
+		return 1.0
 	if tier == 2:
-		return 0.7
+		return 0.8
 	return 0.55
 
 static func cutin_phase(k: float) -> String:
@@ -228,8 +229,8 @@ static func cutin_phase(k: float) -> String:
 # every tier. Reduced motion shortens every tier and swaps the apex cut-in
 # motion for a plain fade. Dispatch is by fusion_tier only, so player and
 # enemy fusions share the same staging.
-const FUSION_TIER3_SECONDS := 1.65
-const FUSION_TIER4_SECONDS := 2.0
+const FUSION_TIER3_SECONDS := 1.95
+const FUSION_TIER4_SECONDS := 2.4
 const FUSION_REDUCED_SECONDS := 0.35
 const FUSION_TIER3_REDUCED_SECONDS := 0.45
 const FUSION_TIER4_REDUCED_SECONDS := 0.7
@@ -289,6 +290,47 @@ static func fusion_anim_scale(tier: int) -> float:
 			return 1.45
 		"colossus":
 			return 1.22
+		_:
+			return 1.0
+
+## Post-fusion settle (Chen 2026-12-22): after a triple-or-higher fusion
+## staging ends, the battlefield unit itself stays enlarged a beat, swells
+## to a tier-graded peak (triple 1.18x, quad 1.30x, higher tiers keep
+## growing by the same step) and eases back to exactly its resting size,
+## instead of snapping from the reveal size straight to normal. Pair
+## fusions and reduced motion skip it entirely.
+static func fusion_settle_seconds(tier: int, reduced_motion: bool) -> float:
+	if reduced_motion or tier < 3:
+		return 0.0
+	return 0.95 + 0.20 * float(tier - 3)
+
+static func fusion_settle_peak_scale(tier: int) -> float:
+	if tier < 3:
+		return 1.0
+	return 1.18 + 0.12 * float(tier - 3)
+
+static func fusion_settle_scale(k: float, tier: int, reduced_motion: bool) -> float:
+	if reduced_motion or tier < 3:
+		return 1.0
+	var t := clampf(k, 0.0, 1.0)
+	var envelope: float
+	if t < 0.32:
+		# Start already enlarged (continuity from the reveal), swell to peak.
+		envelope = lerpf(0.78, 1.0, smoothstep(0.0, 0.32, t))
+	elif t < 0.52:
+		envelope = 1.0
+	else:
+		envelope = 1.0 - smoothstep(0.52, 1.0, t)
+	return 1.0 + (fusion_settle_peak_scale(tier) - 1.0) * envelope
+
+## Gorgeous-tier particle lifetimes stretch with the longer staging so
+## sparks/pillars do not die halfway through the reveal.
+static func fusion_fx_lifetime_scale(tier: int) -> float:
+	match fusion_fx_style(tier):
+		"apex":
+			return 1.45
+		"colossus":
+			return 1.30
 		_:
 			return 1.0
 
@@ -652,7 +694,7 @@ func play_sky_tower() -> void:
 
 func _vis(u: BattleUnit) -> Dictionary:
 	if not vis.has(u.uid):
-		vis[u.uid] = {"p": center_of(u.pos), "lunge": Vector2.ZERO, "lunge_t": 0.0, "lunge_dur": 0.28, "flash": 0.0, "shake": 0.0, "pop": 0.0, "moving": false, "path": [],
+		vis[u.uid] = {"p": center_of(u.pos), "lunge": Vector2.ZERO, "lunge_t": 0.0, "lunge_dur": 0.28, "flash": 0.0, "shake": 0.0, "pop": 0.0, "settle_t": 0.0, "settle_dur": 0.0, "settle_tier": 0, "moving": false, "path": [],
 			"lift": flight_lift_px(str(state.terrain(u.pos).id)) if u.flying else 0.0,
 			"shadow_k": flight_shadow_scale(str(state.terrain(u.pos).id)) if u.flying else 1.0}
 	return vis[u.uid]
@@ -675,7 +717,7 @@ func is_animating() -> bool:
 			return true
 	for k: Variant in vis:
 		var v: Dictionary = vis[k]
-		if bool(v.moving) or float(v.lunge_t) > 0.0:
+		if bool(v.moving) or float(v.lunge_t) > 0.0 or float(v.get("settle_t", 0.0)) > 0.0:
 			return true
 	for e: Dictionary in fx:
 		if bool(e.get("block", false)):
@@ -734,10 +776,10 @@ func camera_fusion(focus: Vector2, tier: int = 2) -> void:
 	var settle := 0.30
 	match fusion_fx_style(tier):
 		"colossus":
-			hold = 0.80
-			settle = 0.35
+			hold = 1.00
+			settle = 0.40
 		"apex":
-			hold = 0.45
+			hold = 0.60
 	_cam_focus = focus
 	if _cam_tween != null and _cam_tween.is_valid():
 		_cam_tween.kill()
@@ -771,7 +813,7 @@ func _spawn_converging(pos: Vector2, tier: int = 2) -> void:
 		if particles.amount <= 0:
 			particles.queue_free()
 			continue
-		particles.lifetime = 0.55
+		particles.lifetime = 0.55 * fusion_fx_lifetime_scale(tier)
 		particles.one_shot = true
 		particles.explosiveness = 0.85
 		particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
@@ -797,7 +839,7 @@ func _spawn_pillar(pos: Vector2, tier: int = 2) -> void:
 	if particles.amount <= 0:
 		particles.queue_free()
 		return
-	particles.lifetime = 0.7
+	particles.lifetime = 0.7 * fusion_fx_lifetime_scale(tier)
 	particles.one_shot = true
 	particles.explosiveness = 0.25
 	particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
@@ -1006,7 +1048,7 @@ func on_event(kind: String, data: Dictionary) -> void:
 						cast_tiles = ult_shape_fx_tiles(u2.fusion_tier, data.to, u2.aoe, state.cols, state.rows.size())
 					if not cast_tiles.is_empty():
 						var ult_cast := is_ultimate_skill(skill_id)
-						var cast_dur := 0.7 / sp if ult_cast else 0.65 / sp
+						var cast_dur := ULT_GRAND_FX_SECONDS / sp if ult_cast else 0.65 / sp
 						_add_fx({"kind": "shape_fx", "style": style, "color": col,
 							"tiles": cast_tiles, "wide": is_wide_line_skill(skill_id, maxi(u2.footprint.x, u2.footprint.y)),
 							"from": center_of(data.from), "to": center_of(data.to),
@@ -1030,7 +1072,7 @@ func on_event(kind: String, data: Dictionary) -> void:
 						"dur": banner_dur, "block": true})
 					_add_fx({"kind": "strike", "style": style, "a": center_of(data.from),
 						"b": center_of(data.to), "color": col, "grand": true,
-						"delay": _hit_delay, "dur": 0.65 / sp, "block": true})
+						"delay": _hit_delay, "dur": ULT_GRAND_FX_SECONDS / sp, "block": true})
 					var clear_tw := create_tween()
 					clear_tw.tween_interval(_hit_delay + 0.05)
 					clear_tw.tween_callback(func() -> void: _hit_delay = 0.0)
@@ -1039,9 +1081,9 @@ func on_event(kind: String, data: Dictionary) -> void:
 						var tw := create_tween()
 						tw.tween_interval(_hit_delay)
 						tw.tween_callback(func() -> void:
-							_spawn_particles(hit_pos, 34, col, 0.96, 420.0, 0.6, 4.0)
-							_spawn_particles(hit_pos, 16, Color.WHITE, 0.98, 520.0, 0.42, 2.8)
-							camera_shake(5.0, 0.18))
+							_spawn_particles(hit_pos, 34, col, 0.96, 420.0, 0.8, 4.0)
+							_spawn_particles(hit_pos, 16, Color.WHITE, 0.98, 520.0, 0.58, 2.8)
+							camera_shake(5.0, 0.24))
 				else:
 					_add_fx({"kind": "strike", "style": style, "a": center_of(data.from),
 						"b": center_of(data.to), "color": col,
@@ -1294,6 +1336,7 @@ func _process(delta: float) -> void:
 			v.lunge_t = maxf(0.0, float(v.lunge_t) - delta)
 		v.flash = maxf(0.0, float(v.flash) - delta)
 		v.pop = maxf(0.0, float(v.pop) - delta)
+		v.settle_t = maxf(0.0, float(v.get("settle_t", 0.0)) - delta)
 	for e: Dictionary in fx:
 		e.t = float(e.t) + delta
 	fx = fx.filter(func(e: Dictionary) -> bool: return float(e.t) < float(e.dur))
@@ -1307,22 +1350,33 @@ func _process(delta: float) -> void:
 			camera_shake(fusion_shake_amp(tier), fusion_shake_seconds(tier))
 			if not reduced() and fusion_fx_style(tier) != "apex":
 				var burst_n := fusion_particle_count(tier, 30)
-				_spawn_particles(reveal.pos, burst_n, reveal.get("accent", Color("ffd24a")), 0.96, 420.0, 0.55, 3.6)
-				_spawn_particles(reveal.pos, fusion_particle_count(tier, 16), Color(1, 1, 1, 0.95), 0.98, 520.0 * fusion_anim_scale(tier), 0.4, 2.6)
+				_spawn_particles(reveal.pos, burst_n, reveal.get("accent", Color("ffd24a")), 0.96, 420.0, 0.55 * fusion_fx_lifetime_scale(tier), 3.6)
+				_spawn_particles(reveal.pos, fusion_particle_count(tier, 16), Color(1, 1, 1, 0.95), 0.98, 520.0 * fusion_anim_scale(tier), 0.4 * fusion_fx_lifetime_scale(tier), 2.6)
 		if fusion_fx_style(tier) == "colossus" and rk >= 0.78 and not bool(reveal.get("landed", false)):
 			# Squash bottom of the press-down landing: second, heavier thud.
 			reveal.landed = true
 			camera_shake(9.0, 0.25)
 			if not reduced():
-				_spawn_particles(reveal.pos + Vector2(0, _px(30.0)), fusion_particle_count(tier, 26), Color("c9a877"), 0.9, 300.0, 0.6, 3.4)
+				_spawn_particles(reveal.pos + Vector2(0, _px(30.0)), fusion_particle_count(tier, 26), Color("c9a877"), 0.9, 300.0, 0.6 * fusion_fx_lifetime_scale(tier), 3.4)
 		fusion_reveals[uid] = reveal
 		if float(reveal.t) >= float(reveal.dur):
 			fusion_reveals.erase(uid)
+			# Triple-or-higher: the unit itself stays enlarged and eases
+			# back to resting size (tier-graded); busy window covers it
+			# via is_animating() so the beat is actually seen.
+			var settle_dur := fusion_settle_seconds(tier, reduced()) / sp
+			if settle_dur > 0.0:
+				var su := state.get_unit(int(uid))
+				if su != null and su.alive:
+					var sv := _vis(su)
+					sv.settle_t = settle_dur
+					sv.settle_dur = settle_dur
+					sv.settle_tier = tier
 			if fusion_fx_style(tier) == "apex" and not reduced():
 				# Cut-in page has faded: the colossus is simply standing
 				# there, ringed by the tail of its own shockwave.
-				_add_fx({"kind": "ring", "pos": reveal.pos, "color": reveal.get("color", UiKit.GOLD), "radius": 92.0 * fusion_anim_scale(tier), "dur": 0.5 / sp})
-				_spawn_particles(reveal.pos, fusion_particle_count(tier, 22), reveal.get("accent", UiKit.GOLD), 0.94, 360.0 * fusion_anim_scale(tier), 0.5, 3.2)
+				_add_fx({"kind": "ring", "pos": reveal.pos, "color": reveal.get("color", UiKit.GOLD), "radius": 92.0 * fusion_anim_scale(tier), "dur": 0.75 / sp})
+				_spawn_particles(reveal.pos, fusion_particle_count(tier, 22), reveal.get("accent", UiKit.GOLD), 0.94, 360.0 * fusion_anim_scale(tier), 0.5 * fusion_fx_lifetime_scale(tier), 3.2)
 	for g: Dictionary in ghosts:
 		g.t = float(g.t) + delta
 	ghosts = ghosts.filter(func(g: Dictionary) -> bool: return float(g.t) < float(g.dur))
@@ -1358,7 +1412,7 @@ func _is_dynamic() -> bool:
 		return true
 	for v: Dictionary in vis.values():
 		if bool(v.get("moving", false)) or float(v.get("flash", 0.0)) > 0.0 \
-				or float(v.get("pop", 0.0)) > 0.0 or float(v.get("lunge_t", 0.0)) > 0.0:
+				or float(v.get("pop", 0.0)) > 0.0 or float(v.get("settle_t", 0.0)) > 0.0 or float(v.get("lunge_t", 0.0)) > 0.0:
 			return true
 	return false
 
@@ -3056,11 +3110,14 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	if float(v.flash) > 0.0:
 		mod = mod.lerp(Color(2, 2, 2, 1), 0.7)
 	var pop := 1.0 + 0.25 * float(v.pop) / 0.4
+	var settle_scale := 1.0
+	if float(v.get("settle_t", 0.0)) > 0.0 and float(v.get("settle_dur", 0.0)) > 0.0:
+		settle_scale = fusion_settle_scale(1.0 - float(v.settle_t) / float(v.settle_dur), int(v.get("settle_tier", 0)), reduced())
 	var fused := u.is_fused()
 	# Size tiers: art is a fixed multiple of one tile (see TIER_ART_SCALE),
 	# centered on the footprint center. Tier 2 deliberately overflows its
 	# single cell; tier 3/4 colossi and 2x2 bosses fill their 2x2 body.
-	var art_sz := unit_art_size(u.fusion_tier, tile_size, u.boss, u.footprint)
+	var art_sz := unit_art_size(u.fusion_tier, tile_size, u.boss, u.footprint) * settle_scale
 	var half_w := u.footprint.x * tile_size * 0.5
 	var half_h := u.footprint.y * tile_size * 0.5
 	# No solid platform/base under units: a soft elliptical ground shadow
@@ -3112,7 +3169,7 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	# a 2x2 body gets a 1.6-tile-wide bar above its art.
 	var bw := hp_bar_width(tile_size, u.footprint)
 	var bh := _px(7.0)
-	var bp := Vector2(mech_c.x - bw / 2.0, mech_c.y - hp_bar_y_offset(u.fusion_tier, tile_size, u.boss, u.footprint))
+	var bp := Vector2(mech_c.x - bw / 2.0, mech_c.y - hp_bar_y_offset(u.fusion_tier, tile_size, u.boss, u.footprint) * settle_scale)
 	draw_rect(Rect2(bp, Vector2(bw, bh)), Color(0.02, 0.04, 0.08, 0.9))
 	var frac := u.hp_ratio()
 	var hc := PLAYER_HP_COLOR if u.side == "player" else ENEMY_HP_COLOR
