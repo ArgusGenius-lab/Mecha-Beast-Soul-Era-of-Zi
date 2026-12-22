@@ -18,6 +18,7 @@ var _catalog: Dictionary = {}
 var _csv_catalog: Dictionary = {}
 var _locale := "en"
 var _text_cache: Dictionary = {}
+var _has_cache: Dictionary = {}
 
 func _ready() -> void:
 	_catalog = _load_catalog(LEGACY_CATALOG_PATH)
@@ -76,6 +77,7 @@ func _set_locale_internal(locale: String, persist: bool) -> void:
 	var next := locale if locale in SUPPORTED_LOCALES else "en"
 	_locale = next
 	_text_cache.clear()
+	_has_cache.clear()
 	TranslationServer.set_locale(next)
 	if persist and SaveStore.has_method("set_language_preference"):
 		SaveStore.set_language_preference(next)
@@ -120,8 +122,12 @@ func has_key(key: String) -> bool:
 	# CSV is the canonical runtime catalog.  Include it here so data helpers
 	# (unit/item/stage/set names) do not mistake a CSV key for a missing key and
 	# silently fall back to the Traditional Chinese design-data value.
+	if _has_cache.has(key):
+		return bool(_has_cache[key])
 	var csv_locale: Dictionary = _csv_catalog.get(_locale, {})
-	return TranslationServer.translate(key) != key or _catalog.has(key) or csv_locale.has(key)
+	var found := TranslationServer.translate(key) != key or _catalog.has(key) or csv_locale.has(key)
+	_has_cache[key] = found
+	return found
 
 func catalog_keys() -> Array:
 	return _catalog.keys()

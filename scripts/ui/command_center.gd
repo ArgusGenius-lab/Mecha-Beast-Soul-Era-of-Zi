@@ -20,6 +20,8 @@ var _fullscreen_button: Button
 var _fullscreen_notice: Label
 var _sub_label: Label
 var _back_button: Button
+var _locale_refresh_pending := false
+var _locale_dirty := false
 
 func setup(c: Campaign, mode: String = "home") -> void:
 	campaign = c
@@ -138,7 +140,18 @@ func _on_locale_changed(_locale: String) -> void:
 		_back_button.text = UiKit.T("返回標題")
 	if is_instance_valid(_fullscreen_button):
 		_fullscreen_button.text = UiKit.fullscreen_label()
-	_refresh()
+	_locale_dirty = true
+	if not is_inside_tree():
+		return
+	if _locale_refresh_pending:
+		return
+	_locale_refresh_pending = true
+	_refresh_locale_content.call_deferred()
+
+func _refresh_locale_content() -> void:
+	_locale_refresh_pending = false
+	if is_inside_tree() and _locale_dirty:
+		_refresh()
 
 func _resource_line() -> String:
 	var parts: Array[String] = []
@@ -147,6 +160,7 @@ func _resource_line() -> String:
 	return UiKit.T("ui.resources", {"items": "　".join(PackedStringArray(parts))})
 
 func _refresh() -> void:
+	_locale_dirty = false
 	UiKit.clear(_content)
 	if panel_mode == "home":
 		_title.text = UiKit.T("指揮中心 - Zi基地")
