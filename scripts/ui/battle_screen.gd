@@ -647,9 +647,13 @@ func _actions_main(u: BattleUnit) -> void:
 			_add_action(UiKit.T("ui.fusion_cooldown", {"turns": state.fusion_cooldown}), "good", func() -> void: pass, false, UiKit.T("ui.fusion_cooldown.desc", {"turns": state.fusion_cooldown}))
 		else:
 			var opts := state.fusion_options(u)
+			var limit_reason := state.fusion_limit_reason(u)
+			var fuse_hint := UiKit.T("與相鄰的友軍合為一體(可連鎖到最多 4 機)。")
+			if opts.is_empty() and limit_reason != "":
+				fuse_hint = limit_reason
 			_add_action(UiKit.T("合體"), "good", func() -> void:
 				menu_page = "fuse"
-				_refresh_actions(), not opts.is_empty(), UiKit.T("與相鄰的友軍合為一體(可連鎖到最多 4 機)。"))
+				_refresh_actions(), not opts.is_empty(), fuse_hint)
 	if u.is_fused():
 		_add_action(UiKit.T("分離"), "normal", func() -> void: _do_split())
 	if state.has_feature("awaken") and u.soul != "":
@@ -699,6 +703,10 @@ func _actions_fuse(u: BattleUnit) -> void:
 			_refresh_actions())
 		return
 	_panel_actions.add_child(UiKit.label(UiKit.T("選擇合體組合"), 15, UiKit.ORANGE_HI))
+	_panel_actions.add_child(UiKit.wrap_label(UiKit.T("ui.fusion_limit", {"active": state.active_player_fusions().size(), "limit": state.player_fusion_limit()}), 12, UiKit.CYAN))
+	var colossus_reason := state.fusion_limit_reason(u)
+	if colossus_reason != "":
+		_panel_actions.add_child(UiKit.wrap_label(colossus_reason, 12, UiKit.ORANGE_HI))
 	_panel_actions.add_child(UiKit.wrap_label(UiKit.T("battle.cas_tier_rule"), 12, UiKit.ORANGE_HI))
 	for opt: Dictionary in state.fusion_options(u):
 		var names: Array = []

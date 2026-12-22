@@ -48,6 +48,10 @@ var discovered := {"fusion": {}, "reaction": {}, "enemy": {}}
 ## fusing or splitting, decremented at the start of each player turn.
 ## Enemy fusion is exempt.
 var fusion_cooldown := 0
+## Player units actually deployed this battle (protected ally excluded).
+## Drives the simultaneous player-fusion cap (Chen 2026-12-22):
+## <=4 deployed -> 1 fusion, >=5 deployed -> 2 fusions.
+var deployed_player_count := 0
 var detached_cas: Array = []  # [{unit_id, item_id, side}] CAS returned to inventory (Tier-3/4 fusion, owner down/absent)
 var blueprints: Dictionary = {}  # unlocked fusion keys; empty = unrestricted (tests)
 var alert_level := 0             # AI alert replay level 0..4
@@ -98,6 +102,7 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 	hold_turns = 0
 	hold_uid = 0
 	fusion_cooldown = 0
+	deployed_player_count = 0
 	detached_cas.clear()
 	blueprints = (options.get("blueprints", {}) as Dictionary).duplicate()
 	alert_level = clampi(int(options.get("alert_level", 0)), 0, 4)
@@ -126,6 +131,7 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 	formation_element = ""
 	stats = {"kills": 0, "losses": 0, "fusions": 0, "reactions": 0, "combos": 0, "turns": 1, "damage_taken": 0, "player_max_hp": 0, "enemy_total": 0, "defeat_reason": ""}
 	var spawns: Array = stage_data.get("spawns", [])
+	deployed_player_count = mini(roster.size(), spawns.size())
 	for i in range(mini(roster.size(), spawns.size())):
 		var entry: Dictionary = roster[i]
 		var u := BattleUnit.build(str(entry.get("id", "tiger")), "player", entry.get("equip", {}), str(entry.get("soul", "")), entry.get("cas_levels", {}))
@@ -1660,7 +1666,7 @@ func combo_partners(u: BattleUnit) -> Array:
 	if not has_feature("combo") or not can_act(u) or u.is_fused() or silenced(u) or u.en < 1:
 		return out
 	for p: BattleUnit in side_units(u.side):
-		if p != u and not p.protected_ally and not p.acted and not p.is_fused() and unit_dist(p, u) == 1 and p.en >= 1 and not silenced(p) and not p.has_status("stun") and not p.has_status("freeze") and not p.has_status("overheat"):
+		if p != u and not p.is_fused() and not p.protected_ally and not p.acted and not p.is_fused() and unit_dist(p, u) == 1 and p.en >= 1 and not silenced(p) and not p.has_status("stun") and not p.has_status("freeze") and not p.has_status("overheat"):
 				out.append(p)
 	return out
 
@@ -1795,12 +1801,46 @@ func _max_parts() -> int:
 		return 2
 	return 1
 
+## Simultaneous player-fusion cap by deployed count (Chen 2026-12-22).
+func player_fusion_limit() -> int:
+	return 2 if deployed_player_count >= 5 else 1
+
+func active_player_fusions(exclude: BattleUnit = null) -> Array:
+	var out: Array = []
+	for u: BattleUnit in side_units("player"):
+		if u != exclude and u.alive and u.is_fused() and not u.protected_ally:
+			out.append(u)
+	return out
+
+func _other_player_colossus(u: BattleUnit) -> bool:
+	for f: BattleUnit in active_player_fusions(u):
+		if f.footprint == Vector2i(2, 2) or f.part_count() >= 3:
+			return true
+	return false
+
+## Localized reason fusion is capped for this unit, "" when uncapped.
+## A pair beside a 2x2 colossus may stay fused but cannot chain up.
+func fusion_limit_reason(u: BattleUnit) -> String:
+	if u == null or u.side != "player":
+		return ""
+	if not u.is_fused() and active_player_fusions().size() >= player_fusion_limit():
+		return I18n.t("ui.fusion_limit.desc", {"active": active_player_fusions().size(), "limit": player_fusion_limit()})
+	if _other_player_colossus(u) and u.part_count() <= 2:
+		return I18n.t("ui.fusion_colossus_limit")
+	return ""
+
 func fusion_options(u: BattleUnit) -> Array:
 	var out: Array = []
 	if not can_act(u) or silenced(u) or _max_parts() < 2:
 		return out
 	if u.side == "player" and fusion_cooldown > 0:
 		return out
+	# Cap simultaneous player fusions by deployed count. Chain-fusing
+	# the existing fusion does not add a second body, so it stays legal
+	# under the cap; forming a new fusion at the cap does not.
+	if u.side == "player" and not u.is_fused() and active_player_fusions().size() >= player_fusion_limit():
+		return out
+	var other_colossus := u.side == "player" and _other_player_colossus(u)
 	var cands: Array = []
 	for p: BattleUnit in side_units(u.side):
 		if p != u and not p.protected_ally and not p.acted and not silenced(p) and not p.has_status("stun") and not p.has_status("freeze") and not p.has_status("overheat"):
@@ -1815,6 +1855,13 @@ func fusion_options(u: BattleUnit) -> Array:
 		for c: BattleUnit in chosen:
 			total += c.part_count()
 		if total < 2 or total > _max_parts():
+			continue
+		# At most one player 2x2 colossus (triple/quad) at a time: beside
+		# one, the second fusion may only be a 1x1 pair and that pair may
+		# not chain up to triple. Upgrading the colossus itself (u is the
+		# 2x2, excluded above) and making the sole colossus beside a pair
+		# both stay legal.
+		if other_colossus and total >= 3:
 			continue
 		var ids: Array = _leaves(u).map(func(x: BattleUnit) -> String: return x.base_id)
 		var unique := true
@@ -2323,7 +2370,9 @@ func split(f: BattleUnit, forced: bool, auto: bool = false) -> void:
 			carried_status[k] = int(f.status[k])
 	var was_controlled := f.has_status("stun") or f.has_status("freeze") or f.has_status("overheat")
 	if f.side == "player":
-		fusion_cooldown = fusion_cooldown_for(f.part_count())
+		# Global cooldown: splitting one of two fusions starts it, but
+		# never shortens a longer cooldown already running.
+		fusion_cooldown = maxi(fusion_cooldown, fusion_cooldown_for(f.part_count()))
 	# Per-battle CAS limits spent in fused form stay spent on the leaves.
 	for leaf: BattleUnit in f.parts:
 		for skill_id: String in f.skill_uses:
