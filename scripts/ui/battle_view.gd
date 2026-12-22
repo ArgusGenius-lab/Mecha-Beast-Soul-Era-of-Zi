@@ -1070,6 +1070,10 @@ func on_event(kind: String, data: Dictionary) -> void:
 					v3.lunge_t = v3.lunge_dur / sp
 			if (kind == "skill" or kind == "combo") and not ult_now:
 				camera_punch(center_of(data.to))
+			if kind == "skill" and not ult_now:
+				AudioDirector.speak_skill(str(data.name))
+			if kind == "combo":
+				AudioDirector.speak_skill(str(data.name))
 			if kind == "skill":
 				var col := GameData.element_color(str(data.element))
 				var skill_id := str(data.get("skill_id", ""))
@@ -1102,6 +1106,8 @@ func on_event(kind: String, data: Dictionary) -> void:
 					# same beat via _hit_delay so nothing resolves twice.
 					var banner_dur := ult_cutin_seconds(reduced()) / sp
 					_hit_delay = ult_hit_delay(reduced()) / sp
+					AudioDirector.play_cue("ultimate.cast")
+					AudioDirector.speak_skill(str(data.name))
 					_add_fx({"kind": "ult_banner", "text": str(data.name),
 						"unit": str(data.get("unit_name", "")), "color": col,
 						"anchor": center_of(data.from),
@@ -1216,7 +1222,7 @@ func on_event(kind: String, data: Dictionary) -> void:
 			if not reduced():
 				_spawn_converging(reveal_pos, tier)
 				_spawn_pillar(reveal_pos, tier)
-			AudioDirector.play_cue("fusion.transform")
+			AudioDirector.play_cue("fusion.transform.tier4" if tier >= 4 else "fusion.transform.tier3" if tier == 3 else "fusion.transform")
 			if fu != null:
 				var vf := _vis(fu)
 				vf.pop = 0.4

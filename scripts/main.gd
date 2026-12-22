@@ -19,6 +19,14 @@ func _ready() -> void:
 	add_child(base)
 	show_title()
 
+func _input(event: InputEvent) -> void:
+	# Browsers only allow audio after a real gesture; first tap/click/key
+	# unlocks BGM (the pending title track then starts immediately).
+	if event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey:
+		if event.is_pressed():
+			AudioDirector.unlock_audio()
+
+
 func _swap(name_: String, node: Node) -> void:
 	if current_screen != null and current_screen != node:
 		remove_child(current_screen)
@@ -27,6 +35,9 @@ func _swap(name_: String, node: Node) -> void:
 	current_screen = node
 	screen_name = name_
 	add_child(node)
+	# Title / command center / camp / result share the lighter hot-blooded
+	# theme; battle switches to the electronic-rock arrangement.
+	AudioDirector.play_music("music.gameplay" if name_ == "battle" else "music.title", 0.8)
 
 func show_title() -> void:
 	var s := TitleScreen.new()
