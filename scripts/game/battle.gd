@@ -597,6 +597,33 @@ func reachable(u: BattleUnit) -> Dictionary:
 		result[p] = best[p]
 	return result
 
+## Resolve a clicked cell to the move destination anchor (Chen
+## 2026-12-22: 2x2 blue tiles felt stuck). The blue move marks are the
+## UNION of every reachable anchor's footprint, so most blue cells are
+## not anchors themselves; clicking one used to do nothing. Any cell a
+## reachable footprint can cover now resolves to that anchor: exact
+## anchor first, else the cheapest covering anchor (ties: anchor
+## nearest the clicked cell, then nearest the unit). Returns
+## Vector2i(-1, -1) when no reachable footprint covers the cell, and
+## the unit's own pos when only its current footprint covers it
+## (tap-self). 1x1 units are unaffected (cell == anchor).
+func move_anchor_for_cell(u: BattleUnit, cell: Vector2i) -> Vector2i:
+	if u == null or not in_bounds(cell):
+		return Vector2i(-1, -1)
+	var reach := reachable(u)
+	if reach.has(cell):
+		return cell
+	var best := Vector2i(-1, -1)
+	var best_key: Array = []
+	for anchor: Vector2i in reach:
+		if not occupied_cells(u, anchor).has(cell):
+			continue
+		var key := [int(reach[anchor]), dist(anchor, cell), dist(anchor, u.pos)]
+		if best.x < 0 or key < best_key:
+			best = anchor
+			best_key = key
+	return best
+
 func find_path(u: BattleUnit, to: Vector2i) -> Array:
 	## Orthogonal step-by-step path (start..to inclusive) following the same
 	## movement rules as reachable(). Empty when `to` cannot be reached.
@@ -1306,6 +1333,61 @@ func skill_targets(u: BattleUnit, id: String) -> Array:
 				out3.append(t)
 		return out3
 	return targets_in_range(u, u.pos, r)
+
+## Cells a skill can be aimed at (cast range, Chen 2026-12-22 skill
+## confirm flow): every cell within skill range of any footprint cell.
+## Hostile skills exclude the caster's own cells; heal/buff keep them
+## (self is a legal target). Radius skills aim at the caster, so their
+## cast range is the shape itself.
+func skill_cast_tiles(u: BattleUnit, id: String) -> Array:
+	var s := skill_info(u, id)
+	if str(s.get("shape", "")) == "radius":
+		return skill_shape_tiles(u, id, u.pos)
+	var kind := str(s.get("kind", "attack"))
+	var own := occupied_cells(u)
+	var seen: Dictionary = {}
+	var out: Array = []
+	for cell: Vector2i in own:
+		for q: Vector2i in tiles_within(cell, skill_range(u, id)):
+			if seen.has(q):
+				continue
+			if kind not in ["heal", "buff"] and own.has(q):
+				continue
+			seen[q] = true
+			out.append(q)
+	return out
+
+## Cells a skill will actually hit when aimed at `target` (hit range
+## preview; mirrors act_skill exactly so the preview never lies):
+## shaped skills use their shape tiles, pierce is the full straight
+## line, splash/fusion-strike add their splash radius around the
+## target, everything else is the target's footprint.
+func skill_hit_tiles(u: BattleUnit, id: String, target: BattleUnit) -> Array:
+	if target == null:
+		return []
+	var s := skill_info(u, id)
+	var kind := str(s.get("kind", "attack"))
+	if kind in ["heal", "buff"]:
+		return occupied_cells(target)
+	if str(s.get("shape", "")) != "":
+		return skill_shape_tiles(u, id, target.pos)
+	if bool(s.get("pierce", false)):
+		var dir := _shape_dir(u, target.pos)
+		if dir == Vector2i.ZERO:
+			dir = Vector2i.RIGHT
+		var line: Array = []
+		var p := u.pos + dir
+		while in_bounds(p):
+			line.append(p)
+			p += dir
+		return line
+	var splash_r := int(s.get("splash", 0))
+	if kind == "fusion":
+		var n := u.part_count()
+		splash_r = maxi(splash_r, 1 if n == 3 else (2 if n >= 4 else 0))
+	if splash_r > 0:
+		return tiles_within(target.pos, splash_r)
+	return occupied_cells(target)
 
 ## Click-to-inspect enemy ranges (Chen 2026-12-22). `move` is every cell
 ## the enemy footprint can stop on next enemy turn (reachable() already

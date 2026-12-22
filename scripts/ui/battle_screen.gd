@@ -13,6 +13,7 @@ const MAP_AREA_SIZE := Vector2(780, 576)
 # Range colors (Chen 2026-12-22): player move blue, player attack vivid
 # magenta, enemy move orange, enemy attack red -- all clearly distinct.
 const PLAYER_MOVE_FILL := Color(0.15, 0.65, 1.0, 0.48)
+const PLAYER_MOVE_ANCHOR_FILL := Color(0.15, 0.65, 1.0, 0.72)
 const PLAYER_MOVE_OUTLINE := Color(0.45, 0.85, 1.0, 0.95)
 const PLAYER_ATTACK_FILL := Color(1.0, 0.10, 0.85, 0.42)
 const PLAYER_ATTACK_SHAPE_FILL := Color(1.0, 0.05, 0.65, 0.62)
@@ -21,6 +22,7 @@ const ENEMY_MOVE_FILL := Color(1.0, 0.55, 0.05, 0.38)
 const ENEMY_MOVE_OUTLINE := Color(1.0, 0.65, 0.10, 0.70)
 const ENEMY_ATTACK_FILL := Color(1.0, 0.12, 0.16, 0.32)
 const ENEMY_ATTACK_OUTLINE := Color(1.0, 0.25, 0.28, 0.98)
+const ENEMY_ATTACK_DEEP_OUTLINE := Color(0.55, 0.02, 0.05, 0.98)
 
 var campaign: Campaign
 var stage_index := 0
@@ -360,12 +362,19 @@ func _apply_enemy_range_preview() -> void:
 	var preview := state.enemy_range_preview(enemy)
 	var attack: Dictionary = preview.attack
 	var move: Dictionary = preview.move
-	for p: Vector2i in attack:
-		view.underlay_fills[p] = ENEMY_ATTACK_FILL
 	for p2: Vector2i in move:
 		if not attack.has(p2):
 			view.underlay_fills[p2] = ENEMY_MOVE_FILL
-		view.underlay_outlines[p2] = ENEMY_MOVE_OUTLINE
+			view.underlay_outlines[p2] = ENEMY_MOVE_OUTLINE
+	for p: Vector2i in attack:
+		view.underlay_fills[p] = ENEMY_ATTACK_FILL
+		# Deep-red frame around the attack region (Chen 2026-12-22):
+		# boundary cells only, so the red zone reads as one framed
+		# danger area, clearly distinct from the orange move cells.
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if not attack.has(p + d):
+				view.underlay_outlines[p] = ENEMY_ATTACK_DEEP_OUTLINE
+				break
 	for cell: Vector2i in state.occupied_cells(enemy):
 		view.underlay_outlines[cell] = ENEMY_ATTACK_OUTLINE
 
@@ -379,11 +388,24 @@ func _refresh_marks() -> void:
 		"move":
 			if selected != null:
 				var reach := state.reachable(selected)
-				if not selected.moved:
+				if state.can_move(selected):
+					# Blue = union of every reachable footprint; every
+					# blue cell is clickable (move_anchor_for_cell
+					# resolves it to a landing anchor), anchors are
+					# drawn stronger, and hovering a blue cell outlines
+					# the exact 2x2 footprint that would land there.
 					for p: Vector2i in reach:
 						for cell: Vector2i in state.occupied_cells(selected, p):
 							view.fills[cell] = PLAYER_MOVE_FILL
+					for p: Vector2i in reach:
+						if selected.footprint.x * selected.footprint.y > 1:
+							view.fills[p] = PLAYER_MOVE_ANCHOR_FILL
 						view.outlines[p] = PLAYER_MOVE_OUTLINE
+					if state.in_bounds(hover_tile):
+						var anchor := state.move_anchor_for_cell(selected, hover_tile)
+						if anchor.x >= 0 and anchor != selected.pos:
+							for cell2: Vector2i in state.occupied_cells(selected, anchor):
+								view.outlines[cell2] = PLAYER_MOVE_OUTLINE
 				# attackable enemies from current position
 				for t: BattleUnit in state.targets_in_range(selected, selected.pos, state.eff_rng(selected)):
 					_mark_unit_outline(t, PLAYER_ATTACK_OUTLINE)
@@ -395,13 +417,23 @@ func _refresh_marks() -> void:
 					_mark_unit_outline(t, PLAYER_ATTACK_OUTLINE)
 		"skill_target":
 			if selected != null:
+				# Two ranges, two shades (Chen 2026-12-22): cast range
+				# (where the skill can be aimed) in magenta, hit range
+				# (cells actually struck) in deeper magenta for the
+				# aimed target, or the hovered valid target before
+				# aiming. First tap aims, second tap confirms.
 				var sid := str(pending.get("skill", ""))
-				for p: Vector2i in _range_tiles(selected, state.skill_range(selected, sid)):
+				for p: Vector2i in state.skill_cast_tiles(selected, sid):
 					view.fills[p] = PLAYER_ATTACK_FILL
-				var hu2:= state.unit_at(hover_tile) if state.in_bounds(hover_tile) else null
-				if hu2!= null and state.skill_targets(selected, sid).has(hu2):
-					for p2: Vector2i in state.skill_shape_tiles(selected, sid, hu2.pos):
+				var aim := _skill_aim_unit()
+				if aim == null and state.in_bounds(hover_tile):
+					var hu2 := state.unit_at(hover_tile)
+					if hu2 != null and state.skill_targets(selected, sid).has(hu2):
+						aim = hu2
+				if aim != null:
+					for p2: Vector2i in state.skill_hit_tiles(selected, sid, aim):
 						view.fills[p2] = PLAYER_ATTACK_SHAPE_FILL
+						view.outlines[p2] = PLAYER_ATTACK_OUTLINE
 				for t: BattleUnit in state.skill_targets(selected, sid):
 					_mark_unit_outline(t, PLAYER_ATTACK_OUTLINE)
 		"combo_target":
@@ -416,6 +448,18 @@ func _refresh_marks() -> void:
 		"action", "idle":
 			pass
 	view.queue_redraw()
+
+## Currently aimed skill target (first tap), or null before aiming.
+func _skill_aim_unit() -> BattleUnit:
+	if mode != "skill_target" or selected == null:
+		return null
+	var uid := int(pending.get("aim_uid", -1))
+	if uid < 0:
+		return null
+	var u := state.get_unit(uid)
+	if u == null or not u.alive or not state.skill_targets(selected, str(pending.get("skill", ""))).has(u):
+		return null
+	return u
 
 func _on_hover(tile: Vector2i) -> void:
 	hover_tile = tile
@@ -618,6 +662,9 @@ func _refresh_actions() -> void:
 		_panel_actions.add_child(UiKit.wrap_label(UiKit.T("操作:左鍵選取/確認,右鍵或 Esc 取消。藍色格可移動,紅框為可攻擊目標。"), 12, UiKit.DIM))
 		return
 	var u := selected
+	if mode == "skill_target":
+		_actions_skill_target(u)
+		return
 	match menu_page:
 		"skill":
 			_actions_skill(u)
@@ -671,7 +718,7 @@ func _actions_skill(u: BattleUnit) -> void:
 		var ok := state.can_use_skill(u, sid)
 		var targets := state.skill_targets(u, sid)
 		var b := _add_action(UiKit.T("ui.skill_button", {"name": GameData.skill_name(sid), "cost": int(s.cost), "range": state.skill_range(u, sid)}), "normal", func() -> void:
-			pending = {"skill": sid}
+			pending = {"skill": sid, "aim_uid": -1}
 			_set_mode("skill_target"), ok and not targets.is_empty())
 		var reason := state.skill_block_reason(u, sid)
 		b.tooltip_text = GameData.skill_desc(sid, s) if reason == "" else reason
@@ -682,6 +729,26 @@ func _actions_skill(u: BattleUnit) -> void:
 		menu_page = "main"
 		_refresh_actions())
 
+
+## Skill aiming panel: cast/hit range legend, confirm hint that
+## changes once a target is aimed, and an explicit cancel button
+## (mobile has no right-click/Esc).
+func _actions_skill_target(u: BattleUnit) -> void:
+	var sid := str(pending.get("skill", ""))
+	_panel_actions.add_child(UiKit.label(GameData.skill_name(sid), 16, UiKit.ORANGE_HI))
+	for legend: Array in [[PLAYER_ATTACK_FILL, "ui.skill_cast_range"], [PLAYER_ATTACK_SHAPE_FILL, "ui.skill_hit_range"]]:
+		var legend_row := HBoxContainer.new()
+		legend_row.add_theme_constant_override("separation", 8)
+		var swatch := ColorRect.new()
+		swatch.color = legend[0]
+		swatch.custom_minimum_size = Vector2(20, 14)
+		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		legend_row.add_child(swatch)
+		legend_row.add_child(UiKit.wrap_label(UiKit.T(str(legend[1])), 13, UiKit.TEXT))
+		_panel_actions.add_child(legend_row)
+	var aim := _skill_aim_unit()
+	_panel_actions.add_child(UiKit.wrap_label(UiKit.T("ui.skill_confirm_hint") if aim != null else UiKit.T("ui.skill_aim_hint"), 13, UiKit.CYAN))
+	_add_action(UiKit.T("取消"), "ghost", func() -> void: cancel_action())
 
 func _actions_combo(u: BattleUnit) -> void:
 	_panel_actions.add_child(UiKit.label(UiKit.T("選擇連攜夥伴"), 15, UiKit.ORANGE_HI))
@@ -797,9 +864,23 @@ func click_tile(tile: Vector2i) -> void:
 	if over or not state.in_bounds(tile):
 		return
 	var u := state.unit_at(tile)
+	# Resolved move destination for this click: any blue cell (union of
+	# reachable footprints) maps to its landing anchor, so 2x2 bodies
+	# move when tapping any covered empty cell, not only the anchor.
+	var move_anchor := Vector2i(-1, -1)
+	if mode == "move" and selected != null and state.can_move(selected):
+		move_anchor = state.move_anchor_for_cell(selected, tile)
+	# Skill confirm: once aimed, tapping any hit-range cell (empty or
+	# the target itself) casts; handled in the skill_target branch.
+	var skill_confirm_cell := false
+	if mode == "skill_target" and selected != null:
+		var aim0 := _skill_aim_unit()
+		if aim0 != null and state.skill_hit_tiles(selected, str(pending.get("skill", "")), aim0).has(tile):
+			skill_confirm_cell = true
 	# Empty tile: show its terrain effect, keep selection/mode/targeting
-	# untouched (Chen 2026-12-21). A reachable blue tile still moves.
-	if u == null and not (mode == "move" and selected != null and state.can_move(selected) and state.reachable(selected).has(tile)):
+	# untouched (Chen 2026-12-21). A reachable blue tile still moves,
+	# and a skill hit-range cell still confirms the cast.
+	if u == null and not (move_anchor.x >= 0 and move_anchor != selected.pos) and not skill_confirm_cell:
 		inspect_tile = tile
 		hover_tile = tile
 		_refresh_info()
@@ -816,10 +897,10 @@ func click_tile(tile: Vector2i) -> void:
 			# tapping that blue anchor must move, not read as tapping itself
 			# (Chen 2026-12-21: fused unit would not move). Check the move
 			# destination before the tap-self branch.
-			if mode == "move" and selected != null and state.can_move(selected) \
-					and tile != selected.pos and state.reachable(selected).has(tile) \
+			if mode == "move" and selected != null and move_anchor.x >= 0 \
+					and move_anchor != selected.pos \
 					and (u == null or u == selected):
-				_do_move(tile)
+				_do_move(move_anchor)
 			elif u != null and u == selected:
 				# Tap self toggles move <-> action while unmoved, so opening
 				# the command menu never strands the move (post-fusion too).
@@ -832,8 +913,8 @@ func click_tile(tile: Vector2i) -> void:
 				else:
 					inspect = u
 					_refresh_all()
-			elif selected != null and mode == "move" and state.can_move(selected) and state.reachable(selected).has(tile):
-				_do_move(tile)
+			elif selected != null and mode == "move" and move_anchor.x >= 0 and move_anchor != selected.pos:
+				_do_move(move_anchor)
 			else:
 				deselect()
 		"attack":
@@ -842,8 +923,20 @@ func click_tile(tile: Vector2i) -> void:
 			else:
 				cancel_action()
 		"skill_target":
-			if u != null and state.skill_targets(selected, str(pending.skill)).has(u):
-				_do_skill(u)
+			# Two-step confirm (Chen 2026-12-22): first tap on a valid
+			# target aims it (hit range + predicted damage shown),
+			# tapping the same target or any hit-range cell casts,
+			# tapping another valid target re-aims. Cancel via the
+			# panel button, right-click or Esc; empty non-hit cells
+			# keep inspecting terrain without dropping the aim.
+			var aim := _skill_aim_unit()
+			if aim != null and (u == aim or skill_confirm_cell):
+				_do_skill(aim)
+			elif u != null and state.skill_targets(selected, str(pending.skill)).has(u):
+				pending["aim_uid"] = u.uid
+				hover_tile = tile
+				inspect_tile = Vector2i(-1, -1)
+				_refresh_all()
 			else:
 				cancel_action()
 		"combo_target":
