@@ -3345,7 +3345,7 @@ func _test_scenes() -> void:
 	title_scr.queue_free()
 	await get_tree().process_frame
 	# Desktop header never clips (Chen 2026-12-22): at desktop scale in
-	# every locale, camp/command language box ends 16px inside canvas.
+	# every locale, camp/command language box ends 32px inside canvas.
 	UiKit.ui_scale_override = 1.0
 	for dloc: String in ["zh_TW", "zh_CN", "en", "ja", "ko"]:
 		I18n.set_locale(dloc, false)
@@ -3355,7 +3355,7 @@ func _test_scenes() -> void:
 		for i in 4:
 			await get_tree().process_frame
 		var dl := (dcamp.get("_language_button") as Button).get_global_rect()
-		_check(dl.end.x <= 1264.0 and dl.position.x >= 0.0, "desktop camp header not clipped " + dloc + " rect=" + str(dl))
+		_check(dl.end.x <= 1248.0 and dl.position.x >= 0.0, "desktop camp header not clipped " + dloc + " rect=" + str(dl))
 		dcamp.queue_free()
 		await get_tree().process_frame
 		var dcc := CommandCenter.new()
@@ -3364,7 +3364,7 @@ func _test_scenes() -> void:
 		for i in 4:
 			await get_tree().process_frame
 		var dl2 := (dcc.get("_language_button") as Button).get_global_rect()
-		_check(dl2.end.x <= 1264.0 and dl2.position.x >= 0.0, "desktop command header not clipped " + dloc + " rect=" + str(dl2))
+		_check(dl2.end.x <= 1248.0 and dl2.position.x >= 0.0, "desktop command header not clipped " + dloc + " rect=" + str(dl2))
 		dcc.queue_free()
 		await get_tree().process_frame
 	I18n.set_locale("zh_TW", false)
@@ -3505,7 +3505,7 @@ func _test_season2() -> void:
 	var back_rect := UiKit.header_slot_rect("back")
 	var lang_rect := UiKit.header_slot_rect("language")
 	_check(fs_rect.end.x <= back_rect.position.x and back_rect.end.x <= lang_rect.position.x, "header slots ordered without overlap")
-	_check(lang_rect.end.x <= 1280.0 and fs_rect.position.x >= 0.0, "header slots inside canvas")
+	_check(lang_rect.end.x <= 1248.0 and fs_rect.position.x >= 0.0, "header slots inside canvas")
 	var spacer := UiKit.header_spacer("fullscreen")
 	_check(spacer.mouse_filter == Control.MOUSE_FILTER_IGNORE, "header spacer ignores pointer")
 	spacer.free()
@@ -4171,6 +4171,29 @@ func _test_audio() -> void:
 	_check(AudioDirector.play_attack("unknown_style", "unknown"), "unknown attack falls back safely")
 	_check(str(AudioDirector.last_attack_audio().get("style", "")) == "flash", "unknown style falls back to flash")
 	_check(str(AudioDirector.last_attack_audio().get("element_cue", "x")) == "", "unknown element has no layer")
+	# BGM / attack-SFX switches (Chen 2026-12-22): persisted, immediate,
+	# and BGM resumes the requested scene track when switched back on.
+	_check(AudioDirector.is_music_enabled() and AudioDirector.is_attack_sfx_enabled(), "audio toggles default on")
+	_check(UiKit.bgm_toggle_label() != UiKit.T("ui.audio.bgm_off"), "bgm toggle label on")
+	AudioDirector.set_music_enabled(false)
+	_check(not AudioDirector.is_music_enabled(), "bgm toggle off")
+	_check(not bool(SaveStore.get_audio_settings().get("music_enabled", true)), "bgm toggle persisted off")
+	_check(not AudioDirector.play_music("music.gameplay"), "bgm off does not play")
+	_check(AudioDirector.current_music_cue() == "" and AudioDirector.pending_music_cue() == "music.gameplay", "bgm off remembers requested track")
+	AudioDirector.set_music_enabled(true)
+	_check(AudioDirector.current_music_cue() == "music.gameplay", "bgm on resumes requested track")
+	_check(bool(SaveStore.get_audio_settings().get("music_enabled", false)), "bgm toggle persisted on")
+	AudioDirector.set_attack_sfx_enabled(false)
+	_check(not AudioDirector.play_attack("claw", "fire"), "attack sfx off silences attack")
+	_check(not AudioDirector.play_cue("result.hit"), "attack sfx off silences result feedback")
+	_check(not AudioDirector.play_cue("fusion.transform"), "attack sfx off silences fusion sound")
+	_check(not AudioDirector.speak_skill("測試技"), "attack sfx off silences skill voice")
+	_check(not AudioDirector.is_attack_sfx_cue("ui.confirm"), "attack sfx off keeps menu ui cue ungated")
+	_check(not bool(SaveStore.get_audio_settings().get("attack_sfx_enabled", true)), "attack sfx toggle persisted off")
+	_check(AudioDirector.is_attack_sfx_cue("attack.claw") and not AudioDirector.is_attack_sfx_cue("ui.confirm"), "attack sfx cue classification")
+	AudioDirector.set_attack_sfx_enabled(true)
+	_check(AudioDirector.play_attack("claw", "fire"), "attack sfx on plays again")
+	_check(bool(SaveStore.get_audio_settings().get("attack_sfx_enabled", false)), "attack sfx toggle persisted on")
 	# Battle-view strike vocabulary is fully covered by attack cues.
 	for style2: String in ["claw", "bite", "peck", "ram", "cannon", "pierce", "slash", "dive", "blast", "beam", "barrage", "holyblade", "ice", "storm", "howl", "flash", "mist", "heal", "buff"]:
 		_check(AudioDirector.ATTACK_STYLES.has(style2), "strike fx style has voice " + style2)

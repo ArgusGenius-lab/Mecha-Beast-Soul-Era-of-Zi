@@ -1135,3 +1135,11 @@ ui.skill_hit_range,命中範圍,命中范围,Hit range,命中範囲,명중 범�
 ui.skill_aim_hint,點選目標預覽命中範圍，再點一次確認施放；取消鈕、右鍵或 Esc 可取消。,点选目标预览命中范围，再点一次确认施放；取消钮、右键或 Esc 可取消。,"Tap a target to preview the hit range, tap again to cast. Cancel button, right-click or Esc cancels.",対象をタップで命中範囲を確認、もう一度タップで発動。キャンセル・右クリック・Escで取消。,대상을 눌러 명중 범위를 확인하고 다시 눌러 시전하세요. 취소 버튼·우클릭·Esc로 취소.
 ui.skill_confirm_hint,再點一次目標或命中格確認施放；點其他目標改瞄準，取消鈕、右鍵或 Esc 取消。,再点一次目标或命中格确认施放；点其他目标改瞄准，取消钮、右键或 Esc 取消。,"Tap the target or a hit cell again to cast; tap another target to re-aim. Cancel button, right-click or Esc cancels.",対象か命中マスをもう一度タップで発動。他の対象で狙い直し、キャンセル・右クリック・Escで取消。,대상이나 명중 칸을 다시 눌러 시전하세요. 다른 대상을 누르면 다시 조준 · 취소 버튼·우클릭·Esc로 취소.
 ui.move_block_hint,"點擊藍色 2×2 範圍移動,或直接選擇指令。","点击蓝色 2×2 范围移动,或直接选择指令。","Tap a blue 2x2 block to move, or select a command directly.",青い2×2範囲をタップして移動するか、直接コマンドを選ぼう。,"파란 2×2 범위를 눌러 이동하거나 명령을 직접 선택하세요."
+ui.audio.bgm_on,背景音：開,背景音乐：开,BGM: On,BGM：オン,배경음: 켜짐
+ui.audio.bgm_off,背景音：關,背景音乐：关,BGM: Off,BGM：オフ,배경음: 꺼짐
+ui.audio.attack_sfx_on,攻擊音效：開,攻击音效：开,Attack SFX: On,攻撃SE：オン,공격 효과음: 켜짐
+ui.audio.attack_sfx_off,攻擊音效：關,攻击音效：关,Attack SFX: Off,攻撃SE：オフ,공격 효과음: 꺼짐
+tuning.audio.bgm_enabled,背景音開關,背景音乐开关,Background Music,BGMスイッチ,배경음 스위치
+tuning.audio.bgm_enabled.description,開啟或關閉標題與戰鬥背景音樂。,开启或关闭标题与战斗背景音乐。,"Turns title and battle background music on or off.",タイトルと戦闘のBGMをオン／オフする。,타이틀과 전투 배경음을 켜거나 끕니다.
+tuning.audio.attack_sfx_enabled,攻擊音效開關,攻击音效开关,Attack Sound Effects,攻撃SEスイッチ,공격 효과음 스위치
+tuning.audio.attack_sfx_enabled.description,開啟或關閉攻擊、命中與招式語音。,开启或关闭攻击、命中与招式语音。,"Turns attack, impact, and skill-name voice sounds on or off.",攻撃・命中・技名ボイスをオン／オフする。,공격·명중·기술명 음성을 켜거나 끕니다.

@@ -60,13 +60,13 @@ func _ready() -> void:
 	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_title.clip_text = true
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_title.custom_minimum_size.x = 300 if compact else 260
+	_title.custom_minimum_size.x = 280 if compact else 240
 	hr.add_child(_title)
 	_sub_label = UiKit.label(UiKit.T("鋼鐵獸魂：Zi紀元"), 13, UiKit.MUTED)
 	_sub_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_sub_label.clip_text = true
 	_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_sub_label.custom_minimum_size.x = 130
+	_sub_label.custom_minimum_size.x = 120
 	_sub_label.visible = not compact
 	hr.add_child(_sub_label)
 	var spacer := Control.new()
@@ -77,7 +77,7 @@ func _ready() -> void:
 	_resource_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_resource_label.clip_text = true
 	_resource_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_resource_label.custom_minimum_size.x = 380 if compact else 340
+	_resource_label.custom_minimum_size.x = 340 if compact else 320
 	hr.add_child(_resource_label)
 	_fullscreen_button = UiKit.header_button(UiKit.fullscreen_label(), "fullscreen")
 	UiKit.touch_button(_fullscreen_button)

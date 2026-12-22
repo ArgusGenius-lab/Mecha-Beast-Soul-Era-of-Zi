@@ -104,6 +104,16 @@
     @supports (height: 100dvh) {
       #canvas { width: min(100vw, calc(100dvh * 16 / 9)) !important; height: min(100dvh, calc(100vw * 9 / 16)) !important; }
     }
+    @media (min-width: 1024px) {
+      /* Desktop safe frame: never let the canvas touch the window edge,
+         where the top-right header box read as clipped (Chen 2026-12-22). */
+      #canvas { max-width: calc(100vw - 24px) !important; max-height: calc(100vh - 24px) !important; }
+    }
+    @supports (height: 100dvh) {
+      @media (min-width: 1024px) {
+        #canvas { max-height: calc(100dvh - 24px) !important; }
+      }
+    }
     #loading { position: fixed; inset: 0; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); background: radial-gradient(circle at 50% 18%, #17345e 0, #0b1934 34%, #071225 74%); color: #f6f1e8; text-align: center; }
     #orientation-hint { display: none; position: fixed; z-index: 10; inset: 0; place-items: center; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); background: #071225f5; color: #f6f1e8; text-align: center; }
     .orientation-panel { width: min(460px, 92vw); padding: 28px 24px; border: 1px solid #5b7697; border-radius: 18px; background: #0b1934; box-shadow: 0 22px 80px #0008; }
@@ -185,29 +195,46 @@
       // from visualViewport on every resize and again shortly after rotation.
       const fitCanvas = () => {
         const vv = window.visualViewport;
-        const w = vv ? vv.width : window.innerWidth;
-        const h = vv ? vv.height : window.innerHeight;
+        const root = document.documentElement;
+        // Use the smaller of visualViewport and the layout viewport:
+        // desktop scrollbars / browser chrome can make innerWidth wider
+        // than the actually visible area, which pushed the canvas (and
+        // its top-right header box) past the right edge.
+        const w = Math.min(vv ? vv.width : window.innerWidth, root.clientWidth || window.innerWidth);
+        const h = Math.min(vv ? vv.height : window.innerHeight, root.clientHeight || window.innerHeight);
         document.documentElement.classList.toggle('portrait', h > w && w < 900);
         window.__sbsViewportH = h; window.__sbsViewportW = w;
-        // Desktop: keep a small gutter so the top-right header box
-        // never sits flush against (and reads as clipped by) the
-        // browser window edge. Phones keep every pixel.
-        const gutter = w >= 1024 ? 12 : 0;
-        const cw = Math.min(w - gutter, (h - gutter) * 16 / 9);
-        const ch = cw * 9 / 16;
+        // Desktop: 24px total gutter (12px each side) so the top-right
+        // header box never sits flush against the browser window edge.
+        // Phones keep every pixel. Floor sizes so rounding can never
+        // push the right edge one pixel past the viewport.
+        const gutter = w >= 1024 ? 24 : 0;
+        const cw = Math.max(1, Math.floor(Math.min(w - gutter, (h - gutter) * 16 / 9)));
+        const ch = Math.max(1, Math.floor(cw * 9 / 16));
+        const left = Math.max(0, Math.min(w - cw, Math.floor((vv ? vv.offsetLeft : 0) + (w - cw) / 2)));
+        const top = Math.max(0, Math.min(h - ch, Math.floor((vv ? vv.offsetTop : 0) + (h - ch) / 2)));
         canvas.style.setProperty('width', cw + 'px', 'important');
         canvas.style.setProperty('height', ch + 'px', 'important');
+        canvas.style.setProperty('max-width', cw + 'px', 'important');
+        canvas.style.setProperty('max-height', ch + 'px', 'important');
         // Center inside the *visible* rect: Safari's tab/address bars eat
         // height in landscape, so the largest 16:9 box is height-limited
         // and side bars remain until the bars are gone (home-screen launch
         // on iPhone, real fullscreen elsewhere). Never stretch past 16:9.
         canvas.style.setProperty('position', 'fixed', 'important');
-        canvas.style.setProperty('left', ((vv ? vv.offsetLeft : 0) + (w - cw) / 2) + 'px', 'important');
-        canvas.style.setProperty('top', ((vv ? vv.offsetTop : 0) + (h - ch) / 2) + 'px', 'important');
+        canvas.style.setProperty('left', left + 'px', 'important');
+        canvas.style.setProperty('top', top + 'px', 'important');
         canvas.style.setProperty('margin', '0', 'important');
+        window.__sbsCanvasRect = { left, top, width: cw, height: ch, viewportWidth: w, viewportHeight: h };
+      };
+      const fitCanvasSoon = () => {
+        fitCanvas();
+        requestAnimationFrame(fitCanvas);
+        setTimeout(fitCanvas, 120);
+        setTimeout(fitCanvas, 400);
       };
       fitCanvas();
-      window.addEventListener('resize', fitCanvas);
+      window.addEventListener('resize', fitCanvasSoon);
       window.addEventListener('orientationchange', () => {
         fitCanvas();
         setTimeout(fitCanvas, 300);
@@ -217,8 +244,8 @@
         window.visualViewport.addEventListener('resize', fitCanvas);
         window.visualViewport.addEventListener('scroll', fitCanvas);
       }
-      document.addEventListener('fullscreenchange', () => { fitCanvas(); setTimeout(fitCanvas, 300); });
-      document.addEventListener('webkitfullscreenchange', () => { fitCanvas(); setTimeout(fitCanvas, 300); });
+      document.addEventListener('fullscreenchange', fitCanvasSoon);
+      document.addEventListener('webkitfullscreenchange', fitCanvasSoon);
       // Biggest-screen path: browsers require a user gesture for
       // fullscreen, so the first pointer press anywhere (touch, pen or
       // mouse) tries fullscreen + landscape lock once per session

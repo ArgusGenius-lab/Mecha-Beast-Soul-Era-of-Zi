@@ -252,7 +252,7 @@ static func header_slot_rect(kind: String) -> Rect2:
 	var lang := header_slot_size("language")
 	var back := header_slot_size("back")
 	var fs := header_slot_size("fullscreen")
-	var right := 1264.0 # 1280 canvas minus 16px header margin: corner box never touches/clips at the desktop window edge (Chen 2026-12-22)
+	var right := 1248.0 # 1280 canvas minus 32px header margin: Chen still saw the desktop corner box clipped at 16px, so keep a full safe margin inside the canvas (2026-12-22)
 	var y := 6.0
 	var h := 80.0 if compact else 52.0
 	match kind:
@@ -265,12 +265,12 @@ static func header_slot_rect(kind: String) -> Rect2:
 
 static func header_panel(bg: Color) -> PanelContainer:
 	# Header bars carry a wider side margin than content panels so the
-	# far-right language box sits 16px inside the canvas, matching
+	# far-right language box sits 32px inside the canvas, matching
 	# header_slot_rect(); at the old 10px it read as clipped on desktop.
 	var p := PanelContainer.new()
 	var style := box(bg, BORDER, 0).duplicate() as StyleBoxFlat
-	style.content_margin_left = 16
-	style.content_margin_right = 16
+	style.content_margin_left = 32
+	style.content_margin_right = 32
 	style.content_margin_top = 6
 	style.content_margin_bottom = 6
 	p.add_theme_stylebox_override("panel", style)
@@ -503,6 +503,30 @@ static func fullscreen_label() -> String:
 	if is_fullscreen():
 		return T("全螢幕：開")
 	return T("全螢幕：關") if fullscreen_supported() else T("全螢幕：不支援")
+
+static func bgm_toggle_label() -> String:
+	return T("ui.audio.bgm_on" if AudioDirector.is_music_enabled() else "ui.audio.bgm_off")
+
+static func attack_sfx_toggle_label() -> String:
+	return T("ui.audio.attack_sfx_on" if AudioDirector.is_attack_sfx_enabled() else "ui.audio.attack_sfx_off")
+
+## Shared BGM / attack-SFX switches (Chen 2026-12-22): title top bar and
+## battle pause use the same buttons, labels and persisted state.
+static func audio_toggle_button(kind: String, min_size: Vector2 = Vector2(0, 46)) -> Button:
+	var is_bgm := kind == "bgm"
+	var b := button(bgm_toggle_label() if is_bgm else attack_sfx_toggle_label(), "ghost", min_size, 15)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.clip_text = true
+	touch_button(b)
+	connect_header(b, "audio_" + kind, func() -> void:
+		AudioDirector.unlock_audio()
+		if is_bgm:
+			AudioDirector.set_music_enabled(not AudioDirector.is_music_enabled())
+			b.text = bgm_toggle_label()
+		else:
+			AudioDirector.set_attack_sfx_enabled(not AudioDirector.is_attack_sfx_enabled())
+			b.text = attack_sfx_toggle_label())
+	return b
 
 static func stat_line(u: BattleUnit) -> String:
 	return T("攻 {a}  防 {d}  移 {m}  射 {r}", {"a": u.atk, "d": u.def, "m": u.mov, "r": u.rng})

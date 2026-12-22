@@ -117,6 +117,9 @@ check("window.visualViewport" in shell and "const fitCanvas" in shell,
 for ev in ("'resize'", "'orientationchange'", "'fullscreenchange'",
            "'webkitfullscreenchange'"):
     check(ev in shell, f"fitCanvas refits on {ev}")
+check("const gutter = w >= 1024 ? 24 : 0" in shell
+      and "root.clientWidth" in shell and "Math.floor" in shell,
+      "desktop canvas gutter + visible-viewport clamp (no right-edge clip)")
 check("@media (orientation: portrait) and (max-width: 900px)" in shell
       and "html.portrait #orientation-hint" in shell,
       "portrait rotate hint (CSS + JS class)")
