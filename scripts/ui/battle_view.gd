@@ -472,6 +472,8 @@ var _draw_off := Vector2.ZERO
 var _draw_zoom := 1.0
 var fills: Dictionary = {}       # Vector2i -> Color
 var outlines: Dictionary = {}    # Vector2i -> Color
+var underlay_fills: Dictionary = {}    # enemy range preview, drawn first
+var underlay_outlines: Dictionary = {} # so player marks stay on top
 var selected_uid := 0
 var hover := Vector2i(-1, -1)
 var vis: Dictionary = {}         # uid -> visual state
@@ -631,6 +633,8 @@ func _vis(u: BattleUnit) -> Dictionary:
 func clear_marks() -> void:
 	fills.clear()
 	outlines.clear()
+	underlay_fills.clear()
+	underlay_outlines.clear()
 	queue_redraw()
 
 func is_animating() -> bool:
@@ -2950,6 +2954,10 @@ func _zone_rays(ctr: Vector2, phase: float, t: float, strength: float) -> void:
 	draw_circle(ctr, _px(5.0), Color(1.0, 0.96, 0.70, 0.9 * strength))
 
 func _draw_marks() -> void:
+	for p0: Vector2i in underlay_fills:
+		draw_colored_polygon(cell_polygon(p0, 1.0), underlay_fills[p0])
+	for p1: Vector2i in underlay_outlines:
+		draw_polyline(cell_polygon(p1, 2.0), underlay_outlines[p1], 3.0, true)
 	for p: Vector2i in fills:
 		var c: Color = fills[p]
 		draw_colored_polygon(cell_polygon(p, 1.0), c)

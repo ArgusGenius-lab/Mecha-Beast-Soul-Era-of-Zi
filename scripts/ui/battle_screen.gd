@@ -10,6 +10,17 @@ signal quit_to_title
 const T := GameData.TILE
 const MAP_POS := Vector2(24, 80)
 const MAP_AREA_SIZE := Vector2(780, 576)
+# Range colors (Chen 2026-12-22): player move blue, player attack vivid
+# magenta, enemy move orange, enemy attack red -- all clearly distinct.
+const PLAYER_MOVE_FILL := Color(0.15, 0.65, 1.0, 0.48)
+const PLAYER_MOVE_OUTLINE := Color(0.45, 0.85, 1.0, 0.95)
+const PLAYER_ATTACK_FILL := Color(1.0, 0.10, 0.85, 0.42)
+const PLAYER_ATTACK_SHAPE_FILL := Color(1.0, 0.05, 0.65, 0.62)
+const PLAYER_ATTACK_OUTLINE := Color(1.0, 0.35, 1.0, 0.98)
+const ENEMY_MOVE_FILL := Color(1.0, 0.55, 0.05, 0.38)
+const ENEMY_MOVE_OUTLINE := Color(1.0, 0.65, 0.10, 0.70)
+const ENEMY_ATTACK_FILL := Color(1.0, 0.12, 0.16, 0.32)
+const ENEMY_ATTACK_OUTLINE := Color(1.0, 0.25, 0.28, 0.98)
 
 var campaign: Campaign
 var stage_index := 0
@@ -329,11 +340,41 @@ func _range_tiles(u: BattleUnit, radius: int) -> Array:
 				out.append(q)
 	return out
 
+## Enemy whose ranges are previewed: the clicked (inspect) enemy stays
+## pinned; hovering another enemy previews it temporarily. Targeting
+## modes never preview, so player attack/skill aiming is undisturbed.
+func _preview_enemy() -> BattleUnit:
+	if state == null or busy or over or mode not in ["idle", "move", "action"]:
+		return null
+	var hu := state.unit_at(hover_tile) if state.in_bounds(hover_tile) else null
+	if hu != null and hu.side == "enemy":
+		return hu
+	if inspect != null and inspect.alive and inspect.side == "enemy":
+		return inspect
+	return null
+
+func _apply_enemy_range_preview() -> void:
+	var enemy := _preview_enemy()
+	if enemy == null:
+		return
+	var preview := state.enemy_range_preview(enemy)
+	var attack: Dictionary = preview.attack
+	var move: Dictionary = preview.move
+	for p: Vector2i in attack:
+		view.underlay_fills[p] = ENEMY_ATTACK_FILL
+	for p2: Vector2i in move:
+		if not attack.has(p2):
+			view.underlay_fills[p2] = ENEMY_MOVE_FILL
+		view.underlay_outlines[p2] = ENEMY_MOVE_OUTLINE
+	for cell: Vector2i in state.occupied_cells(enemy):
+		view.underlay_outlines[cell] = ENEMY_ATTACK_OUTLINE
+
 func _refresh_marks() -> void:
 	view.clear_marks()
 	view.selected_uid = selected.uid if selected != null else 0
 	if state == null:
 		return
+	_apply_enemy_range_preview()
 	match mode:
 		"move":
 			if selected != null:
@@ -341,51 +382,39 @@ func _refresh_marks() -> void:
 				if not selected.moved:
 					for p: Vector2i in reach:
 						for cell: Vector2i in state.occupied_cells(selected, p):
-							view.fills[cell] = Color(0.15, 0.65, 1.0, 0.48)
-						view.outlines[p] = Color(0.45, 0.85, 1.0, 0.95)
+							view.fills[cell] = PLAYER_MOVE_FILL
+						view.outlines[p] = PLAYER_MOVE_OUTLINE
 				# attackable enemies from current position
 				for t: BattleUnit in state.targets_in_range(selected, selected.pos, state.eff_rng(selected)):
-					_mark_unit_outline(t, Color(1, 0.3, 0.35, 0.95))
+					_mark_unit_outline(t, PLAYER_ATTACK_OUTLINE)
 		"attack":
 			if selected != null:
 				for p: Vector2i in _range_tiles(selected, state.eff_rng(selected)):
-					view.fills[p] = Color(1, 0.3, 0.3, 0.2)
+					view.fills[p] = PLAYER_ATTACK_FILL
 				for t: BattleUnit in state.targets_in_range(selected, selected.pos, state.eff_rng(selected)):
-					_mark_unit_outline(t, Color(1, 0.3, 0.35, 0.95))
+					_mark_unit_outline(t, PLAYER_ATTACK_OUTLINE)
 		"skill_target":
 			if selected != null:
 				var sid := str(pending.get("skill", ""))
 				for p: Vector2i in _range_tiles(selected, state.skill_range(selected, sid)):
-					view.fills[p] = Color(1.0, 0.65, 0.2, 0.2)
+					view.fills[p] = PLAYER_ATTACK_FILL
 				var hu2:= state.unit_at(hover_tile) if state.in_bounds(hover_tile) else null
 				if hu2!= null and state.skill_targets(selected, sid).has(hu2):
 					for p2: Vector2i in state.skill_shape_tiles(selected, sid, hu2.pos):
-						view.fills[p2] = Color(1.0, 0.35, 0.15, 0.55)
+						view.fills[p2] = PLAYER_ATTACK_SHAPE_FILL
 				for t: BattleUnit in state.skill_targets(selected, sid):
-					_mark_unit_outline(t, Color(1.0, 0.8, 0.3, 0.95))
+					_mark_unit_outline(t, PLAYER_ATTACK_OUTLINE)
 		"combo_target":
 			if selected != null:
 				for p: Vector2i in _range_tiles(selected, state.eff_rng(selected)):
-					view.fills[p] = Color(1.0, 0.85, 0.3, 0.18)
+					view.fills[p] = PLAYER_ATTACK_FILL
 				for t: BattleUnit in state.targets_in_range(selected, selected.pos, state.eff_rng(selected)):
-					_mark_unit_outline(t, Color(1.0, 0.85, 0.3, 0.95))
+					_mark_unit_outline(t, PLAYER_ATTACK_OUTLINE)
 				var partner: BattleUnit = pending.get("partner")
 				if partner != null:
 					_mark_unit_outline(partner, Color(0.4, 1.0, 0.6, 0.95))
 		"action", "idle":
 			pass
-	# enemy threat preview on hover
-	var hu := state.unit_at(hover_tile) if state.in_bounds(hover_tile) else null
-	if hu != null and hu.side == "enemy" and mode in ["idle", "move", "action"] and not busy:
-		var threat: Dictionary = {}
-		var reach2 := state.reachable(hu)
-		for p: Vector2i in reach2:
-			for cell: Vector2i in state.occupied_cells(hu, p):
-				for q: Vector2i in state.tiles_within(cell, state.eff_rng(hu)):
-					threat[q] = true
-		for q: Vector2i in threat:
-			if not view.fills.has(q):
-				view.fills[q] = Color(1.0, 0.2, 0.3, 0.14)
 	view.queue_redraw()
 
 func _on_hover(tile: Vector2i) -> void:
@@ -403,9 +432,11 @@ func _focus_unit() -> BattleUnit:
 		var h := state.unit_at(hover_tile)
 		if h != null:
 			return h
-	if selected != null:
-		return selected
-	return inspect
+	# A clicked enemy (inspect) wins over the current selection so its
+	# range legend is visible; selecting a player unit clears inspect.
+	if inspect != null:
+		return inspect
+	return selected
 
 func _refresh_info() -> void:
 	UiKit.clear(_panel_info)
@@ -467,6 +498,18 @@ func _refresh_info() -> void:
 	if u.max_en > 0:
 		names.add_child(UiKit.label(UiKit.T("ui.energy", {"value": "●".repeat(u.en) + "○".repeat(maxi(0, u.max_en - u.en))}), 13, UiKit.CYAN))
 	_panel_info.add_child(UiKit.label(UiKit.stat_line(u), 14, UiKit.TEXT))
+	if u.side == "enemy" and mode in ["idle", "move", "action"]:
+		for legend: Array in [[ENEMY_MOVE_FILL, "ui.enemy_range_move"], [ENEMY_ATTACK_FILL, "ui.enemy_range_attack"]]:
+			var legend_row := HBoxContainer.new()
+			legend_row.add_theme_constant_override("separation", 8)
+			var swatch := ColorRect.new()
+			swatch.color = legend[0]
+			swatch.custom_minimum_size = Vector2(20, 14)
+			swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			legend_row.add_child(swatch)
+			legend_row.add_child(UiKit.wrap_label(UiKit.T(str(legend[1])), 13, UiKit.TEXT))
+			_panel_info.add_child(legend_row)
+		_panel_info.add_child(UiKit.wrap_label(UiKit.T("ui.enemy_range_note"), 11, UiKit.MUTED))
 	if u.is_fused() and u.side == "player":
 		_panel_info.add_child(UiKit.label(UiKit.T("ui.fusion_turns", {"turns": u.fuse_turns}), 13, UiKit.ORANGE_HI))
 		var split_warn := state.fusion_split_warning(u)

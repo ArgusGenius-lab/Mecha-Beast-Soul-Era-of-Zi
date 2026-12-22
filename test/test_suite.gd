@@ -35,6 +35,7 @@ func _run() -> void:
 	_test_zone_visuals()
 	_test_enemy_ai()
 	_test_enemy_fusion()
+	_test_enemy_range_preview()
 	_test_victory()
 	_test_campaign()
 	_test_season2()
@@ -1959,6 +1960,56 @@ func _test_enemy_fusion() -> void:
 			flagged4 += 1
 	_check(flagged4 == 0, "undefined enemy pair not telegraphed")
 
+func _test_enemy_range_preview() -> void:
+	# Click-inspect ranges (Chen 2026-12-22): move cells follow terrain
+	# access, attack cells include move-then-basic-attack threat.
+	var st := _blank_stage(["combo", "terrain"])
+	var rows: Array = st.map
+	rows[4] = ".....w......"
+	rows[5] = ".....#......"
+	st.map = rows
+	st.enemies = [["hyena", 4, 4], ["scorpion", 9, 1]]
+	var b := BattleState.new()
+	b.setup(st, _roster(["tiger"]))
+	var hyena := _by_id(b, "hyena")
+	var preview := b.enemy_range_preview(hyena)
+	_check((preview.move as Dictionary).has(Vector2i(4, 4)), "enemy preview move includes current tile")
+	_check(not (preview.move as Dictionary).has(Vector2i(5, 4)), "land enemy preview excludes deep water")
+	_check(not (preview.move as Dictionary).has(Vector2i(5, 5)), "enemy preview excludes ruin standing tile")
+	_check((preview.attack as Dictionary).has(Vector2i(0, 4)), "enemy attack preview includes move then basic attack")
+	_check(not (preview.attack as Dictionary).has(Vector2i(11, 8)), "enemy attack preview bounded")
+	# A turret cannot move, but its long basic range still threatens.
+	var bt := _battle(["combo"], ["tiger"], [["defense_turret", 6, 4]])
+	var turret := _by_id(bt, "defense_turret")
+	var tp := bt.enemy_range_preview(turret)
+	_check((tp.move as Dictionary).size() == 1 and (tp.move as Dictionary).has(turret.pos), "turret preview move only current tile")
+	_check((tp.attack as Dictionary).has(Vector2i(2, 4)), "turret preview attack range 4")
+	# 2x2 boss: move cells expand the whole footprint, never stop on ruin.
+	var bb := _battle(["combo", "terrain"], ["tiger"], [["boss_swordsman", 6, 4]])
+	var boss := _by_id(bb, "boss_swordsman")
+	var bp := bb.enemy_range_preview(boss)
+	_check((bp.move as Dictionary).has(Vector2i(7, 5)), "2x2 enemy preview expands footprint")
+	_check((bp.attack as Dictionary).size() > (bp.move as Dictionary).size(), "2x2 enemy preview attack wider than move")
+	# Enemy fusion skills count from the current stance at next-turn EN:
+	# fusion strike / core burst range 2 reaches beyond a range-1 body
+	# that cannot move (mov forced 0 here to isolate the skill ring).
+	var bf := _battle(["combo", "enemy_fusion"], ["tiger"], [["hyena", 6, 4], ["scorpion", 7, 4]])
+	var leaves: Array = [_by_id(bf, "hyena"), _by_id(bf, "scorpion")]
+	var fused := bf.make_fused(leaves, leaves[0], true, leaves)
+	fused.mov = 0
+	fused.rng = 1
+	var fp := bf.enemy_range_preview(fused)
+	_check((fp.attack as Dictionary).has(fused.pos + Vector2i(2, 0)), "enemy preview includes fusion skill range")
+	_check(not (fp.attack as Dictionary).has(fused.pos + Vector2i(3, 0)), "enemy preview skill range bounded")
+	# Stun: no move, no attack next enemy turn.
+	hyena.status["stun"] = 1
+	var sp := b.enemy_range_preview(hyena)
+	_check(bool(sp.controlled) and (sp.attack as Dictionary).is_empty(), "stunned enemy preview has no attack range")
+	_check((sp.move as Dictionary).size() == 1, "stunned enemy preview move only current tile")
+	# Legend keys exist in all five languages.
+	for key: String in ["ui.enemy_range_move", "ui.enemy_range_attack", "ui.enemy_range_note"]:
+		_check(I18n.has_key(key), "enemy range legend key " + key)
+
 func _test_victory() -> void:
 	var b := _battle(["combo"], ["tiger"], [["hyena", 8, 7]])
 	b.kill(_by_id(b, "hyena"))
@@ -2613,6 +2664,36 @@ func _test_scenes() -> void:
 		screen.call("click_tile", Vector2i(5, 2))
 		await get_tree().process_frame
 		_check(screen.get("inspect_tile") == Vector2i(5, 2) and screen.get("mode") == "attack", "empty tile click keeps attack targeting")
+		# Clicking an enemy pins its orange move / red attack preview under
+		# the player's blue move marks without dropping the selection
+		# (Chen 2026-12-22); player attack marks are vivid magenta.
+		screen.set("mode", "move")
+		screen.call("_refresh_all")
+		var enemy0: BattleUnit = st.side_units("enemy")[0]
+		screen.call("click_tile", enemy0.pos)
+		await get_tree().process_frame
+		var battle_view: Variant = screen.get("view")
+		_check(screen.get("inspect") == enemy0 and screen.get("selected") == tiger and screen.get("mode") == "move", "click enemy previews without dropping selection")
+		_check((battle_view.get("underlay_fills") as Dictionary).values().has(BattleScreen.ENEMY_MOVE_FILL), "enemy move preview orange")
+		_check((battle_view.get("underlay_fills") as Dictionary).values().has(BattleScreen.ENEMY_ATTACK_FILL), "enemy attack preview red")
+		_check((battle_view.get("fills") as Dictionary).values().has(BattleScreen.PLAYER_MOVE_FILL), "player move marks stay blue on top")
+		screen.call("deselect")
+		screen.call("click_tile", enemy0.pos)
+		screen.set("hover_tile", Vector2i(-1, -1))
+		screen.call("_refresh_marks")
+		await get_tree().process_frame
+		_check(screen.get("inspect") == enemy0 and not (battle_view.get("underlay_fills") as Dictionary).is_empty(), "clicked enemy range stays pinned after hover leaves")
+		var legend_found := false
+		for node2: Node in screen.find_children("*", "Label", true, false):
+			if (node2 as Label).text == UiKit.T("ui.enemy_range_move"):
+				legend_found = true
+		_check(legend_found, "enemy range legend shown")
+		screen.call("select_unit", tiger)
+		screen.set("mode", "attack")
+		screen.call("_refresh_marks")
+		await get_tree().process_frame
+		_check((battle_view.get("fills") as Dictionary).values().has(BattleScreen.PLAYER_ATTACK_FILL), "player attack range vivid magenta")
+		_check((battle_view.get("underlay_fills") as Dictionary).is_empty(), "enemy preview hidden while targeting")
 		screen.set("mode", "move")
 		screen.call("click_tile", Vector2i(tiger.pos.x + 1, tiger.pos.y))
 		await get_tree().process_frame
