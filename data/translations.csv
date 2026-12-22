@@ -1078,3 +1078,15 @@ unit.bear.role,敵・重裝,敌・重装,Enemy · Heavy,敵・重装,적 · 중�
 unit.croc.role,敵・突擊,敌・突击,Enemy · Assault,敵・突撃,적 · 돌격
 unit.boss_croc.role,首領,首领,Boss,ボス,보스
 unit.boss_bear.role,首領,首领,Boss,ボス,보스
+unit.tiger.role,突擊型,突击型,Assault,突撃型,돌격형
+unit.wolf.role,機動型,机动型,Mobile,機動型,기동형
+unit.eagle.role,空戰型,空战型,Air Combat,空戦型,공중전형
+unit.rhino.role,重裝型,重装型,Heavy Armor,重装型,중장형
+unit.turtle.role,支援型,支援型,Support,支援型,지원형
+unit.fox.role,干擾型,干扰型,Disruptor,攪乱型,교란형
+unit.tiger.desc,"以灼熱利爪撕裂敵陣的近戰主力,無法通過水域。","以灼热利爪撕裂敌阵的近战主力,无法通过水域。",Frontline melee ace that tears enemy lines with searing claws. Cannot cross water.,灼熱の爪で敵陣を切り裂く近接主力。水域は通過できない。,작열하는 발톱으로 적진을 찢는 근접 주력. 수역은 통과할 수 없다.
+unit.wolf.desc,"移動力最高,擅長連斬與繞後。","移动力最高,擅长连斩与绕后。",Highest mobility. Excels at combo slashes and flanking.,移動力は最高。連斬と背後への回り込みが得意。,이동력이 가장 높고 연속 베기와 후방 침투에 능하다.
+unit.eagle.desc,"飛行單位,可穿越水域與廢墟上空(廢墟不可停留)並遠距離雷擊。","飞行单位,可穿越水域与废墟上空(废墟不可停留)并远距离雷击。",Flying unit. Crosses water and ruins (cannot stop on ruins) and strikes with long-range lightning.,飛行ユニット。水域と廃墟の上空を通過でき（廃墟には停止不可）、遠距離雷撃を行う。,비행 유닛. 수역과 폐허 상공을 통과하며(폐허에 정지 불가) 원거리 번개를 쏜다.
+unit.rhino.desc,"裝甲極厚的前線盾牌,衝撞造成震盪。","装甲极厚的前线盾牌,冲撞造成震荡。",Heavily armored frontline shield. Its charge causes shockwaves.,装甲の厚い前線の盾。突進で衝撃波を起こす。,장갑이 두꺼운 전선의 방패. 돌진으로 충격파를 일으킨다.
+unit.turtle.desc,"可穿越水域,背負水炮與修復裝置的後勤要塞。","可穿越水域,背负水炮与修复装置的后勤要塞。",Crosses water. A support fortress carrying a water cannon and repair systems.,水域を通過できる。水砲と修復装置を背負う後方支援要塞。,수역을 통과할 수 있다. 물대포와 수리 장치를 갖춘 지원 요새다.
+unit.fox.desc,以幻光削弱敵人並強化友軍。,以幻光削弱敌人并强化友军。,Weakens enemies and empowers allies with phantom light.,幻光で敵を弱体化し、味方を強化する。,환상의 빛으로 적을 약화시키고 아군을 강화한다.

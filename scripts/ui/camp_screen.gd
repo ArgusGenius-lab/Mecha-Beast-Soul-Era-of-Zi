@@ -68,11 +68,15 @@ func _ready() -> void:
 	var hr := HBoxContainer.new()
 	hr.add_theme_constant_override("separation", UiKit.header_separation())
 	head.add_child(hr)
-	_header_title = UiKit.label(UiKit.T("戰役準備・格納庫"), 18 if compact else 24, UiKit.ORANGE_HI)
+	var title_text := UiKit.T("戰役準備・格納庫")
+	# Long locales (EN "CAMPAIGN PREP · HANGAR") must not clip: shrink the
+	# font and reserve the full text width instead of a fixed 260px slot.
+	var title_size := 18 if compact else (19 if title_text.length() > 14 else 24)
+	_header_title = UiKit.label(title_text, title_size, UiKit.ORANGE_HI)
 	_header_title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_header_title.clip_text = true
+	_header_title.clip_text = false
 	_header_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_header_title.custom_minimum_size.x = 300 if compact else 260
+	_header_title.custom_minimum_size.x = 300 if compact else 345
 	hr.add_child(_header_title)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -160,12 +164,12 @@ func _refresh_resources() -> void:
 		row.add_theme_constant_override("separation", 4)
 		row.tooltip_text = "%s:%s" % [GameData.item_name(id), GameData.item_desc(id)]
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
-		row.add_child(UiKit.icon_rect(UiKit.item_tex(id), Vector2(28, 28)))
-		var res_label := UiKit.label("%s %d" % [GameData.item_name(id), campaign.count(id)], 10 if UiKit.ui_scale() > 1.0 else 14, UiKit.TEXT)
+		row.add_child(UiKit.icon_rect(UiKit.item_tex(id), Vector2(24, 24)))
+		var res_label := UiKit.label("%s %d" % [GameData.item_name(id), campaign.count(id)], 10 if UiKit.ui_scale() > 1.0 else 13, UiKit.TEXT)
 		res_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		res_label.clip_text = true
+		res_label.clip_text = false
 		res_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		res_label.custom_minimum_size.x = 118 if UiKit.ui_scale() > 1.0 else 100
+		res_label.custom_minimum_size.x = 118 if UiKit.ui_scale() > 1.0 else 122
 		row.add_child(res_label)
 		_res_box.add_child(row)
 

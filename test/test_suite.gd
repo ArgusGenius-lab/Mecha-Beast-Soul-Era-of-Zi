@@ -2513,6 +2513,11 @@ func _test_localization() -> void:
 	for cp: Variant in missing:
 		sample += String.chr(int(cp))
 	_check(missing.is_empty(), "font glyph coverage missing: " + sample)
+	# Audit 2026-12-22: player unit role/desc must be localized, not fall
+	# back to the zh_TW data strings in other locales.
+	for uid: String in ["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]:
+		_check(I18n.has_key("unit." + uid + ".role"), "unit role key " + uid)
+		_check(I18n.has_key("unit." + uid + ".desc"), "unit desc key " + uid)
 
 func _test_tuning() -> void:
 	_check(TuningStore.get_value("gameplay.enemy.damage_multiplier") != null, "enemy damage tuning")
