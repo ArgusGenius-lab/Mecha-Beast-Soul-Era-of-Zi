@@ -122,8 +122,16 @@ static func recipe_key(a: String, b: String) -> String:
 func recipe_known(r: Dictionary) -> bool:
 	return known_recipes.has(recipe_key(str(r.a), str(r.b)))
 
+## Stage-gated recipes (Chen 2026-12-22: stage 8 opens the full Dragon
+## Emperor recipe book) become visible once that stage is cleared.
+## Derived from `cleared`, so old saves that already cleared the stage
+## get them automatically and no save-format change is needed.
+func recipe_stage_unlocked(r: Dictionary) -> bool:
+	var stage_no := int(r.get("unlock_stage", 0))
+	return stage_no > 0 and cleared.has("s%d" % stage_no)
+
 func recipe_visible(r: Dictionary) -> bool:
-	return not bool(r.get("hidden", false)) or recipe_known(r)
+	return not bool(r.get("hidden", false)) or recipe_known(r) or recipe_stage_unlocked(r)
 
 func can_afford(a: String, b: String) -> bool:
 	if a == b:
