@@ -697,7 +697,10 @@ const SOULS := {
 }
 
 # --------------------------------------------------------------------------
-# Crafting recipes (two ingredients -> one result). hidden recipes stay "???" until made.
+# Crafting recipes (two ingredients -> one result). hidden recipes stay "???"
+# until made, unless unlock_stage is set: clearing that stage opens the
+# recipe in the book (Chen 2026-12-22: stage 8 opens the full Dragon
+# Emperor series -- dragon_fang / dragon_scale / reactor).
 # --------------------------------------------------------------------------
 const RECIPES: Array = [
 	{"a": "alloy", "b": "alloy", "out": "claw"},
@@ -713,9 +716,9 @@ const RECIPES: Array = [
 	{"a": "crystal_shield", "b": "cell", "out": "arrester"},
 	{"a": "thruster", "b": "shard", "out": "blast_core"},
 	{"a": "sensor", "b": "thruster", "out": "arc_core"},
-	{"a": "flame_fang", "b": "thunder_cannon", "out": "dragon_fang", "hidden": true},
-	{"a": "lava_armor", "b": "arrester", "out": "dragon_scale", "hidden": true},
-	{"a": "blast_core", "b": "arc_core", "out": "reactor", "hidden": true},
+	{"a": "flame_fang", "b": "thunder_cannon", "out": "dragon_fang", "hidden": true, "unlock_stage": 8},
+	{"a": "lava_armor", "b": "arrester", "out": "dragon_scale", "hidden": true, "unlock_stage": 8},
+	{"a": "blast_core", "b": "arc_core", "out": "reactor", "hidden": true, "unlock_stage": 8},
 	{"a": "dragon_soul", "b": "qilin_soul", "out": "yellow_dragon_soul", "hidden": true},
 	{"a": "phoenix_soul", "b": "tortoise_soul", "out": "taiji_soul", "hidden": true},
 ]
@@ -834,6 +837,12 @@ static func first_clear_unlock_preview(stage_index: int) -> Array:
 			triples += 1
 	if triples > 0:
 		out.append({"key": "ui.unlock_preview_triple_blueprints", "params": {"n": triples}})
+	var dragon_recipes := 0
+	for r: Dictionary in RECIPES:
+		if int(r.get("unlock_stage", 0)) == stage_no:
+			dragon_recipes += 1
+	if dragon_recipes > 0:
+		out.append({"key": "ui.unlock_preview_dragon_recipes", "params": {"n": dragon_recipes}})
 	var st := stage(stage_index)
 	if str(st.get("codex_reward", "")) != "":
 		out.append({"key": "ui.unlock_preview_codex", "params": {}})

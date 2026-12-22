@@ -3069,6 +3069,27 @@ func _test_pacing() -> void:
 	var prev8 := GameData.first_clear_unlock_preview(7)
 	_check(prev8.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_triple_blueprints" and int(h.params.n) == 4), "s8 preview: 4 triple blueprints")
 	_check(prev8.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_recruit"), "s8 preview: recruit next stage")
+	_check(prev8.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_dragon_recipes" and int(h.params.n) == 3), "s8 preview: 3 dragon recipes")
+	# Dragon Emperor recipe book (Chen 2026-12-22): the 3 dragon-series
+	# recipes stay hidden until stage 8 is cleared, then open in full;
+	# old saves that already cleared s8 get them from `cleared` alone.
+	var dragon_recipes: Array = GameData.RECIPES.filter(func(r: Dictionary) -> bool: return GameData.equip_series_id(str(r.out)) == "dragon")
+	_check(dragon_recipes.size() == 3 and dragon_recipes.all(func(r: Dictionary) -> bool: return int(r.get("unlock_stage", 0)) == 8), "3 dragon recipes gated on stage 8")
+	var c_dr := Campaign.new()
+	c_dr.new_game()
+	_check(dragon_recipes.all(func(r: Dictionary) -> bool: return not c_dr.recipe_visible(r)), "dragon recipes hidden before s8 clear")
+	c_dr.apply_victory(7, 9, {})
+	_check(dragon_recipes.all(func(r: Dictionary) -> bool: return c_dr.recipe_visible(r) and c_dr.recipe_stage_unlocked(r)), "dragon recipes open after s8 clear")
+	var soul_recipe := GameData.find_recipe("dragon_soul", "qilin_soul")
+	_check(not c_dr.recipe_visible(soul_recipe), "soul hidden recipe stays hidden after s8")
+	var old_dr := Campaign.new()
+	old_dr.new_game()
+	var d_dr := old_dr.to_dict()
+	d_dr["cleared"] = {"s8": {"turns": 9, "rank": "A"}}
+	d_dr["known_recipes"] = {}
+	var loaded_dr := Campaign.new()
+	loaded_dr.new_game()
+	_check(loaded_dr.from_dict(d_dr) and dragon_recipes.all(func(r: Dictionary) -> bool: return loaded_dr.recipe_visible(r)), "old save cleared s8: dragon recipes backfilled")
 	var prev10 := GameData.first_clear_unlock_preview(9)
 	_check(prev10.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_triple_blueprints" and int(h.params.n) == 4), "s10 preview: 4 triple blueprints")
 	_check(prev10.any(func(h: Dictionary) -> bool: return h.key == "ui.unlock_preview_codex"), "s10 preview: codex")

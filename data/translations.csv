@@ -925,6 +925,7 @@ ui.unlock_preview_codex,三機合體進階圖鑑權限,三机合体进阶图鉴�
 ui.unlock_preview_recruit,新機體入隊,新机体入队,a new mech joins the squad,新機体が入隊,새 기체 합류
 ui.unlock_preview_next_stage,第 {n} 關開放,第 {n} 关开放,Stage {n} opens,第{n}話解放,{n}스테이지 개방
 ui.unlock_preview_shards,核心碎片 x{n},核心碎片 x{n},Core Shards x{n},コア破片 x{n},코어 파편 x{n}
+ui.unlock_preview_dragon_recipes,龍皇全系列配方集 {n} 種,龙皇全系列配方集 {n} 种,full Dragon Emperor recipe book ({n} recipes),龍皇全系列レシピ集 {n} 種,용황 전 시리즈 레시피 {n}종
 skill.flame_claw.desc,烈虎專屬技，灼熱利爪強力一擊，目標格留下火焰。,烈虎专属技，灼热利爪强力一击，目标格留下火焰。,Blaze Tiger exclusive: a searing claw strike that leaves fire on the target tile.,烈虎専用技。灼熱の爪で強撃し、対象マスに炎を残す。,"열호 전용기. 작열 발톱 강타, 대상 칸에 화염을 남긴다."
 skill.gale_slash.desc,疾風狼專屬技，疾風雙斬連擊，目標格留下風元素。,疾风狼专属技，疾风双斩连击，目标格留下风元素。,Gale Wolf exclusive: twin wind slashes leaving wind on the target tile.,疾風狼専用技。疾風の双斬連撃、対象マスに風を残す。,"질풍늑대 전용기. 질풍 쌍참 연격, 대상 칸에 바람을 남긴다."
 skill.thunder_dive.desc,蒼雷鷹專屬技，遠距離雷霆俯衝，目標格留下雷元素。,苍雷鹰专属技，远距离雷霆俯冲，目标格留下雷元素。,Thunder Eagle exclusive: a long-range thunder dive leaving thunder on the target tile.,蒼雷鷹専用技。遠距離雷撃ダイブ、対象マスに雷を残す。,"창뢰응 전용기. 원거리 뇌정 강하, 대상 칸에 번개를 남긴다."

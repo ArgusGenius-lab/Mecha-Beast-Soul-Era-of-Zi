@@ -501,7 +501,7 @@ func _build_forge() -> void:
 	UiKit.at(out_panel, 0, 0, 120, 120)
 	out_box.add_child(out_panel)
 	if not recipe.is_empty():
-		var known := campaign.recipe_known(recipe) or not bool(recipe.get("hidden", false))
+		var known := campaign.recipe_visible(recipe)
 		var ic2 := UiKit.icon_rect(UiKit.item_tex(str(recipe.out)) if known else null, Vector2(84, 84))
 		ic2.position = Vector2(18, 18)
 		out_box.add_child(ic2)
@@ -511,14 +511,14 @@ func _build_forge() -> void:
 			out_box.add_child(q)
 	var nm_text := UiKit.T("放入兩個道具")
 	if not recipe.is_empty():
-		var kn := campaign.recipe_known(recipe) or not bool(recipe.get("hidden", false))
+		var kn := campaign.recipe_visible(recipe)
 		nm_text = GameData.item_name(str(recipe.out)) if kn else UiKit.T("???(未知的配方)")
 	elif forge_a != "" and forge_b != "":
 		nm_text = UiKit.T("這個組合無法合成")
 	var rl := UiKit.label(nm_text, 18, UiKit.TEXT)
 	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mid.add_child(rl)
-	if not recipe.is_empty() and GameData.EQUIP.has(str(recipe.out)) and (campaign.recipe_known(recipe) or not bool(recipe.get("hidden", false))):
+	if not recipe.is_empty() and GameData.EQUIP.has(str(recipe.out)) and (campaign.recipe_visible(recipe)):
 		var dd := UiKit.wrap_label(GameData.item_desc(str(recipe.out)), 13, UiKit.MUTED)
 		dd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		mid.add_child(dd)
