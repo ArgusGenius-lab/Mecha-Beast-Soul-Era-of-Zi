@@ -19,7 +19,7 @@ var forge_a := ""
 var forge_b := ""
 var forge_msg := ""
 var forge_msg_color := UiKit.MUTED
-var codex_page := "合體"
+var codex_page := "機獸檔案"
 var codex_series_filter := ""  # "" = all series; ids come from GameData.SERIES
 var codex_detail_key := ""  # fusion key shown in codex detail; "" = list
 var deploy_highlight_id := ""  # unit whose starting tile is highlighted
@@ -661,7 +661,7 @@ func _forge_craft() -> void:
 func _build_codex() -> void:
 	var nav := _frame(0, 0, 220, 594)
 	nav.add_child(UiKit.label(UiKit.T("圖鑑"), 18, UiKit.CYAN))
-	for page: String in ["合體", "敵軍檔案", "元素反應", "屬性與地形", "裝備系列"]:
+	for page: String in ["機獸檔案", "敵軍檔案", "元素反應", "屬性與地形", "裝備系列"]:
 		var b := UiKit.button(UiKit.T(page), "normal", Vector2(0, 42), 16)
 		UiKit.set_selected(b, page == codex_page)
 		b.pressed.connect(func() -> void:
@@ -676,7 +676,7 @@ func _build_codex() -> void:
 	var body := _frame(230, 0, 1018, 594)
 	var lst := _scroll_in(body)
 	match codex_page:
-		"合體":
+		"機獸檔案":
 			if codex_detail_key != "":
 				_codex_fusion_detail(lst, codex_detail_key)
 			else:

@@ -1062,6 +1062,7 @@ battle.alert_lv4_warn,黑金警報：AI進化至Lv.4，敵軍攻防+50%、耐久
 黑金警報：最高警戒！首領穿戴雙CAS外掛，敵軍合體上限提升至三組——證明你是Zi紀元的霸主！,黑金警報：最高警戒！首領穿戴雙CAS外掛，敵軍合體上限提升至三組——證明你是Zi紀元的霸主！,黑金警报：最高警戒！首领穿戴双CAS外挂，敌军合体上限提升至三组——证明你是Zi纪元的霸主！,BLACK-GOLD ALERT: Maximum alert! The boss wears twin CAS armor and enemy fusions rise to three groups—prove you are the Overlord of the Zi Era!,黒金警報：最高警戒！ボスはCAS二点装着、敵合体上限は三組――Zi紀元の覇者であることを証明せよ！,흑금 경보: 최고 경계! 보스가 CAS 2개를 착용하고 적 합체 상한이 3조로 상승했습니다——Zi 기원의 패왕임을 증명하십시오!
 ui.deploy_empty,至少選擇 1 台機體才能出擊,至少选择 1 台机体才能出击,Select at least 1 unit to sortie,出撃には最低1機の選択が必要です,출격하려면 최소 1기를 선택해야 합니다
 敵軍檔案,敵軍檔案,敌军档案,Enemy Files,敵軍ファイル,적군 파일
+機獸檔案,機獸檔案,机兽档案,Beast Files,機獣ファイル,기수 파일
 ui.codex_enemy.count,敵軍收錄 {a} / {b},敌军收录 {a} / {b},Enemies recorded {a} / {b},敵軍記録 {a} / {b},적군 기록 {a} / {b}
 ui.codex_enemy.hint,擊破敵軍並通關後收錄檔案；未收錄顯示黑影。獨立收藏，不影響藍圖與其他解鎖。,击破敌军并通关后收录档案；未收录显示黑影。独立收藏，不影响蓝图与其他解锁。,Defeat an enemy and clear the stage to record its file. Unrecorded entries show as silhouettes. A separate collection — it never gates blueprints or other unlocks.,敵を撃破してクリアすると記録される。未記録は黒影表示。独立コレクションで、設計図や他の解放には影響しない。,적을 격파하고 스테이지를 클리어하면 기록됩니다. 미기록은 검은 그림자로 표시됩니다. 독립 수집으로 설계도나 다른 해금에 영향을 주지 않습니다.
 ui.codex_enemy.base,敵軍機體,敌军机体,Enemy Units,敵軍機体,적군 기체
