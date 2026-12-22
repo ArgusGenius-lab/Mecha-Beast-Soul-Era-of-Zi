@@ -21,7 +21,18 @@
     // this BEFORE the game starts: an update that finishes installing
     // mid-session must never reload the page under the player (it looks
     // like a crash, e.g. entering stage 9); it applies next launch.
-    if ('serviceWorker' in navigator) {
+    // Engine start waits on this gate (see start() below) so a waiting
+    // update activates and reloads BEFORE the old build boots; without
+    // it the check raced game startup, lost, and a reopen still served
+    // the previous build (Chen 2026-12-22: reopened after deploy, squad
+    // still stuck at 1). Timeouts keep a stuck worker from ever
+    // blocking loading: worst case the old build starts and the update
+    // applies next launch, as before.
+    window.__sbsSwGate = new Promise((resolve) => {
+      if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) {
+        resolve();
+        return;
+      }
       let swReloaded = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (swReloaded || window.__sbsGameReady || !sessionStorage.getItem('sw-update-pending')) return;
@@ -29,24 +40,43 @@
         sessionStorage.removeItem('sw-update-pending');
         location.reload();
       });
-      navigator.serviceWorker.getRegistration().then((reg) => {
-        if (!reg) return;
-        const activate = (worker) => {
-          if (!worker || !navigator.serviceWorker.controller || window.__sbsGameReady) return;
-          sessionStorage.setItem('sw-update-pending', '1');
-          worker.postMessage('update');
-        };
-        activate(reg.waiting);
-        reg.addEventListener('updatefound', () => {
-          const installing = reg.installing;
-          if (!installing) return;
-          installing.addEventListener('statechange', () => {
-            if (installing.state === 'installed') activate(installing);
-          });
+      const activate = (worker) => {
+        if (!worker || window.__sbsGameReady) return false;
+        sessionStorage.setItem('sw-update-pending', '1');
+        worker.postMessage('update');
+        return true;
+      };
+      navigator.serviceWorker.getRegistration().then(async (reg) => {
+        if (!reg) { resolve(); return; }
+        if (activate(reg.waiting)) {
+          setTimeout(resolve, 8000); // reload normally wins; never hang
+          return;
+        }
+        try {
+          await Promise.race([
+            reg.update(),
+            new Promise((r) => setTimeout(r, 2500)),
+          ]);
+        } catch (e) { /* offline etc.: start with cached build */ }
+        const pending = reg.waiting || reg.installing;
+        if (!pending) { resolve(); return; }
+        if (pending.state === 'installed') {
+          if (activate(pending)) { setTimeout(resolve, 8000); return; }
+          resolve();
+          return;
+        }
+        const deadline = setTimeout(resolve, 8000);
+        pending.addEventListener('statechange', () => {
+          if (pending.state === 'installed' && activate(pending)) {
+            clearTimeout(deadline);
+            setTimeout(resolve, 8000);
+          } else if (pending.state === 'redundant') {
+            clearTimeout(deadline);
+            resolve();
+          }
         });
-        reg.update().catch(() => {});
-      }).catch(() => {});
-    }
+      }).catch(() => resolve());
+    });
   </script>
   <link rel="apple-touch-icon" href="./index.apple-touch-icon.png">
   <meta name="theme-color" content="#071225">
@@ -289,6 +319,10 @@
         status.textContent = current >= total ? '正在啟動遊戲…' : `正在載入 ${Math.floor(current / total * 100)}%`;
       };
       const start = async () => {
+        if (failed) return;
+        // Let a waiting PWA update activate + reload before booting
+        // the cached build (gate has its own timeouts, never hangs).
+        if (window.__sbsSwGate) await window.__sbsSwGate;
         if (failed) return;
         try {
           startedAt = performance.now();

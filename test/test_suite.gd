@@ -2575,6 +2575,35 @@ func _test_scenes() -> void:
 			empty_hint_found = true
 	_check(empty_go != null and empty_go.disabled, "sortie button disabled at 0 deployed")
 	_check(empty_hint_found, "deploy empty hint shown at 0 deployed")
+	# Tapping the LAST deployed chip on the sortie screen clears to
+	# 0/limit for any unit (Chen 2026-12-22: stuck at 1 on stage 9 with
+	# only the fox left). Exercise the real chip press path, not just
+	# toggle_squad, then confirm sortie disables itself.
+	for last_id: String in ["fox", "tiger"]:
+		camp.set("sel_stage", 8)
+		camp_campaign.squad = [last_id]
+		camp.call("_refresh")
+		for i in 4:
+			await get_tree().process_frame
+		var last_chip: Button = null
+		for node4: Node in camp.find_children("*", "Button", true, false):
+			var cb := node4 as Button
+			if cb.custom_minimum_size != Vector2(0, 50):
+				continue
+			for lbl: Node in cb.find_children("*", "Label", true, false):
+				if (lbl as Label).text.begins_with(GameData.unit_name(last_id)):
+					last_chip = cb
+		_check(last_chip != null, "last-unit chip found for " + last_id)
+		if last_chip != null:
+			last_chip.pressed.emit()
+			for i in 4:
+				await get_tree().process_frame
+			_check(camp_campaign.squad.is_empty() and camp_campaign.deployment_for(8).is_empty(), "tapping last chip clears squad to 0 (" + last_id + ")")
+			var go_after: Button = null
+			for node5: Node in camp.find_children("*", "Button", true, false):
+				if (node5 as Button).text == UiKit.T("出擊!"):
+					go_after = node5 as Button
+			_check(go_after != null and go_after.disabled, "sortie disabled after clearing last chip (" + last_id + ")")
 	camp_campaign.squad = ["tiger", "wolf", "eagle"]
 	camp.call("_refresh")
 	for i in 4:
