@@ -2733,6 +2733,22 @@ func _test_localization() -> void:
 	for uid: String in ["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]:
 		_check(I18n.has_key("unit." + uid + ".role"), "unit role key " + uid)
 		_check(I18n.has_key("unit." + uid + ".desc"), "unit desc key " + uid)
+	# Audit 2026-12-22: two stage-10 dialogue rows were column-shifted left
+	# (zh_TW showed Simplified, en Japanese, ja Korean). Lock each locale.
+	var shifted_keys := [
+		"登塔者啊，吾乃中層守護者『雙刀劍豪機神』。汝等的幻狐，已是吾劍下的人質。",
+		"幻狐撐住！護住她，壓制劍豪的連續追擊——雙劍再快，也快不過我們的羈絆！全員，極限連擊！",
+	]
+	var expect_prefix := {"zh_CN": ["登塔者啊，吾乃中层", "幻狐撑住"], "en": ["Climbers!", "Hold on"], "ja": ["登塔者よ", "幻狐、耐えろ"], "ko": ["탑을 오르는", "환호, 버텨라"]}
+	I18n.set_locale("zh_TW", false)
+	for k: String in shifted_keys:
+		_check(I18n.t(k) == k, "stage10 dialogue zh_TW is Traditional: " + k.left(6))
+	for loc: String in expect_prefix:
+		I18n.set_locale(loc, false)
+		for i in shifted_keys.size():
+			_check(I18n.t(shifted_keys[i]).begins_with(str(expect_prefix[loc][i])), "stage10 dialogue %s #%d" % [loc, i])
+		_check(I18n.has_key("雙機合體") and I18n.t("雙機合體") != "雙機合體", "generic pair fusion name localized " + loc)
+	I18n.set_locale(previous_locale, false)
 
 func _test_tuning() -> void:
 	_check(TuningStore.get_value("gameplay.enemy.damage_multiplier") != null, "enemy damage tuning")

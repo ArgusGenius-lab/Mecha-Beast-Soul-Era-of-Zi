@@ -5,6 +5,14 @@ import csv, json, re, sys
 ROOT=Path(__file__).resolve().parents[1]
 LANGS=["zh_TW","zh_CN","en","ja","ko"]
 CJK=re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+KANA=re.compile(r"[\u3040-\u30fa\u30fc-\u30ff]")  # exclude ・ separator
+HANGUL=re.compile(r"[\uac00-\ud7a3]")
+# Script-mix guards (2026-12-22: two stage-10 dialogue rows were column-shifted
+# left, so zh_TW showed Simplified, en showed Japanese, ja showed Korean).
+# Curated chars that only occur in one Chinese script; legit shared/variant
+# chars (台岩群干才秘布吃游核里谷豆...) are deliberately excluded.
+SIMPLIFIED_ONLY=set("这们个为国时过进远运还对开关闭问间闻阅队阶阳阴际陆陈随隐难云电风飞饭饮馆马鱼鸟龙龟简华语说读写听见观买卖读谁谢识证评词试诚话该详误课调谈请论诸诺谋谓谚谤谦谨谣谬谭谱谴贝负贡财责贤败账货质贩贪贫贱购贮贯贴贵贷贸费贺贻贼贿赁赂赃资赋赌赎赏赐赔赖赘赚赛赝赞赠赢双层护机质剑撑压连续绊极击体车长门风")
+TRADITIONAL_ONLY=set("這們個為國時過進遠運還對開關閉問間聞閱隊階陽陰際陸陳隨隱難雲電風飛飯飲館馬魚鳥龍龜簡華語說讀寫聽見觀買賣誰謝識證評詞試誠話該詳誤課調談請論諸諾謀謂諺謗謙謹謠謬譚譜譴貝負貢財責賢敗賬貨質販貪貧賤購貯貫貼貴貸貿費賀貽賊賄賃賂贓資賦賭贖賞賜賠賴贅賺賽贗贊贈贏雙層護機質劍撐壓連續絆極擊窺體車長門")
 STRING=re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
 TRANSLATORS=("UiKit.T(","I18n.t(","tr(","TranslationServer.translate(")
 SKIP_DIRS={".git",".godot","dist","site","localization","tools","test"}
@@ -18,6 +26,14 @@ for n,r in enumerate(rows,2):
  def ph(s): return sorted(re.findall(r"\{[^}]+\}",s))
  for lang in LANGS[1:]:
   if ph(r[lang])!=ph(r["zh_TW"]): errors.append(f"CSV line {n}: {r['keys']} placeholder mismatch in {lang}")
+ if not r["keys"].startswith("lang."):
+  bad="".join(sorted(set(r["zh_TW"])&SIMPLIFIED_ONLY))
+  if bad: errors.append(f"CSV line {n}: {r['keys'][:60]} zh_TW contains Simplified-only chars: {bad}")
+  bad="".join(sorted(set(r["zh_CN"])&TRADITIONAL_ONLY))
+  if bad: errors.append(f"CSV line {n}: {r['keys'][:60]} zh_CN contains Traditional-only chars: {bad}")
+  if KANA.search(r["en"]) or HANGUL.search(r["en"]): errors.append(f"CSV line {n}: {r['keys'][:60]} en contains kana/hangul (column shift?)")
+  if HANGUL.search(r["ja"]): errors.append(f"CSV line {n}: {r['keys'][:60]} ja contains hangul (column shift?)")
+  if KANA.search(r["ko"]): errors.append(f"CSV line {n}: {r['keys'][:60]} ko contains kana (column shift?)")
 # Story JSON is runtime content: every text field must be an exact catalog key.
 story=ROOT/"data/story_dialogues.json"
 if story.exists():

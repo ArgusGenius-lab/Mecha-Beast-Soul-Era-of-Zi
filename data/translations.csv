@@ -1,4 +1,4 @@
-keys,zh_TW,zh_CN,en,ja,ko
+﻿keys,zh_TW,zh_CN,en,ja,ko
 lang.zh_TW,繁中,繁中,繁中,繁中,繁中
 lang.zh_CN,简中,简中,简中,简中,简中
 lang.en,EN,EN,EN,EN,EN
@@ -43,6 +43,7 @@ AI 試煉塔 (預留),AI 試煉塔 (預留),AI 试炼塔（预留）,AI Trial To
 技能,技能,技能,Skills,スキル,스킬
 連攜,連攜,联携,Combo,連携,연계
 合體,合體,合体,Fusion,合体,합체
+雙機合體,雙機合體,双机合体,Pair Fusion,二機合体,2기 합체
 分離,分離,分离,Split,分離,분리
 待機,待機,待机,Wait,待機,대기
 選擇技能,選擇技能,选择技能,Choose Skill,スキル選択,스킬 선택
@@ -779,9 +780,9 @@ battle.ammo_exhausted,彈藥耗盡：每場戰鬥限用 1 次。,弹药耗尽：
 迷霧散了！第三武裝庫仍在封印之中，只取得核心碎片——CAS外掛【暗影光學披風】將於第11關與【AI試煉塔】開放時正式解封！,迷霧散了！第三武裝庫仍在封印之中，只取得核心碎片——CAS外掛【暗影光學披風】將於第11關與【AI試煉塔】開放時正式解封！,迷雾散了！第三武装库仍在封印之中，只取得核心碎片——CAS外挂【暗影光学披风】将于第11关与【AI试炼塔】开放时正式解封！,The mist clears! The third armory remains sealed—only core shards recovered. CAS armor 【Shadow Optical Cloak】 will unseal when Stage 11 and the 【AI Trial Tower】 open!,霧が晴れた！第三武装庫はなお封印の中、得られたのは原核の欠片のみ——CAS外装【暗影光学マント】は第11関と【AI試練塔】開放時に正式解放される！,안개가 걷혔습니다! 세 번째 무기고는 여전히 봉인 중이라 코어 파편만 얻었습니다——CAS 외장 【암영 광학 망토】는 11스테이지와 【AI 시련탑】 개방 시 정식 해봉됩니다!
 以影制影，不必等披風。收好碎片——下一層的守護者，已經在等我們了。,以影制影，不必等披風。收好碎片——下一層的守護者，已經在等我們了。,以影制影，不必等披风。收好碎片——下一层的守护者，已经在等我们了。,Fight shadow with shadow—we don't need the cloak yet. Secure the shards; the next floor's guardian is already waiting.,影には影を。マントを待つ必要はない。欠片を確保せよ——次の階の守護者が既に待っている。,그림자에는 그림자로. 망토를 기다릴 필요는 없습니다. 파편을 챙기십시오——다음 층의 수호자가 이미 기다리고 있습니다.
 迷霧迴廊撤退時，幻狐殿後掩護我們，卻被雙刀劍豪機神擄走，囚禁在中層守護者的王座前！,迷霧迴廊撤退時，幻狐殿後掩護我們，卻被雙刀劍豪機神擄走，囚禁在中層守護者的王座前！,迷雾回廊撤退时，幻狐殿后掩护我们，却被双刀剑豪机神掳走，囚禁在中层守护者的王座前！,"During the Mist Corridor retreat, Phantom Fox covered our withdrawal—then the Twin-Blade Swordmaster seized her and chained her before the mid-tower throne!",霧の回廊からの撤退時、幻狐が殿を務めて我々を逃がしたが、双刀剣豪機神に捕らわれ中層守護者の玉座前に囚われた！,안개 회랑에서 철수할 때 환호가 후위를 맡아 우리를 엄호하다가 쌍도 검호 기신에게 붙잡혀 중층 수호자의 왕좌 앞에 갇혔습니다!
-登塔者啊，吾乃中層守護者『雙刀劍豪機神』。汝等的幻狐，已是吾劍下的人質。,登塔者啊，吾乃中层守护者『双刀剑豪机神』。汝等的幻狐，已是吾剑下的人质。,"Climbers! I am the mid-tower guardian, the Twin-Blade Swordmaster. Your Phantom Fox is now hostage to my blades.",登塔者よ、吾こそ中層守護者『双刀剣豪機神』。汝らの幻狐は、吾が剣の人質となった。,"탑을 오르는 자여, 나는 중층 수호자 『쌍도 검호 기신』. 너희의 환호는 내 검 아래 인질이 되었다.","탑을 오르는 자여, 나는 중층 수호자 『쌍도 검호 기신』. 너희의 환호는 내 검 아래 인질이 되었다."
-幻狐撐住！護住她，壓制劍豪的連續追擊——雙劍再快，也快不過我們的羈絆！全員，極限連擊！,幻狐撑住！护住她，压制剑豪的连续追击——双剑再快，也快不过我们的羁绊！全员，极限连击！,"Hold on, Phantom Fox! Shield her and break the Swordmaster's chain strikes—no blade outruns our bond! All units, Limit Combo!",幻狐、耐えろ！彼女を守り、剣豪の連続追撃を制圧せよ——双剣より速いのは、我らの絆だ！全員、極限連撃！,"환호, 버텨라! 그녀를 지키고 검호의 연속 추격을 제압하라——쌍검보다 빠른 것은 우리의 유대다! 전원, 극한 연격!","환호, 버텨라! 그녀를 지키고 검호의 연속 추격을 제압하라——쌍검보다 빠른 것은 우리의 유대다! 전원, 극한 연격!"
-漂亮的連擊……登塔者，汝等有資格窺見塔的上層。拿去吧，三機合體的進階圖鑑權限。,漂亮的連擊……登塔者，汝等有資格窺見塔的上層。拿去吧，三機合體的進階圖鑑權限。,漂亮的连击……登塔者，汝等有资格窺见塔的上层。拿去吧，三机合体的进阶图鉴权限。,"A splendid combo... Climbers, you are worthy of the upper tower. Take the advanced triple-fusion codex access.",見事な連撃……登塔者よ、汝らには塔の上層を窺う資格がある。受け取れ、三機合体の進階図鑑権限を。,"훌륭한 연격……등탑자여, 너희는 탑 상층을 엿볼 자격이 있다. 받아라, 3기 합체 고급 도감 권한을."
+登塔者啊，吾乃中層守護者『雙刀劍豪機神』。汝等的幻狐，已是吾劍下的人質。,登塔者啊，吾乃中層守護者『雙刀劍豪機神』。汝等的幻狐，已是吾劍下的人質。,登塔者啊，吾乃中层守护者『双刀剑豪机神』。汝等的幻狐，已是吾剑下的人质。,"Climbers! I am the mid-tower guardian, the Twin-Blade Swordmaster. Your Phantom Fox is now hostage to my blades.",登塔者よ、吾こそ中層守護者『双刀剣豪機神』。汝らの幻狐は、吾が剣の人質となった。,"탑을 오르는 자여, 나는 중층 수호자 『쌍도 검호 기신』. 너희의 환호는 내 검 아래 인질이 되었다."
+幻狐撐住！護住她，壓制劍豪的連續追擊——雙劍再快，也快不過我們的羈絆！全員，極限連擊！,幻狐撐住！護住她，壓制劍豪的連續追擊——雙劍再快，也快不過我們的羈絆！全員，極限連擊！,幻狐撑住！护住她，压制剑豪的连续追击——双剑再快，也快不过我们的羁绊！全员，极限连击！,"Hold on, Phantom Fox! Shield her and break the Swordmaster's chain strikes—no blade outruns our bond! All units, Limit Combo!",幻狐、耐えろ！彼女を守り、剣豪の連続追撃を制圧せよ——双剣より速いのは、我らの絆だ！全員、極限連撃！,"환호, 버텨라! 그녀를 지키고 검호의 연속 추격을 제압하라——쌍검보다 빠른 것은 우리의 유대다! 전원, 극한 연격!"
+漂亮的連擊……登塔者，汝等有資格窺見塔的上層。拿去吧，三機合體的進階圖鑑權限。,漂亮的連擊……登塔者，汝等有資格窺見塔的上層。拿去吧，三機合體的進階圖鑑權限。,漂亮的连击……登塔者，汝等有资格窥见塔的上层。拿去吧，三机合体的进阶图鉴权限。,"A splendid combo... Climbers, you are worthy of the upper tower. Take the advanced triple-fusion codex access.",見事な連撃……登塔者よ、汝らには塔の上層を窺う資格がある。受け取れ、三機合体の進階図鑑権限を。,"훌륭한 연격……등탑자여, 너희는 탑 상층을 엿볼 자격이 있다. 받아라, 3기 합체 고급 도감 권한을."
 幻狐平安救回！三機合體第二批圖鑑解封——極地冰河猛獁神、始祖光翼鳥皇、海翼蛇頸龍皇、天雷棘龍皇，資料完整顯示了！,幻狐平安救回！三機合體第二批圖鑑解封——極地冰河猛獁神、始祖光翼鳥皇、海翼蛇頸龍皇、天雷棘龍皇，資料完整顯示了！,幻狐平安救回！三机合体第二批图鉴解封——极地冰河猛犸神、始祖光翼鸟皇、海翼蛇颈龙皇、天雷棘龙皇，资料完整显示了！,"Phantom Fox rescued! Second triple-fusion codex unsealed—Glacial Mammoth God, Archaeopteryx Lightwing King, Plesiosaur Tidewing King, and Thunder Spinosaurus King fully revealed!",幻狐、無事救出！三機合体第二陣図鑑が解錠——極地氷河マンモス神、始祖光翼鳥皇、海翼蛇頸龍皇、天雷棘龍皇の資料が完全表示された！,"환호를 무사히 구출했다! 3기 합체 2차 도감 해금——극지 빙하 매머드신, 시조 광익 조황, 해익 사경룡황, 천뢰 극룡황의 자료가 완전히 표시된다!"
 中層突破。這座百層巨塔，我們一層一層打上去！,中層突破。這座百層巨塔，我們一層一層打上去！,中层突破。这座百层巨塔，我们一层一层打上去！,"Mid-tower cleared. This hundred-floor tower—we'll fight our way up, floor by floor!",中層突破。この百層巨塔を、一階ずつ攻め上がる！,중층 돌파. 이 백 층 거탑을 한 층씩 싸워 올라가겠습니다!
 守層領主,守層領主,守层领主,Floor Guardian,階層守護者,층 수호자
