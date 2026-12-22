@@ -486,6 +486,23 @@ static func defeat_advice(stage_index: int, turns: int, stats: Dictionary) -> Ar
 	add.call("result.advice_gear")
 	return advice.slice(0, 3)
 
+## Defeat-story advice lines (Chen, 2026-12-22): shown in the defeat
+## dialogue only before the first clear (same gate as defeat_advice).
+## Reason-specific tip first (protected ally / timeout), then the
+## stage-specific terrain/enemy/fusion tip. Keys are translation keys
+## rendered by StoryDialogue through UiKit.T.
+static func defeat_story_tips(stage_index: int, stats: Dictionary) -> Array:
+	var tips: Array = []
+	match str(stats.get("defeat_reason", "")):
+		"protected":
+			tips.append("result.advice_protected")
+		"timeout":
+			tips.append("result.advice_speed")
+	var stage_tip := "result.defeat_tip_s%d" % (stage_index + 1)
+	if not tips.has(stage_tip):
+		tips.append(stage_tip)
+	return tips
+
 func apply_victory(stage_index: int, turns: int, discovered: Dictionary, stats: Dictionary = {}) -> Dictionary:
 	var stage := GameData.stage(stage_index)
 	var gained: Array = []

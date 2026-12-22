@@ -2879,6 +2879,25 @@ func _test_season2() -> void:
 	_check(not s2_start.contains("溶解") and s2_start.contains("淺灘沼澤"), "stage2 water rules match terrain")
 	_check(str(StoryDialogue.load_lines(9, "start")[0].get("text", "")).contains("殿後"), "stage10 start explains fox capture")
 	_check(I18n.t("result.arc2_complete") != "result.arc2_complete", "season2 arc complete key")
+	# Defeat story (Chen, 2026-12-22): every stage has its own retreat
+	# lines, never the victory "end" lines, plus a stage-specific tip.
+	for i in range(10):
+		var defeat_lines := StoryDialogue.load_lines(i, "defeat")
+		_check(defeat_lines.size() >= 2, "defeat story s%d" % (i + 1))
+		var defeat_text := ""
+		for line in defeat_lines:
+			defeat_text += str(line.get("text", ""))
+		var end_text := ""
+		for line in StoryDialogue.load_lines(i, "end"):
+			end_text += str(line.get("text", ""))
+		_check(defeat_text != end_text and not end_text.contains(defeat_text), "defeat story differs from victory s%d" % (i + 1))
+		_check(I18n.has_key("result.defeat_tip_s%d" % (i + 1)), "defeat tip key s%d" % (i + 1))
+	var wipe_tips := Campaign.defeat_story_tips(0, {"defeat_reason": "wipe"})
+	_check(wipe_tips.size() == 1 and str(wipe_tips[0]) == "result.defeat_tip_s1", "defeat wipe tip is stage tip")
+	var prot_tips := Campaign.defeat_story_tips(9, {"defeat_reason": "protected"})
+	_check(prot_tips.size() == 2 and str(prot_tips[0]) == "result.advice_protected" and str(prot_tips[1]) == "result.defeat_tip_s10", "defeat protected tip first")
+	var time_tips := Campaign.defeat_story_tips(7, {"defeat_reason": "timeout"})
+	_check(time_tips.size() == 2 and str(time_tips[0]) == "result.advice_speed" and str(time_tips[1]) == "result.defeat_tip_s8", "defeat timeout tip first")
 	_check(int(GameData.stage(7).get("turn_limit", 0)) == 14, "stage8 turn limit")
 	# Unlock chain + CAS rewards + codex reward.
 	var c := Campaign.new()
