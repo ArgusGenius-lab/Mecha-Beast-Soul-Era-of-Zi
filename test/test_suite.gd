@@ -274,6 +274,23 @@ func _test_apex_ultimates() -> void:
 	var bear3 := _by_id(b3, "bear")
 	_check(b3.act_skill(f3, "triceratops_siege_charge", bear3), "triceratops ult fires")
 	_check(bear3.pos.x == 5 and bear3.has_status("stun"), "knockback blocked by unit stuns")
+	# Stage-10 screenshot regression (Chen 2026-12-22): 2x2 triple at
+	# (2,2), 2x2 boss anchored diagonally at (4,1) -- bodies touch on
+	# the east edge, but center-to-anchor direction read NORTH and the
+	# boss was not a legal charge target at all. EN was fine; the
+	# direction/target判定 was the bug.
+	var b3s := _apex_battle(["tiger", "wolf", "rhino"], [["bear", 4, 1]])
+	var f3s := _fused_unit(b3s)
+	f3s.pos = Vector2i(2, 2)
+	f3s.en = 4
+	var boss3 := _by_id(b3s, "bear")
+	boss3.footprint = Vector2i(2, 2)
+	_check(b3s.can_use_skill(f3s, "triceratops_siege_charge"), "screenshot charge EN enough")
+	_check(b3s.skill_targets(f3s, "triceratops_siege_charge").has(boss3), "diagonal 2x2 boss is charge target")
+	var charge_tiles := b3s.skill_hit_tiles(f3s, "triceratops_siege_charge", boss3)
+	_check(charge_tiles.has(Vector2i(4, 2)) and charge_tiles.has(Vector2i(7, 3)) and not charge_tiles.has(Vector2i(2, 1)), "charge fires east 2 rows, not north")
+	_check(b3s.act_skill(f3s, "triceratops_siege_charge", boss3), "screenshot charge casts")
+	_check(boss3.hp < 500 and boss3.pos.x > 4 and f3s.en == 0, "boss hit, knocked east, EN spent")
 	# Pterosaur cross sure-hit vs evasive
 	var b4 := _apex_battle(["eagle", "rhino", "fox"], [["bear", 6, 3], ["hyena", 6, 4], ["scorpion", 8, 3]])
 	var f4 := _fused_unit(b4)

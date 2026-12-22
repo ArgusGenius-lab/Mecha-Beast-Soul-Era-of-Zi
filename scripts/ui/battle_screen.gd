@@ -444,6 +444,8 @@ func _refresh_marks() -> void:
 					var hu2 := state.unit_at(hover_tile)
 					if hu2 != null and state.skill_targets(selected, sid).has(hu2):
 						aim = hu2
+					elif hu2 == null:
+						aim = _skill_cell_aim_target(hover_tile)
 				if aim != null:
 					for p2: Vector2i in state.skill_hit_tiles(selected, sid, aim):
 						view.fills[p2] = PLAYER_ATTACK_SHAPE_FILL
@@ -474,6 +476,32 @@ func _skill_aim_unit() -> BattleUnit:
 	if u == null or not u.alive or not state.skill_targets(selected, str(pending.get("skill", ""))).has(u):
 		return null
 	return u
+
+## Valid target a shaped skill would strike when aimed at an EMPTY
+## cast-range cell (Chen 2026-12-22 stage 10: the magenta cast range
+## looked tappable but empty cells only inspected terrain, so the
+## charge seemed unusable). Tapping such a cell aims the covered
+## target; tapping again confirms, same two-step flow as tapping
+## the target itself.
+func _skill_cell_aim_target(tile: Vector2i) -> BattleUnit:
+	if mode != "skill_target" or selected == null or not state.in_bounds(tile):
+		return null
+	var sid := str(pending.get("skill", ""))
+	if str(state.skill_info(selected, sid).get("shape", "")) in ["", "radius"]:
+		return null
+	if not state.skill_cast_tiles(selected, sid).has(tile):
+		return null
+	var valid := state.skill_targets(selected, sid)
+	var best: BattleUnit = null
+	var best_score := 1_000_000
+	for t: BattleUnit in state.skill_shape_targets(selected, sid, tile):
+		if not valid.has(t):
+			continue
+		var score := state.unit_dist(selected, t)
+		if score < best_score:
+			best_score = score
+			best = t
+	return best
 
 func _on_hover(tile: Vector2i, point: Vector2 = Vector2(-999, -999)) -> void:
 	hover_tile = tile
@@ -893,14 +921,17 @@ func click_tile(tile: Vector2i, point: Vector2 = Vector2(-999, -999)) -> void:
 	# Skill confirm: once aimed, tapping any hit-range cell (empty or
 	# the target itself) casts; handled in the skill_target branch.
 	var skill_confirm_cell := false
+	var skill_cell_aim: BattleUnit = null
 	if mode == "skill_target" and selected != null:
 		var aim0 := _skill_aim_unit()
 		if aim0 != null and state.skill_hit_tiles(selected, str(pending.get("skill", "")), aim0).has(tile):
 			skill_confirm_cell = true
+		if u == null:
+			skill_cell_aim = _skill_cell_aim_target(tile)
 	# Empty tile: show its terrain effect, keep selection/mode/targeting
 	# untouched (Chen 2026-12-21). A reachable blue tile still moves,
 	# and a skill hit-range cell still confirms the cast.
-	if u == null and not (move_anchor.x >= 0 and move_anchor != selected.pos) and not skill_confirm_cell:
+	if u == null and not (move_anchor.x >= 0 and move_anchor != selected.pos) and not skill_confirm_cell and skill_cell_aim == null:
 		inspect_tile = tile
 		hover_tile = tile
 		_refresh_info()
@@ -950,15 +981,25 @@ func click_tile(tile: Vector2i, point: Vector2 = Vector2(-999, -999)) -> void:
 			# panel button, right-click or Esc; empty non-hit cells
 			# keep inspecting terrain without dropping the aim.
 			var aim := _skill_aim_unit()
-			if aim != null and (u == aim or skill_confirm_cell):
+			if aim != null and (u == aim or skill_confirm_cell or skill_cell_aim == aim):
 				_do_skill(aim)
 			elif u != null and state.skill_targets(selected, str(pending.skill)).has(u):
 				pending["aim_uid"] = u.uid
 				hover_tile = tile
 				inspect_tile = Vector2i(-1, -1)
 				_refresh_all()
+			elif skill_cell_aim != null:
+				pending["aim_uid"] = skill_cell_aim.uid
+				hover_tile = tile
+				inspect_tile = Vector2i(-1, -1)
+				_refresh_all()
 			else:
-				cancel_action()
+				# Tapping an invalid unit keeps aiming instead of
+				# silently cancelling the skill (cancel button /
+				# right-click / Esc still cancel).
+				hover_tile = tile
+				inspect_tile = Vector2i(-1, -1)
+				_refresh_all()
 		"combo_target":
 			if u != null and u.side == "enemy" and state.targets_in_range(selected, selected.pos, state.eff_rng(selected)).has(u):
 				_do_combo(u)
