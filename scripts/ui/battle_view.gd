@@ -312,6 +312,30 @@ static func fusion_particle_count(tier: int, pair_count: int) -> int:
 		_:
 			return pair_count
 
+## Grandeur grading (Chen 2026-12-22): fusion staging follows the ult
+## cut-in ladder -- pair classic, colossus gains an ult-style name banner
+## with speed lines / star dust / energy rays over the battlefield, apex
+## full page is densest. Counts are deterministic draw calls (no extra
+## particle nodes), bounded for phones; reduced motion draws none of the
+## animated layers.
+static func fusion_grandeur(tier: int) -> Dictionary:
+	match fusion_fx_style(tier):
+		"apex":
+			return {"speed_lines": 46, "star_dust": 96, "rays": 16, "rings": 4, "banner": true}
+		"colossus":
+			return {"speed_lines": 24, "star_dust": 40, "rays": 10, "rings": 3, "banner": true}
+		_:
+			return {"speed_lines": 0, "star_dust": 0, "rays": 0, "rings": 0, "banner": false}
+
+static func fusion_banner_alpha(tier: int, k: float, reduced_motion: bool) -> float:
+	## Colossus banner rides the burst (k>0.58) and fades with the reveal;
+	## apex banner is part of its full page. Pair has no banner.
+	if not bool(fusion_grandeur(tier).banner):
+		return 0.0
+	if fusion_fx_style(tier) == "apex":
+		return fusion_cutin_alpha(k, reduced_motion)
+	return smoothstep(0.56, 0.68, k) * (1.0 - smoothstep(0.90, 1.0, k))
+
 static func fusion_flash_k(tier: int) -> float:
 	## Reveal progress of the flash/shake beat: the apex wipe into the
 	## full-page cut-in lands earlier than the pair/colossus burst.
@@ -3897,6 +3921,9 @@ func _draw_fusion_cutins(font: Font) -> void:
 	## at hold, so the battlefield transform underneath is fully covered;
 	## the fade-out reveals the unit already standing at rest.
 	for reveal: Dictionary in fusion_reveals.values():
+		if fusion_fx_style(int(reveal.get("tier", 2))) == "colossus":
+			_draw_colossus_banner(font, reveal)
+			continue
 		if fusion_fx_style(int(reveal.get("tier", 2))) != "apex":
 			continue
 		var k := clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0)
@@ -3922,14 +3949,14 @@ func _draw_fusion_cutins(font: Font) -> void:
 		draw_colored_polygon(glow, Color(col, 0.08 * alpha))
 		if not red:
 			# speed lines racing outward from the center band
-			for i in range(30):
+			for i in range(int(fusion_grandeur(4).speed_lines)):
 				var ly := fmod(float(i) * 53.0 + _time * 260.0, size.y + 30.0) - 15.0
 				var lx := fmod(float(i) * 197.0, size.x)
 				var dir := 1.0 if lx < size.x * 0.5 else -1.0
 				draw_line(Vector2(lx, ly), Vector2(lx - dir * (70.0 + float(i % 5) * 26.0), ly),
 					Color(col.lerp(Color.WHITE, 0.35), 0.20 * alpha), 2.0)
 			# star dust drifting up, deterministic scatter with twinkle
-			for i in range(64):
+			for i in range(int(fusion_grandeur(4).star_dust)):
 				var sx := fmod(float(i) * 137.5, size.x)
 				var sy := fmod(float(i) * 89.3 - _time * (24.0 + float(i % 4) * 9.0), size.y)
 				if sy < 0.0:
@@ -3937,8 +3964,21 @@ func _draw_fusion_cutins(font: Font) -> void:
 				var tw := 0.45 + 0.55 * (0.5 + 0.5 * sin(_time * 3.0 + float(i) * 1.7))
 				draw_circle(Vector2(sx, sy), 1.6 + float(i % 3) * 0.7,
 					Color(accent.lerp(Color.WHITE, 0.55), 0.75 * tw * alpha))
-		# --- halo: concentric rings + rotating arc segments behind portrait
 		var unfold := fusion_wing_unfold(k, red)
+		# --- radial energy rays fanning behind the portrait (apex densest)
+		if not red:
+			var ray_n := int(fusion_grandeur(4).rays)
+			for i in range(ray_n):
+				var ra := TAU * float(i) / float(ray_n) + _time * 0.25
+				var rdir := Vector2(cos(ra), sin(ra))
+				var rperp := Vector2(-rdir.y, rdir.x)
+				var rlen := psz * (0.78 + 0.10 * sin(_time * 2.0 + float(i) * 1.3)) * unfold
+				draw_colored_polygon(PackedVector2Array([
+					center + rperp * psz * 0.030,
+					center + rdir * rlen,
+					center - rperp * psz * 0.030]),
+					Color(col, 0.10 * alpha * unfold))
+		# --- halo: concentric rings + rotating arc segments behind portrait
 		for i in range(3):
 			var rr := psz * (0.40 + 0.13 * float(i)) * (0.55 + 0.45 * unfold)
 			draw_arc(center, rr, 0, TAU, 64, Color(accent, (0.55 - float(i) * 0.14) * alpha * unfold), 3.0)
@@ -3996,6 +4036,65 @@ func _draw_fusion_cutins(font: Font) -> void:
 		var origin := Vector2((size.x - tw2) * 0.5 + xoff * 0.35, cy + fs * 0.34)
 		draw_string_outline(font, origin, name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0, 0, 0, 0.9 * alpha))
 		draw_string(font, origin, name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, alpha))
+
+func _draw_colossus_banner(font: Font, reveal: Dictionary) -> void:
+	## Triple fusion ult-style staging (Chen 2026-12-22): translucent
+	## element bands + speed lines + star dust + slanted name banner over
+	## the battlefield (board stays visible, unlike the apex full page).
+	## Deterministic draw calls only; reduced motion is a plain banner fade.
+	var k := clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0)
+	var red := reduced()
+	var alpha := fusion_banner_alpha(3, k, red)
+	if alpha <= 0.01:
+		return
+	var col: Color = reveal.get("color", UiKit.GOLD)
+	var accent: Color = reveal.get("accent", UiKit.GOLD)
+	var g := fusion_grandeur(3)
+	# element bands top/bottom, battlefield still readable between them
+	draw_rect(Rect2(0, 0, size.x, size.y * 0.16), Color(col.darkened(0.55), 0.42 * alpha))
+	draw_rect(Rect2(0, size.y * 0.84, size.x, size.y * 0.16), Color(col.darkened(0.55), 0.42 * alpha))
+	draw_line(Vector2(0, size.y * 0.16), Vector2(size.x, size.y * 0.16), Color(col, 0.8 * alpha), 2.5)
+	draw_line(Vector2(0, size.y * 0.84), Vector2(size.x, size.y * 0.84), Color(col, 0.8 * alpha), 2.5)
+	if not red:
+		for i in range(int(g.speed_lines)):
+			var ly := fmod(float(i) * 61.0 + _time * 300.0, size.y + 30.0) - 15.0
+			var lx := fmod(float(i) * 211.0, size.x)
+			var dir := 1.0 if lx < size.x * 0.5 else -1.0
+			draw_line(Vector2(lx, ly), Vector2(lx - dir * (56.0 + float(i % 5) * 22.0), ly),
+				Color(col.lerp(Color.WHITE, 0.35), 0.22 * alpha), 2.0)
+		for i in range(int(g.star_dust)):
+			var sx := fmod(float(i) * 149.5, size.x)
+			var sy := fmod(float(i) * 97.3 - _time * (30.0 + float(i % 4) * 10.0), size.y)
+			if sy < 0.0:
+				sy += size.y
+			var tw := 0.45 + 0.55 * (0.5 + 0.5 * sin(_time * 3.4 + float(i) * 1.9))
+			draw_circle(Vector2(sx, sy), 1.5 + float(i % 3) * 0.7,
+				Color(accent.lerp(Color.WHITE, 0.55), 0.7 * tw * alpha))
+	# slanted name banner, ult cut-in style, slides in with the burst
+	var band_h := clampf(size.y * 0.13, 46.0, 80.0)
+	var cy := size.y * 0.875
+	var slant := band_h * 0.55
+	var slide := 0.0
+	if not red:
+		slide = (1.0 - smoothstep(0.58, 0.72, k)) - smoothstep(0.92, 1.0, k)
+	var xoff := slide * (size.x + slant * 2.0)
+	var inset := size.x * 0.10
+	var band := PackedVector2Array([
+		Vector2(inset + slant + xoff, cy - band_h * 0.5),
+		Vector2(size.x - inset + slant + xoff, cy - band_h * 0.5),
+		Vector2(size.x - inset - slant + xoff, cy + band_h * 0.5),
+		Vector2(inset - slant + xoff, cy + band_h * 0.5)])
+	draw_colored_polygon(band, Color(0.03, 0.05, 0.12, 0.92 * alpha))
+	draw_line(band[0], band[1], Color(col, 0.95 * alpha), 3.0)
+	draw_line(band[3], band[2], Color(1, 1, 1, 0.9 * alpha), 2.5)
+	var name_text := str(reveal.get("name", ""))
+	var fs := int(band_h * 0.52)
+	while fs > 16 and font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x * 0.72:
+		fs -= 2
+	var tw2 := font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var origin := Vector2((size.x - tw2) * 0.5 + xoff * 0.35, cy + fs * 0.34)
+	draw_string_outline(font, origin, name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0, 0, 0, 0.9 * alpha))
+	draw_string(font, origin, name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, alpha))
 
 func _draw_energy_wings(center: Vector2, psz: float, unfold: float, col: Color, accent: Color, alpha: float, red: bool) -> void:
 	## Five layered energy feathers per side, longest on top, each unfolding
