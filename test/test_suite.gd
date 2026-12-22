@@ -3116,6 +3116,29 @@ func _test_season2() -> void:
 	_check(I18n.has_key("iPhone Safari 不支援網頁全螢幕。請將手機打橫遊玩，或點分享按鈕「加入主畫面」，再從主畫面圖示開啟，畫面會接近全螢幕。加入主畫面即可從桌面開啟遊戲。"), "ios fullscreen notice key")
 	_check(UiKit.fullscreen_supported(), "fullscreen supported off-web")
 	_check(not UiKit.is_ios_web(), "not ios off-web")
+	# Standalone (home-screen launch) hides the fullscreen toggle;
+	# a normal browser tab keeps it. Override is the test hook for the
+	# display-mode / navigator.standalone detection in ui_kit.
+	UiKit.standalone_override = 1
+	_check(UiKit.is_standalone(), "standalone override on")
+	UiKit.standalone_override = 0
+	_check(not UiKit.is_standalone(), "standalone override off")
+	UiKit.standalone_override = -1
+	_check(not UiKit.is_standalone(), "not standalone off-web")
+	# Header slots never overlap and keep fullscreen < back < language
+	# left-to-right, so a tap cannot fall through to the neighbour.
+	var fs_rect := UiKit.header_slot_rect("fullscreen")
+	var back_rect := UiKit.header_slot_rect("back")
+	var lang_rect := UiKit.header_slot_rect("language")
+	_check(fs_rect.end.x <= back_rect.position.x and back_rect.end.x <= lang_rect.position.x, "header slots ordered without overlap")
+	_check(lang_rect.end.x <= 1280.0 and fs_rect.position.x >= 0.0, "header slots inside canvas")
+	var spacer := UiKit.header_spacer("fullscreen")
+	_check(spacer.mouse_filter == Control.MOUSE_FILTER_IGNORE, "header spacer ignores pointer")
+	spacer.free()
+	# One physical tap, one header action: duplicate activation of the
+	# same slot inside the guard window is swallowed.
+	_check(UiKit.header_press_allowed("audit-slot"), "header first press allowed")
+	_check(not UiKit.header_press_allowed("audit-slot"), "header duplicate press swallowed")
 	_check(UiKit.fullscreen_notice_key() != "", "fullscreen notice key renders")
 	_check(UiKit.fullscreen_label() != "", "fullscreen label renders")
 	# Top-corner touch targets: press-activated and tall in viewport px, so a
