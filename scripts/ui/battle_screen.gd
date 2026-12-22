@@ -1350,7 +1350,7 @@ func _show_thanks_dialog(result: String, data: Dictionary) -> void:
 func _open_pause() -> void:
 	if busy or over:
 		return
-	var box := _modal(420, 440)
+	var box := _modal(420, 560)
 	box.add_child(UiKit.label(UiKit.T("暫停"), 28, UiKit.ORANGE_HI))
 	var items := [
 		[UiKit.T("繼續作戰"), "primary", func() -> void: _close_overlay()],
@@ -1369,6 +1369,8 @@ func _open_pause() -> void:
 		var b := UiKit.button(str(it[0]), str(it[1]), Vector2(0, 46), 17)
 		b.pressed.connect(it[2])
 		box.add_child(b)
+	box.add_child(UiKit.audio_toggle_button("bgm", Vector2(0, 46)))
+	box.add_child(UiKit.audio_toggle_button("attack_sfx", Vector2(0, 46)))
 	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(0, 46), 17)
 	language.pressed.connect(func() -> void:
 		# _on_locale_changed already rebuilds HUD + panel; only the

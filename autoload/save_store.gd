@@ -18,6 +18,7 @@ func _default_data() -> Dictionary:
 		"tutorial_version": 0,
 		"campaign": {},
 		"language_preference": "",
+		"audio_settings": {"music_enabled": true, "attack_sfx_enabled": true},
 	}
 
 func _read_save_file(path: String) -> Dictionary:
@@ -63,6 +64,14 @@ func _load() -> void:
 	var camp: Variant = candidate.get("campaign", {})
 	_data.campaign = camp if camp is Dictionary else {}
 	_data.language_preference = str(candidate.get("language_preference", ""))
+	# Audio toggles live outside the campaign so restarting a campaign does
+	# not reset the player's sound choices; old saves default to both on.
+	var audio: Variant = candidate.get("audio_settings", {})
+	if audio is Dictionary:
+		_data.audio_settings = {
+			"music_enabled": bool(audio.get("music_enabled", true)) if audio.get("music_enabled", true) is bool else true,
+			"attack_sfx_enabled": bool(audio.get("attack_sfx_enabled", true)) if audio.get("attack_sfx_enabled", true) is bool else true,
+		}
 
 func save() -> bool:
 	var file := FileAccess.open(TEMP_PATH, FileAccess.WRITE)
@@ -104,4 +113,20 @@ func get_language_preference() -> String:
 
 func set_language_preference(locale: String) -> bool:
 	_data.language_preference = locale
+	return save()
+
+func get_audio_settings() -> Dictionary:
+	var audio: Variant = _data.get("audio_settings", {})
+	if audio is Dictionary:
+		return {
+			"music_enabled": bool(audio.get("music_enabled", true)) if audio.get("music_enabled", true) is bool else true,
+			"attack_sfx_enabled": bool(audio.get("attack_sfx_enabled", true)) if audio.get("attack_sfx_enabled", true) is bool else true,
+		}
+	return {"music_enabled": true, "attack_sfx_enabled": true}
+
+func set_audio_settings(music_enabled: bool, attack_sfx_enabled: bool) -> bool:
+	_data.audio_settings = {
+		"music_enabled": music_enabled,
+		"attack_sfx_enabled": attack_sfx_enabled,
+	}
 	return save()

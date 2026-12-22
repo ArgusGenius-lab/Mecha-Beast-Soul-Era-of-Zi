@@ -50,6 +50,7 @@ var _ui_players: Array[AudioStreamPlayer] = []
 var _music_index := 0
 var _music_cue := ""
 var _pending_music_cue := ""
+var _requested_music_cue := ""
 var _last_spoken := {}
 var _last_attack_audio := {}
 var _cue_last_msec := {}
@@ -79,6 +80,11 @@ func _ready() -> void:
 	for index: int in MAX_UI_VOICES:
 		_ui_players.append(_make_player("Ui%d" % index, "UI"))
 	_load_streams()
+	# Restore the player's BGM / attack-SFX toggles (Chen 2026-12-22)
+	# before listening for changes, so loading does not rewrite the save.
+	var saved_audio := SaveStore.get_audio_settings()
+	TuningStore.set_value("audio.music.enabled", bool(saved_audio.get("music_enabled", true)), false)
+	TuningStore.set_value("audio.attack_sfx.enabled", bool(saved_audio.get("attack_sfx_enabled", true)), false)
 	TuningStore.value_changed.connect(_on_tuning_changed)
 	_apply_bus_settings()
 
@@ -149,6 +155,17 @@ func play_music(cue_id: String, crossfade_seconds: float = 0.35) -> bool:
 	if stream == null or CUES.get(cue_id, {}).get("kind", "") != "music":
 		stop_music(0.0)
 		return false
+	# Remember the scene's track even while BGM is switched off, so
+	# turning it back on resumes the right music immediately.
+	_requested_music_cue = cue_id
+	if not is_music_enabled():
+		_pending_music_cue = cue_id
+		_music_cue = ""
+		_kill_music_tween()
+		for player: BrowserBgmPlayer in _music_players:
+			player.stop()
+			player.stream = null
+		return false
 	if not _unlocked and not _headless:
 		_pending_music_cue = cue_id
 		return false
@@ -185,6 +202,7 @@ func play_music(cue_id: String, crossfade_seconds: float = 0.35) -> bool:
 func stop_music(fade_seconds: float = 0.25) -> void:
 	_music_cue = ""
 	_pending_music_cue = ""
+	_requested_music_cue = ""
 	_kill_music_tween()
 	if fade_seconds <= 0.0 or _headless:
 		for player: BrowserBgmPlayer in _music_players:
@@ -207,9 +225,48 @@ func _kill_music_tween() -> void:
 	_music_tween = null
 
 
+func is_music_enabled() -> bool:
+	return bool(TuningStore.get_value("audio.music.enabled", true))
+
+
+func is_attack_sfx_enabled() -> bool:
+	return bool(TuningStore.get_value("audio.attack_sfx.enabled", true))
+
+
+func set_music_enabled(enabled: bool) -> bool:
+	return TuningStore.set_value("audio.music.enabled", enabled)
+
+
+func set_attack_sfx_enabled(enabled: bool) -> bool:
+	return TuningStore.set_value("audio.attack_sfx.enabled", enabled)
+
+
+static func is_attack_sfx_cue(cue_id: String) -> bool:
+	# The attack-SFX switch covers combat voices: strike, element layer,
+	# result feedback, fusion/ultimate mechanical sounds and impacts.
+	# Menu UI cues stay audible so navigation still gives feedback.
+	return cue_id.begins_with("attack.") or cue_id.begins_with("element.") \
+		or cue_id.begins_with("result.") or cue_id.begins_with("fusion.") \
+		or cue_id == "ultimate.cast" or cue_id == "enemy.impact"
+
+
+func _stop_attack_sfx() -> void:
+	for player: AudioStreamPlayer in _sfx_players:
+		if is_attack_sfx_cue(str(player.get_meta("cue_id", ""))):
+			player.stop()
+			player.stream = null
+	# Skill-name voice is part of the attack presentation.
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		Engine.get_singleton("JavaScriptBridge").eval("if ('speechSynthesis' in window) speechSynthesis.cancel();")
+	elif DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		DisplayServer.tts_stop()
+
+
 func play_cue(cue_id: String, pitch_scale: float = 1.0, volume_db: float = 0.0) -> bool:
 	var stream: AudioStream = _streams.get(cue_id)
 	if stream == null or CUES.get(cue_id, {}).get("kind", "") == "music":
+		return false
+	if is_attack_sfx_cue(cue_id) and not is_attack_sfx_enabled():
 		return false
 	if not _unlocked and not _headless:
 		return false
@@ -226,6 +283,7 @@ func play_cue(cue_id: String, pitch_scale: float = 1.0, volume_db: float = 0.0) 
 	var cue: Dictionary = CUES[cue_id]
 	var players := _ui_players if str(cue.get("bus", "SFX")) == "UI" else _sfx_players
 	var player := _claim_voice(players)
+	player.set_meta("cue_id", cue_id)
 	player.stream = stream
 	player.volume_db = clampf(volume_db, -24.0, 0.0)
 	player.pitch_scale = clampf(pitch_scale, 0.75, 1.35)
@@ -279,7 +337,7 @@ func last_spoken() -> Dictionary:
 
 func speak_skill(skill_name: String) -> bool:
 	var text := skill_name.strip_edges()
-	if text.is_empty() or bool(TuningStore.get_value("audio.master.muted", false)):
+	if text.is_empty() or bool(TuningStore.get_value("audio.master.muted", false)) or not is_attack_sfx_enabled():
 		return false
 	if not _unlocked and not _headless:
 		return false
@@ -834,6 +892,9 @@ func _apply_bus_settings() -> void:
 		if index >= 0:
 			var duck := 8.0 if bus_name == "Music" and _paused else 0.0
 			AudioServer.set_bus_volume_db(index, float(TuningStore.get_value(mappings[bus_name], 0.0)) - duck)
+	var music_bus := AudioServer.get_bus_index("Music")
+	if music_bus >= 0:
+		AudioServer.set_bus_mute(music_bus, not is_music_enabled())
 	var master := AudioServer.get_bus_index("Master")
 	if master >= 0:
 		AudioServer.set_bus_mute(master, bool(TuningStore.get_value("audio.master.muted", false)))
@@ -842,6 +903,24 @@ func _apply_bus_settings() -> void:
 func _on_tuning_changed(id: String, _requested: Variant, _active: Variant) -> void:
 	if id.begins_with("audio."):
 		_apply_bus_settings()
+	if id == "audio.music.enabled" or id == "audio.attack_sfx.enabled":
+		SaveStore.set_audio_settings(is_music_enabled(), is_attack_sfx_enabled())
+	if id == "audio.music.enabled":
+		if is_music_enabled():
+			var cue_id := _requested_music_cue if not _requested_music_cue.is_empty() else _pending_music_cue
+			if not cue_id.is_empty():
+				_pending_music_cue = ""
+				play_music(cue_id, 0.35)
+		else:
+			# Keep _requested_music_cue for resume; silence players now.
+			_pending_music_cue = _requested_music_cue
+			_music_cue = ""
+			_kill_music_tween()
+			for player: BrowserBgmPlayer in _music_players:
+				player.stop()
+				player.stream = null
+	if id == "audio.attack_sfx.enabled" and not is_attack_sfx_enabled():
+		_stop_attack_sfx()
 
 
 func _on_music_finished(player: BrowserBgmPlayer) -> void:

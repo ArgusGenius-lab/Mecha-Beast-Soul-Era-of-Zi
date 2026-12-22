@@ -29,6 +29,15 @@ func _ready() -> void:
 	UiKit.full(shade)
 	add_child(shade)
 	var compact := UiKit.ui_scale() > 1.0
+	# Audio switches at the top-left (Chen 2026-12-22), clear of the
+	# shared fullscreen/back/language slots on the right.
+	var audio_h := 80.0 if compact else 52.0
+	var bgm_toggle := UiKit.audio_toggle_button("bgm", Vector2(168, audio_h))
+	UiKit.at(bgm_toggle, 16, 6, 168, audio_h)
+	add_child(bgm_toggle)
+	var sfx_toggle := UiKit.audio_toggle_button("attack_sfx", Vector2(204, audio_h))
+	UiKit.at(sfx_toggle, 192, 6, 204, audio_h)
+	add_child(sfx_toggle)
 	var language := UiKit.header_button(I18n.locale_label(), "language")
 	UiKit.touch_button(language)
 	var lang_rect := UiKit.header_slot_rect("language")
