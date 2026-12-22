@@ -51,6 +51,13 @@ var fusion_cooldown := 0
 var detached_cas: Array = []  # [{unit_id, item_id, side}] CAS returned to inventory (Tier-3/4 fusion, owner down/absent)
 var blueprints: Dictionary = {}  # unlocked fusion keys; empty = unrestricted (tests)
 var alert_level := 0             # AI alert replay level 0..4
+var first_clear := false         # stage not cleared yet (gentler enemy procs)
+## Enemy probability scaling (Chen 2026-12-22): on a first-clear attempt
+## enemy proc chances run at half strength (panther evade 35% -> ~18%,
+## swordsman chase 65% -> ~33%); replays and any alert level restore
+## the original 100%.
+const ENEMY_FIRST_CLEAR_PROB_SCALE := 0.5
+const BOSS_CHASE_CHANCE := 0.65
 ## Enemy-fusion burst guardrails (Chen balance 2026-12-22): the pool is
 ## 6 EN but starts at 3, so a fresh enemy fusion can fire ONE of
 ## Twin-Core Burst (3) / Fusion Strike (2), not both on back-to-back
@@ -94,6 +101,7 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 	detached_cas.clear()
 	blueprints = (options.get("blueprints", {}) as Dictionary).duplicate()
 	alert_level = clampi(int(options.get("alert_level", 0)), 0, 4)
+	first_clear = bool(options.get("first_clear", false))
 	boss_cas = str(options.get("boss_cas", ""))
 	boss_cas_list = []
 	for cid: Variant in (options.get("boss_cas_list", []) as Array):
@@ -628,11 +636,20 @@ func silenced(u: BattleUnit) -> bool:
 # ----------------------------------------------------------------------------
 # Damage and status
 # ----------------------------------------------------------------------------
+func enemy_prob_scale() -> float:
+	return ENEMY_FIRST_CLEAR_PROB_SCALE if first_clear and alert_level == 0 else 1.0
+
+func chase_chance() -> float:
+	return BOSS_CHASE_CHANCE * enemy_prob_scale()
+
 func evade_chance(target: BattleUnit) -> float:
 	var chance := target.evade
 	if target.has_status("overheat"):
 		chance -= OVERHEAT_EVADE_PENALTY
-	return maxf(0.0, chance)
+	chance = maxf(0.0, chance)
+	if target.side == "enemy":
+		chance *= enemy_prob_scale()
+	return chance
 
 func _evaded(att: BattleUnit, target: BattleUnit, sure_hit: bool = false) -> bool:
 	if sure_hit or evade_chance(target) <= 0.0:
@@ -2615,7 +2632,7 @@ func _ai_act(u: BattleUnit) -> void:
 			_splash(u, pos, u.aoe, 0.65, u.element, best_target)
 		_attack_effects(u, best_target)
 		for _i in range(maxi(0, u.chase_strikes - 1)):
-			if best_target.alive and outcome == "":
+			if best_target.alive and outcome == "" and rngen.randf() < chase_chance():
 				say(I18n.t("battle.chase_strike", {"name": u.display_name}))
 				event.emit("attack", {"uid": u.uid, "from": u.pos, "to": best_target.pos, "unit_id": u.base_id, "element": u.element, "side": u.side, "fused": u.is_fused()})
 				if not _evaded(u, best_target):
