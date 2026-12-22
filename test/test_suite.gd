@@ -1463,6 +1463,17 @@ func _test_battle_feel() -> void:
 	_check(BattleView.fusion_shake_amp(4) >= BattleView.fusion_shake_amp(3), "apex shake at least colossus")
 	_check(BattleView.fusion_pillar_scale(3) > BattleView.fusion_pillar_scale(2), "colossus pillar wider than pair")
 	_check(BattleView.fusion_pillar_scale(4) > BattleView.fusion_pillar_scale(3), "apex pillar widest")
+	# Animation size grading (Chen 2026-12-22): pair unchanged, triple
+	# bigger, quad biggest; enemy shares tier dispatch; particle counts
+	# scale but stay bounded; reduced durations unchanged.
+	_check(is_equal_approx(BattleView.fusion_anim_scale(2), 1.0), "pair anim size unchanged")
+	_check(BattleView.fusion_anim_scale(3) > 1.0 and BattleView.fusion_anim_scale(4) > BattleView.fusion_anim_scale(3), "triple/quad anim size graded")
+	_check(is_equal_approx(BattleView.fusion_camera_zoom(2), BattleView.FUSION_ZOOM), "pair camera zoom unchanged")
+	_check(BattleView.fusion_camera_zoom(3) > BattleView.fusion_camera_zoom(2) and BattleView.fusion_camera_zoom(4) > BattleView.fusion_camera_zoom(2), "triple/quad camera pushes harder")
+	_check(BattleView.fusion_particle_count(2, 30) == 30, "pair particle count unchanged")
+	_check(BattleView.fusion_particle_count(3, 30) > 30 and BattleView.fusion_particle_count(4, 30) > BattleView.fusion_particle_count(3, 30), "particle counts graded")
+	_check(BattleView.fusion_particle_count(4, 40) <= 80, "quad particles bounded for phones")
+	_check(BattleView.fusion_fx_color(true, Color.WHITE) != Color.WHITE, "enemy fusion staging red")
 	_check(BattleView.fusion_flash_k(4) < BattleView.fusion_flash_k(3), "apex wipe flash lands before colossus burst")
 	_check(BattleView.fusion_blocks_input(4) and not BattleView.fusion_blocks_input(3) and not BattleView.fusion_blocks_input(2), "only apex cut-in swallows board input")
 	_check(BattleView.fusion_landing_scale(0.0, 3) > 1.3, "colossus presses down from oversize")
