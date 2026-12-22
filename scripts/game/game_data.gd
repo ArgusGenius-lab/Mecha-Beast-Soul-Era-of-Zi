@@ -263,7 +263,7 @@ const SKILLS := {
 		"desc": "幻影疾狼專屬技，殘影雙牙連擊並使目標弱化。"},
 	"magnetic_siege": {"name": "磁暴鎮壓", "element": "thunder", "cost": 3, "rng": 3, "pow": 1.35, "kind": "attack", "status": "silence", "turns": 1, "zone": true,
 		"desc": "磁暴雷犀專屬技，磁場鎮壓封鎖目標技能，留下雷元素。"},
-	"thundertide_lance": {"name": "雷潮貫槍", "element": "thunder", "cost": 4, "rng": 4, "pow": 1.8, "kind": "attack", "zone": true,
+	"thundertide_lance": {"name": "雷潮貫槍", "element": "thunder", "cost": 3, "rng": 4, "pow": 1.8, "kind": "attack", "zone": true,
 		"desc": "雷潮鷹龜專屬技，超遠距離雷潮貫槍，留下雷元素。"},
 	"holy_thunder_fall": {"name": "聖雷天罰", "element": "light", "cost": 3, "rng": 4, "pow": 1.6, "kind": "attack", "status": "blind", "turns": 2, "zone": true,
 		"desc": "聖雷天鷹專屬技，聖雷自天而降使目標視障，留下光元素。"},

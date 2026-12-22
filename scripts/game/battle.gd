@@ -51,6 +51,16 @@ var fusion_cooldown := 0
 var detached_cas: Array = []  # [{unit_id, item_id, side}] CAS returned to inventory (Tier-3/4 fusion, owner down/absent)
 var blueprints: Dictionary = {}  # unlocked fusion keys; empty = unrestricted (tests)
 var alert_level := 0             # AI alert replay level 0..4
+## Enemy-fusion burst guardrails (Chen balance 2026-12-22): the pool is
+## 6 EN but starts at 3, so a fresh enemy fusion can fire ONE of
+## Twin-Core Burst (3) / Fusion Strike (2), not both on back-to-back
+## turns; +1 EN/turn means the second skill needs a player window.
+## Effective range is capped at 5 so a turret fusion (base rng 5)
+## plus CAS range bonuses can never become a map-wide sniper, and the
+## alert boss-CAS carrier never fuses (CAS stays on the boss unit).
+const ENEMY_FUSION_EN_MAX := 6
+const ENEMY_FUSION_EN_START := 3
+const ENEMY_FUSION_RNG_CAP := 5
 var boss_cas := ""               # first CAS worn by the boss at alert Lv.1+
 var boss_cas_list: Array = []    # all boss CAS sets (2 at alert Lv.4)
 var dark_fusions_used := 0       # alert Lv.2+ dark pair fusions this battle
@@ -272,7 +282,7 @@ func try_dark_fusion() -> bool:
 		return false
 	var list: Array = []
 	for u: BattleUnit in side_units("enemy"):
-		if not u.boss and not u.is_fused() and u.alive and not u.has_status("stun") and not u.has_status("freeze") and not silenced(u):
+		if not u.boss and u.cas_loadout.is_empty() and not u.is_fused() and u.alive and not u.has_status("stun") and not u.has_status("freeze") and not silenced(u):
 			list.append(u)
 	for i in range(list.size()):
 		for j in range(i + 1, list.size()):
@@ -481,6 +491,8 @@ func eff_mov(u: BattleUnit) -> int:
 
 func eff_rng(u: BattleUnit) -> int:
 	var v := u.rng
+	if u.side == "enemy" and u.is_fused():
+		v = mini(v, ENEMY_FUSION_RNG_CAP)
 	if u.has_status("blind"):
 		v -= 1
 	return maxi(1, v)
@@ -2020,11 +2032,13 @@ func make_fused(leaves: Array, leader: BattleUnit, enemy: bool, sources: Array =
 	f.max_en = sum_max_en
 	# Fused EN is the sources' current EN summed, capped at fused max.
 	f.en = mini(sum_en, f.max_en)
-	if enemy and f.max_en <= 0:
+	if enemy:
 		# Enemy leaves have no EN pool; give the fusion one so its
-		# generated skills (cost 3-4) are actually usable by the AI.
-		f.max_en = 6
-		f.en = 6
+		# generated skills are usable by the AI, but start at half
+		# pool (burst guardrail above): one big skill immediately,
+		# the next only after EN regen gives the player a window.
+		f.max_en = maxi(f.max_en, ENEMY_FUSION_EN_MAX)
+		f.en = clampi(maxi(f.en, ENEMY_FUSION_EN_START), 0, f.max_en)
 	if enemy:
 		f.fuse_turns = 0
 	else:
@@ -2344,7 +2358,7 @@ func plan_enemy_fusion() -> void:
 		return
 	var list: Array = []
 	for u: BattleUnit in side_units("enemy"):
-		if not u.boss and not u.is_fused() and u.hp_ratio() > 0.4 and not u.has_status("stun") and not u.has_status("freeze") and not silenced(u):
+		if not u.boss and u.cas_loadout.is_empty() and not u.is_fused() and u.hp_ratio() > 0.4 and not u.has_status("stun") and not u.has_status("freeze") and not silenced(u):
 			list.append(u)
 	for i in range(list.size()):
 		for j in range(i + 1, list.size()):
