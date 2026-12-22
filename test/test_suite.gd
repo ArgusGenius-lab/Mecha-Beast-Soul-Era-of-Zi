@@ -405,6 +405,17 @@ func _test_apex_ultimates() -> void:
 	_check(GameData.ENEMY_ORDER.size() == 12 and GameData.ENEMY_FUSIONS.size() == 19, "enemy codex 12+19")
 	for ee: Dictionary in eentries:
 		_check(int(ee.hp) > 0 and int(ee.atk) > 0 and str(ee.art_path) != "", "enemy codex stats/art " + str(ee.key))
+		_check(ee.has("skills"), "enemy codex skills field " + str(ee.key))
+		if str(ee.kind) == "fusion":
+			var esids: Array = []
+			for esk: Dictionary in ee.skills:
+				esids.append(str(esk.id))
+				_check(int(esk.info.cost) > 0 and int(esk.info.rng) > 0 and float(esk.info.pow) > 0.0, "enemy fusion skill numbers " + str(ee.key) + " " + str(esk.id))
+				_check(GameData.skill_effect_text(str(esk.id), esk.info) != "", "enemy fusion skill effect " + str(ee.key) + " " + str(esk.id))
+			_check(esids == ["fusion_core_burst", "fusion_strike"], "enemy fusion skills listed " + str(ee.key))
+		else:
+			_check((ee.skills as Array).is_empty(), "base enemy no exclusive skill " + str(ee.key))
+	_check(I18n.has_key("ui.codex_enemy.no_skill"), "enemy codex no-skill key")
 	var kb := _battle(["pair"], ["tiger"], [["hyena", 5, 3], ["scorpion", 6, 3]])
 	kb.kill(_by_id(kb, "hyena"))
 	_check(kb.discovered.enemy.has("hyena"), "kill records enemy discovery")
