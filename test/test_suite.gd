@@ -4129,3 +4129,24 @@ func _test_audio() -> void:
 	_check(str(AudioDirector.last_spoken().get("lang", "")) == "ja-JP", "skill voice follows current language")
 	_check(float(AudioDirector.last_spoken().get("pitch", 1.0)) < 0.6, "skill voice robotic low pitch")
 	I18n.set_locale("zh_TW", false)
+	# Attack voices (Chen 2026-12-22): every strike style the battle view
+	# can emit, every element layer, and every result feedback has a
+	# synthesized cue; play_attack pairs style + element.
+	for style: String in AudioDirector.ATTACK_STYLES:
+		var cue := AudioDirector.cue_stream("attack." + style) as AudioStreamWAV
+		_check(cue != null and cue.get_length() > 0.2, "attack cue exists " + style)
+	for element: String in AudioDirector.ATTACK_ELEMENTS:
+		_check(AudioDirector.cue_stream("element." + element) != null, "element cue exists " + element)
+	for result: String in ["hit", "evade", "crit", "shield", "defeat", "reaction"]:
+		_check(AudioDirector.cue_stream("result." + result) != null, "result cue exists " + result)
+	_check(AudioDirector.play_attack("claw", "fire"), "fire claw attack plays")
+	_check(str(AudioDirector.last_attack_audio().get("style_cue", "")) == "attack.claw", "attack style cue paired")
+	_check(str(AudioDirector.last_attack_audio().get("element_cue", "")) == "element.fire", "attack element cue paired")
+	_check(AudioDirector.play_attack("beam", "thunder"), "thunder beam attack plays")
+	_check(str(AudioDirector.last_attack_audio().get("element_cue", "")) == "element.thunder", "thunder layer paired")
+	_check(AudioDirector.play_attack("unknown_style", "unknown"), "unknown attack falls back safely")
+	_check(str(AudioDirector.last_attack_audio().get("style", "")) == "flash", "unknown style falls back to flash")
+	_check(str(AudioDirector.last_attack_audio().get("element_cue", "x")) == "", "unknown element has no layer")
+	# Battle-view strike vocabulary is fully covered by attack cues.
+	for style2: String in ["claw", "bite", "peck", "ram", "cannon", "pierce", "slash", "dive", "blast", "beam", "barrage", "holyblade", "ice", "storm", "howl", "flash", "mist", "heal", "buff"]:
+		_check(AudioDirector.ATTACK_STYLES.has(style2), "strike fx style has voice " + style2)
