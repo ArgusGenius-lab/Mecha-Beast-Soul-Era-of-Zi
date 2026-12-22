@@ -203,16 +203,24 @@ func _card(title: String, desc: String, style: String, icon_text: String, callba
 
 func _build_home() -> void:
 	var intro := UiKit.panel(Color(0.05, 0.09, 0.16, 0.94), UiKit.GOLD, 10)
-	UiKit.at(intro, 0, 0, 1232, 96)
+	UiKit.at(intro, 0, 0, 848, 96)
 	_content.add_child(intro)
 	var iv := VBoxContainer.new()
 	iv.alignment = BoxContainer.ALIGNMENT_CENTER
 	iv.add_theme_constant_override("separation", 4)
 	intro.add_child(iv)
-	iv.add_child(UiKit.label(UiKit.T("歡迎回到 Zi 基地，指揮官。"), 25, UiKit.GOLD))
-	iv.add_child(UiKit.wrap_label(UiKit.T("在這裡管理獸魂機體、準備戰役，並探索未來的對戰模式。所有入口都會保留清楚的功能邊界，現階段的線上內容不會被誤標為已完成。"), 15, UiKit.TEXT))
-	iv.add_child(UiKit.label(UiKit.T("ui.campaign_progress", {"unlocked": campaign.unlocked + 1, "total": GameData.stage_count(), "cleared": campaign.cleared.size(), "roster": campaign.roster.size()}), 14, UiKit.CYAN))
+	var compact_intro := UiKit.ui_scale() > 1.0
+	iv.add_child(UiKit.label(UiKit.T("歡迎回到 Zi 基地，指揮官。"), 20 if compact_intro else 25, UiKit.GOLD))
+	iv.add_child(UiKit.wrap_label(UiKit.T("在這裡管理獸魂機體、準備戰役，並探索未來的對戰模式。所有入口都會保留清楚的功能邊界，現階段的線上內容不會被誤標為已完成。"), 12 if compact_intro else 15, UiKit.TEXT))
+	if not compact_intro:
+		iv.add_child(UiKit.label(UiKit.T("ui.campaign_progress", {"unlocked": campaign.unlocked + 1, "total": GameData.stage_count(), "cleared": campaign.cleared.size(), "roster": campaign.roster.size()}), 14, UiKit.CYAN))
 
+	var bgm_toggle := UiKit.audio_toggle_button("bgm", Vector2(376, 44))
+	UiKit.at(bgm_toggle, 856, 0, 376, 44)
+	_content.add_child(bgm_toggle)
+	var sfx_toggle := UiKit.audio_toggle_button("attack_sfx", Vector2(376, 44))
+	UiKit.at(sfx_toggle, 856, 52, 376, 44)
+	_content.add_child(sfx_toggle)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 12)
@@ -237,6 +245,12 @@ func _build_home() -> void:
 	nv.add_child(UiKit.wrap_label(UiKit.T("目前可用：戰役、編成、合成爐、圖鑑與關卡獎勵。未來可擴充：AI 試煉塔、每日 / 特殊關卡、道具商店、PVP 房間與賽季；這些入口目前只呈現規劃狀態，不會建立虛假的網路連線。"), 14, UiKit.MUTED))
 
 func _build_reserved(name: String, subtitle: String, desc: String, accent: Color) -> void:
+	var bgm_toggle := UiKit.audio_toggle_button("bgm", Vector2(156, 52))
+	UiKit.at(bgm_toggle, 0, 0, 156, 52)
+	_content.add_child(bgm_toggle)
+	var sfx_toggle := UiKit.audio_toggle_button("attack_sfx", Vector2(156, 52))
+	UiKit.at(sfx_toggle, 0, 60, 156, 52)
+	_content.add_child(sfx_toggle)
 	var p := UiKit.panel(Color(0.05, 0.09, 0.16, 0.96), accent, 12)
 	UiKit.at(p, 180, 70, 872, 400)
 	_content.add_child(p)
