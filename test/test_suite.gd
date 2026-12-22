@@ -3344,6 +3344,30 @@ func _test_scenes() -> void:
 	_check(UiKit.header_press_allowed("test_language_slot"), "header other slot still allowed")
 	title_scr.queue_free()
 	await get_tree().process_frame
+	# Desktop header never clips (Chen 2026-12-22): at desktop scale in
+	# every locale, camp/command language box ends 16px inside canvas.
+	UiKit.ui_scale_override = 1.0
+	for dloc: String in ["zh_TW", "zh_CN", "en", "ja", "ko"]:
+		I18n.set_locale(dloc, false)
+		var dcamp := CampScreen.new()
+		dcamp.setup(camp_campaign)
+		add_child(dcamp)
+		for i in 4:
+			await get_tree().process_frame
+		var dl := (dcamp.get("_language_button") as Button).get_global_rect()
+		_check(dl.end.x <= 1264.0 and dl.position.x >= 0.0, "desktop camp header not clipped " + dloc + " rect=" + str(dl))
+		dcamp.queue_free()
+		await get_tree().process_frame
+		var dcc := CommandCenter.new()
+		dcc.setup(camp_campaign, "home")
+		add_child(dcc)
+		for i in 4:
+			await get_tree().process_frame
+		var dl2 := (dcc.get("_language_button") as Button).get_global_rect()
+		_check(dl2.end.x <= 1264.0 and dl2.position.x >= 0.0, "desktop command header not clipped " + dloc + " rect=" + str(dl2))
+		dcc.queue_free()
+		await get_tree().process_frame
+	I18n.set_locale("zh_TW", false)
 	UiKit.ui_scale_override = 0.0
 
 func _test_season2() -> void:

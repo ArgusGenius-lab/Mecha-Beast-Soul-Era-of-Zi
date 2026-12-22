@@ -117,7 +117,7 @@ func _build() -> void:
 	_hud_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud_group)
 	# top bar
-	var top := UiKit.panel(Color("0e1627"), UiKit.BORDER, 0)
+	var top := UiKit.header_panel(Color("0e1627"))
 	UiKit.at(top, 0, 0, 1280, 64)
 	_hud_group.add_child(top)
 	_top = top
@@ -130,7 +130,11 @@ func _build() -> void:
 	title_box.add_theme_constant_override("separation", 0)
 	row.add_child(title_box)
 	var stage := GameData.stage(stage_index)
-	title_box.add_child(UiKit.label(UiKit.T("ui.stage_title", {"i": stage_index + 1, "n": GameData.stage_name(stage)}), 20, UiKit.ORANGE_HI))
+	title_box.custom_minimum_size.x = 280
+	var stage_label := UiKit.label(UiKit.T("ui.stage_title", {"i": stage_index + 1, "n": GameData.stage_name(stage)}), 20, UiKit.ORANGE_HI)
+	stage_label.clip_text = true
+	stage_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title_box.add_child(stage_label)
 	_turn_label = UiKit.label("", 14, UiKit.CYAN)
 	title_box.add_child(_turn_label)
 	var goal_box := VBoxContainer.new()
@@ -140,6 +144,8 @@ func _build() -> void:
 	row.add_child(goal_box)
 	goal_box.add_child(UiKit.label(UiKit.T("作戰目標"), 12, UiKit.DIM))
 	_goal_label = UiKit.label(GameData.stage_goal(stage), 15, UiKit.TEXT)
+	_goal_label.clip_text = true
+	_goal_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	goal_box.add_child(_goal_label)
 	_res_label = UiKit.label("", 15, UiKit.CYAN)
 	row.add_child(_res_label)

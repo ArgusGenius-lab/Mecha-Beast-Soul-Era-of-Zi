@@ -43,7 +43,7 @@ func _ready() -> void:
 	add_child(shade)
 
 	var compact_head := UiKit.ui_scale() > 1.0
-	var head := UiKit.panel(Color("0b1424"), UiKit.BORDER, 0)
+	var head := UiKit.header_panel(Color("0b1424"))
 	UiKit.at(head, 0, 0, 1280, 92 if compact_head else 64)
 	add_child(head)
 	# Compact header on small-height phones (ui_scale > 1): the fixed
