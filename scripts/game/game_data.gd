@@ -873,6 +873,47 @@ const ENEMY_FUSIONS := {
 	"scorpion+storm_raptor": {"name": "毒翼骷髏蠍鳥", "art": "enemy_fusion_scorpion_storm_raptor"},
 }
 
+# Enemy codex (Chen 2026-12-22): every enemy that can appear -- 12 base
+# units + 19 dedicated enemy pair fusions. Data-driven from UNITS /
+# ENEMY_FUSIONS so future enemies appear automatically. Stats are base
+# values; battle applies stage/alert multipliers on top.
+const ENEMY_ORDER: Array[String] = ["hyena", "scorpion", "bear", "croc", "boss_croc", "boss_bear", "orbital_lancer", "storm_raptor", "defense_turret", "aegis_guard", "shadow_panther", "boss_swordsman"]
+
+static func enemy_codex_entries() -> Array:
+	var out: Array = []
+	for id: String in ENEMY_ORDER:
+		var d := unit_def(id)
+		out.append({"key": id, "kind": "base", "ids": [id], "element": str(d.get("element", "")),
+			"hp": int(d.get("hp", 0)), "atk": int(d.get("atk", 0)), "def": int(d.get("def", 0)),
+			"mov": int(d.get("mov", 0)), "rng": int(d.get("rng", 0)),
+			"art_path": "res://assets/units/%s.png" % str(d.get("tex", "")),
+			"boss": bool(d.get("boss", false)), "flying": bool(d.get("flying", false)),
+			"water": (d.get("terrain_access", []) as Array).has("water"),
+			"aoe": int(d.get("aoe", 0)), "evade": float(d.get("evade", 0.0)),
+			"chase": int(d.get("chase_strikes", 1)), "footprint": d.get("footprint", [1, 1])})
+	for key: String in ENEMY_FUSIONS:
+		var ids: Array = key.split("+")
+		var spec := fusion_spec(ids, true)
+		var sum_hp := 0
+		var sum_atk := 0
+		var sum_def := 0
+		for id2: Variant in ids:
+			var d2 := unit_def(str(id2))
+			sum_hp += int(d2.get("hp", 0))
+			sum_atk += int(d2.get("atk", 0))
+			sum_def += int(d2.get("def", 0))
+		out.append({"key": key, "kind": "fusion", "ids": ids, "element": str(spec.get("element", "")),
+			"hp": int(round(float(sum_hp) * float(spec.get("hp_mult", 1.25)))),
+			"atk": int(round(float(sum_atk) * float(spec.get("atk_mult", 0.72)))),
+			"def": int(round(float(sum_def) * float(spec.get("def_mult", 0.62)))),
+			"mov": int(spec.get("mov", 0)), "rng": int(spec.get("rng", 0)),
+			"art_path": str(spec.get("art_path", "")),
+			"boss": false, "flying": bool(spec.get("flying", false)),
+			"water": (spec.get("terrain_access", []) as Array).has("water"),
+			"aoe": int(spec.get("aoe", 0)), "evade": 0.0, "chase": 1,
+			"footprint": spec.get("footprint", [1, 1])})
+	return out
+
 static func enemy_fusion_defined(ids: Array) -> bool:
 	return ids.size() == 2 and ENEMY_FUSIONS.has(fusion_key(ids))
 

@@ -1061,3 +1061,20 @@ battle.alert_lv4_warn,黑金警報：AI進化至Lv.4，敵軍攻防+50%、耐久
 紫色警報：AI已完成戰術進化，普通敵軍升階為光學迷彩機械豹與重裝盾衛，務必逐台擊破！,紫色警報：AI已完成戰術進化，普通敵軍升階為光學迷彩機械豹與重裝盾衛，務必逐台擊破！,紫色警报：AI已完成战术进化，普通敌军升阶为光学迷彩机械豹与重装盾卫，务必逐台击破！,PURPLE ALERT: The AI has evolved—ordinary foes are promoted to Shadow Panthers and Aegis Guards. Take them down one by one!,紫色警報：AIが戦術進化を完了、通常敵が光学迷彩機械豹と重装盾衛へ昇格。各個撃破せよ！,"자색 경보: AI 전술 진화 완료, 일반 적이 광학미채 기계표범과 중장 방패병으로 승급했습니다. 하나씩 격파하십시오!"
 黑金警報：最高警戒！首領穿戴雙CAS外掛，敵軍合體上限提升至三組——證明你是Zi紀元的霸主！,黑金警報：最高警戒！首領穿戴雙CAS外掛，敵軍合體上限提升至三組——證明你是Zi紀元的霸主！,黑金警报：最高警戒！首领穿戴双CAS外挂，敌军合体上限提升至三组——证明你是Zi纪元的霸主！,BLACK-GOLD ALERT: Maximum alert! The boss wears twin CAS armor and enemy fusions rise to three groups—prove you are the Overlord of the Zi Era!,黒金警報：最高警戒！ボスはCAS二点装着、敵合体上限は三組――Zi紀元の覇者であることを証明せよ！,흑금 경보: 최고 경계! 보스가 CAS 2개를 착용하고 적 합체 상한이 3조로 상승했습니다——Zi 기원의 패왕임을 증명하십시오!
 ui.deploy_empty,至少選擇 1 台機體才能出擊,至少选择 1 台机体才能出击,Select at least 1 unit to sortie,出撃には最低1機の選択が必要です,출격하려면 최소 1기를 선택해야 합니다
+敵軍檔案,敵軍檔案,敌军档案,Enemy Files,敵軍ファイル,적군 파일
+ui.codex_enemy.count,敵軍收錄 {a} / {b},敌军收录 {a} / {b},Enemies recorded {a} / {b},敵軍記録 {a} / {b},적군 기록 {a} / {b}
+ui.codex_enemy.hint,擊破敵軍並通關後收錄檔案；未收錄顯示黑影。獨立收藏，不影響藍圖與其他解鎖。,击破敌军并通关后收录档案；未收录显示黑影。独立收藏，不影响蓝图与其他解锁。,Defeat an enemy and clear the stage to record its file. Unrecorded entries show as silhouettes. A separate collection — it never gates blueprints or other unlocks.,敵を撃破してクリアすると記録される。未記録は黒影表示。独立コレクションで、設計図や他の解放には影響しない。,적을 격파하고 스테이지를 클리어하면 기록됩니다. 미기록은 검은 실루엣으로 표시됩니다. 독립 수집으로 설계도나 다른 해금에 영향을 주지 않습니다.
+ui.codex_enemy.base,敵軍機體,敌军机体,Enemy Units,敵軍機体,적군 기체
+ui.codex_enemy.fusion,敵方合體,敌方合体,Enemy Fusions,敵軍合体,적군 합체
+ui.codex_enemy.stats,耐久 {hp}・攻擊 {atk}・防禦 {def}　移動 {mov}　射程 {rng},耐久 {hp}・攻击 {atk}・防御 {def}　移动 {mov}　射程 {rng},HP {hp} · ATK {atk} · DEF {def}  Move {mov}  Range {rng},耐久 {hp}・攻撃 {atk}・防御 {def}　移動 {mov}　射程 {rng},내구 {hp} · 공격 {atk} · 방어 {def}  이동 {mov}  사거리 {rng}
+ui.codex_enemy.scale_note,此處為基礎值；實戰會依關卡倍率（首通較低、重刷恢復）與警戒階級變化（攻防最高 ×1.50、耐久最高 ×1.30，首領另穿 CAS）。,此处为基础值；实战会依关卡倍率（首通较低、重刷恢复）与警戒阶级变化（攻防最高 ×1.50、耐久最高 ×1.30，首领另穿 CAS）。,"Base values shown. In battle they scale by stage (gentler first clear, full strength on replay) and alert level (up to ATK/DEF ×1.50, HP ×1.30; bosses also wear CAS).",基礎値表示。実戦ではステージ倍率（初回は低め、再戦で回復）と警戒階級で変化（攻防最大×1.50、耐久最大×1.30、ボスはCAS装着）。,"기초값입니다. 실전에서는 스테이지 배율(첫 클리어 낮음, 재도전 회복)과 경계 등급에 따라 변합니다(공방 최대 ×1.50, 내구 최대 ×1.30, 보스는 CAS 착용)."
+ui.codex_enemy.unknown_sub,尚未收錄：擊破並通關後顯示檔案,尚未收录：击破并通关后显示档案,Not recorded yet — defeat it and clear the stage,未記録：撃破してクリアすると表示,미기록: 격파하고 클리어하면 표시
+ui.codex_enemy.boss,首領單位,首领单位,Boss unit,ボス機体,보스 기체
+ui.codex_enemy.evade,森林／山地閃避 {pct}%,森林／山地闪避 {pct}%,{pct}% evasion in forest/mountains,森林・山地で回避 {pct}%,숲/산지 회피 {pct}%
+ui.codex_enemy.chase,攻擊後連續追擊,攻击后连续追击,Follow-up strike after attacking,攻撃後に追撃,공격 후 연속 추격
+unit.hyena.role,敵・突擊,敌・突击,Enemy · Assault,敵・突撃,적 · 돌격
+unit.scorpion.role,敵・砲擊,敌・炮击,Enemy · Artillery,敵・砲撃,적 · 포격
+unit.bear.role,敵・重裝,敌・重装,Enemy · Heavy,敵・重装,적 · 중장
+unit.croc.role,敵・突擊,敌・突击,Enemy · Assault,敵・突撃,적 · 돌격
+unit.boss_croc.role,首領,首领,Boss,ボス,보스
+unit.boss_bear.role,首領,首领,Boss,ボス,보스

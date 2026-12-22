@@ -643,7 +643,7 @@ func _forge_craft() -> void:
 func _build_codex() -> void:
 	var nav := _frame(0, 0, 220, 594)
 	nav.add_child(UiKit.label(UiKit.T("圖鑑"), 18, UiKit.CYAN))
-	for page: String in ["合體", "元素反應", "屬性與地形", "裝備系列"]:
+	for page: String in ["合體", "敵軍檔案", "元素反應", "屬性與地形", "裝備系列"]:
 		var b := UiKit.button(UiKit.T(page), "normal", Vector2(0, 42), 16)
 		UiKit.set_selected(b, page == codex_page)
 		b.pressed.connect(func() -> void:
@@ -654,6 +654,7 @@ func _build_codex() -> void:
 	var found_f := campaign.codex_fusions.size()
 	var found_r := campaign.codex_reactions.size()
 	nav.add_child(UiKit.wrap_label(UiKit.T("合體發現 {a} / {b}\n元素反應 {c} / {d}", {"a": found_f, "b": _fusion_total(), "c": found_r, "d": GameData.REACTIONS.size()}), 13, UiKit.MUTED))
+	nav.add_child(UiKit.wrap_label(UiKit.T("ui.codex_enemy.count", {"a": campaign.codex_enemies.size(), "b": GameData.enemy_codex_entries().size()}), 13, UiKit.MUTED))
 	var body := _frame(230, 0, 1018, 594)
 	var lst := _scroll_in(body)
 	match codex_page:
@@ -662,6 +663,8 @@ func _build_codex() -> void:
 				_codex_fusion_detail(lst, codex_detail_key)
 			else:
 				_codex_fusions(lst)
+		"敵軍檔案":
+			_codex_enemies(lst)
 		"元素反應":
 			_codex_reactions(lst)
 		"屬性與地形":
@@ -693,9 +696,14 @@ func _codex_row(lst: VBoxContainer, title: String, sub: String, color: Color, kn
 		row.offset_left = 8
 		row.offset_right = -8
 	p.add_child(row)
-	var portrait: Texture2D = UiKit.tex(art_path) if known and art_path != "" else null
-	if portrait != null:
+	var portrait: Texture2D = UiKit.tex(art_path) if art_path != "" else null
+	if portrait != null and known:
 		row.add_child(UiKit.unit_icon(portrait, Vector2(56, 56)))
+	elif portrait != null:
+		# Unrecorded enemy: black silhouette + ???, no name/stats leak.
+		var sil := UiKit.icon_rect(portrait, Vector2(56, 56))
+		sil.modulate = Color(0, 0, 0, 0.9)
+		row.add_child(sil)
 	else:
 		for id: Variant in ids:
 			row.add_child(UiKit.unit_icon(UiKit.unit_tex(str(id)) if known else null, Vector2(40, 40)))
@@ -812,6 +820,52 @@ func _codex_fusion_detail(lst: VBoxContainer, key: String) -> void:
 		sdesc.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		scol.add_child(sdesc)
 
+
+## Enemy files (Chen 2026-12-22): recorded by defeating the enemy and
+## clearing the stage; unrecorded entries are black silhouettes + ???.
+## Independent collection -- never gates blueprints or other unlocks.
+func _codex_enemies(lst: VBoxContainer) -> void:
+	lst.add_child(UiKit.wrap_label(UiKit.T("ui.codex_enemy.hint"), 13, UiKit.CYAN))
+	lst.add_child(UiKit.wrap_label(UiKit.T("ui.codex_enemy.scale_note"), 12, UiKit.MUTED))
+	var last_kind := ""
+	for e: Dictionary in GameData.enemy_codex_entries():
+		if str(e.kind) != last_kind:
+			last_kind = str(e.kind)
+			lst.add_child(UiKit.label(UiKit.T("ui.codex_enemy.base" if last_kind == "base" else "ui.codex_enemy.fusion"), 16, UiKit.CYAN))
+		var known := campaign.codex_enemies.has(str(e.key))
+		var ids: Array = e.ids
+		var title: String
+		var role: String
+		if last_kind == "base":
+			title = GameData.unit_name(str(ids[0]))
+			role = GameData.unit_role(str(ids[0]))
+		else:
+			title = GameData.fusion_name(ids, true)
+			var names: Array = []
+			for id: Variant in ids:
+				names.append(GameData.unit_name(str(id)))
+			role = UiKit.T("ui.codex_detail.sources", {"names": " + ".join(PackedStringArray(names))})
+		var sub := UiKit.T("ui.codex_detail.element_role", {"element": GameData.element_name(str(e.element)), "role": role})
+		sub += "\n" + UiKit.T("ui.codex_enemy.stats", {"hp": int(e.hp), "atk": int(e.atk), "def": int(e.def), "mov": int(e.mov), "rng": int(e.rng)})
+		var traits: Array[String] = []
+		var fp: Array = e.footprint
+		if int(fp[0]) > 1 or int(fp[1]) > 1:
+			traits.append(UiKit.T("ui.codex_detail.footprint", {"w": int(fp[0]), "h": int(fp[1])}))
+		if bool(e.boss):
+			traits.append(UiKit.T("ui.codex_enemy.boss"))
+		if bool(e.flying):
+			traits.append(UiKit.T("ui.codex_detail.flying"))
+		elif bool(e.water):
+			traits.append(UiKit.T("ui.codex_detail.water_access"))
+		if int(e.aoe) > 0:
+			traits.append(UiKit.T("ui.codex_detail.aoe"))
+		if float(e.evade) > 0.0:
+			traits.append(UiKit.T("ui.codex_enemy.evade", {"pct": int(round(float(e.evade) * 100.0))}))
+		if int(e.chase) > 1:
+			traits.append(UiKit.T("ui.codex_enemy.chase"))
+		if not traits.is_empty():
+			sub += "\n" + "・".join(PackedStringArray(traits))
+		_codex_row(lst, title, sub if known else UiKit.T("ui.codex_enemy.unknown_sub"), Color("ff6a6a"), known, [], str(e.art_path), not known)
 
 func _codex_reactions(lst: VBoxContainer) -> void:
 	lst.add_child(UiKit.wrap_label(UiKit.T("ui.codex_zone_side"), 13, UiKit.CYAN))

@@ -13,6 +13,7 @@ var unlocked := 0                    # highest selectable stage index
 var squad: Array = []                # ordered unit ids chosen to deploy
 var codex_fusions: Dictionary = {}
 var codex_reactions: Dictionary = {}
+var codex_enemies: Dictionary = {}  # enemy codex keys (base id / fusion key) -> true; independent of blueprints/unlocks
 var seen_tips: Dictionary = {}
 var unlocked_armors: Dictionary = {}  # CAS armor id -> true (tower rewards)
 var codex_triple_advanced := false  # stage-10 reward: advanced triple-fusion codex
@@ -31,6 +32,7 @@ func new_game() -> void:
 	cleared.clear()
 	codex_fusions.clear()
 	codex_reactions.clear()
+	codex_enemies.clear()
 	seen_tips.clear()
 	unlocked_armors.clear()
 	codex_triple_advanced = false
@@ -545,6 +547,10 @@ func apply_victory(stage_index: int, turns: int, discovered: Dictionary, stats: 
 		codex_fusions[k] = true
 	for k: String in (discovered.get("reaction", {}) as Dictionary):
 		codex_reactions[k] = true
+	# Enemy codex (Chen 2026-12-22): enemies defeated this battle are
+	# recorded only because the stage was cleared.
+	for k2: String in (discovered.get("enemy", {}) as Dictionary):
+		codex_enemies[k2] = true
 	# Rank rewards (Chen 2026-12-21): paid for the best rank ever reached
 	# on this stage, whenever it is reached -- improving B->A->S pays only
 	# the difference, and an old save whose best rank predates this system
@@ -577,7 +583,7 @@ func to_dict() -> Dictionary:
 		"roster": roster.duplicate(true), "inventory": inventory.duplicate(true),
 		"known_recipes": known_recipes.duplicate(true), "cleared": cleared.duplicate(true),
 		"unlocked": unlocked, "squad": squad.duplicate(),
-		"codex_fusions": codex_fusions.duplicate(true), "codex_reactions": codex_reactions.duplicate(true),
+		"codex_fusions": codex_fusions.duplicate(true), "codex_reactions": codex_reactions.duplicate(true), "codex_enemies": codex_enemies.duplicate(true),
 		"seen_tips": seen_tips.duplicate(true), "unlocked_armors": unlocked_armors.duplicate(true), "codex_triple_advanced": codex_triple_advanced,
 		"clear_counts": clear_counts.duplicate(true), "conqueror_badges": conqueror_badges.duplicate(true), "zi_overlord_badges": zi_overlord_badges.duplicate(true), "legacy_quad": legacy_quad, "legacy_triples": legacy_triples.duplicate(true), "rank_rewards_claimed": rank_rewards_claimed.duplicate(true), "cas_levels": cas_levels.duplicate(true),
 	}
@@ -650,7 +656,7 @@ func from_dict(d: Dictionary) -> bool:
 				var n := int((inv as Dictionary)[id4]) if (inv as Dictionary)[id4] is int or (inv as Dictionary)[id4] is float else 0
 				if n > 0:
 					inventory[str(id4)] = n
-	for key: String in ["known_recipes", "codex_fusions", "codex_reactions", "seen_tips"]:
+	for key: String in ["known_recipes", "codex_fusions", "codex_reactions", "codex_enemies", "seen_tips"]:
 		var v: Variant = d.get(key, {})
 		if v is Dictionary:
 			set(key, (v as Dictionary).duplicate(true))
@@ -668,6 +674,14 @@ func from_dict(d: Dictionary) -> bool:
 			cleared[sid] = {"turns": int((entry as Dictionary).get("turns", 0)) if (entry as Dictionary).get("turns", 0) is int or (entry as Dictionary).get("turns", 0) is float else 0,
 				"rank": rank if rank in ["S", "A", "B"] else "B",
 				"score": int((entry as Dictionary).get("score", 0)) if (entry as Dictionary).get("score", 0) is int or (entry as Dictionary).get("score", 0) is float else 0}
+	# Enemy codex backfill: old saves predate the tab, so every enemy
+	# rostered in an already-cleared stage counts as recorded. Enemy
+	# fusions cannot be derived and stay ??? until defeated + cleared.
+	for i3 in range(GameData.stage_count()):
+		var st3 := GameData.stage(i3)
+		if cleared.has(str(st3.id)):
+			for e3: Array in st3.get("enemies", []):
+				codex_enemies[str(e3[0])] = true
 	var rrc: Variant = d.get("rank_rewards_claimed", {})
 	rank_rewards_claimed.clear()
 	if rrc is Dictionary:
