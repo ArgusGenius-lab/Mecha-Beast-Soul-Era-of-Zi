@@ -336,8 +336,8 @@ func toggle_squad(unit_id: String, stage_index: int) -> bool:
 	if not roster.has(unit_id):
 		return false
 	if squad.has(unit_id):
-		if squad.size() <= 1:
-			return false
+		# Chen 2026-12-22: the squad may be cleared to 0/limit; sortie
+		# itself requires at least 1 deployed unit (see can_sortie).
 		squad.erase(unit_id)
 		return true
 	if unit_id == captured_unit(stage_index):
@@ -359,11 +359,14 @@ func deployment_for(stage_index: int) -> Array:
 			continue
 		if roster.has(str(id)) and not clean.has(str(id)) and clean.size() < limit:
 			clean.append(str(id))
-	if clean.is_empty():
-		for id: String in GameData.PLAYER_ORDER:
-			if id != captured and roster.has(id) and clean.size() < limit:
-				clean.append(id)
+	# No auto-fill: an intentionally cleared squad stays 0/limit, and a
+	# squad holding only the captured unit deploys nobody this stage.
 	return clean
+
+## Sortie gate (Chen 2026-12-22): clearing the squad to 0 is allowed,
+## but starting a stage requires at least 1 deployed unit.
+func can_sortie(stage_index: int) -> bool:
+	return can_play_stage(stage_index) and not deployment_for(stage_index).is_empty()
 
 ## Starting tile per deployed unit, in the exact order battle spawns
 ## them (deployment order -> stage spawns), for the sortie preview.
@@ -733,7 +736,10 @@ func from_dict(d: Dictionary) -> bool:
 		for id6: Variant in sq:
 			if roster.has(str(id6)) and not squad.has(str(id6)) and squad.size() < MAX_SQUAD:
 				squad.append(str(id6))
-	if squad.is_empty():
+	# An explicitly saved empty squad is intentional (Chen 2026-12-22:
+	# clearing to 0/limit is allowed) and must survive reload; only a
+	# missing/corrupt squad field falls back to the full roster.
+	if squad.is_empty() and not (sq is Array and (sq as Array).is_empty()):
 		for id7: String in GameData.PLAYER_ORDER:
 			if roster.has(id7) and squad.size() < MAX_SQUAD:
 				squad.append(id7)
