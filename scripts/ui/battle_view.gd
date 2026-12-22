@@ -229,8 +229,8 @@ static func cutin_phase(k: float) -> String:
 # every tier. Reduced motion shortens every tier and swaps the apex cut-in
 # motion for a plain fade. Dispatch is by fusion_tier only, so player and
 # enemy fusions share the same staging.
-const FUSION_TIER3_SECONDS := 1.95
-const FUSION_TIER4_SECONDS := 2.4
+const FUSION_TIER3_SECONDS := 2.6
+const FUSION_TIER4_SECONDS := 3.2
 const FUSION_REDUCED_SECONDS := 0.35
 const FUSION_TIER3_REDUCED_SECONDS := 0.45
 const FUSION_TIER4_REDUCED_SECONDS := 0.7
@@ -431,6 +431,47 @@ static func fusion_cutin_portrait_scale(k: float, reduced_motion: bool) -> float
 
 static func fusion_wing_unfold(k: float, reduced_motion: bool) -> float:
 	return 1.0 if reduced_motion else smoothstep(0.36, 0.66, k)
+
+## Corner inset assembly window (Chen 2026-12-22, reference rhythm only,
+## no footage reused): parts break apart at the edges, fly in and lock
+## together, the core lights, the eyes flare, then energy bursts -- all
+## inside a small top-left window so the battlefield stays readable.
+## Pair runs the short cut; triple/quad run longer and bigger. Quad
+## shows the inset during its gather beat, then the full page takes over.
+static func fusion_inset_rect(board: Vector2, tier: int) -> Rect2:
+	var frac := Vector2(0.30, 0.40)
+	if tier == 3:
+		frac = Vector2(0.36, 0.48)
+	elif tier >= 4:
+		frac = Vector2(0.42, 0.56)
+	return Rect2(Vector2(10, 10), board * frac)
+
+static func fusion_inset_phase(k: float) -> String:
+	if k < 0.25:
+		return "decompose"
+	if k < 0.55:
+		return "assemble"
+	if k < 0.72:
+		return "core"
+	if k < 0.86:
+		return "eyes"
+	return "burst"
+
+static func fusion_inset_alpha(k: float, tier: int, reduced_motion: bool) -> float:
+	if reduced_motion:
+		return smoothstep(0.0, 0.2, k) * (1.0 - smoothstep(0.8, 1.0, k))
+	if tier >= 4:
+		# Gather beat only: hand over to the full-page cut-in.
+		return smoothstep(0.0, 0.06, k) * (1.0 - smoothstep(0.26, 0.36, k))
+	return smoothstep(0.0, 0.06, k) * (1.0 - smoothstep(0.92, 1.0, k))
+
+static func fusion_inset_part_pos(i: int, n: int, k: float) -> Vector2:
+	## Part center as a fraction of the inset size: scattered toward the
+	## edges while decomposed, locked into a tight cluster once assembled.
+	var ang := TAU * float(i) / float(maxi(1, n)) - PI * 0.5
+	var scatter := Vector2(0.5, 0.46) + Vector2(cos(ang) * 0.34, sin(ang) * 0.30)
+	var locked := Vector2(0.5, 0.46) + Vector2(cos(ang) * 0.10, sin(ang) * 0.08)
+	return scatter.lerp(locked, smoothstep(0.25, 0.55, k))
 
 static func strike_fx_for_unit(unit_id: String, fused: bool = false) -> String:
 	if UNIT_STRIKE_FX.has(unit_id):
@@ -1487,6 +1528,7 @@ func _draw() -> void:
 	_draw_overdrive_burning()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_ult_banners(font)
+	_draw_fusion_insets(font)
 	_draw_fusion_cutins(font)
 
 func _terrain_id(tile: Vector2i) -> String:
@@ -3989,6 +4031,90 @@ func _draw_ult_banners(font: Font) -> void:
 		var origin := Vector2(rect.get_center().x - tw * 0.5 + xoff * 0.35, cy + fs * 0.34)
 		draw_string_outline(font, origin, skill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 7, Color(0, 0, 0, 0.9 * alpha))
 		draw_string(font, origin, skill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, alpha))
+
+func _draw_fusion_insets(font: Font) -> void:
+	## Small top-left assembly window (see fusion_inset_* statics).
+	for reveal: Dictionary in fusion_reveals.values():
+		var tier := int(reveal.get("tier", 2))
+		var k := clampf(float(reveal.t) / float(reveal.dur), 0.0, 1.0)
+		var red := reduced()
+		var alpha := fusion_inset_alpha(k, tier, red)
+		if alpha <= 0.01:
+			continue
+		var rect := fusion_inset_rect(size, tier)
+		var col: Color = reveal.get("color", UiKit.GOLD)
+		var accent: Color = reveal.get("accent", UiKit.GOLD)
+		var center := rect.position + rect.size * Vector2(0.5, 0.46)
+		# panel + element-tinted backdrop + corner brackets
+		draw_rect(rect, Color(0.02, 0.03, 0.08, 0.88 * alpha))
+		draw_rect(Rect2(rect.position, Vector2(rect.size.x, rect.size.y * 0.5)), Color(col.darkened(0.6), 0.35 * alpha))
+		draw_rect(rect, Color(accent, 0.9 * alpha), false, 2.5)
+		var bl := rect.size.x * 0.10
+		for corner: Vector2 in [rect.position, Vector2(rect.end.x, rect.position.y), Vector2(rect.position.x, rect.end.y), rect.end]:
+			var sx := 1.0 if corner.x == rect.position.x else -1.0
+			var sy := 1.0 if corner.y == rect.position.y else -1.0
+			draw_line(corner, corner + Vector2(sx * bl, 0), Color(1, 1, 1, alpha), 3.5)
+			draw_line(corner, corner + Vector2(0, sy * bl), Color(1, 1, 1, alpha), 3.5)
+		if not red:
+			# speed lines racing inward while parts assemble
+			var rush := 1.0 - smoothstep(0.55, 0.72, k)
+			for i in range(14):
+				var ang := TAU * float(i) / 14.0 + 0.2
+				var dir := Vector2(cos(ang), sin(ang))
+				var r0 := rect.size.x * (0.30 + 0.16 * fmod(float(i) * 0.37 + _time * 1.6, 1.0))
+				draw_line(center + dir * r0, center + dir * (r0 + rect.size.x * 0.09 * rush),
+					Color(col.lerp(Color.WHITE, 0.4), 0.35 * alpha * rush), 2.0)
+		# parts: decomposed at the edges, fly in, lock, dissolve into portrait
+		var parts: Array = reveal.get("parts", [])
+		var part_alpha := 1.0 if red else 1.0 - smoothstep(0.55, 0.72, k)
+		if part_alpha > 0.01 and not parts.is_empty():
+			for i in range(parts.size()):
+				var frac := fusion_inset_part_pos(i, parts.size(), 0.7 if red else k)
+				var pp := rect.position + rect.size * frac
+				var psz := rect.size.y * (0.42 if parts.size() <= 2 else 0.36)
+				var spin := 0.0 if red else (1.0 - smoothstep(0.25, 0.55, k)) * (0.35 if i % 2 == 0 else -0.35)
+				draw_set_transform(pp, spin, Vector2.ONE)
+				_draw_sprite(str(parts[i].get("tex", "")), Vector2.ZERO, psz, Color(1, 1, 1, alpha * part_alpha))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# core lights up at the lock-in beat
+		var core_k := 1.0 if red else smoothstep(0.5, 0.68, k) * (1.0 - smoothstep(0.86, 1.0, k))
+		if core_k > 0.01:
+			var pulse := 1.0 if red else 0.85 + 0.3 * sin(_time * 14.0)
+			draw_circle(center, rect.size.y * 0.16 * core_k * pulse, Color(accent, 0.30 * alpha * core_k))
+			draw_circle(center, rect.size.y * 0.07 * core_k * pulse, Color(1, 1, 1, 0.9 * alpha * core_k))
+		# fused portrait rises out of the core
+		var portrait_k := 1.0 if red else smoothstep(0.55, 0.78, k)
+		if portrait_k > 0.01:
+			var psz2 := rect.size.y * 0.78 * (0.8 + 0.2 * portrait_k)
+			_draw_portrait(reveal.get("portrait", {}), center, psz2, Color(1, 1, 1, alpha * portrait_k), false)
+		# eye flare: horizontal lens streak across the portrait head line
+		var eye_k := 0.0 if red else smoothstep(0.72, 0.80, k) * (1.0 - smoothstep(0.84, 0.94, k))
+		if eye_k > 0.01:
+			var ey := center.y - rect.size.y * 0.16
+			var ew := rect.size.x * 0.30 * eye_k
+			draw_line(Vector2(center.x - ew, ey), Vector2(center.x + ew, ey), Color(accent, 0.5 * alpha * eye_k), 7.0)
+			draw_line(Vector2(center.x - ew, ey), Vector2(center.x + ew, ey), Color(1, 1, 1, 0.95 * alpha * eye_k), 2.5)
+			draw_circle(Vector2(center.x, ey), 5.0 * eye_k + 2.0, Color(1, 1, 1, alpha * eye_k))
+		# energy burst rings to close
+		var burst_k := 0.0 if red else smoothstep(0.84, 1.0, k)
+		if burst_k > 0.01:
+			for i in range(2):
+				var rk := clampf(burst_k * 1.3 - float(i) * 0.25, 0.0, 1.0)
+				if rk > 0.0:
+					draw_arc(center, rect.size.x * 0.42 * rk, 0, TAU, 48, Color(accent, 0.8 * alpha * (1.0 - rk)), 3.5)
+		# name strip along the window bottom, shrunk to fit, centered
+		var strip_h := clampf(rect.size.y * 0.16, 26.0, 52.0)
+		var strip := Rect2(rect.position.x, rect.end.y - strip_h, rect.size.x, strip_h)
+		draw_rect(strip, Color(0.03, 0.05, 0.12, 0.92 * alpha))
+		draw_line(strip.position, Vector2(strip.end.x, strip.position.y), Color(col, 0.9 * alpha), 2.5)
+		var name_text := str(reveal.get("name", ""))
+		var fs := int(strip_h * 0.58)
+		while fs > 12 and font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > rect.size.x * 0.92:
+			fs -= 2
+		var tw := font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var origin := Vector2(rect.position.x + (rect.size.x - tw) * 0.5, strip.position.y + strip_h * 0.5 + fs * 0.34)
+		draw_string_outline(font, origin, name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0, 0, 0, 0.9 * alpha))
+		draw_string(font, origin, name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, alpha))
 
 func _draw_fusion_cutins(font: Font) -> void:
 	## Apex (tier 4) full-page cut-in in screen space: element gradient
