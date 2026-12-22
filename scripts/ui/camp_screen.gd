@@ -29,6 +29,9 @@ var _tab_buttons: Dictionary = {}
 var _res_box: HBoxContainer
 var _header_title: Label
 var _back_button: Button
+var _language_button: Button
+var _locale_refresh_pending := false
+var _locale_dirty := false
 
 func setup(c: Campaign) -> void:
 	campaign = c
@@ -108,12 +111,11 @@ func _ready() -> void:
 		campaign.save()
 		to_command_center.emit())
 	hr.add_child(_back_button)
-	var language := UiKit.header_button(I18n.locale_label(), "language")
-	UiKit.touch_button(language)
-	UiKit.connect_header(language, "language", func() -> void:
-		I18n.cycle_locale()
-		language.text = I18n.locale_label())
-	hr.add_child(language)
+	_language_button = UiKit.header_button(I18n.locale_label(), "language")
+	UiKit.touch_button(_language_button)
+	UiKit.connect_header(_language_button, "language", func() -> void:
+		I18n.cycle_locale())
+	hr.add_child(_language_button)
 	# tabs
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
@@ -131,23 +133,49 @@ func _ready() -> void:
 	add_child(_content)
 	_switch(tab)
 
-func _on_locale_changed(_locale: String) -> void:
+func _sync_header_locale() -> void:
 	if is_instance_valid(_header_title):
 		_header_title.text = UiKit.T("戰役準備・格納庫")
+		var compact := UiKit.ui_scale() > 1.0
+		_header_title.add_theme_font_size_override("font_size", UiKit.scaled_size(18 if compact else (19 if _header_title.text.length() > 14 else 24)))
 	if is_instance_valid(_back_button):
 		_back_button.text = UiKit.T("返回指揮中心")
+	if is_instance_valid(_language_button):
+		_language_button.text = I18n.locale_label()
 	for key: String in _tab_buttons:
 		if is_instance_valid(_tab_buttons[key]):
 			_tab_buttons[key].text = UiKit.T(key)
-	_refresh()
+
+func _on_locale_changed(_locale: String) -> void:
+	# Header (incl. language label) syncs immediately, before the heavy
+	# content rebuild, so the corner button never shows the old locale
+	# while the page is already in the new one (Chen 2026-12-22).
+	_sync_header_locale()
+	_locale_dirty = true
+	if not is_inside_tree():
+		# Cached screen hidden behind another: rebuilding its whole
+		# content on every cycle doubled the switch lag. Defer to
+		# re-entry (_switch refreshes).
+		return
+	if _locale_refresh_pending:
+		return
+	_locale_refresh_pending = true
+	_refresh_locale_content.call_deferred()
+
+func _refresh_locale_content() -> void:
+	_locale_refresh_pending = false
+	if is_inside_tree() and _locale_dirty:
+		_refresh()
 
 func _switch(t: String) -> void:
 	tab = t
+	_sync_header_locale()
 	for k: String in _tab_buttons:
 		UiKit.set_selected(_tab_buttons[k], k == t, "tab")
 	_refresh()
 
 func _refresh() -> void:
+	_locale_dirty = false
 	_refresh_resources()
 	# Preserve scroll positions across rebuilds (e.g. picking a forge item
 	# should not jump the recipe list back to the top).

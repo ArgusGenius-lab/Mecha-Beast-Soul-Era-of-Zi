@@ -3052,6 +3052,18 @@ func _test_scenes() -> void:
 			camp_lang = hb
 	_check(camp_lang != null and camp_lang.get_global_rect() == UiKit.header_slot_rect("language"), "camp language in shared corner slot")
 	_check(camp_back.get_global_rect() == UiKit.header_slot_rect("back"), "camp back in shared slot left of language")
+	# Language label syncs in all five locales immediately (Chen
+	# 2026-12-22: Korean page still showed the zh_TW corner label).
+	var camp_lang_btn: Button = camp.get("_language_button")
+	for loc: String in ["zh_TW", "zh_CN", "en", "ja", "ko"]:
+		I18n.set_locale(loc, false)
+		_check(camp_lang_btn.text == I18n.locale_label(), "camp language label syncs " + loc)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_check(camp_lang_btn.text == I18n.locale_label(), "camp language label stays " + loc)
+	I18n.set_locale("zh_TW", false)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	camp.queue_free()
 	await get_tree().process_frame
 	var cc := CommandCenter.new()
@@ -3062,6 +3074,11 @@ func _test_scenes() -> void:
 	_check((cc.get("_language_button") as Button).get_global_rect() == UiKit.header_slot_rect("language"), "command language in shared corner slot")
 	_check((cc.get("_back_button") as Button).get_global_rect() == UiKit.header_slot_rect("back"), "command back in shared slot")
 	_check((cc.get("_fullscreen_button") as Button).get_global_rect() == UiKit.header_slot_rect("fullscreen"), "command fullscreen in shared slot")
+	for loc2: String in ["ko", "ja", "en", "zh_CN", "zh_TW"]:
+		I18n.set_locale(loc2, false)
+		_check((cc.get("_language_button") as Button).text == I18n.locale_label(), "command language label syncs " + loc2)
+		await get_tree().process_frame
+		await get_tree().process_frame
 	cc.queue_free()
 	await get_tree().process_frame
 	var title_scr := TitleScreen.new()

@@ -1304,9 +1304,9 @@ func _open_pause() -> void:
 		box.add_child(b)
 	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(0, 46), 17)
 	language.pressed.connect(func() -> void:
+		# _on_locale_changed already rebuilds HUD + panel; only the
+		# pause overlay (cleared by the rebuild) needs reopening.
 		I18n.cycle_locale()
-		_refresh_top()
-		_refresh_panel()
 		_open_pause())
 	box.add_child(language)
 
