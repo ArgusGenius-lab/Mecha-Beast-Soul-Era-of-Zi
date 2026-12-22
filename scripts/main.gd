@@ -84,7 +84,9 @@ func start_battle(index: int) -> void:
 		return
 	if campaign == null:
 		campaign = Campaign.load_saved()
-	if not campaign.can_play_stage(index):
+	# At least 1 deployed unit is required (Chen 2026-12-22); this also
+	# guards result-screen retry / next-stage against an empty squad.
+	if not campaign.can_sortie(index):
 		return
 	_transitioning = true
 	stage_index = index

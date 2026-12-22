@@ -1122,7 +1122,9 @@ func _build_sortie() -> void:
 		squad_col.add_child(UiKit.wrap_label(UiKit.T("ui.captured_notice", {"name": GameData.unit_name(captured_id)}), 12, UiKit.BAD))
 	# Chen 版面：右下右半編成頭像卡＋橙色出擊按鈕（按鈕在卡片下方）。
 	var go := UiKit.button(UiKit.T("出擊!"), "primary", Vector2(0, 52), 24)
-	go.disabled = not campaign.can_play_stage(sel_stage) or campaign.squad.is_empty()
+	# Chen 2026-12-22: squad may be cleared to 0/limit, but sortie
+	# requires at least 1 deployed unit — disable + explain in 5 langs.
+	go.disabled = not campaign.can_sortie(sel_stage)
 	go.pressed.connect(func() -> void:
 		campaign.save()
 		sortie.emit(sel_stage))
@@ -1183,4 +1185,8 @@ func _build_sortie() -> void:
 		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chips.add_child(spacer)
 		chip_count += 1
+	if deployed.is_empty():
+		var empty_hint := UiKit.wrap_label(UiKit.T("ui.deploy_empty"), 13, UiKit.BAD)
+		empty_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		squad_col.add_child(empty_hint)
 	squad_col.add_child(go)

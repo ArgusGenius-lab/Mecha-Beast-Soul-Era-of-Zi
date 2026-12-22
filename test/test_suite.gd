@@ -2007,6 +2007,24 @@ func _test_balance_audit() -> void:
 	_check(pos9.size() == 5 and not pos9.has("fox") and pos9["tiger"] == Vector2i(0, 3), "deploy preview s10 excludes captured fox")
 	for dkey2: String in ["ui.deploy_preview", "ui.deploy_preview_hint", "ui.deploy_position"]:
 		_check(I18n.has_key(dkey2), "deploy preview i18n " + dkey2)
+	# Squad may be cleared to 0/limit, but sortie needs >= 1 unit (Chen).
+	var ec := Campaign.new()
+	ec.new_game()
+	_check(ec.toggle_squad("tiger", 0) and ec.toggle_squad("wolf", 0) and ec.toggle_squad("eagle", 0), "squad can be cleared unit by unit")
+	_check(ec.squad.is_empty() and ec.deployment_for(0).is_empty(), "cleared squad deploys 0, no auto-fill")
+	_check(not ec.can_sortie(0), "sortie blocked with 0 deployed")
+	_check(ec.toggle_squad("tiger", 0) and ec.can_sortie(0), "sortie allowed again with 1 unit")
+	ec.toggle_squad("tiger", 0)
+	var ec2 := Campaign.new()
+	_check(ec2.from_dict(ec.to_dict()) and ec2.squad.is_empty() and not ec2.can_sortie(0), "empty squad survives save reload")
+	_check(I18n.has_key("ui.deploy_empty"), "deploy empty hint i18n")
+	# Squad holding only the captured fox deploys nobody on s10.
+	var fc := Campaign.new()
+	fc.new_game()
+	fc.roster["fox"] = {"equip": {}, "soul": ""}
+	fc.unlocked = 9
+	fc.squad = ["fox"]
+	_check(fc.deployment_for(9).is_empty() and not fc.can_sortie(9), "captured-only squad cannot sortie s10")
 	# Corrupt/legacy save fields degrade instead of resetting.
 	var bad := {"roster": {"tiger": "oops", "unknown_unit": {}}, "inventory": {"alloy": "x", "cas_falcon_wing": 1},
 		"cleared": {"s10": {"turns": "x", "rank": "C"}, "fake": {}}, "unlocked": [1], "squad": "oops"}
@@ -2542,6 +2560,25 @@ func _test_scenes() -> void:
 		if sc.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED and sc.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED:
 			has_vertical = true
 	_check(has_vertical, "squad chips vertical drag scroll")
+	# Cleared squad (0/limit): sortie button disabled + 5-lang hint (Chen).
+	camp_campaign.squad = []
+	camp.call("_refresh")
+	for i in 4:
+		await get_tree().process_frame
+	var empty_go: Button = null
+	var empty_hint_found := false
+	for node2: Node in camp.find_children("*", "Button", true, false):
+		if (node2 as Button).text == UiKit.T("出擊!"):
+			empty_go = node2 as Button
+	for node3: Node in camp.find_children("*", "Label", true, false):
+		if (node3 as Label).text == UiKit.T("ui.deploy_empty"):
+			empty_hint_found = true
+	_check(empty_go != null and empty_go.disabled, "sortie button disabled at 0 deployed")
+	_check(empty_hint_found, "deploy empty hint shown at 0 deployed")
+	camp_campaign.squad = ["tiger", "wolf", "eagle"]
+	camp.call("_refresh")
+	for i in 4:
+		await get_tree().process_frame
 	# Shared header slots (Chen 2026-12-21): language in the far top-right
 	# corner on title / command center / camp, back to its left, so
 	# returning from camp cannot land a tap on the language button.
