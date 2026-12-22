@@ -1736,7 +1736,7 @@ func _test_battle_feel() -> void:
 	_check(is_equal_approx(BattleView.fusion_seconds(2, false), BattleView.FUSION_SECONDS), "pair fusion keeps 1.35s staging")
 	_check(is_equal_approx(BattleView.fusion_seconds(2, true), 0.35), "pair reduced fusion keeps 0.35s")
 	_check(BattleView.fusion_seconds(3, false) > BattleView.fusion_seconds(2, false), "colossus fusion runs longer than pair")
-	_check(BattleView.fusion_seconds(4, false) >= 2.2 and BattleView.fusion_seconds(4, false) <= 2.6, "apex cut-in lasts 2.2-2.6s")
+	_check(BattleView.fusion_seconds(4, false) >= 3.0 and BattleView.fusion_seconds(4, false) <= 3.4, "apex cut-in lasts 3.0-3.4s")
 	_check(BattleView.fusion_seconds(4, false) > BattleView.fusion_seconds(3, false), "apex cut-in is the longest fusion staging")
 	for ftier: int in [2, 3, 4]:
 		_check(BattleView.fusion_seconds(ftier, true) < BattleView.fusion_seconds(ftier, false), "reduced fusion shorter tier %d" % ftier)
@@ -1785,6 +1785,22 @@ func _test_battle_feel() -> void:
 	# Post-fusion settle (Chen 2026-12-22): triple-or-higher unit stays
 	# enlarged after staging, quad bigger than triple, then exactly back
 	# to resting size; pair/reduced skip it; higher tiers keep grading.
+	# Corner inset assembly window: graded size/duration, phase rhythm
+	# decompose -> assemble -> core -> eyes -> burst, quad hands to page.
+	var inset2 := BattleView.fusion_inset_rect(Vector2(900, 540), 2)
+	var inset3 := BattleView.fusion_inset_rect(Vector2(900, 540), 3)
+	var inset4 := BattleView.fusion_inset_rect(Vector2(900, 540), 4)
+	_check(inset2.position == Vector2(10, 10) and inset3.size.x > inset2.size.x and inset4.size.x > inset3.size.x, "inset window top-left, graded by tier")
+	_check(inset4.end.x < 900 and inset4.end.y < 540, "inset stays a small window inside board")
+	_check(BattleView.fusion_inset_phase(0.1) == "decompose" and BattleView.fusion_inset_phase(0.4) == "assemble", "inset decompose/assemble phases")
+	_check(BattleView.fusion_inset_phase(0.6) == "core" and BattleView.fusion_inset_phase(0.8) == "eyes" and BattleView.fusion_inset_phase(0.95) == "burst", "inset core/eyes/burst phases")
+	_check(BattleView.fusion_inset_alpha(0.5, 3, false) > 0.9 and BattleView.fusion_inset_alpha(1.0, 3, false) == 0.0, "triple inset holds then fades")
+	_check(BattleView.fusion_inset_alpha(0.15, 4, false) > 0.9 and BattleView.fusion_inset_alpha(0.5, 4, false) == 0.0, "quad inset hands over to full page")
+	_check(BattleView.fusion_inset_alpha(0.5, 2, true) > 0.9, "reduced inset plain fade")
+	var scattered := BattleView.fusion_inset_part_pos(0, 3, 0.1)
+	var locked := BattleView.fusion_inset_part_pos(0, 3, 0.6)
+	_check(scattered.distance_to(Vector2(0.5, 0.46)) > locked.distance_to(Vector2(0.5, 0.46)) * 2.0, "inset parts fly in and lock together")
+	_check(BattleView.fusion_seconds(2, false) < BattleView.fusion_seconds(3, false) and BattleView.fusion_seconds(3, false) < BattleView.fusion_seconds(4, false), "inset staging durations graded pair short triple quad long")
 	_check(BattleView.fusion_settle_seconds(2, false) == 0.0 and BattleView.fusion_settle_scale(0.4, 2, false) == 1.0, "pair fusion no settle enlarge")
 	_check(BattleView.fusion_settle_seconds(3, true) == 0.0 and BattleView.fusion_settle_scale(0.4, 4, true) == 1.0, "reduced motion no settle enlarge")
 	_check(BattleView.fusion_settle_peak_scale(4) > BattleView.fusion_settle_peak_scale(3) and BattleView.fusion_settle_peak_scale(3) > 1.1, "settle peak graded quad over triple")
@@ -1832,7 +1848,7 @@ func _test_battle_feel() -> void:
 		_check(BattleView.is_ultimate_skill(excl), "exclusive skill is ultimate " + fkey)
 		_check(BattleView.strike_fx_for_skill(excl) != "flash", "exclusive skill strike style " + fkey)
 	_check(int(form_counts.beast_evolution) == 15 and int(form_counts.prehistoric) == 13 and int(form_counts.humanoid) == 4, "form counts 15/13/4")
-	_check(BattleView.fusion_seconds(3, false) == 1.95 and BattleView.fusion_seconds(4, false) == 2.4, "tier3/4 fusion fx seconds lingered")
+	_check(BattleView.fusion_seconds(3, false) == 2.6 and BattleView.fusion_seconds(4, false) == 3.2, "tier3/4 fusion fx seconds lingered")
 	_check(BattleView.ult_shape_fx_tiles(3, Vector2i(0, 0), 1, 12, 9).size() == 3, "shape fx tiles clip at board edge")
 	_check(BattleView.ult_shape_fx_tiles(4, Vector2i(5, 4), 0, 12, 9).size() == 1, "shape fx single tile without aoe")
 	_check(BattleView.RAISED_WALL_COLOR.r > 0.3 and BattleView.RAISED_WALL_COLOR.r > BattleView.RAISED_WALL_COLOR.b, "raised wall is warm rock, not black")
