@@ -252,7 +252,7 @@ static func header_slot_rect(kind: String) -> Rect2:
 	var lang := header_slot_size("language")
 	var back := header_slot_size("back")
 	var fs := header_slot_size("fullscreen")
-	var right := 1270.0 # 1280 canvas minus the 10px header content margin
+	var right := 1264.0 # 1280 canvas minus 16px header margin: corner box never touches/clips at the desktop window edge (Chen 2026-12-22)
 	var y := 6.0
 	var h := 80.0 if compact else 52.0
 	match kind:
@@ -262,6 +262,19 @@ static func header_slot_rect(kind: String) -> Rect2:
 			return Rect2(right - lang.x - gap - back.x, y, back.x, h)
 		_:
 			return Rect2(right - lang.x - gap - back.x - gap - fs.x, y, fs.x, h)
+
+static func header_panel(bg: Color) -> PanelContainer:
+	# Header bars carry a wider side margin than content panels so the
+	# far-right language box sits 16px inside the canvas, matching
+	# header_slot_rect(); at the old 10px it read as clipped on desktop.
+	var p := PanelContainer.new()
+	var style := box(bg, BORDER, 0).duplicate() as StyleBoxFlat
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	p.add_theme_stylebox_override("panel", style)
+	return p
 
 static func header_button(text: String, kind: String) -> Button:
 	var b := button(text, "ghost", header_slot_size(kind), 13 if ui_scale() > 1.0 else 14)

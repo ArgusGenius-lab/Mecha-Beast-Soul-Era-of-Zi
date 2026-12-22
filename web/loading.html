@@ -189,7 +189,11 @@
         const h = vv ? vv.height : window.innerHeight;
         document.documentElement.classList.toggle('portrait', h > w && w < 900);
         window.__sbsViewportH = h; window.__sbsViewportW = w;
-        const cw = Math.min(w, h * 16 / 9);
+        // Desktop: keep a small gutter so the top-right header box
+        // never sits flush against (and reads as clipped by) the
+        // browser window edge. Phones keep every pixel.
+        const gutter = w >= 1024 ? 12 : 0;
+        const cw = Math.min(w - gutter, (h - gutter) * 16 / 9);
         const ch = cw * 9 / 16;
         canvas.style.setProperty('width', cw + 'px', 'important');
         canvas.style.setProperty('height', ch + 'px', 'important');

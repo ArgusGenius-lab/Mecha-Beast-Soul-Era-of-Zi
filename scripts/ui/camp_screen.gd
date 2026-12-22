@@ -79,7 +79,7 @@ func _ready() -> void:
 		add_child(solid)
 	# header
 	var compact := UiKit.ui_scale() > 1.0
-	var head := UiKit.panel(Color("0e1627"), UiKit.BORDER, 0)
+	var head := UiKit.header_panel(Color("0e1627"))
 	UiKit.at(head, 0, 0, 1280, 92 if compact else 64)
 	add_child(head)
 	var hr := HBoxContainer.new()
@@ -93,13 +93,13 @@ func _ready() -> void:
 	_header_title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_header_title.clip_text = false
 	_header_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_header_title.custom_minimum_size.x = 300 if compact else 345
+	_header_title.custom_minimum_size.x = 300 if compact else 285
 	hr.add_child(_header_title)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hr.add_child(sp)
 	_res_box = HBoxContainer.new()
-	_res_box.add_theme_constant_override("separation", 14)
+	_res_box.add_theme_constant_override("separation", 8)
 	hr.add_child(_res_box)
 	# Shared header slots: fullscreen (reserved) / back / language in the
 	# far top-right corner, identical to command center and title.
@@ -206,12 +206,12 @@ func _refresh_resources() -> void:
 		row.add_theme_constant_override("separation", 4)
 		row.tooltip_text = "%s:%s" % [GameData.item_name(id), GameData.item_desc(id)]
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
-		row.add_child(UiKit.icon_rect(UiKit.item_tex(id), Vector2(24, 24)))
+		row.add_child(UiKit.icon_rect(UiKit.item_tex(id), Vector2(20, 20)))
 		var res_label := UiKit.label("%s %d" % [GameData.item_name(id), campaign.count(id)], 10 if UiKit.ui_scale() > 1.0 else 13, UiKit.TEXT)
 		res_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		res_label.clip_text = false
+		res_label.clip_text = true
 		res_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		res_label.custom_minimum_size.x = 118 if UiKit.ui_scale() > 1.0 else 122
+		res_label.custom_minimum_size.x = 104 if UiKit.ui_scale() > 1.0 else 104
 		row.add_child(res_label)
 		_res_box.add_child(row)
 
