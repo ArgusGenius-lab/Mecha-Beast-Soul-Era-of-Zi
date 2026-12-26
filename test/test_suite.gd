@@ -2379,6 +2379,55 @@ func _test_victory() -> void:
 	while b4.enemy_step() and guard < 20:
 		guard += 1
 	_check(b4.outcome == "defeat", "turn limit defeat")
+	# Mutual destruction by goal (Chen 2026-12-26): annihilate/boss hard-won
+	# victory, protected-ally fall always defeat, plain wipe defeat.
+	var bm := _battle(["combo"], ["tiger"], [["hyena", 8, 7]])
+	bm.kill(_by_id(bm, "hyena"))
+	bm.kill(_by_id(bm, "tiger"))
+	_check(bm.check_outcome() and bm.outcome == "victory", "annihilate mutual destruction is victory")
+	var bm2 := _battle(["combo"], ["tiger"], [["boss_croc", 8, 7], ["hyena", 7, 7]], "boss")
+	bm2.kill(_by_id(bm2, "boss_croc"))
+	bm2.kill(_by_id(bm2, "tiger"))
+	_check(bm2.check_outcome() and bm2.outcome == "victory", "boss mutual destruction is victory")
+	var bm3 := _battle(["combo"], ["tiger"], [["hyena", 8, 7]])
+	bm3.kill(_by_id(bm3, "tiger"))
+	_check(bm3.check_outcome() and bm3.outcome == "defeat" and str(bm3.stats.defeat_reason) == "wipe", "plain wipe is defeat")
+	var bm4 := BattleState.new()
+	bm4.setup(GameData.stage(9), _roster(GameData.PLAYER_ORDER))
+	var ally4: BattleUnit = null
+	for u4: BattleUnit in bm4.units:
+		if u4.protected_ally:
+			ally4 = u4
+	for e4: BattleUnit in bm4.side_units("enemy").duplicate():
+		bm4.kill(e4)
+	bm4.kill(ally4)
+	_check(bm4.check_outcome() and bm4.outcome == "defeat" and str(bm4.stats.defeat_reason) == "protected", "protected fall defeats even when enemies wiped")
+	# Aim preview labels mirror casting (Chen 2026-12-26).
+	var bp := _battle(["combo", "zones", "terrain"], ["tiger", "turtle"], [["hyena", 5, 5]])
+	var ptiger := _by_id(bp, "tiger")
+	var pturtle := _by_id(bp, "turtle")
+	var phy := _by_id(bp, "hyena")
+	ptiger.pos = Vector2i(4, 5)
+	pturtle.pos = Vector2i(5, 3)
+	phy.hp = 9999
+	phy.max_hp = 9999
+	_check(bp.skill_preview_labels(pturtle, "tide_cannon", phy).is_empty(), "no reaction preview on clean tile")
+	bp.place_zone(phy.pos, "fire", 0, 2, ptiger)
+	var plabels := bp.skill_preview_labels(pturtle, "tide_cannon", phy)
+	_check(plabels.size() == 1 and str(plabels[0].kind) == "reaction" and str(plabels[0].key) == "fire+water", "water over fire previews steam reaction")
+	pturtle.status["resonance"] = 3
+	var plabels2 := bp.skill_preview_labels(pturtle, "tide_cannon", phy)
+	_check(plabels2.size() == 2 and str(plabels2[1].kind) == "resonance" and int(plabels2[1].pct) == 25, "resonance preview shows real +25%")
+	_check(is_equal_approx(bp.eff_atk(pturtle), float(pturtle.atk) * 1.25), "resonance atk mult matches preview")
+	# Colossus weight helpers: 2x2 only, reduced-motion off.
+	_check(BattleView.is_colossus(Vector2i(2, 2)) and not BattleView.is_colossus(Vector2i.ONE), "colossus is multi-tile only")
+	_check(is_equal_approx(BattleView.colossus_hitstop_seconds(Vector2i(2, 2), false), 0.04), "colossus hitstop 0.04s")
+	_check(BattleView.colossus_hitstop_seconds(Vector2i.ONE, false) == 0.0 and BattleView.colossus_hitstop_seconds(Vector2i(2, 2), true) == 0.0, "no hitstop for single-tile or reduced motion")
+	_check(BattleView.colossus_dust_count(Vector2i(2, 2), false) > 0 and BattleView.colossus_dust_count(Vector2i.ONE, false) == 0 and BattleView.colossus_dust_count(Vector2i(2, 2), true) == 0, "dust only for 2x2, off in reduced motion")
+	# Aegis Tortoise rename (Chen 2026-12-26): English name only, id unchanged.
+	I18n.set_locale("en", false)
+	_check(I18n.t("unit.turtle") == "Aegis Tortoise", "turtle English name is Aegis Tortoise")
+	I18n.set_locale("zh_TW", false)
 
 func _test_campaign() -> void:
 	var c := Campaign.new()

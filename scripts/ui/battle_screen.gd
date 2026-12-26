@@ -385,6 +385,21 @@ func _apply_enemy_range_preview() -> void:
 	for cell: Vector2i in state.occupied_cells(enemy):
 		view.underlay_outlines[cell] = ENEMY_ATTACK_OUTLINE
 
+## Localize aim-preview labels from BattleState (reaction names and the
+## terrain-resonance text are existing five-language strings; the pct
+## comes from the real RESONANCE_ATK_MULT, never a hardcoded guess).
+func _set_preview_label(tile: Vector2i, size: Vector2i, labels: Array, color: Color) -> void:
+	if labels.is_empty():
+		return
+	var lines: Array = []
+	for entry: Dictionary in labels:
+		if str(entry.get("kind", "")) == "reaction":
+			lines.append(GameData.reaction_name(str(entry.key)))
+		elif str(entry.get("kind", "")) == "resonance":
+			lines.append(UiKit.T("fx.terrain_resonance") + " +%d%%" % int(entry.pct))
+	if not lines.is_empty():
+		view.preview_labels.append({"tile": tile, "size": size, "lines": lines, "color": color})
+
 func _refresh_marks() -> void:
 	view.clear_marks()
 	view.selected_uid = selected.uid if selected != null else 0
@@ -426,6 +441,9 @@ func _refresh_marks() -> void:
 										"color": Color(1, 1, 1, 0.95), "width": 4.0})
 							else:
 								view.outlines[anchor] = Color(1, 1, 1, 0.95)
+							_set_preview_label(anchor, selected.footprint,
+								state.move_resonance_preview(selected, anchor),
+								GameData.element_color(selected.element))
 				# attackable enemies from current position
 				for t: BattleUnit in state.targets_in_range(selected, selected.pos, state.eff_rng(selected)):
 					_mark_unit_outline(t, PLAYER_ATTACK_OUTLINE)
@@ -456,6 +474,9 @@ func _refresh_marks() -> void:
 					for p2: Vector2i in state.skill_hit_tiles(selected, sid, aim):
 						view.fills[p2] = PLAYER_ATTACK_SHAPE_FILL
 						view.outlines[p2] = PLAYER_ATTACK_OUTLINE
+					_set_preview_label(aim.pos, aim.footprint,
+						state.skill_preview_labels(selected, sid, aim),
+						GameData.element_color(str(state.skill_info(selected, sid).get("element", selected.element))))
 				for t: BattleUnit in state.skill_targets(selected, sid):
 					_mark_unit_outline(t, PLAYER_ATTACK_OUTLINE)
 		"combo_target":
@@ -467,6 +488,11 @@ func _refresh_marks() -> void:
 				var partner: BattleUnit = pending.get("partner")
 				if partner != null:
 					_mark_unit_outline(partner, Color(0.4, 1.0, 0.6, 0.95))
+				if partner != null and state.in_bounds(hover_tile):
+					var ct := state.unit_at(hover_tile)
+					if ct != null and state.targets_in_range(selected, selected.pos, state.eff_rng(selected)).has(ct):
+						_set_preview_label(ct.pos, ct.footprint,
+							state.combo_preview_labels(selected, partner, ct), UiKit.GOLD)
 		"action", "idle":
 			pass
 	view.queue_redraw()

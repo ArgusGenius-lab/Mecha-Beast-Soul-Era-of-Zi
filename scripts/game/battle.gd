@@ -467,6 +467,10 @@ func tiles_within(center: Vector2i, radius: int) -> Array:
 				out.append(p)
 	return out
 
+## Terrain resonance attack bonus (single source: eff_atk and the
+## aim-preview label both read this, so the shown +25% is the real value).
+const RESONANCE_ATK_MULT := 1.25
+
 func eff_atk(u: BattleUnit) -> float:
 	var v := float(u.atk)
 	if u.has_status("power"):
@@ -474,7 +478,7 @@ func eff_atk(u: BattleUnit) -> float:
 	if u.has_status("weak"):
 		v *= 0.7
 	if u.has_status("resonance"):
-		v *= 1.25
+		v *= RESONANCE_ATK_MULT
 	if u.has_status("overdrive"):
 		v *= 1.35
 	v *= _awake_mult(u, "atk")
@@ -781,7 +785,7 @@ func apply_damage(src: BattleUnit, target: BattleUnit, amount: int, is_reflect: 
 	if target.side == "player" and not target.protected_ally:
 		stats.damage_taken = int(stats.damage_taken) + mini(remaining, maxi(0, target.hp))
 	target.hp -= remaining
-	event.emit("damage", {"uid": target.uid, "amount": remaining, "pos": target.pos, "side": target.side})
+	event.emit("damage", {"uid": target.uid, "amount": remaining, "pos": target.pos, "side": target.side, "footprint": target.footprint})
 	# Genbu resonance reflect: 25% of damage taken back to the attacker,
 	# never chains into another reflect.
 	var reflect_dmg := int(round(float(remaining) * target.reflect_pct)) if not is_reflect and src != null and src != target and src.alive and target.reflect_pct > 0.0 else 0
@@ -1127,20 +1131,16 @@ func check_outcome() -> bool:
 		stats.defeat_reason = "protected"
 		_finish("defeat")
 		return true
-	var controllable := 0
-	for pu: BattleUnit in side_units("player"):
-		if not pu.protected_ally:
-			controllable += 1
-	if controllable == 0:
-		stats.defeat_reason = "wipe"
-		_finish("defeat")
-		return true
+	# Mutual destruction (Chen 2026-12-26): judged by the stage goal.
+	# Annihilate / boss stages: if the final blow wipes the enemy (or
+	# downs the boss) the same beat our last unit falls, it is a hard-won
+	# victory -- so goal completion is checked BEFORE the player wipe.
+	# Protect stages are the exception handled above: a fallen protected
+	# ally is defeat even if every enemy died with it. Occupy only wins
+	# here via total annihilation (holding the base is end_player_phase);
+	# an unmet occupy goal plus a wipe falls through to defeat, no soft-lock.
 	match goal:
-		"occupy":
-			if side_units("enemy").is_empty():
-				_finish("victory")
-				return true
-		"annihilate":
+		"occupy", "annihilate":
 			if side_units("enemy").is_empty():
 				_finish("victory")
 				return true
@@ -1152,6 +1152,14 @@ func check_outcome() -> bool:
 			if not boss_alive:
 				_finish("victory")
 				return true
+	var controllable := 0
+	for pu: BattleUnit in side_units("player"):
+		if not pu.protected_ally:
+			controllable += 1
+	if controllable == 0:
+		stats.defeat_reason = "wipe"
+		_finish("defeat")
+		return true
 	return false
 
 func _finish(result: String) -> void:
@@ -1899,6 +1907,105 @@ func _do_fusion_strike(u: BattleUnit, target: BattleUnit) -> void:
 	if has_feature("zones"):
 		place_zone(pos, u.element, 1, 2, u)
 	say(I18n.t("battle.fusion_skill", {"name": u.display_name}))
+
+# ---- aim preview labels (Chen 2026-12-26) ------------------------------------
+## What the aim cursor promises must be what casting does: these helpers
+## mirror place_zone_tiles / act_skill / _do_fusion_strike exactly --
+## same tiles, same first-reaction scan, same zone stacking -- and a
+## reaction that only fires on a hit is previewed only when the hit
+## cannot be evaded. Returns [{kind:"reaction", key} |
+## {kind:"resonance", pct}] for the UI to localize.
+
+func _can_evade(target: BattleUnit, sure_hit: bool) -> bool:
+	if sure_hit or evade_chance(target) <= 0.0:
+		return false
+	return target.evade_terrain.is_empty() or target.evade_terrain.has(str(terrain(target.pos).id))
+
+func _zone_reaction_key(tiles: Array, element: String) -> String:
+	var seen: Dictionary = {}
+	for p: Vector2i in tiles:
+		if seen.has(p):
+			continue
+		seen[p] = true
+		if bool(terrain(p).block):
+			continue
+		for cur: Dictionary in zones_at(p):
+			var ctype: String = str(cur.type)
+			var base: bool = bool((GameData.ZONES.get(ctype, {}) as Dictionary).get("base", false))
+			if base and ctype != element and GameData.ELEMENT_ORDER.has(ctype):
+				var key := GameData.pair_key(ctype, element)
+				if GameData.REACTIONS.has(key):
+					return key
+	return ""
+
+func _resonance_label(units_to_check: Array) -> Array:
+	for u: BattleUnit in units_to_check:
+		if u != null and u.has_status("resonance"):
+			return [{"kind": "resonance", "pct": int(round((RESONANCE_ATK_MULT - 1.0) * 100.0))}]
+	return []
+
+func skill_preview_labels(u: BattleUnit, id: String, target: BattleUnit) -> Array:
+	if u == null or target == null or not target.alive:
+		return []
+	var s := skill_info(u, id)
+	var kind := str(s.get("kind", "attack"))
+	if kind in ["heal", "buff"]:
+		return []
+	var out: Array = []
+	if kind == "fusion":
+		if not _can_evade(target, false):
+			var elems: Array = u.leaf_elements()
+			var done := {}
+			for i in range(elems.size()):
+				for j in range(i + 1, elems.size()):
+					var a: String = str(elems[i])
+					var b: String = str(elems[j])
+					var key := GameData.pair_key(a, b)
+					if a != b and GameData.REACTIONS.has(key) and not done.has(key):
+						done[key] = true
+						out.append({"kind": "reaction", "key": key})
+		out.append_array(_resonance_label([u]))
+		return out
+	if has_feature("zones") and bool(s.get("zone", false)):
+		var key2 := ""
+		if str(s.get("shape", "")) != "":
+			# Shaped skills seed zones whether or not victims evade.
+			var zone_tiles := skill_shape_tiles(u, id, skill_aim_pos(u, id, target))
+			if u.has_status("resonance"):
+				var widened: Dictionary = {}
+				for zp: Vector2i in zone_tiles:
+					for zq: Vector2i in tiles_within(zp, 1):
+						widened[zq] = true
+				zone_tiles = widened.keys()
+			key2 = _zone_reaction_key(zone_tiles, str(s.element))
+		elif not _can_evade(target, bool(s.get("sure_hit", false))):
+			var radius := 1 if u.has_status("resonance") else 0
+			key2 = _zone_reaction_key(tiles_within(target.pos, radius), str(s.element))
+		if key2 != "":
+			out.append({"kind": "reaction", "key": key2})
+	out.append_array(_resonance_label([u]))
+	return out
+
+func combo_preview_labels(u: BattleUnit, p: BattleUnit, target: BattleUnit) -> Array:
+	if u == null or p == null or target == null or not target.alive:
+		return []
+	var out: Array = []
+	var info := combo_preview(u, p)
+	if info.has("reaction") and not _can_evade(target, false):
+		out.append({"kind": "reaction", "key": str(info.reaction)})
+	out.append_array(_resonance_label([u, p]))
+	return out
+
+## Moving onto matching-element terrain grants resonance on arrival
+## (_on_arrive); preview that at the hovered destination.
+func move_resonance_preview(u: BattleUnit, anchor: Vector2i) -> Array:
+	if u == null or not has_feature("terrain") or u.has_status("resonance"):
+		return []
+	for cell: Vector2i in occupied_cells(u, anchor):
+		var t := terrain(cell)
+		if str(t.element) != "" and str(t.element) == u.element:
+			return [{"kind": "resonance", "pct": int(round((RESONANCE_ATK_MULT - 1.0) * 100.0))}]
+	return []
 
 # ---- combo --------------------------------------------------------------------
 func combo_partners(u: BattleUnit) -> Array:

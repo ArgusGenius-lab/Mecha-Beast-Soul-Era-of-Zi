@@ -206,6 +206,22 @@ static func explosion_seconds(tier: int, boss: bool, reduced_motion: bool) -> fl
 		return 0.8
 	return 0.55
 
+## Colossus weight (Chen 2026-12-26): only multi-tile (2x2) bodies --
+## player triple/quad fusions and enemy 2x2 units alike -- kick up
+## footstep dust crossing tiles and freeze the frame ~0.04s with armor
+## sparks when hit. Single-tile units get neither, so the mass gap reads.
+const COLOSSUS_HITSTOP_SECONDS := 0.04
+const COLOSSUS_HITSTOP_COOLDOWN := 0.25
+
+static func is_colossus(footprint: Vector2i) -> bool:
+	return footprint.x * footprint.y > 1
+
+static func colossus_hitstop_seconds(footprint: Vector2i, reduced_motion: bool) -> float:
+	return 0.0 if reduced_motion or not is_colossus(footprint) else COLOSSUS_HITSTOP_SECONDS
+
+static func colossus_dust_count(footprint: Vector2i, reduced_motion: bool) -> int:
+	return 0 if reduced_motion or not is_colossus(footprint) else 12
+
 static func cutin_phase(k: float) -> String:
 	## Cut-in timeline: portraits slide in, attacker charges, the strike
 	## crosses the screen and lands, then everything fades back to battle.
@@ -582,6 +598,7 @@ var outlines: Dictionary = {}    # Vector2i -> Color
 var underlay_fills: Dictionary = {}    # enemy range preview, drawn first
 var underlay_outlines: Dictionary = {} # so player marks stay on top
 var block_outlines: Array = [] # [{anchor, size, color, width}] footprint-sized
+var preview_labels: Array = [] # [{tile, size, lines, color}] aim reaction/resonance tags
                                # move blocks (2x2 bodies land as one block)
 var _last_hover_point := Vector2(-999, -999)
 var selected_uid := 0
@@ -619,6 +636,8 @@ var _replaying := false
 # parts off-screen until the fused form has blown apart.
 var _sequence_until := 0.0
 var _last_ult_hit_at := 0.0
+var _hitstop_t := 0.0        # colossus hitstop freeze remaining (real seconds)
+var _last_hitstop_msec := -100000
 var _hidden_until: Dictionary = {} # uid -> _time when the part may appear
 # --- perf: static terrain cache (Chen 2026-12-18 lag report) ---------------
 # The armored terrain is ~5 procedural passes per tile; redrawing it every
@@ -746,6 +765,7 @@ func clear_marks() -> void:
 	underlay_fills.clear()
 	underlay_outlines.clear()
 	block_outlines.clear()
+	preview_labels.clear()
 	queue_redraw()
 
 func is_animating() -> bool:
@@ -932,6 +952,54 @@ func _spawn_hit_sparks(pos: Vector2) -> void:
 	_spawn_particles(pos, 18, Color("ffb36b"), 0.92, 240.0, 0.38, 3.2)
 	_spawn_particles(pos, 8, Color(1, 1, 1, 0.95), 0.95, 320.0, 0.26, 2.2)
 
+## Footstep dust at a 2x2 body's footprint edge as it crosses a tile:
+## low, slow, wide tan puffs hugging the ground so tile reading stays
+## clear. Counted against the same live-particle cap (260).
+func _spawn_colossus_dust(center: Vector2, footprint: Vector2i) -> void:
+	var count := colossus_dust_count(footprint, reduced())
+	if count <= 0:
+		return
+	var particles := CPUParticles2D.new()
+	particles.position = center + Vector2(0, tile_size * 0.42)
+	particles.amount = _particle_budget(count)
+	if particles.amount <= 0:
+		particles.queue_free()
+		return
+	particles.lifetime = 0.55
+	particles.one_shot = true
+	particles.explosiveness = 0.7
+	particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	particles.emission_rect_extents = Vector2(tile_size * float(footprint.x) * 0.42, _px(4.0))
+	particles.direction = Vector2(0, -1)
+	particles.spread = 55.0
+	particles.gravity = Vector2(0, -28)
+	particles.initial_velocity_min = 18.0
+	particles.initial_velocity_max = 52.0
+	particles.damping_min = 30.0
+	particles.damping_max = 70.0
+	particles.scale_amount_min = 2.6
+	particles.scale_amount_max = 4.6
+	particles.color = Color(0.80, 0.70, 0.52, 0.55)
+	add_child(particles)
+	particles.emitting = true
+	_track_particles(particles)
+
+## Metal armor sparks + hitstop when a 2x2 body takes a hit. Throttled
+## so a multi-hit / area skill freezes once, never stacks into a stall;
+## the freeze only pauses this view's clock (pending events, walks, fx),
+## so enemy scheduling and click coordinates are untouched and the
+## camera transform is never moved by it.
+func _colossus_hit_feedback(pos: Vector2, footprint: Vector2i) -> void:
+	if not is_colossus(footprint):
+		return
+	_spawn_particles(pos, 16, Color("ffe9a8"), 0.97, 460.0, 0.32, 2.4)
+	_spawn_particles(pos, 10, Color(1, 1, 1, 0.98), 0.98, 620.0, 0.22, 1.8)
+	var freeze := colossus_hitstop_seconds(footprint, reduced())
+	var now := Time.get_ticks_msec()
+	if freeze > 0.0 and now - _last_hitstop_msec >= int(COLOSSUS_HITSTOP_COOLDOWN * 1000.0):
+		_last_hitstop_msec = now
+		_hitstop_t = maxf(_hitstop_t, freeze)
+
 func _spawn_explosion(pos: Vector2, power: float = 1.0) -> void:
 	_spawn_particles(pos, int(round(42.0 * power)), Color("ff8a3d"), 0.96, 380.0 * power, 0.65, 4.6)
 	_spawn_particles(pos, int(round(20.0 * power)), Color(1, 0.96, 0.85, 0.95), 0.98, 520.0 * power, 0.45, 3.0)
@@ -1045,6 +1113,15 @@ func on_event(kind: String, data: Dictionary) -> void:
 					points.append(center_of(tile))
 				v.path = points
 				v.moving = not points.is_empty()
+				if is_colossus(u.footprint) and not reduced():
+					# One dust puff per tile crossed, timed to the walk so
+					# each footfall lands with the body, not all at cast.
+					var fp := u.footprint
+					for i in range(points.size()):
+						var dust_center: Vector2 = points[i] + Vector2((fp.x - 1) * tile_size * 0.5, (fp.y - 1) * tile_size * 0.5)
+						var dust_tw := create_tween()
+						dust_tw.tween_interval(float(i + 1) * MOVE_SECONDS_PER_TILE / sp)
+						dust_tw.tween_callback(func() -> void: _spawn_colossus_dust(dust_center, fp))
 		"attack", "skill", "combo":
 			var u2 := state.get_unit(int(data.uid))
 			var ult_now := kind == "skill" and is_ultimate_skill(str(data.get("skill_id", "")))
@@ -1178,14 +1255,20 @@ func on_event(kind: String, data: Dictionary) -> void:
 					hit_tw.tween_callback(func() -> void: AudioDirector.play_cue("result.hit", randf_range(0.96, 1.05)))
 				else:
 					AudioDirector.play_cue("result.hit", randf_range(0.96, 1.05))
+			var hit_fp: Vector2i = data.get("footprint", Vector2i.ONE)
+			var hit_center := pos + Vector2((hit_fp.x - 1) * tile_size * 0.5, (hit_fp.y - 1) * tile_size * 0.5)
 			if dmg_delay > 0.0:
 				var tw2 := create_tween()
 				tw2.tween_interval(dmg_delay)
 				tw2.tween_callback(func() -> void:
 					_spawn_hit_sparks(pos)
+					if int(data.amount) > 0:
+						_colossus_hit_feedback(hit_center, hit_fp)
 					camera_shake(3.0, 0.1))
 			else:
 				_spawn_hit_sparks(pos)
+				if int(data.amount) > 0:
+					_colossus_hit_feedback(hit_center, hit_fp)
 				camera_shake(3.0, 0.1)
 			if tgt != null:
 				var vt := _vis(tgt)
@@ -1342,6 +1425,13 @@ func _portrait_of(u: BattleUnit) -> Dictionary:
 
 # ---- update -----------------------------------------------------------------
 func _process(delta: float) -> void:
+	if _hitstop_t > 0.0:
+		# Colossus hitstop: hold the whole board clock ~0.04s. Real-time
+		# countdown only -- _time, pending events and walks resume exactly
+		# where they froze, so nothing is skipped or double-fired.
+		_hitstop_t = maxf(0.0, _hitstop_t - delta)
+		queue_redraw()
+		return
 	_time += delta
 	if not _pending_events.is_empty():
 		var due: Array = []
@@ -1561,6 +1651,7 @@ func _draw() -> void:
 	_draw_units(font)
 	_draw_ghosts()
 	_draw_fx(font)
+	_draw_preview_labels(font)
 	_draw_overdrive_burning()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_ult_banners(font)
@@ -3123,6 +3214,39 @@ func _zone_rays(ctr: Vector2, phase: float, t: float, strength: float) -> void:
 		draw_line(ctr + dir * tile_size * 0.10, ctr + dir * tile_size * 0.36,
 			Color(1.0, 0.92, 0.55, 0.85 * strength), _px(2.6), true)
 	draw_circle(ctr, _px(5.0), Color(1.0, 0.96, 0.70, 0.9 * strength))
+
+## Aim tags (Chen 2026-12-26): small centered pill above the aimed
+## tile naming the reaction / terrain-resonance bonus that casting (or
+## moving) there will trigger. Clamped inside the board, drawn above
+## marks and units but below banners; cleared with the marks, so moving
+## the cursor away removes it the same frame.
+func _draw_preview_labels(font: Font) -> void:
+	for entry: Dictionary in preview_labels:
+		var lines: Array = entry.get("lines", [])
+		if lines.is_empty():
+			continue
+		var tile: Vector2i = entry.tile
+		var fp: Vector2i = entry.get("size", Vector2i.ONE)
+		var fs := maxi(12, int(round(_px(15.0))))
+		var text_w := 0.0
+		for line: Variant in lines:
+			text_w = maxf(text_w, font.get_string_size(str(line), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		var pad := Vector2(_px(9.0), _px(5.0))
+		var line_h := float(fs) + _px(3.0)
+		var box := Vector2(text_w + pad.x * 2.0, line_h * float(lines.size()) + pad.y * 2.0 - _px(3.0))
+		var center_x := GRID_ORIGIN.x + (float(tile.x) + float(fp.x) * 0.5) * tile_size
+		var top_y := GRID_ORIGIN.y + float(tile.y) * tile_size
+		var pos := Vector2(clampf(center_x - box.x * 0.5, 2.0, maxf(2.0, size.x - box.x - 2.0)),
+			clampf(top_y - box.y - _px(4.0), 2.0, maxf(2.0, size.y - box.y - 2.0)))
+		var col: Color = entry.get("color", UiKit.GOLD)
+		var rect := Rect2(pos, box)
+		draw_rect(rect, Color(0.02, 0.03, 0.07, 0.88))
+		draw_rect(rect, Color(col, 0.95), false, 1.6)
+		for i in range(lines.size()):
+			var txt := str(lines[i])
+			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var origin := Vector2(pos.x + (box.x - tw) * 0.5, pos.y + pad.y + float(fs) + line_h * float(i) - _px(2.0))
+			draw_string(font, origin, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col, 1.0))
 
 func _draw_marks() -> void:
 	for p0: Vector2i in underlay_fills:
