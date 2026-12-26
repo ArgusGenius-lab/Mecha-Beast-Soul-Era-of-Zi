@@ -73,7 +73,7 @@ unit.tiger,烈虎,烈虎,Ironfang Tiger,烈虎ブレイズ,블레이즈 타이�
 unit.wolf,疾風狼,疾风狼,Gale Wolf,疾風狼ゲイル,질풍 늑대
 unit.eagle,蒼雷鷹,苍雷鹰,Storm Eagle,蒼雷鷹ストーム,폭풍 독수리
 unit.rhino,鐵犀,铁犀,Iron Rhino,鉄犀アイアン,아이언 라이노
-unit.turtle,玄龜,玄龟,Aqua Tortoise,玄亀アクア,아쿠아 터틀
+unit.turtle,玄龜,玄龟,Aegis Tortoise,玄亀アクア,아쿠아 터틀
 unit.fox,幻狐,幻狐,Phantom Fox,幻狐ファントム,팬텀 폭스
 unit.boss_croc,鋼牙鱷王,钢牙鳄王,Ironjaw Croc King,鋼牙ワニ王,강철송곳니 악어왕
 unit.boss_bear,暴君熊皇,暴君熊皇,Tyrant Bear Emperor,暴君ベア皇,폭군 곰 황제
@@ -431,7 +431,7 @@ stage.s1.summary,在荒原與叛軍偵察部隊交戰，學習基本操作；戰
 stage.s2.summary,峽谷深水與岩漿交錯，守住能量浮橋；活用已解封的雙機合體與戰場元素反應。,峡谷深水与岩浆交错，守住能量浮桥；活用已解封的双机合体与战场元素反应。,Deep water and magma cross the canyon—hold the Energy Bridge and use your unsealed pair fusion and elemental reactions.,峡谷に深水と岩漿が交差する。エネルギー浮橋を守り、解禁済みの二機合体と属性反応を活用せよ。,협곡에 깊은 물과 용암이 교차한다. 에너지 부교를 지키고 해금된 2기 합체와 원소 반응을 활용하라.
 stage.s3.summary,佔領高地據點。解鎖【地形融合】、能量晶注入與【魂石解放】。,占领高地据点。解锁【地形融合】、能量晶注入与【魂石解放】。,"Capture the highland outpost. Unlock terrain fusion, crystal infusion, and soul release.",高地拠点を占領せよ。地形融合、結晶注入、ソウル解放を解禁。,"고지 거점을 점령하라. 지형 융합, 결정 주입, 혼석 해방을 해금한다."
 stage.s4.summary,"鋼牙鱷王盤踞沼澤。敵人也會發動【敵方合體】,小心紫紅警告!","钢牙鳄王盘踞沼泽。敌人也会发动【敌方合体】,小心紫红警告!",Ironjaw Croc King rules the marsh. Enemies can fuse too—watch for the violet warning!,鉄牙鰐王が沼地を支配する。敵軍も合体する、紫紅の警告に注意！,철턱 악어왕이 늪을 지배한다. 적도 합체하니 자홍빛 경고를 조심하라!
-stage.s5.summary,暴君熊皇盤踞王座，玄龜加入隊伍，出擊上限提升至4台，迎戰第一季最終首領。,暴君熊皇盘踞王座，玄龟加入队伍，出击上限提升至4台，迎战第一季最终首领。,The Tyrant Bear Emperor holds the throne as Aqua Tortoise joins and deployment rises to 4 units. Face the Season 1 final boss.,暴君熊皇が玉座を占め、玄亀が加入。出撃上限は4機に増える。第一季最終ボスに挑め。,폭군 곰 황제가 왕좌를 차지하고 현무가 합류하며 출격 상한이 4기로 늘어난다. 시즌 1 최종 보스에 맞서라.
+stage.s5.summary,暴君熊皇盤踞王座，玄龜加入隊伍，出擊上限提升至4台，迎戰第一季最終首領。,暴君熊皇盘踞王座，玄龟加入队伍，出击上限提升至4台，迎战第一季最终首领。,The Tyrant Bear Emperor holds the throne as Aegis Tortoise joins and deployment rises to 4 units. Face the Season 1 final boss.,暴君熊皇が玉座を占め、玄亀が加入。出撃上限は4機に増える。第一季最終ボスに挑め。,폭군 곰 황제가 왕좌를 차지하고 현무가 합류하며 출격 상한이 4기로 늘어난다. 시즌 1 최종 보스에 맞서라.
 stage.s1.goal,殲滅所有敵機,歼灭所有敌机,Destroy all enemy units,敵機を全滅させろ,모든 적 기체를 격파하라
 stage.s2.goal,殲滅所有敵機,歼灭所有敌机,Destroy all enemy units,敵機を全滅させろ,모든 적 기체를 격파하라
 stage.s3.goal,讓任一機體連續兩回合停留在據點(發光平台)上,让任一机体连续两回合停留在据点(发光平台)上,Hold the outpost (glowing platform) for two consecutive turns.,いずれかの機体を拠点（発光台）に2ターン連続で留めろ,아군 기체 하나를 거점(빛나는 플랫폼)에 2턴 연속 유지하라
@@ -499,7 +499,7 @@ stage.s3.tip.1,踩上能量晶可獲得能量晶;兩顆可為機體注入強化�
 stage.s3.tip.2,"營地可將魂石融合到機體,戰鬥中使用【解放】進入強化形態。","营地可将魂石融合到机体,战斗中使用【解放】进入强化形态。",Fuse soul stones into units at camp; use Awaken in battle to enter enhanced form.,キャンプでソウルを機体に融合し、戦場で「解放」すると強化形態へ。,캠프에서 혼석을 기체에 융합하고 전투에서 해방을 사용해 강화 형태로 진입합니다.
 stage.s4.tip.0,"敵人頭上出現【合體中】標記時,在下一回合前擊破或暈眩其中一台就能打斷。","敌人头上出现【合体中】标记时,在下一回合前击破或晕眩其中一台就能打断。","When Fusion appears above an enemy, defeat or stun one unit before next turn to interrupt it.",敵上に「合体中」が出たら、次ターンまでに撃破かスタンで阻止。,적 위에 합체 중 표식이 나타나면 다음 턴 전 격파하거나 기절시켜 중단하세요.
 stage.s4.tip.1,三機合體藍圖將於第8關首通後開放;先以雙機合體與連攜擊破首領。,三机合体蓝图将于第8关首通后开放;先以双机合体与连携击破首领。,"Triple-fusion blueprints unlock after clearing Stage 8; for now, break the boss with pair fusions and combos.",三機合体ブループリントは第8関初クリア後に解放。今は二機合体と連携でボスを倒せ。,3기 합체 설계도는 8스테이지 첫 클리어 후 해금됩니다. 지금은 2기 합체와 연계로 보스를 격파하세요.
-stage.s5.tip.0,玄龜的支援與水炮能穩住前線;雙機合體是本關主力。,玄龟的支援与水炮能稳住前线;双机合体是本关主力。,Aqua Tortoise support and water cannon hold the line; pair fusions are your main force here.,玄亀の支援と水砲で前線を支え、二機合体が主力となる。,"현무의 지원과 물대포로 전선을 버티고, 2기 합체가 주력이 됩니다."
+stage.s5.tip.0,玄龜的支援與水炮能穩住前線;雙機合體是本關主力。,玄龟的支援与水炮能稳住前线;双机合体是本关主力。,Aegis Tortoise support and water cannon hold the line; pair fusions are your main force here.,玄亀の支援と水砲で前線を支え、二機合体が主力となる。,"현무의 지원과 물대포로 전선을 버티고, 2기 합체가 주력이 됩니다."
 stage.s5.tip.1,"裝備整套同系列可啟動【全裝合體】,先在營地合成吧。","装备整套同系列可启动【全装合体】,先在营地合成吧。",Complete matching equipment sets to activate Full-Set Fusion at camp.,同系列装備を揃えると全装合体が発動。キャンプで合成しよう。,같은 계열 장비를 모두 갖추면 전장비 합체가 발동합니다. 캠프에서 합성하세요.
 ui.objective,目標：{value},目标：{value},Objective: {value},目標：{value},목표: {value}
 skill.fusion_strike,合體必殺,合体必杀,Fusion Finisher,合体必殺,합체 필살기
@@ -873,7 +873,7 @@ status.shield,護盾,护盾,Shield,シールド,보호막
 status.shield.short,盾,盾,SHD,盾,막
 status.overdrive,獸魂過載,兽魂过载,Overdrive,獣魂過載,수혼 과부하
 status.overdrive.short,載,载,OVD,載,과
-指揮官，玄龜前來報到！深水與重炮交給我——這道防線，由我來守！,指揮官，玄龜前來報到！深水與重炮交給我——這道防線，由我來守！,指挥官，玄龟前来报到！深水与重炮交给我——这道防线，由我来守！,"Commander, Aqua Tortoise reporting in! Leave the deep water and heavy guns to me—this line is mine to hold!",司令官、玄亀アクア、参上！深水と重砲は任せろ——この防衛線は俺が守る！,"지휘관, 아쿠아 터틀 보고합니다! 깊은 물과 중포는 제게 맡기십시오——이 방어선은 제가 지키겠습니다!"
+指揮官，玄龜前來報到！深水與重炮交給我——這道防線，由我來守！,指揮官，玄龜前來報到！深水與重炮交給我——這道防線，由我來守！,指挥官，玄龟前来报到！深水与重炮交给我——这道防线，由我来守！,"Commander, Aegis Tortoise reporting in! Leave the deep water and heavy guns to me—this line is mine to hold!",司令官、玄亀アクア、参上！深水と重砲は任せろ——この防衛線は俺が守る！,"지휘관, 아쿠아 터틀 보고합니다! 깊은 물과 중포는 제게 맡기십시오——이 방어선은 제가 지키겠습니다!"
 鐵犀報到！天空交給蒼雷鷹，地面防線由我撞開——誰也別想攔住登塔之路！,鐵犀報到！天空交給蒼雷鷹，地面防線由我撞開——誰也別想攔住登塔之路！,铁犀报到！天空交给苍雷鹰，地面防线由我撞开——谁也别想拦住登塔之路！,Iron Rhino reporting in! The sky belongs to Storm Eagle—I'll smash the ground line open. Nothing stops our climb!,鉄犀アイアン、参上！空は蒼雷鷹に任せ、地上防衛線は俺がぶち破る——登塔の道は誰にも止められない！,"아이언 라이노 보고합니다! 하늘은 창뢰응에게, 지상 방어선은 제가 들이받아 열겠습니다——등탑의 길을 막을 자는 없습니다!"
 幻狐報到。迷霧與暗影是我的獵場——那些暗殺者，交給我一一揪出來！,幻狐報到。迷霧與暗影是我的獵場——那些暗殺者，交給我一一揪出來！,幻狐报到。迷雾与暗影是我的猎场——那些暗杀者，交给我一一揪出来！,"Phantom Fox reporting in. Mist and shadow are my hunting grounds—I'll drag those assassins into the light, one by one!",幻狐ファントム、参上。霧と影は私の狩場——暗殺者どもは、一匹残らず引きずり出してやる！,팬텀 폭스 보고합니다. 안개와 그림자는 제 사냥터입니다——그 암살자들을 하나하나 끌어내겠습니다!
 玄龜,玄龜,玄龟,AQUA TORTOISE,玄亀アクア,아쿠아 터틀
@@ -934,7 +934,7 @@ skill.flame_claw.desc,烈虎專屬技，灼熱利爪強力一擊，目標格留�
 skill.gale_slash.desc,疾風狼專屬技，疾風雙斬連擊，目標格留下風元素。,疾风狼专属技，疾风双斩连击，目标格留下风元素。,Gale Wolf exclusive: twin wind slashes leaving wind on the target tile.,疾風狼専用技。疾風の双斬連撃、対象マスに風を残す。,"질풍늑대 전용기. 질풍 쌍참 연격, 대상 칸에 바람을 남긴다."
 skill.thunder_dive.desc,蒼雷鷹專屬技，遠距離雷霆俯衝，目標格留下雷元素。,苍雷鹰专属技，远距离雷霆俯冲，目标格留下雷元素。,Thunder Eagle exclusive: a long-range thunder dive leaving thunder on the target tile.,蒼雷鷹専用技。遠距離雷撃ダイブ、対象マスに雷を残す。,"창뢰응 전용기. 원거리 뇌정 강하, 대상 칸에 번개를 남긴다."
 skill.quake_ram.desc,鐵犀專屬技，地裂衝撞使目標暈眩，目標格留下地元素。,铁犀专属技，地裂冲撞使目标眩晕，目标格留下地元素。,"Iron Rhino exclusive: an earth-shaking ram that stuns, leaving earth on the target tile.",鉄犀専用技。地裂ラムで気絶させ、対象マスに地を残す。,"철서 전용기. 지열 돌진으로 기절, 대상 칸에 대지를 남긴다."
-skill.tide_cannon.desc,玄龜專屬技，遠距離潮汐水炮，目標格留下水元素。,玄龟专属技，远距离潮汐水炮，目标格留下水元素。,Aqua Tortoise exclusive: a long-range tide cannon leaving water on the target tile.,玄亀専用技。遠距離潮流キャノン、対象マスに水を残す。,"현귀 전용기. 원거리 조수 캐논, 대상 칸에 물을 남긴다."
+skill.tide_cannon.desc,玄龜專屬技，遠距離潮汐水炮，目標格留下水元素。,玄龟专属技，远距离潮汐水炮，目标格留下水元素。,Aegis Tortoise exclusive: a long-range tide cannon leaving water on the target tile.,玄亀専用技。遠距離潮流キャノン、対象マスに水を残す。,"현귀 전용기. 원거리 조수 캐논, 대상 칸에 물을 남긴다."
 skill.heal_wave.desc,回復友軍最大耐久並解除異常狀態。,回复友军最大耐久并解除异常状态。,Restores an ally's HP and cleanses negative statuses.,味方の耐久を回復し、異常状態を解除する。,아군 내구를 회복하고 이상 상태를 해제한다.
 skill.dazzle.desc,幻狐專屬技，幻光迷霧造成傷害並使目標弱化。,幻狐专属技，幻光迷雾造成伤害并使目标弱化。,Phantom Fox exclusive: photon mist damages and weakens the target.,幻狐専用技。幻光ミストでダメージ＋弱化。,환호 전용기. 환광 안개로 피해와 약화.
 skill.blessing.desc,光之加護強化友軍攻擊力。,光之加护强化友军攻击力。,Light blessing raises an ally's attack.,光輝ブレッシングで味方の攻撃力を上げる。,빛의 가호로 아군 공격력을 올린다.

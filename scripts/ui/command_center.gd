@@ -102,7 +102,9 @@ func _ready() -> void:
 	hr.add_child(_language_button)
 
 	_content = Control.new()
-	UiKit.at(_content, 24, 104 if compact else 84, 1232, 592 if compact else 612)
+	# 32px safe margin both sides, aligned with the header language box
+	# right edge (1248) so nothing reads clipped on desktop (2026-12-26).
+	UiKit.at(_content, 32, 104 if compact else 84, 1216, 592 if compact else 612)
 	add_child(_content)
 	_fullscreen_notice = UiKit.wrap_label(UiKit.T(UiKit.fullscreen_notice_key()), 15, UiKit.ORANGE_HI)
 	UiKit.at(_fullscreen_notice, 640, 92 if compact else 68, 616, 60)
@@ -203,7 +205,7 @@ func _card(title: String, desc: String, style: String, icon_text: String, callba
 
 func _build_home() -> void:
 	var intro := UiKit.panel(Color(0.05, 0.09, 0.16, 0.94), UiKit.GOLD, 10)
-	UiKit.at(intro, 0, 0, 848, 96)
+	UiKit.at(intro, 0, 0, 840, 96)
 	_content.add_child(intro)
 	var iv := VBoxContainer.new()
 	iv.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -215,17 +217,17 @@ func _build_home() -> void:
 	if not compact_intro:
 		iv.add_child(UiKit.label(UiKit.T("ui.campaign_progress", {"unlocked": campaign.unlocked + 1, "total": GameData.stage_count(), "cleared": campaign.cleared.size(), "roster": campaign.roster.size()}), 14, UiKit.CYAN))
 
-	var bgm_toggle := UiKit.audio_toggle_button("bgm", Vector2(376, 44))
-	UiKit.at(bgm_toggle, 856, 0, 376, 44)
+	var bgm_toggle := UiKit.audio_toggle_button("bgm", Vector2(368, 44))
+	UiKit.at(bgm_toggle, 848, 0, 368, 44)
 	_content.add_child(bgm_toggle)
-	var sfx_toggle := UiKit.audio_toggle_button("attack_sfx", Vector2(376, 44))
-	UiKit.at(sfx_toggle, 856, 52, 376, 44)
+	var sfx_toggle := UiKit.audio_toggle_button("attack_sfx", Vector2(368, 44))
+	UiKit.at(sfx_toggle, 848, 52, 368, 44)
 	_content.add_child(sfx_toggle)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
-	UiKit.at(grid, 0, 108, 1232, 386)
+	UiKit.at(grid, 0, 108, 1216, 386)
 	_content.add_child(grid)
 	grid.add_child(_card(UiKit.T("戰役出擊"), UiKit.T("進入既有的關卡選擇、編成與戰鬥流程。"), "primary", UiKit.T("ui.card_icon.campaign"), func() -> void: open_campaign.emit()))
 	grid.add_child(_card(UiKit.T("編制 / 倉庫"), UiKit.T("調整出擊機體、裝備與魂石，查看目前資源。"), "normal", UiKit.T("ui.card_icon.loadout"), func() -> void: open_loadout.emit()))
@@ -235,7 +237,7 @@ func _build_home() -> void:
 	grid.add_child(_card(UiKit.T("圖鑑與合體研究"), UiKit.T("在戰役準備中查看合體、反應與地形知識。"), "normal", UiKit.T("ui.card_icon.research"), func() -> void: open_campaign.emit()))
 
 	var note := UiKit.panel(Color(0.04, 0.07, 0.12, 0.92), UiKit.BORDER, 8)
-	UiKit.at(note, 0, 506, 1232, 92)
+	UiKit.at(note, 0, 506, 1216, 92)
 	_content.add_child(note)
 	var nv := VBoxContainer.new()
 	nv.alignment = BoxContainer.ALIGNMENT_CENTER
