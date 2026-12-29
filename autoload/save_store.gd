@@ -17,6 +17,7 @@ func _default_data() -> Dictionary:
 		"version": SAVE_VERSION,
 		"tutorial_version": 0,
 		"tutorial_hints_enabled": true,
+		"fusion_tutorial_completed": false,
 		"campaign": {},
 		"language_preference": "",
 		"audio_settings": {"music_enabled": true, "attack_sfx_enabled": true},
@@ -73,6 +74,13 @@ func _load() -> void:
 	else:
 		var cleared: Variant = (_data.campaign as Dictionary).get("cleared", {})
 		_data.tutorial_hints_enabled = not (cleared is Dictionary and not (cleared as Dictionary).is_empty())
+	# Stage-2 fusion guide (Chen 2026-12-29): old saves that already
+	# cleared stage 2 count as done, so veterans are never locked.
+	if candidate.get("fusion_tutorial_completed", null) is bool:
+		_data.fusion_tutorial_completed = bool(candidate.fusion_tutorial_completed)
+	else:
+		var cleared2: Variant = (_data.campaign as Dictionary).get("cleared", {})
+		_data.fusion_tutorial_completed = cleared2 is Dictionary and (cleared2 as Dictionary).has("s2")
 	_data.language_preference = str(candidate.get("language_preference", ""))
 	# Audio toggles live outside the campaign so restarting a campaign does
 	# not reset the player's sound choices; old saves default to both on.
@@ -102,6 +110,13 @@ func is_tutorial_completed(version: int = TUTORIAL_VERSION) -> bool:
 
 func set_tutorial_completed(completed: bool, version: int = TUTORIAL_VERSION) -> void:
 	_data.tutorial_version = clampi(version, 0, TUTORIAL_VERSION) if completed else 0
+	save()
+
+func is_fusion_tutorial_completed() -> bool:
+	return bool(_data.get("fusion_tutorial_completed", false))
+
+func set_fusion_tutorial_completed(completed: bool) -> void:
+	_data.fusion_tutorial_completed = completed
 	save()
 
 func is_tutorial_hints_enabled() -> bool:

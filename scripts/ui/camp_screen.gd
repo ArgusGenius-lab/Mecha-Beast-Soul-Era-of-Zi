@@ -726,7 +726,10 @@ func _build_codex() -> void:
 			else:
 				_codex_fusions(lst)
 		"敵軍檔案":
-			_codex_enemies(lst)
+			if codex_detail_key.begins_with("enemy:"):
+				_codex_enemy_detail(lst, codex_detail_key.trim_prefix("enemy:"))
+			else:
+				_codex_enemies(lst)
 		"元素反應":
 			_codex_reactions(lst)
 		"屬性與地形":
@@ -893,12 +896,13 @@ func _codex_enemies(lst: VBoxContainer) -> void:
 	for e: Dictionary in GameData.enemy_codex_entries():
 		if str(e.kind) != last_kind:
 			last_kind = str(e.kind)
-			lst.add_child(UiKit.label(UiKit.T("ui.codex_enemy.base" if last_kind == "base" else "ui.codex_enemy.fusion"), 16, UiKit.CYAN))
+			var section_key := "ui.codex_enemy.base" if last_kind == "base" else ("ui.codex_enemy.boss_section" if last_kind == "boss" else "ui.codex_enemy.fusion")
+			lst.add_child(UiKit.label(UiKit.T(section_key), 16, UiKit.CYAN))
 		var known := campaign.codex_enemies.has(str(e.key))
 		var ids: Array = e.ids
 		var title: String
 		var role: String
-		if last_kind == "base":
+		if last_kind != "fusion":
 			title = GameData.unit_name(str(ids[0]))
 			role = GameData.unit_role(str(ids[0]))
 		else:
@@ -940,7 +944,110 @@ func _codex_enemies(lst: VBoxContainer) -> void:
 				var seff := GameData.skill_effect_text(str(sk.id), sinfo)
 				if seff != "":
 					sub += "\n　" + seff
-		_codex_row(lst, title, sub if known else UiKit.T("ui.codex_enemy.unknown_sub"), Color("ff6a6a"), known, [], str(e.art_path), not known)
+		_codex_row(lst, title, (sub + "\n" + UiKit.T("ui.codex_detail.hint_enemy")) if known else UiKit.T("ui.codex_enemy.unknown_sub"), Color("ff6a6a"), known, [], str(e.art_path), not known, "enemy:" + str(e.key) if known else "")
+
+## Enemy detail (Chen 2026-12-29): same tap-in detail experience as
+## the beast files for general, boss and fusion enemies alike.
+## Unrecorded entries never reach here (rows are not clickable) and
+## the guard below keeps ??? unrevealed even if reached directly.
+func _codex_enemy_detail(lst: VBoxContainer, key: String) -> void:
+	var back := UiKit.button(UiKit.T("返回"), "normal", Vector2(160, 44), 16)
+	UiKit.touch_button(back)
+	back.pressed.connect(func() -> void:
+		codex_detail_key = ""
+		_refresh())
+	lst.add_child(back)
+	var entry: Dictionary = {}
+	for e: Dictionary in GameData.enemy_codex_entries():
+		if str(e.key) == key:
+			entry = e
+			break
+	if entry.is_empty() or not campaign.codex_enemies.has(key):
+		lst.add_child(UiKit.label("???", 28, UiKit.DIM))
+		lst.add_child(UiKit.wrap_label(UiKit.T("ui.codex_enemy.unknown_sub"), 16, UiKit.MUTED))
+		return
+	var ids: Array = entry.ids
+	var kind := str(entry.kind)
+	var title_text: String
+	var role: String
+	if kind == "fusion":
+		title_text = GameData.fusion_name(ids, true)
+		var names: Array = []
+		for id: Variant in ids:
+			names.append(GameData.unit_name(str(id)))
+		role = UiKit.T("ui.codex_detail.sources", {"names": " + ".join(PackedStringArray(names))})
+	else:
+		title_text = GameData.unit_name(str(ids[0]))
+		role = GameData.unit_role(str(ids[0]))
+	var color := Color("ff6a6a")
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	lst.add_child(head)
+	head.add_child(UiKit.unit_icon(UiKit.tex(str(entry.art_path)), Vector2(180, 180)))
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 4)
+	head.add_child(col)
+	var title := UiKit.label(title_text, 30, color)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	col.add_child(title)
+	var stage_nums: Array = []
+	for n: Variant in entry.get("stages", []):
+		stage_nums.append(str(int(n)))
+	var lines: Array[String] = [
+		UiKit.T("ui.codex_enemy.boss_section" if kind == "boss" else ("ui.codex_enemy.fusion" if kind == "fusion" else "ui.codex_enemy.base")),
+		UiKit.T("ui.codex_detail.element_role", {"element": GameData.element_name(str(entry.element)), "role": role}),
+		UiKit.T("ui.codex_enemy.stats", {"hp": int(entry.hp), "atk": int(entry.atk), "def": int(entry.def), "mov": int(entry.mov), "rng": int(entry.rng)}),
+		UiKit.T("ui.codex_enemy.recorded"),
+	]
+	if not stage_nums.is_empty():
+		lines.append(UiKit.T("ui.codex_enemy.fusion_stages" if kind == "fusion" else "ui.codex_enemy.stages", {"stages": ", ".join(PackedStringArray(stage_nums))}))
+	for line: String in lines:
+		var l := UiKit.wrap_label(line, 15, UiKit.TEXT)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		col.add_child(l)
+	lst.add_child(UiKit.wrap_label(UiKit.T("ui.codex_enemy.scale_note"), 12, UiKit.MUTED))
+	lst.add_child(UiKit.label(UiKit.T("ui.codex_detail.special"), 18, UiKit.CYAN))
+	var traits: Array[String] = []
+	var fp: Array = entry.footprint
+	traits.append(UiKit.T("ui.codex_detail.footprint", {"w": int(fp[0]), "h": int(fp[1])}))
+	if bool(entry.boss):
+		traits.append(UiKit.T("ui.codex_enemy.boss"))
+	if bool(entry.flying):
+		traits.append(UiKit.T("ui.codex_detail.flying"))
+	elif bool(entry.water):
+		traits.append(UiKit.T("ui.codex_detail.water_access"))
+	if int(entry.aoe) > 0:
+		traits.append(UiKit.T("ui.codex_detail.aoe"))
+	if float(entry.evade) > 0.0:
+		traits.append(UiKit.T("ui.codex_enemy.evade", {"pct": int(round(float(entry.evade) * 100.0))}))
+	if int(entry.chase) > 1:
+		traits.append(UiKit.T("ui.codex_enemy.chase"))
+	if kind == "fusion":
+		traits.append(UiKit.T("ui.codex_detail.duration", {"duration": BattleState.fusion_duration(ids.size()), "cooldown": BattleState.fusion_cooldown_for(ids.size())}))
+	for t: String in traits:
+		var tl := UiKit.wrap_label("・" + t, 14, UiKit.TEXT)
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		lst.add_child(tl)
+	lst.add_child(UiKit.label(UiKit.T("技能"), 18, UiKit.CYAN))
+	var eskills: Array = entry.get("skills", [])
+	if eskills.is_empty():
+		lst.add_child(UiKit.wrap_label(UiKit.T("ui.codex_enemy.no_skill"), 14, UiKit.MUTED))
+	for sk: Dictionary in eskills:
+		var sinfo: Dictionary = sk.info
+		var card := UiKit.panel(Color("0c1424"), color.darkened(0.3), 6)
+		lst.add_child(card)
+		var scol := VBoxContainer.new()
+		scol.add_theme_constant_override("separation", 2)
+		card.add_child(scol)
+		var sname := UiKit.label(UiKit.T("ui.skill_button", {"name": GameData.skill_name(str(sk.id)), "cost": int(sinfo.get("cost", 0)), "range": int(sinfo.get("rng", 0))}) + "　" + GameData.element_name(str(sinfo.get("element", entry.element))), 17, color)
+		sname.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		scol.add_child(sname)
+		var seff := GameData.skill_effect_text(str(sk.id), sinfo)
+		if seff != "":
+			var sdesc := UiKit.wrap_label(seff, 14, UiKit.TEXT)
+			sdesc.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			scol.add_child(sdesc)
 
 func _codex_reactions(lst: VBoxContainer) -> void:
 	lst.add_child(UiKit.wrap_label(UiKit.T("ui.codex_zone_side"), 13, UiKit.CYAN))

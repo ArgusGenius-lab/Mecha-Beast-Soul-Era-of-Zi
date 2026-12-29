@@ -882,10 +882,13 @@ const ENEMY_FUSIONS := {
 	"scorpion+storm_raptor": {"name": "毒翼骷髏蠍鳥", "art": "enemy_fusion_scorpion_storm_raptor"},
 }
 
-# Enemy codex (Chen 2026-12-22): every enemy that can appear -- 12 base
-# units + 19 dedicated enemy pair fusions. Data-driven from UNITS /
-# ENEMY_FUSIONS so future enemies appear automatically. Stats are base
-# values; battle applies stage/alert multipliers on top.
+# Enemy codex (Chen 2026-12-22; three-way audit 2026-12-29): every
+# enemy that can appear -- 9 general units + 3 boss units (boss flag
+# in UNITS; their 2x2 bodies made them look like fusions inside the
+# general list) + 19 dedicated enemy pair fusions = 31 entries.
+# Data-driven from UNITS / ENEMY_FUSIONS so future enemies appear
+# automatically in exactly one category. Stats are base values;
+# battle applies stage/alert multipliers on top.
 const ENEMY_ORDER: Array[String] = ["hyena", "scorpion", "bear", "croc", "boss_croc", "boss_bear", "orbital_lancer", "storm_raptor", "defense_turret", "aegis_guard", "shadow_panther", "boss_swordsman"]
 
 ## Skill rows for the enemy codex (Chen 2026-12-22): generated from the
@@ -909,11 +912,33 @@ static func enemy_skill_entries(skill_ids: Array, element: String, rng: int, par
 			out.append({"id": sid, "info": info})
 	return out
 
+## Stage numbers (1-based) where an enemy id is rostered; for a fusion
+## key, stages rostering both component types (where it may fuse).
+static func enemy_codex_stages(ids: Array) -> Array:
+	var out: Array = []
+	for i in range(stage_count()):
+		var present: Dictionary = {}
+		for e: Array in stage(i).get("enemies", []):
+			present[str(e[0])] = true
+		var all_present := true
+		for id_v: Variant in ids:
+			if not present.has(str(id_v)):
+				all_present = false
+		if all_present:
+			out.append(i + 1)
+	return out
+
 static func enemy_codex_entries() -> Array:
 	var out: Array = []
-	for id: String in ENEMY_ORDER:
+	# Grouped general -> boss -> fusion, whatever ENEMY_ORDER says.
+	var ordered: Array = []
+	for want_boss: bool in [false, true]:
+		for id0: String in ENEMY_ORDER:
+			if bool(unit_def(id0).get("boss", false)) == want_boss:
+				ordered.append(id0)
+	for id: String in ordered:
 		var d := unit_def(id)
-		out.append({"key": id, "kind": "base", "ids": [id], "element": str(d.get("element", "")),
+		out.append({"key": id, "kind": "boss" if bool(d.get("boss", false)) else "base", "ids": [id], "stages": enemy_codex_stages([id]), "element": str(d.get("element", "")),
 			"hp": int(d.get("hp", 0)), "atk": int(d.get("atk", 0)), "def": int(d.get("def", 0)),
 			"mov": int(d.get("mov", 0)), "rng": int(d.get("rng", 0)),
 			"art_path": "res://assets/units/%s.png" % str(d.get("tex", "")),
@@ -933,7 +958,7 @@ static func enemy_codex_entries() -> Array:
 			sum_hp += int(d2.get("hp", 0))
 			sum_atk += int(d2.get("atk", 0))
 			sum_def += int(d2.get("def", 0))
-		out.append({"key": key, "kind": "fusion", "ids": ids, "element": str(spec.get("element", "")),
+		out.append({"key": key, "kind": "fusion", "ids": ids, "stages": enemy_codex_stages(ids), "element": str(spec.get("element", "")),
 			"hp": int(round(float(sum_hp) * float(spec.get("hp_mult", 1.25)))),
 			"atk": int(round(float(sum_atk) * float(spec.get("atk_mult", 0.72)))),
 			"def": int(round(float(sum_def) * float(spec.get("def_mult", 0.62)))),

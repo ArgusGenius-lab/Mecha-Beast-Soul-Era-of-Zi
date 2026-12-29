@@ -1158,3 +1158,16 @@ tutorial.all_acted,全體行動完畢，按上方「結束回合」。,全体行
 tutorial.briefing_undo,3. 移動後、攻擊前可以按「取消移動」悔棋。,3. 移动后、攻击前可以按「取消移动」悔棋。,"3. After moving, before attacking, Cancel Move undoes the move.",3. 移動後、攻撃前なら「移動をキャンセル」で戻れます。,3. 이동 후 공격 전에는 「이동 취소」로 되돌릴 수 있습니다.
 tutorial.briefing_range,4. 點敵機可看危險區域：橘色移動範圍、紅色攻擊範圍。,4. 点敌机可看危险区域：橘色移动范围、红色攻击范围。,"4. Tap an enemy to see its danger zone: orange move, red attack.",4. 敵機をタップすると危険区域が見えます：オレンジ移動、赤攻撃。,"4. 적기를 누르면 위험 구역을 볼 수 있습니다: 주황 이동, 빨강 공격."
 tutorial.briefing_end,5. 全體行動完畢後，按上方「結束回合」。,5. 全体行动完毕后，按上方「结束回合」。,"5. When all units have acted, press END TURN above.",5. 全機行動後、上の「ターン終了」を押します。,5. 모든 기체가 행동하면 위의 「턴 종료」를 누르세요.
+tutorial.fuse_intro,這一關學合體：相鄰友軍可合為一體。,这一关学合体：相邻友军可合为一体。,"This stage teaches fusion: adjacent allies can merge into one.",このステージは合体を学ぶ：隣の味方と一体になれる。,"이번 스테이지는 합체를 배웁니다: 인접한 아군과 하나로 합쳐집니다."
+tutorial.fuse_duration,二機合體持續 {duration} 回合，解除後冷卻 {cooldown} 回合。,二机合体持续 {duration} 回合，解除后冷却 {cooldown} 回合。,"A pair fusion lasts {duration} turns, then cools down {cooldown} turn.",2機合体は{duration}ターン持続し、解除後{cooldown}ターンクールダウン。,"2기 합체는 {duration}턴 지속되고, 해제 후 {cooldown}턴 쿨다운입니다."
+tutorial.fuse_unmoved,兩台都還沒移動，先合體，合體後還能移動。,两台都还没移动，先合体，合体后还能移动。,"Neither has moved yet: fuse first, and the fusion can still move.",2機とも未移動。先に合体すれば、合体後も移動できる。,"둘 다 아직 이동하지 않았습니다. 먼저 합체하면 합체 후에도 이동할 수 있습니다."
+tutorial.fuse_menu,按右側「合體」。,按右侧「合体」。,Press FUSE on the right.,右の「合体」を押そう。,오른쪽 「합체」를 누르세요.
+tutorial.fuse_pick,選發光夥伴的合體組合。,选发光伙伴的合体组合。,"Choose the glowing partner's fusion.",光る相方との合体を選ぼう。,빛나는 파트너와의 합체를 선택하세요.
+tutorial.fuse_can_move,合體成功！兩台都沒移動過，所以合體後還能移動：點發光格。,合体成功！两台都没移动过，所以合体后还能移动：点发光格。,"Fused! Neither had moved, so the fusion can still move: tap the glowing tile.",合体成功！2機とも未移動なので合体後も移動できる：光るマスをタップ。,"합체 성공! 둘 다 이동하지 않아 합체 후에도 이동할 수 있습니다: 빛나는 칸을 누르세요."
+tutorial.fuse_moved_note,記住對比：任一台先移動再合體，合體後就不能移動，但仍可攻擊。,记住对比：任一台先移动再合体，合体后就不能移动，但仍可攻击。,"Remember: if either unit moves before fusing, the fusion cannot move, but can still attack.",覚えよう：どちらか先に移動して合体すると、合体後は移動できないが攻撃はできる。,"기억하세요: 어느 한 기체라도 먼저 이동한 뒤 합체하면 합체 후 이동할 수 없지만 공격은 가능합니다."
+tutorial.fuse_done,知道了，自由作戰,知道了，自由作战,"Got it — free battle",わかった、自由に戦う,"알겠습니다, 자유 전투"
+ui.codex_enemy.boss_section,首領機體,首领机体,Boss Units,ボス機体,보스 기체
+ui.codex_enemy.stages,出現關卡：第 {stages} 關,出现关卡：第 {stages} 关,"Appears in stage(s): {stages}",出現ステージ：{stages},"등장 스테이지: {stages}"
+ui.codex_enemy.fusion_stages,可能合體出現：第 {stages} 關,可能合体出现：第 {stages} 关,"May fuse in stage(s): {stages}",合体出現可能ステージ：{stages},"합체 등장 가능 스테이지: {stages}"
+ui.codex_enemy.recorded,已收錄檔案,已收录档案,File recorded,記録済みファイル,기록된 파일
+ui.codex_detail.hint_enemy,點按看明細,点按看明细,Tap for details,タップで詳細,눌러서 상세 보기
