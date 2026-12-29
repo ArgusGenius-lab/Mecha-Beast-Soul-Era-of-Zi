@@ -16,6 +16,7 @@ func _default_data() -> Dictionary:
 	return {
 		"version": SAVE_VERSION,
 		"tutorial_version": 0,
+		"tutorial_hints_enabled": true,
 		"campaign": {},
 		"language_preference": "",
 		"audio_settings": {"music_enabled": true, "attack_sfx_enabled": true},
@@ -63,6 +64,15 @@ func _load() -> void:
 	_data.tutorial_version = clampi(int(candidate.get("tutorial_version", 0)) if candidate.get("tutorial_version", 0) is int or candidate.get("tutorial_version", 0) is float else 0, 0, TUTORIAL_VERSION)
 	var camp: Variant = candidate.get("campaign", {})
 	_data.campaign = camp if camp is Dictionary else {}
+	# Beginner hints (Chen 2026-12-29): new players default on. An old
+	# save without the field defaults on only when nothing was ever
+	# cleared, so veterans are not suddenly locked into guidance or
+	# lose the auto end-turn they are used to.
+	if candidate.get("tutorial_hints_enabled", null) is bool:
+		_data.tutorial_hints_enabled = bool(candidate.tutorial_hints_enabled)
+	else:
+		var cleared: Variant = (_data.campaign as Dictionary).get("cleared", {})
+		_data.tutorial_hints_enabled = not (cleared is Dictionary and not (cleared as Dictionary).is_empty())
 	_data.language_preference = str(candidate.get("language_preference", ""))
 	# Audio toggles live outside the campaign so restarting a campaign does
 	# not reset the player's sound choices; old saves default to both on.
@@ -93,6 +103,13 @@ func is_tutorial_completed(version: int = TUTORIAL_VERSION) -> bool:
 func set_tutorial_completed(completed: bool, version: int = TUTORIAL_VERSION) -> void:
 	_data.tutorial_version = clampi(version, 0, TUTORIAL_VERSION) if completed else 0
 	save()
+
+func is_tutorial_hints_enabled() -> bool:
+	return bool(_data.get("tutorial_hints_enabled", true))
+
+func set_tutorial_hints_enabled(enabled: bool) -> bool:
+	_data.tutorial_hints_enabled = enabled
+	return save()
 
 func has_campaign() -> bool:
 	return not (_data.get("campaign", {}) as Dictionary).is_empty()

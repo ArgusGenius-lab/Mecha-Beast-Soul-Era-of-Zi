@@ -1143,3 +1143,18 @@ tuning.audio.bgm_enabled,背景音開關,背景音乐开关,Background Music,BGM
 tuning.audio.bgm_enabled.description,開啟或關閉標題與戰鬥背景音樂。,开启或关闭标题与战斗背景音乐。,"Turns title and battle background music on or off.",タイトルと戦闘のBGMをオン／オフする。,타이틀과 전투 배경음을 켜거나 끕니다.
 tuning.audio.attack_sfx_enabled,攻擊音效開關,攻击音效开关,Attack Sound Effects,攻撃SEスイッチ,공격 효과음 스위치
 tuning.audio.attack_sfx_enabled.description,開啟或關閉攻擊、命中與招式語音。,开启或关闭攻击、命中与招式语音。,"Turns attack, impact, and skill-name voice sounds on or off.",攻撃・命中・技名ボイスをオン／オフする。,공격·명중·기술명 음성을 켜거나 끕니다.
+tutorial.basics,戰棋是敵我輪流行動，每回合每台機體只能「移動一次＋攻擊一次」。,战棋是敌我轮流行动，每回合每台机体只能「移动一次＋攻击一次」。,Tactics is turn-based: each unit can move once and attack once per turn.,戦棋は敵味方が交互に行動し、各機体は1ターンに「移動1回＋攻撃1回」だけできます。,"전술은 적과 아군이 번갈아 행동하며, 각 기체는 한 턴에 이동 1회와 공격 1회만 할 수 있습니다."
+tutorial.step_select,點發光的{name}開始。,点发光的{name}开始。,Tap the glowing {name} to start.,光る{name}をタップして開始。,빛나는 {name}을(를) 눌러 시작하세요.
+tutorial.step_move,點發光格，移動到受傷的偵察敵機旁。,点发光格，移动到受伤的侦察敌机旁。,Tap the glowing tile to move next to the wounded scout.,光るマスをタップし、傷ついた偵察敵機の隣へ移動。,빛나는 칸을 눌러 부상당한 정찰 적기 옆으로 이동하세요.
+tutorial.step_undo,移動後、攻擊前可以悔棋：按右側「取消移動」。,移动后、攻击前可以悔棋：按右侧「取消移动」。,"You can undo after moving, before attacking: tap Cancel Move.",移動後、攻撃前なら「移動をキャンセル」で戻れます。,이동 후 공격 전에는 「이동 취소」로 되돌릴 수 있습니다.
+tutorial.step_move_again,很好！再點發光格移動一次。,很好！再点发光格移动一次。,Good! Tap the glowing tile to move again.,よし！光るマスをタップしてもう一度移動。,좋아요! 빛나는 칸을 눌러 다시 이동하세요.
+tutorial.step_attack,點發光的敵機攻擊，擊破它！,点发光的敌机攻击，击破它！,Tap the glowing enemy to attack and destroy it!,光る敵機をタップして攻撃、撃破せよ！,빛나는 적기를 눌러 공격해 격파하세요!
+tutorial.step_inspect,點一台敵機：橘色是移動範圍，紅色是攻擊範圍。,点一台敌机：橘色是移动范围，红色是攻击范围。,"Tap an enemy: orange is its move range, red is its attack range.",敵機をタップ：オレンジは移動範囲、赤は攻撃範囲。,"적기를 누르세요: 주황은 이동 범위, 빨강은 공격 범위입니다."
+tutorial.step_end,這一回合先到這裡，按上方閃爍的「結束回合」。,这一回合先到这里，按上方闪烁的「结束回合」。,That is this turn. Press the flashing END TURN above.,このターンはここまで。上の点滅する「ターン終了」を押そう。,이번 턴은 여기까지입니다. 위의 깜빡이는 「턴 종료」를 누르세요.
+tutorial.skip,跳過教學,跳过教学,Skip Tutorial,チュートリアルをスキップ,튜토리얼 건너뛰기
+tutorial.toggle_on,新手教學：開,新手教学：开,Tutorial: On,チュートリアル：オン,튜토리얼: 켜짐
+tutorial.toggle_off,新手教學：關,新手教学：关,Tutorial: Off,チュートリアル：オフ,튜토리얼: 꺼짐
+tutorial.all_acted,全體行動完畢，按上方「結束回合」。,全体行动完毕，按上方「结束回合」。,All units have acted. Press END TURN above.,全機行動完了。上の「ターン終了」を押そう。,모든 기체가 행동했습니다. 위의 「턴 종료」를 누르세요.
+tutorial.briefing_undo,3. 移動後、攻擊前可以按「取消移動」悔棋。,3. 移动后、攻击前可以按「取消移动」悔棋。,"3. After moving, before attacking, Cancel Move undoes the move.",3. 移動後、攻撃前なら「移動をキャンセル」で戻れます。,3. 이동 후 공격 전에는 「이동 취소」로 되돌릴 수 있습니다.
+tutorial.briefing_range,4. 點敵機可看危險區域：橘色移動範圍、紅色攻擊範圍。,4. 点敌机可看危险区域：橘色移动范围、红色攻击范围。,"4. Tap an enemy to see its danger zone: orange move, red attack.",4. 敵機をタップすると危険区域が見えます：オレンジ移動、赤攻撃。,"4. 적기를 누르면 위험 구역을 볼 수 있습니다: 주황 이동, 빨강 공격."
+tutorial.briefing_end,5. 全體行動完畢後，按上方「結束回合」。,5. 全体行动完毕后，按上方「结束回合」。,"5. When all units have acted, press END TURN above.",5. 全機行動後、上の「ターン終了」を押します。,5. 모든 기체가 행동하면 위의 「턴 종료」를 누르세요.

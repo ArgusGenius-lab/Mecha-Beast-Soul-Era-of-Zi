@@ -54,6 +54,15 @@ var _hud_group: Control
 var _story_dialogue: StoryDialogue = null
 var _story_enabled := true
 var _battle_generation := 0
+# Beginner strong guide (Chen 2026-12-29): stage 1, first attempt,
+# hints on, tutorial not completed. Steps lock every other tile so a
+# zero-experience player always experiences select -> move -> undo ->
+# move -> attack/kill -> inspect enemy range -> end turn, then turn 2
+# is free. Skip button and the pause toggle are always an exit.
+var _tutorial_step := ""  # select, move, undo, move_again, attack, inspect, end
+var _guide_bar: Control
+var _guide_label: Label
+var _end_flash_tween: Tween = null
 
 func setup(c: Campaign, index: int) -> void:
 	campaign = c
@@ -98,6 +107,9 @@ func _on_locale_changed(_locale: String) -> void:
 	_refresh_all()
 
 func _build() -> void:
+	if _end_flash_tween != null:
+		_end_flash_tween.kill()
+		_end_flash_tween = null
 	var bg := TextureRect.new()
 	bg.texture = UiKit.tex("res://assets/ui/bg_battle.png")
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -224,6 +236,26 @@ func _build() -> void:
 	UiKit.full(_overlay)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_overlay)
+	# Guide bar over the map top; clicks pass through except Skip.
+	_guide_bar = UiKit.panel(Color(0.03, 0.07, 0.14, 0.92), UiKit.GOLD, 8)
+	UiKit.at(_guide_bar, 24, 80, 780, 66)
+	_guide_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_guide_bar)
+	var guide_row := HBoxContainer.new()
+	guide_row.add_theme_constant_override("separation", 10)
+	guide_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_guide_bar.add_child(guide_row)
+	_guide_label = UiKit.wrap_label("", 16, UiKit.TEXT)
+	_guide_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_guide_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_guide_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_guide_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	guide_row.add_child(_guide_label)
+	var skip_btn := UiKit.button(UiKit.T("tutorial.skip"), "ghost", Vector2(132, 46), 15)
+	skip_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	skip_btn.pressed.connect(_skip_tutorial)
+	guide_row.add_child(skip_btn)
+	_guide_bar.visible = false
 	_apply_hud_opacity()
 	if not TuningStore.value_changed.is_connected(_on_tuning):
 		TuningStore.value_changed.connect(_on_tuning)
@@ -259,7 +291,12 @@ func _start() -> void:
 			if not boss_cas_list.has(cid2):
 				boss_cas_list.append(cid2)
 	var boss_cas := str(boss_cas_list[0]) if not boss_cas_list.is_empty() else ""
-	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000, {"blueprints": campaign.unlocked_blueprints(), "alert_level": alert_lv, "boss_cas": boss_cas, "boss_cas_list": boss_cas_list, "enemy_scale": campaign.enemy_scale_for(stage_index), "first_clear": not campaign.is_replay(stage_index)})
+	var want_tutorial := stage_index == 0 and alert_lv == 0 \
+		and SaveStore.is_tutorial_hints_enabled() \
+		and not SaveStore.is_tutorial_completed() \
+		and not campaign.is_replay(stage_index)
+	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000, {"blueprints": campaign.unlocked_blueprints(), "alert_level": alert_lv, "boss_cas": boss_cas, "boss_cas_list": boss_cas_list, "enemy_scale": campaign.enemy_scale_for(stage_index), "first_clear": not campaign.is_replay(stage_index), "tutorial": want_tutorial})
+	_tutorial_step = "select" if state.tutorial_active else ""
 	if alert_lv == 1:
 		_push_log(UiKit.T("battle.alert_lv1_warn", {"name": GameData.item_name(boss_cas)}))
 	elif alert_lv == 2:
@@ -313,11 +350,93 @@ func _wait_anim() -> void:
 func _sleep(seconds: float) -> void:
 	await get_tree().create_timer(seconds / view.speed()).timeout
 
+# ---- beginner guide -----------------------------------------------------------
+func _tutorial_on() -> bool:
+	return _tutorial_step != "" and state != null and state.tutorial_active
+
+func _guided_unit() -> BattleUnit:
+	return state.get_unit(state.tutorial_guided_uid) if state != null else null
+
+func _tutorial_target() -> BattleUnit:
+	return state.get_unit(state.tutorial_target_uid) if state != null else null
+
+func _skip_tutorial() -> void:
+	_tutorial_step = ""
+	SaveStore.set_tutorial_completed(true)
+	_refresh_all()
+
+func _finish_tutorial() -> void:
+	_tutorial_step = ""
+	SaveStore.set_tutorial_completed(true)
+
+func _refresh_guide() -> void:
+	if _guide_bar == null:
+		return
+	_guide_bar.visible = _tutorial_on() and not over
+	if not _guide_bar.visible:
+		return
+	var guided := _guided_unit()
+	var gname := guided.display_name if guided != null else ""
+	match _tutorial_step:
+		"select":
+			_guide_label.text = UiKit.T("tutorial.basics") + "\n" + UiKit.T("tutorial.step_select", {"name": gname})
+		"move":
+			_guide_label.text = UiKit.T("tutorial.step_move")
+		"undo":
+			_guide_label.text = UiKit.T("tutorial.step_undo")
+		"move_again":
+			_guide_label.text = UiKit.T("tutorial.step_move_again")
+		"attack":
+			_guide_label.text = UiKit.T("tutorial.step_attack")
+		"inspect":
+			_guide_label.text = UiKit.T("tutorial.step_inspect")
+		"end":
+			_guide_label.text = UiKit.T("tutorial.step_end")
+
+## Every controllable player unit has acted (protected ally excluded).
+func _all_player_acted() -> bool:
+	if state == null or state.phase != "player" or over:
+		return false
+	var any := false
+	for u: BattleUnit in state.side_units("player"):
+		if u.protected_ally:
+			continue
+		any = true
+		if not u.acted or u.bonus_move_left > 0:
+			return false
+	return any
+
+## End-turn foolproofing (Chen 2026-12-29): with hints on, the button
+## flashes gold once everyone has acted (static highlight under
+## reduced motion) and the turn waits for the player to press it;
+## with hints off the old auto end-turn applies instead.
+func _refresh_end_highlight() -> void:
+	if _end_button == null:
+		return
+	var highlight := SaveStore.is_tutorial_hints_enabled() and not busy \
+		and (_all_player_acted() or (_tutorial_on() and _tutorial_step == "end"))
+	if highlight:
+		if bool(TuningStore.get_value("ui.reduced_motion", false)):
+			if _end_flash_tween != null:
+				_end_flash_tween.kill()
+				_end_flash_tween = null
+			_end_button.modulate = Color(1.45, 1.18, 0.55)
+		elif _end_flash_tween == null or not _end_flash_tween.is_running():
+			_end_flash_tween = create_tween().set_loops()
+			_end_flash_tween.tween_property(_end_button, "modulate", Color(1.45, 1.18, 0.55), 0.38)
+			_end_flash_tween.tween_property(_end_button, "modulate", Color.WHITE, 0.38)
+	else:
+		if _end_flash_tween != null:
+			_end_flash_tween.kill()
+			_end_flash_tween = null
+		_end_button.modulate = Color.WHITE
+
 # ---- refresh ------------------------------------------------------------------
 func _refresh_all() -> void:
 	_refresh_top()
 	_refresh_marks()
 	_refresh_panel()
+	_refresh_guide()
 
 func _refresh_top() -> void:
 	var limit := int(GameData.stage(stage_index).get("turn_limit", 0))
@@ -332,7 +451,9 @@ func _refresh_top() -> void:
 	if state.goal == "occupy":
 		parts.append(UiKit.T("ui.occupy", {"count": state.hold_turns}))
 	_res_label.text = "　".join(PackedStringArray(parts))
-	_end_button.disabled = busy or state.phase != "player" or over
+	_end_button.disabled = busy or state.phase != "player" or over \
+		or (_tutorial_on() and _tutorial_step != "end")
+	_refresh_end_highlight()
 
 func _mark_unit_outline(u: BattleUnit, color: Color) -> void:
 	for cell: Vector2i in state.occupied_cells(u):
@@ -495,6 +616,26 @@ func _refresh_marks() -> void:
 							state.combo_preview_labels(selected, partner, ct), UiKit.GOLD)
 		"action", "idle":
 			pass
+	# Beginner guide glow: exactly one thing shines at a time.
+	if _tutorial_on():
+		var glow := Color(1.0, 0.82, 0.15, 0.55)
+		match _tutorial_step:
+			"select":
+				var g := _guided_unit()
+				if g != null:
+					view.fills[g.pos] = glow
+					view.outlines[g.pos] = Color.WHITE
+			"move", "move_again":
+				view.fills[state.tutorial_dest] = glow
+				view.outlines[state.tutorial_dest] = Color.WHITE
+			"attack":
+				var t := _tutorial_target()
+				if t != null and t.alive:
+					view.fills[t.pos] = glow
+					view.outlines[t.pos] = Color.WHITE
+			"inspect":
+				for eu: BattleUnit in state.side_units("enemy"):
+					view.outlines[eu.pos] = Color(1.0, 0.82, 0.15, 0.95)
 	view.queue_redraw()
 
 ## Currently aimed skill target (first tap), or null before aiming.
@@ -726,6 +867,27 @@ func _refresh_actions() -> void:
 	if busy or state.phase != "player":
 		_panel_actions.add_child(UiKit.label(UiKit.T("敵方行動中…") if state.phase == "enemy" else "…", 16, UiKit.MUTED))
 		return
+	if _tutorial_on():
+		# Locked panel: only the guided action is offered, so the
+		# beginner cannot wander into skills/combo/wait mid-lesson.
+		match _tutorial_step:
+			"undo":
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.step_undo"), 14, UiKit.GOLD))
+				if selected != null and state.can_undo(selected):
+					_add_action(UiKit.T("取消移動"), "primary", func() -> void: _do_undo())
+			"attack":
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.step_attack"), 14, UiKit.GOLD))
+				_add_action(UiKit.T("攻擊"), "primary", func() -> void: _set_mode("attack"))
+			"inspect":
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.step_inspect"), 14, UiKit.GOLD))
+			"end":
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.step_end"), 14, UiKit.GOLD))
+			_:
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.basics"), 14, UiKit.GOLD))
+		return
+	if SaveStore.is_tutorial_hints_enabled() and _all_player_acted():
+		_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.all_acted"), 15, UiKit.GOLD))
+		return
 	if selected != null and selected.bonus_move_left > 0:
 		_panel_actions.add_child(UiKit.wrap_label(UiKit.T("ui.bonus_move_hint", {"n": selected.bonus_move_left}), 14, UiKit.GOLD))
 		return
@@ -919,6 +1081,8 @@ func deselect() -> void:
 func cancel_action() -> void:
 	if busy or over:
 		return
+	if _tutorial_on() and mode != "attack":
+		return  # guided steps cannot be cancelled into a soft-lock
 	if mode in ["attack", "skill_target", "combo_target"]:
 		pending = {}
 		menu_page = "main"
@@ -941,6 +1105,30 @@ func click_tile(tile: Vector2i, point: Vector2 = Vector2(-999, -999)) -> void:
 	if over or not state.in_bounds(tile):
 		return
 	var u := state.unit_at(tile)
+	if _tutorial_on() and not busy and state.phase == "player":
+		# Local lock: only the glowing unit / tile / enemy responds.
+		match _tutorial_step:
+			"select":
+				if u != null and u == _guided_unit():
+					select_unit(u)
+					_tutorial_step = "move"
+					_refresh_all()
+			"move", "move_again":
+				if tile == state.tutorial_dest and selected == _guided_unit():
+					_tutorial_step = "undo" if _tutorial_step == "move" else "attack"
+					_do_move(tile)
+			"attack":
+				if u != null and u == _tutorial_target() and selected == _guided_unit():
+					_tutorial_step = "inspect"
+					_do_attack(u)
+			"inspect":
+				if u != null and u.side == "enemy":
+					select_unit(u)
+					_tutorial_step = "end"
+					_refresh_all()
+			_:
+				pass
+		return
 	# Resolved move destination for this click: the outlined 2x2 block
 	# whose center is nearest the precise tap point (Chen 2026-12-22),
 	# so tapping the block directly lands the body on that block --
@@ -1073,6 +1261,12 @@ func _after_action(next_mode: String = "idle") -> void:
 func _check_auto_end() -> void:
 	if over or busy or state.phase != "player" or state.outcome != "":
 		return
+	if SaveStore.is_tutorial_hints_enabled():
+		# Hints on: never auto-end. The flashing END TURN button is
+		# the lesson; the player presses it themselves.
+		_refresh_top()
+		_refresh_actions()
+		return
 	for u: BattleUnit in state.side_units("player"):
 		if not u.protected_ally and (not u.acted or u.bonus_move_left > 0):
 			return
@@ -1139,12 +1333,18 @@ func _do_wait() -> void:
 func _do_undo() -> void:
 	if state.act_undo_move(selected):
 		mode = "move"
+		if _tutorial_on() and _tutorial_step == "undo":
+			_tutorial_step = "move_again"
 		await _after_action("move")
 
 # ---- turn flow ----------------------------------------------------------------
 func _on_end_pressed() -> void:
 	if busy or over or state.phase != "player":
 		return
+	if _tutorial_on() and _tutorial_step != "end":
+		return
+	if _tutorial_on():
+		_finish_tutorial()
 	selected = null
 	inspect = null
 	mode = "idle"
@@ -1234,7 +1434,7 @@ func _close_overlay() -> void:
 
 func _show_briefing(first: bool) -> void:
 	var stage := GameData.stage(stage_index)
-	var box := _modal(760, 560)
+	var box := _modal(760, 616)
 	box.add_child(UiKit.label(UiKit.T("作戰簡報"), 14, UiKit.CYAN))
 	box.add_child(UiKit.label(UiKit.T("ui.stage_title", {"i": stage_index + 1, "n": GameData.stage_name(stage)}), 30, UiKit.ORANGE_HI))
 	box.add_child(UiKit.wrap_label(GameData.stage_summary(stage), 15, UiKit.TEXT))
@@ -1245,11 +1445,13 @@ func _show_briefing(first: bool) -> void:
 		box.add_child(UiKit.wrap_label("・" + GameData.stage_tip(str(stage.id), tip_index, str(stage.tips[tip_index])), 14, UiKit.TEXT))
 	box.add_child(HSeparator.new())
 	box.add_child(UiKit.label(UiKit.T("基本操作"), 15, UiKit.CYAN))
+	box.add_child(UiKit.wrap_label(UiKit.T("tutorial.basics"), 15, UiKit.GOLD))
 	for line: String in [
 		"1. 左鍵點選我方機體,藍色格為可移動範圍,點擊即可移動。",
 		"2. 移動後在右側選擇指令:攻擊、技能、連攜、合體、待機。",
-		"3. 紅框代表可攻擊的敵人,游標移上去可以看到預測傷害。",
-		"4. 右鍵或 Esc 取消;所有機體行動完畢會自動結束回合。",
+		"tutorial.briefing_undo",
+		"tutorial.briefing_range",
+		"tutorial.briefing_end",
 	]:
 		box.add_child(UiKit.wrap_label(UiKit.T(line), 14, UiKit.MUTED))
 	var spacer := Control.new()
@@ -1376,7 +1578,7 @@ func _show_thanks_dialog(result: String, data: Dictionary) -> void:
 func _open_pause() -> void:
 	if busy or over:
 		return
-	var box := _modal(420, 560)
+	var box := _modal(420, 624)
 	box.add_child(UiKit.label(UiKit.T("暫停"), 28, UiKit.ORANGE_HI))
 	var items := [
 		[UiKit.T("繼續作戰"), "primary", func() -> void: _close_overlay()],
@@ -1397,6 +1599,10 @@ func _open_pause() -> void:
 		box.add_child(b)
 	box.add_child(UiKit.audio_toggle_button("bgm", Vector2(0, 46)))
 	box.add_child(UiKit.audio_toggle_button("attack_sfx", Vector2(0, 46)))
+	box.add_child(UiKit.tutorial_toggle_button(Vector2(0, 46), func() -> void:
+		if not SaveStore.is_tutorial_hints_enabled() and _tutorial_on():
+			_skip_tutorial()
+		_refresh_all()))
 	var language := UiKit.button(I18n.locale_label(), "ghost", Vector2(0, 46), 17)
 	language.pressed.connect(func() -> void:
 		# _on_locale_changed already rebuilds HUD + panel; only the

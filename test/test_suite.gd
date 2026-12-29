@@ -36,6 +36,7 @@ func _run() -> void:
 	_test_enemy_ai()
 	_test_enemy_fusion()
 	_test_enemy_range_preview()
+	_test_tutorial()
 	_test_victory()
 	_test_campaign()
 	_test_season2()
@@ -2342,6 +2343,54 @@ func _test_enemy_range_preview() -> void:
 	for key: String in ["ui.enemy_range_move", "ui.enemy_range_attack", "ui.enemy_range_note"]:
 		_check(I18n.has_key(key), "enemy range legend key " + key)
 
+func _test_tutorial() -> void:
+	# Beginner strong guide (Chen 2026-12-29): stage 1 tutorial setup
+	# guarantees move -> undo -> move -> attack kills on turn 1, and
+	# the turn-1 enemy phase never damages the player.
+	var camp := Campaign.new()
+	camp.new_game()
+	var b := BattleState.new()
+	b.setup(GameData.stage(0), camp.battle_roster(0), 7, {"tutorial": true, "first_clear": true, "enemy_scale": 0.85})
+	_check(b.tutorial_active, "tutorial active on stage 1")
+	var guided := b.get_unit(b.tutorial_guided_uid)
+	var target := b.get_unit(b.tutorial_target_uid)
+	_check(guided != null and guided.base_id == "tiger", "tutorial guides tiger")
+	_check(target != null and target.alive, "tutorial target placed")
+	_check(b.reachable(guided).has(b.tutorial_dest), "tutorial dest reachable")
+	b.begin_turn("player")
+	_check(b.act_move(guided, b.tutorial_dest), "tutorial move")
+	_check(b.can_undo(guided) and b.act_undo_move(guided), "tutorial undo move")
+	_check(b.act_move(guided, b.tutorial_dest), "tutorial move again")
+	_check(b.targets_in_range(guided, guided.pos, b.eff_rng(guided)).has(target), "tutorial target in range after move")
+	_check(b.act_attack(guided, target) and not target.alive, "tutorial attack destroys scout")
+	var hp_before := 0
+	for pu: BattleUnit in b.side_units("player"):
+		hp_before += pu.hp
+	b.end_player_phase()
+	var guard := 0
+	while b.phase == "enemy" and guard < 50:
+		guard += 1
+		if not b.enemy_step():
+			break
+	var hp_after := 0
+	for pu2: BattleUnit in b.side_units("player"):
+		hp_after += pu2.hp
+	_check(hp_after == hp_before, "tutorial turn 1 enemy phase deals no damage")
+	_check(b.turn == 2 and b.phase == "player", "tutorial frees turn 2")
+	# No tutorial arrangement without the option (replay / hints off).
+	var b2 := BattleState.new()
+	b2.setup(GameData.stage(0), camp.battle_roster(0), 7, {"first_clear": true, "enemy_scale": 0.85})
+	_check(not b2.tutorial_active, "no tutorial without option")
+	var scout2 := _by_id(b2, "hyena")
+	_check(scout2.pos == Vector2i(8, 2) and scout2.hp == scout2.max_hp, "normal stage 1 layout untouched")
+	# Hints toggle persistence + veteran default derivation.
+	SaveStore.set_tutorial_hints_enabled(false)
+	_check(not SaveStore.is_tutorial_hints_enabled(), "tutorial hints off persisted")
+	SaveStore.set_tutorial_hints_enabled(true)
+	_check(SaveStore.is_tutorial_hints_enabled(), "tutorial hints on persisted")
+	for key: String in ["tutorial.basics", "tutorial.step_select", "tutorial.step_move", "tutorial.step_undo", "tutorial.step_attack", "tutorial.step_inspect", "tutorial.step_end", "tutorial.skip", "tutorial.toggle_on", "tutorial.toggle_off", "tutorial.all_acted"]:
+		_check(I18n.has_key(key), "tutorial key " + key)
+
 func _test_victory() -> void:
 	var b := _battle(["combo"], ["tiger"], [["hyena", 8, 7]])
 	b.kill(_by_id(b, "hyena"))
@@ -3051,6 +3100,24 @@ func _test_scenes() -> void:
 	if screen != null and screen.get("state") != null:
 		var st: BattleState = screen.get("state")
 		var tiger := _by_id(st, "tiger")
+		# Beginner strong guide locks turn 1 to the glowing unit, then
+		# Skip is always an exit back to free play (Chen 2026-12-29).
+		_check(str(screen.get("_tutorial_step")) == "select", "tutorial starts at select step")
+		var wolf0 := _by_id(st, "wolf")
+		screen.call("click_tile", wolf0.pos)
+		await get_tree().process_frame
+		_check(screen.get("selected") == null, "tutorial lock ignores non-guided unit")
+		screen.call("click_tile", tiger.pos)
+		await get_tree().process_frame
+		_check(str(screen.get("_tutorial_step")) == "move", "tutorial select advances to move")
+		screen.call("_skip_tutorial")
+		_check(str(screen.get("_tutorial_step")) == "", "tutorial skip unlocks free play")
+		# Restore the scout so the free-play checks below run on the
+		# normal stage-1 layout they were written against.
+		var scout0: BattleUnit = st.get_unit(st.tutorial_target_uid)
+		scout0.pos = Vector2i(8, 2)
+		scout0.hp = scout0.max_hp
+		screen.call("_refresh_all")
 		screen.call("select_unit", tiger)
 		await get_tree().process_frame
 		_check(screen.get("selected") == tiger, "unit selected via screen")
