@@ -61,7 +61,7 @@ var _battle_generation := 0
 # zero-experience player always experiences select -> move -> undo ->
 # move -> attack/kill -> inspect enemy range -> end turn, then turn 2
 # is free. Skip button and the pause toggle are always an exit.
-var _tutorial_step := ""  # s1: select..end; s2 fusion: fuse_select, fuse_menu, fuse_pick, fuse_move, fuse_note, fuse_explain
+var _tutorial_step := ""  # s1: select..end; s2 fusion: fuse_select, fuse_rules, fuse_menu, fuse_pick, fuse_move, fuse_note, fuse_explain
 var _guide_bar: Control
 var _guide_label: Label
 var _end_flash_tween: Tween = null
@@ -251,14 +251,14 @@ func _build() -> void:
 	add_child(_overlay)
 	# Guide bar over the map top; clicks pass through except Skip.
 	_guide_bar = UiKit.panel(Color(0.03, 0.07, 0.14, 0.92), UiKit.GOLD, 8)
-	UiKit.at(_guide_bar, 24, 80, 780, 66)
+	UiKit.at(_guide_bar, 24, 78, 780, 82)
 	_guide_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_guide_bar)
 	var guide_row := HBoxContainer.new()
 	guide_row.add_theme_constant_override("separation", 10)
 	guide_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_guide_bar.add_child(guide_row)
-	_guide_label = UiKit.wrap_label("", 16, UiKit.TEXT)
+	_guide_label = UiKit.wrap_label("", 18, UiKit.TEXT)
 	_guide_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_guide_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_guide_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -426,12 +426,15 @@ func _refresh_guide() -> void:
 			_guide_label.text = UiKit.T("tutorial.step_end")
 		"fuse_select":
 			_guide_label.text = UiKit.T("tutorial.fuse_intro") + "\n" + UiKit.T("tutorial.step_select", {"name": gname})
+		"fuse_rules":
+			_guide_label.text = UiKit.T("tutorial.fuse_time_limit", {"duration": BattleState.fusion_duration(2), "cooldown": BattleState.fusion_cooldown_for(2)})
 		"fuse_menu":
-			_guide_label.text = UiKit.T("tutorial.fuse_duration", {"duration": BattleState.fusion_duration(2), "cooldown": BattleState.fusion_cooldown_for(2)}) + "\n" + UiKit.T("tutorial.fuse_menu")
+			_guide_label.text = UiKit.T("tutorial.fuse_unmoved") + "\n" + UiKit.T("tutorial.fuse_menu")
 		"fuse_pick":
 			_guide_label.text = UiKit.T("tutorial.fuse_pick")
 		"fuse_move":
-			_guide_label.text = UiKit.T("tutorial.fuse_can_move")
+			var fused := selected
+			_guide_label.text = UiKit.T("tutorial.fuse_can_move") + ("\n" + UiKit.T("ui.fusion_turns", {"turns": fused.fuse_turns}) if fused != null and fused.is_fused() else "")
 		"fuse_note", "fuse_explain":
 			_guide_label.text = UiKit.T("tutorial.fuse_moved_note")
 
@@ -686,7 +689,7 @@ func _refresh_marks() -> void:
 			"inspect":
 				for eu: BattleUnit in state.side_units("enemy"):
 					view.outlines[eu.pos] = Color(1.0, 0.82, 0.15, 0.95)
-			"fuse_select", "fuse_menu", "fuse_pick":
+			"fuse_select", "fuse_rules", "fuse_menu", "fuse_pick":
 				var g2 := _guided_unit()
 				var p2 := _tutorial_target()
 				if g2 != null:
@@ -943,9 +946,19 @@ func _refresh_actions() -> void:
 				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.step_inspect"), 14, UiKit.GOLD))
 			"end":
 				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.step_end"), 14, UiKit.GOLD))
+			"fuse_rules":
+				# Key rules BEFORE fusing, confirmed with a button so
+				# they cannot flash past (Chen 2026-12-29 missed the
+				# old post-fusion small-print contrast note).
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_time_limit", {"duration": BattleState.fusion_duration(2), "cooldown": BattleState.fusion_cooldown_for(2)}), 16, UiKit.GOLD))
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_moved_note"), 16, UiKit.GOLD))
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_unmoved"), 16, UiKit.GOLD))
+				_add_action(UiKit.T("tutorial.fuse_rules_ok"), "primary", func() -> void:
+					_tutorial_step = "fuse_menu"
+					_refresh_all())
 			"fuse_menu":
-				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_duration", {"duration": BattleState.fusion_duration(2), "cooldown": BattleState.fusion_cooldown_for(2)}), 14, UiKit.GOLD))
-				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_unmoved"), 14, UiKit.GOLD))
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_time_limit", {"duration": BattleState.fusion_duration(2), "cooldown": BattleState.fusion_cooldown_for(2)}), 15, UiKit.GOLD))
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_unmoved"), 15, UiKit.GOLD))
 				_add_action(UiKit.T("合體"), "good", func() -> void:
 					_tutorial_step = "fuse_pick"
 					_refresh_all())
@@ -961,8 +974,8 @@ func _refresh_actions() -> void:
 			"fuse_move":
 				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_can_move"), 14, UiKit.GOLD))
 			"fuse_note", "fuse_explain":
-				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_moved_note"), 14, UiKit.GOLD))
-				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_duration", {"duration": BattleState.fusion_duration(2), "cooldown": BattleState.fusion_cooldown_for(2)}), 14, UiKit.MUTED))
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_moved_note"), 16, UiKit.GOLD))
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_time_limit", {"duration": BattleState.fusion_duration(2), "cooldown": BattleState.fusion_cooldown_for(2)}), 16, UiKit.GOLD))
 				_add_action(UiKit.T("tutorial.fuse_done"), "primary", func() -> void:
 					_finish_tutorial()
 					_refresh_all())
@@ -1222,7 +1235,7 @@ func click_tile(tile: Vector2i, point: Vector2 = Vector2(-999, -999)) -> void:
 			"fuse_select":
 				if u != null and u == _guided_unit():
 					select_unit(u)
-					_tutorial_step = "fuse_menu"
+					_tutorial_step = "fuse_rules"
 					_refresh_all()
 			"fuse_move":
 				if tile == state.tutorial_dest and selected != null and selected.is_fused():

@@ -1166,6 +1166,8 @@ tutorial.fuse_pick,選發光夥伴的合體組合。,选发光伙伴的合体组
 tutorial.fuse_can_move,合體成功！兩台都沒移動過，所以合體後還能移動：點發光格。,合体成功！两台都没移动过，所以合体后还能移动：点发光格。,"Fused! Neither had moved, so the fusion can still move: tap the glowing tile.",合体成功！2機とも未移動なので合体後も移動できる：光るマスをタップ。,"합체 성공! 둘 다 이동하지 않아 합체 후에도 이동할 수 있습니다: 빛나는 칸을 누르세요."
 tutorial.fuse_moved_note,記住對比：任一台先移動再合體，合體後就不能移動，但仍可攻擊。,记住对比：任一台先移动再合体，合体后就不能移动，但仍可攻击。,"Remember: if either unit moves before fusing, the fusion cannot move, but can still attack.",覚えよう：どちらか先に移動して合体すると、合体後は移動できないが攻撃はできる。,"기억하세요: 어느 한 기체라도 먼저 이동한 뒤 합체하면 합체 후 이동할 수 없지만 공격은 가능합니다."
 tutorial.fuse_done,知道了，自由作戰,知道了，自由作战,"Got it — free battle",わかった、自由に戦う,"알겠습니다, 자유 전투"
+tutorial.fuse_time_limit,合體有時間限制：二機合體持續 {duration} 回合，解除後冷卻 {cooldown} 回合。,合体有时间限制：二机合体持续 {duration} 回合，解除后冷却 {cooldown} 回合。,"Fusion is time-limited: a pair fusion lasts {duration} turns, then cools down {cooldown} turn.",合体には時間制限がある：2機合体は{duration}ターン持続し、解除後{cooldown}ターンクールダウン。,"합체에는 시간 제한이 있습니다: 2기 합체는 {duration}턴 지속되고, 해제 후 {cooldown}턴 쿨다운입니다."
+tutorial.fuse_rules_ok,知道了,知道了,Got it,わかった,알겠습니다
 ui.codex_enemy.boss_section,首領機體,首领机体,Boss Units,ボス機体,보스 기체
 ui.codex_enemy.stages,出現關卡：第 {stages} 關,出现关卡：第 {stages} 关,"Appears in stage(s): {stages}",出現ステージ：{stages},"등장 스테이지: {stages}"
 ui.codex_enemy.fusion_stages,可能合體出現：第 {stages} 關,可能合体出现：第 {stages} 关,"May fuse in stage(s): {stages}",合体出現可能ステージ：{stages},"합체 등장 가능 스테이지: {stages}"

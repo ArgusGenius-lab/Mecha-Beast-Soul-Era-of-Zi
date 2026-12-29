@@ -23,7 +23,7 @@ func _ready() -> void:
 		battle._story_dialogue = null
 	battle.busy = false
 	battle._close_overlay()
-	# Advance to the fuse-menu step so duration + unmoved copy shows.
+	# Advance to the fuse-rules confirm step (time limit + moved/unmoved).
 	var guided: BattleUnit = battle.state.get_unit(battle.state.tutorial_guided_uid)
 	battle.click_tile(guided.pos)
 	battle._refresh_all()

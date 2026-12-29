@@ -2437,7 +2437,7 @@ func _test_tutorial() -> void:
 	SaveStore.set_fusion_tutorial_completed(true)
 	_check(SaveStore.is_fusion_tutorial_completed(), "fusion tutorial completed persisted")
 	SaveStore.set_fusion_tutorial_completed(false)
-	for key3: String in ["tutorial.fuse_intro", "tutorial.fuse_duration", "tutorial.fuse_unmoved", "tutorial.fuse_menu", "tutorial.fuse_pick", "tutorial.fuse_can_move", "tutorial.fuse_moved_note", "tutorial.fuse_done"]:
+	for key3: String in ["tutorial.fuse_intro", "tutorial.fuse_duration", "tutorial.fuse_unmoved", "tutorial.fuse_menu", "tutorial.fuse_pick", "tutorial.fuse_can_move", "tutorial.fuse_moved_note", "tutorial.fuse_done", "tutorial.fuse_time_limit", "tutorial.fuse_rules_ok"]:
 		_check(I18n.has_key(key3), "fusion tutorial key " + key3)
 	# Hints toggle persistence + veteran default derivation.
 	SaveStore.set_tutorial_hints_enabled(false)
@@ -3246,12 +3246,26 @@ func _test_scenes() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(main.has_method("show_title"), "main has router")
+	# Mech gate transition (Chen 2026-12-29): 0.55-0.75s close/hold/open,
+	# swap happens behind closed doors, so poll for the screen name.
+	var gate_secs := float(main.call("gate_transition_seconds"))
+	_check(gate_secs >= 0.55 and gate_secs <= 0.75, "gate transition 0.55-0.75s")
 	main.call("start_new_campaign")
-	await get_tree().process_frame
+	var gate_guard := 0
+	while main.get("screen_name") != "command_center" and gate_guard < 180:
+		await get_tree().process_frame
+		gate_guard += 1
 	_check(main.get("screen_name") == "command_center", "new campaign opens command center")
+	gate_guard = 0
+	while bool(main.get("_gate_busy")) and gate_guard < 180:
+		await get_tree().process_frame
+		gate_guard += 1
+	_check(not bool(main.get("_gate_busy")), "gate finishes and releases input")
 	main.call("start_battle", 0)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	gate_guard = 0
+	while main.get("screen_name") != "battle" and gate_guard < 180:
+		await get_tree().process_frame
+		gate_guard += 1
 	_check(main.get("screen_name") == "battle", "battle screen opens")
 	var screen: Variant = main.get("current_screen")
 	_check(screen != null and screen.get("state") != null, "battle state exists")
