@@ -106,6 +106,7 @@ const UNIT_STRIKE_FX := {
 	"boss_croc": "bite", "orbital_lancer": "pierce", "storm_raptor": "peck",
 	"defense_turret": "cannon", "aegis_guard": "ram",
 	"shadow_panther": "claw", "boss_swordsman": "slash", "boss_bear": "claw",
+	"supply_station": "burst",  # never attacks; classified for completeness
 }
 const SKILL_STRIKE_FX := {
 	"flame_claw": "claw", "gale_slash": "slash", "thunder_dive": "dive",
@@ -683,8 +684,65 @@ func _tuning(key: String, fallback: Variant) -> Variant:
 		}
 	return _tuning_cache.get(key, fallback)
 
+## Player 1x/2x toggle (Chen 2026-12-29): every presentation duration,
+## walk step, pending-event schedule and banner already divides by
+## speed(), so multiplying here accelerates cut-ins, attacks and the
+## enemy phase together with damage beats kept in sync. speed_cap > 0
+## forces a ceiling (tutorial strong-guide runs at 1x).
+var speed_cap := 0.0
+var warmed_up := false
+
 func speed() -> float:
-	return float(_tuning("speed", 1.0))
+	var v := float(_tuning("speed", 1.0)) * SaveStore.get_battle_speed()
+	if speed_cap > 0.0:
+		v = minf(v, speed_cap)
+	return v
+
+## Offscreen warm-up (Chen 2026-12-29): exercise the particle spawner,
+## unit textures and terrain cache once at stage entry so the first
+## colossus footstep / ultimate explosion does not hitch. Particles
+## spawn far offscreen with tiny counts; nothing visible changes.
+func warm_up() -> void:
+	if warmed_up or state == null:
+		return
+	warmed_up = true
+	_ensure_terrain_cache()
+	for u: BattleUnit in state.units:
+		UiKit.sprite_tex(u.tex)
+		if u.fusion_art != "":
+			UiKit.fusion_tex(u.fusion_art)
+	_spawn_particles(Vector2(-600, -600), 8, Color("ffb36b"), 0.92, 240.0, 0.12, 3.2)
+	_spawn_particles(Vector2(-600, -600), 8, Color("53d8ff"), 0.9, 300.0, 0.12, 2.6)
+	_spawn_explosion(Vector2(-600, -600), 0.5)
+	queue_redraw()
+
+## Stage ambience theme (Chen 2026-12-29): data-driven from the map's
+## dominant terrain, so new stages theme themselves.
+static func ambience_color(rows: Array) -> Color:
+	var counts := {}
+	for row_v: Variant in rows:
+		for ch: String in str(row_v):
+			counts[ch] = int(counts.get(ch, 0)) + 1
+	var best := ""
+	var best_n := 0
+	for ch: String in ["L", "f", "w", "~", "m", "r"]:
+		if int(counts.get(ch, 0)) > best_n:
+			best_n = int(counts[ch])
+			best = ch
+	match best:
+		"L": return Color(1.0, 0.45, 0.18)
+		"f": return Color(0.25, 0.85, 0.45)
+		"w", "~": return Color(0.25, 0.6, 1.0)
+		"m": return Color(0.85, 0.75, 0.6)
+		"r": return Color(0.65, 0.4, 0.95)
+		_: return Color(0.4, 0.7, 1.0)
+
+## Idle breathing for grounded mechs: (y offset px, art scale).
+static func idle_breath(time: float, uid: int, reduced_motion: bool) -> Vector2:
+	if reduced_motion:
+		return Vector2(0.0, 1.0)
+	var ph := sin(time * 2.1 + float(uid) * 1.37)
+	return Vector2(ph * 1.4, 1.0 + ph * 0.012)
 
 func reduced() -> bool:
 	return bool(_tuning("reduced", false))
@@ -1649,6 +1707,7 @@ func _draw() -> void:
 	_draw_zones(font)
 	_draw_marks()
 	_draw_units(font)
+	_draw_ambience()
 	_draw_ghosts()
 	_draw_fx(font)
 	_draw_preview_labels(font)
@@ -3248,11 +3307,58 @@ func _draw_preview_labels(font: Font) -> void:
 			var origin := Vector2(pos.x + (box.x - tw) * 0.5, pos.y + pad.y + float(fs) + line_h * float(i) - _px(2.0))
 			draw_string(font, origin, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col, 1.0))
 
+## Full-screen ambience: a whisper of stage-theme wash over terrain
+## and sprites (kills the sticker look) plus vignette edge bands.
+## Alphas stay tiny so range colours (orange/red/blue/magenta) and
+## tile reading are untouched; preview labels draw after this.
+func _draw_ambience() -> void:
+	var board := Rect2(GRID_ORIGIN, Vector2(state.cols * tile_size, state.rows.size() * tile_size))
+	var theme := ambience_color(state.rows)
+	draw_rect(board, Color(theme, 0.045))
+	var band := tile_size * 1.6
+	var strips := 6
+	for i in range(strips):
+		var t := float(i) / float(strips)
+		var a := 0.15 * (1.0 - t) * (1.0 - t)
+		var w := band / float(strips)
+		var col := Color(0.01, 0.02, 0.05, a)
+		draw_rect(Rect2(board.position + Vector2(i * w, 0), Vector2(w, board.size.y)), col)
+		draw_rect(Rect2(Vector2(board.end.x - (i + 1) * w, board.position.y), Vector2(w, board.size.y)), col)
+		draw_rect(Rect2(board.position + Vector2(0, i * w), Vector2(board.size.x, w)), col)
+		draw_rect(Rect2(Vector2(board.position.x, board.end.y - (i + 1) * w), Vector2(board.size.x, w)), col)
+	# Theme-tinted top glow, like light spilling over the far edge.
+	draw_rect(Rect2(board.position, Vector2(board.size.x, band * 0.7)), Color(theme, 0.05))
+
+## Flowing dashed boundary for range regions: only exposed edges of
+## the region are stroked (interior grid stays clean), dashes flow
+## along the edge and breathe. Reduced motion: static dashes.
+func _draw_dashed_boundary(cells: Dictionary, region: Dictionary) -> void:
+	var flow := 0.0 if reduced() else fmod(_time * 26.0, 17.0)
+	var breathe := 1.0 if reduced() else 0.78 + 0.22 * sin(_time * 4.0)
+	var dirs := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+	for p: Vector2i in cells:
+		var col: Color = cells[p]
+		col.a *= breathe
+		var r := Rect2(GRID_ORIGIN + Vector2(p) * tile_size + Vector2(2, 2), Vector2(tile_size, tile_size) - Vector2(4, 4))
+		var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+		for d in range(4):
+			if region.has(p + dirs[d]):
+				continue
+			var a: Vector2 = corners[d]
+			var b: Vector2 = corners[(d + 1) % 4]
+			var length := a.distance_to(b)
+			var pos := -flow
+			while pos < length:
+				var s0 := clampf(pos, 0.0, length)
+				var s1 := clampf(pos + 10.0, 0.0, length)
+				if s1 > s0:
+					draw_line(a.lerp(b, s0 / length), a.lerp(b, s1 / length), col, 3.0, true)
+				pos += 17.0
+
 func _draw_marks() -> void:
 	for p0: Vector2i in underlay_fills:
 		draw_colored_polygon(cell_polygon(p0, 1.0), underlay_fills[p0])
-	for p1: Vector2i in underlay_outlines:
-		draw_polyline(cell_polygon(p1, 2.0), underlay_outlines[p1], 3.0, true)
+	_draw_dashed_boundary(underlay_outlines, underlay_fills)
 	for p: Vector2i in fills:
 		var c: Color = fills[p]
 		draw_colored_polygon(cell_polygon(p, 1.0), c)
@@ -3262,9 +3368,7 @@ func _draw_marks() -> void:
 		var br := Rect2(GRID_ORIGIN + Vector2(ba) * tile_size + Vector2(2, 2),
 			Vector2(bs) * tile_size - Vector2(4, 4))
 		draw_rect(br, b.color, false, float(b.width), true)
-	for p: Vector2i in outlines:
-		var c2: Color = outlines[p]
-		draw_polyline(cell_polygon(p, 2.0), c2, 3.0, true)
+	_draw_dashed_boundary(outlines, outlines)
 	if state.in_bounds(hover):
 		draw_polyline(cell_polygon(hover, 1.0), Color(1, 1, 1, 0.8), 2.0, true)
 
@@ -3345,6 +3449,10 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	ring_pts.append(ring_pts[0])
 	draw_polyline(ring_pts, Color(ring_col, 0.85), _px(2.0), true)
 	var mech_c := c
+	if not u.flying and not u.structure and anchor_c.distance_to(center_of(u.pos)) < 1.5:
+		var breath := idle_breath(_time, u.uid, reduced())
+		mech_c.y += _px(breath.x)
+		art_sz *= breath.y
 	if u.flying:
 		var lift := float(v.get("lift", FLIGHT_LIFT_PX))
 		var bob := hover_bob_px(_time, float(u.uid) * 1.37, reduced())
@@ -3363,6 +3471,20 @@ func _draw_unit(u: BattleUnit, font: Font) -> void:
 	var reveal: Dictionary = fusion_reveals.get(u.uid, {})
 	if fused and not reveal.is_empty():
 		_draw_fusion_transform(u, mech_c, art_sz, mod, reveal)
+	elif u.structure:
+		# Supply station: programmatic facility (platform, crates,
+		# pulsing core) so it reads as a raid target, not a mech.
+		var sz2 := art_sz * pop
+		var base := Rect2(mech_c + Vector2(-sz2 * 0.42, sz2 * 0.18), Vector2(sz2 * 0.84, sz2 * 0.2))
+		draw_rect(base, Color(0.16, 0.18, 0.24, 0.95))
+		draw_rect(base, Color(UiKit.ORANGE, 0.8), false, _px(1.6))
+		draw_rect(Rect2(mech_c + Vector2(-sz2 * 0.34, -sz2 * 0.05), Vector2(sz2 * 0.3, sz2 * 0.26)), Color(0.24, 0.27, 0.34, 0.98))
+		draw_rect(Rect2(mech_c + Vector2(sz2 * 0.06, -sz2 * 0.05), Vector2(sz2 * 0.3, sz2 * 0.26)), Color(0.2, 0.23, 0.3, 0.98))
+		var pulse2 := 0.5 + 0.5 * sin(_time * 4.5) if not reduced() else 0.7
+		draw_circle(mech_c + Vector2(0, -sz2 * 0.22), sz2 * (0.13 + 0.02 * pulse2), Color(1.0, 0.62, 0.2, 0.55 + 0.4 * pulse2))
+		draw_arc(mech_c + Vector2(0, -sz2 * 0.22), sz2 * 0.19, 0, TAU, 28, Color(UiKit.ORANGE_HI, 0.9), _px(2.0))
+		draw_line(mech_c + Vector2(0, -sz2 * 0.41), mech_c + Vector2(0, -sz2 * 0.55), Color(0.8, 0.85, 0.95, 0.9), _px(1.6))
+		_draw_argus_badge(mech_c, sz2, mod)
 	else:
 		var sz := art_sz * pop
 		_draw_fusion_unit(u, mech_c, sz, mod, {}) if fused else _draw_sprite(u.tex, mech_c, sz, mod)

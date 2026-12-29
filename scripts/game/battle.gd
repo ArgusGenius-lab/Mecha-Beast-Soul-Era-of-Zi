@@ -24,6 +24,14 @@ const FUSE_TURNS := {2: 4, 3: 3, 4: 2}
 const SPLIT_STRAIN_PCT := 0.10
 const OVERHEAT_EVADE_PENALTY := 0.50
 const OVERHEAT_DAMAGE_MULT := 1.25
+## Destructible supply stations (Chen 2026-12-29): stage 8 alert Lv.4
+## only (stage data "alert4_supply"), so first-clear/replay balance is
+## untouched. Destroying one raids its cores: every player unit gains
+## EN and haste (mov +1) for a few turns, breaking the Lv.4 timeout
+## without raising the turn limit.
+const SUPPLY_EN_GAIN := 3
+const SUPPLY_HASTE_TURNS := 3
+const SUPPLY_BLAST_PCT := 0.18  # core detonation: % of each enemy max HP
 
 var stage: Dictionary = {}
 var rows: Array = []
@@ -225,6 +233,17 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 			u.hp = u.max_hp
 			u.atk = maxi(1, int(round(float(u.atk) * escale)))
 	_apply_alert()
+	# Supply stations spawn after scaling/alert buffs: fixed HP, never
+	# counted in enemy_total, never wear CAS, never act.
+	if alert_level >= 4:
+		for sp2: Array in stage_data.get("alert4_supply", []):
+			var station := BattleUnit.build("supply_station", "enemy")
+			station.uid = next_uid
+			next_uid += 1
+			station.pos = Vector2i(int(sp2[0]), int(sp2[1]))
+			station.acted = true
+			station.moved = true
+			units.append(station)
 	tutorial_active = false
 	tutorial_kind = ""
 	tutorial_guided_uid = 0
@@ -424,7 +443,7 @@ func try_dark_fusion() -> bool:
 		return false
 	var list: Array = []
 	for u: BattleUnit in side_units("enemy"):
-		if not u.boss and u.cas_loadout.is_empty() and not u.is_fused() and u.alive and not u.has_status("stun") and not u.has_status("freeze") and not silenced(u):
+		if not u.boss and not u.structure and u.cas_loadout.is_empty() and not u.is_fused() and u.alive and not u.has_status("stun") and not u.has_status("freeze") and not silenced(u):
 			list.append(u)
 	for i in range(list.size()):
 		for j in range(i + 1, list.size()):
@@ -631,11 +650,15 @@ func eff_mov(u: BattleUnit) -> int:
 		v += int(((GameData.SOULS[u.soul] as Dictionary).awake as Dictionary).get("mov", 0))
 	if u.mov <= 0:
 		return 0  # fixed turret never moves, even when slowed
+	if u.has_status("haste"):
+		v += 1
 	if u.has_status("slow"):
 		v -= 2
 	return maxi(1, v)
 
 func eff_rng(u: BattleUnit) -> int:
+	if u.structure:
+		return 0
 	var v := u.rng
 	if u.side == "enemy" and u.is_fused():
 		v = mini(v, ENEMY_FUSION_RNG_CAP)
@@ -970,7 +993,24 @@ func kill(u: BattleUnit, _src: BattleUnit = null) -> void:
 	for entry: Dictionary in u.cas_loadout:
 		_record_cas_detached(str(entry.owner_id), str(entry.item_id), u.side, u.pos, u.display_name)
 	u.cas_loadout.clear()
-	if u.side == "enemy":
+	if u.structure:
+		# Raided supply station: no kill credit, no codex entry. Only a
+		# player-caused destruction grants the raid bonus.
+		if _src != null and _src.side == "player":
+			for pu: BattleUnit in side_units("player"):
+				if pu.protected_ally:
+					continue
+				pu.en = mini(pu.max_en, pu.en + SUPPLY_EN_GAIN)
+				pu.status["haste"] = maxi(int(pu.status.get("haste", 0)), SUPPLY_HASTE_TURNS)
+				pu.status["power"] = maxi(int(pu.status.get("power", 0)), SUPPLY_HASTE_TURNS)
+			# The station core detonates through the enemy power grid:
+			# every hostile unit (not other stations) takes blast damage.
+			for eu: BattleUnit in side_units("enemy"):
+				if not eu.structure and eu.alive:
+					apply_damage(_src, eu, maxi(1, int(round(float(eu.max_hp) * SUPPLY_BLAST_PCT))))
+			event.emit("supply_destroyed", {"pos": u.pos, "en": SUPPLY_EN_GAIN, "turns": SUPPLY_HASTE_TURNS})
+			say(I18n.t("battle.supply_destroyed", {"en": SUPPLY_EN_GAIN, "turns": SUPPLY_HASTE_TURNS}))
+	elif u.side == "enemy":
 		stats.kills = int(stats.kills) + u.part_count()
 		# Enemy codex: recorded on defeat, granted only on victory
 		# (Campaign.apply_victory); a lost battle records nothing.
@@ -1213,7 +1253,8 @@ func end_player_phase() -> void:
 		return
 	enemy_queue.clear()
 	for u: BattleUnit in side_units("enemy"):
-		enemy_queue.append(u.uid)
+		if not u.structure:
+			enemy_queue.append(u.uid)
 
 ## Run one enemy action. Returns true while the enemy phase is still running.
 func enemy_step() -> bool:
@@ -1269,7 +1310,13 @@ func check_outcome() -> bool:
 	# an unmet occupy goal plus a wipe falls through to defeat, no soft-lock.
 	match goal:
 		"occupy", "annihilate":
-			if side_units("enemy").is_empty():
+			# Structures never block victory: a surviving supply
+			# station does not keep the stage running.
+			var hostiles_left := 0
+			for eu: BattleUnit in side_units("enemy"):
+				if not eu.structure:
+					hostiles_left += 1
+			if hostiles_left == 0:
 				_finish("victory")
 				return true
 		"boss":
@@ -1611,7 +1658,7 @@ func enemy_range_preview(u: BattleUnit) -> Dictionary:
 	var move_cells: Dictionary = {}
 	var attack_cells: Dictionary = {}
 	var anchors: Dictionary = {}
-	if u == null or not u.alive or u.side != "enemy":
+	if u == null or not u.alive or u.side != "enemy" or u.structure:
 		return {"move": move_cells, "attack": attack_cells, "anchors": anchors, "controlled": false}
 	for cell: Vector2i in occupied_cells(u):
 		move_cells[cell] = true
@@ -2988,7 +3035,7 @@ func plan_enemy_fusion() -> void:
 		return
 	var list: Array = []
 	for u: BattleUnit in side_units("enemy"):
-		if not u.boss and u.cas_loadout.is_empty() and not u.is_fused() and u.hp_ratio() > 0.4 and not u.has_status("stun") and not u.has_status("freeze") and not silenced(u):
+		if not u.boss and not u.structure and u.cas_loadout.is_empty() and not u.is_fused() and u.hp_ratio() > 0.4 and not u.has_status("stun") and not u.has_status("freeze") and not silenced(u):
 			list.append(u)
 	for i in range(list.size()):
 		for j in range(i + 1, list.size()):

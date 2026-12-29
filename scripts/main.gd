@@ -9,6 +9,9 @@ var campaign: Campaign = null
 var stage_index := 0
 var _screen_cache: Dictionary = {} # reuse hub screens: rebuilding CJK labels is the phone screen-switch lag
 var _transitioning := false
+var _fade: ColorRect = null
+var _fade_line: ColorRect = null
+var _fade_tween: Tween = null
 
 func _ready() -> void:
 	UiKit.full(self)
@@ -17,6 +20,22 @@ func _ready() -> void:
 	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.full(base)
 	add_child(base)
+	# Screen transition gate (Chen 2026-12-29): a short black fade with
+	# a cyan scan line on every swap. The overlay eats input while
+	# opaque, so a tap can never fall through to the next screen's
+	# same-slot button; it is click-through again once faded.
+	_fade = ColorRect.new()
+	_fade.color = Color(0.01, 0.02, 0.05, 0)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiKit.full(_fade)
+	add_child(_fade)
+	_fade_line = ColorRect.new()
+	_fade_line.color = Color(UiKit.CYAN, 0)
+	_fade_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade_line.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_fade_line.position = Vector2(-640, 356)
+	_fade_line.size = Vector2(1280, 3)
+	_fade.add_child(_fade_line)
 	show_title()
 
 func _input(event: InputEvent) -> void:
@@ -32,9 +51,24 @@ func _swap(name_: String, node: Node) -> void:
 		remove_child(current_screen)
 		if not _screen_cache.values().has(current_screen):
 			current_screen.queue_free()
+	var first := screen_name == ""
+	var same := screen_name == name_
 	current_screen = node
 	screen_name = name_
 	add_child(node)
+	if not first and _fade != null:
+		move_child(_fade, get_child_count() - 1)
+		if _fade_tween != null and _fade_tween.is_valid():
+			_fade_tween.kill()
+		var reduced := bool(TuningStore.get_value("ui.reduced_motion", false))
+		var dur := 0.08 if reduced else (0.12 if same else 0.26)
+		_fade.color.a = 0.4 if reduced else 0.88
+		_fade_line.color.a = 0.0 if reduced else 0.75
+		_fade.mouse_filter = Control.MOUSE_FILTER_STOP
+		_fade_tween = create_tween()
+		_fade_tween.tween_property(_fade, "color:a", 0.0, dur)
+		_fade_tween.parallel().tween_property(_fade_line, "color:a", 0.0, dur)
+		_fade_tween.tween_callback(func() -> void: _fade.mouse_filter = Control.MOUSE_FILTER_IGNORE)
 	# Title / command center / camp / result share the lighter hot-blooded
 	# theme; battle switches to the electronic-rock arrangement.
 	AudioDirector.play_music("music.gameplay" if name_ == "battle" else "music.title", 0.8)

@@ -798,7 +798,7 @@ stage.s9.summary,"深入塔內暗影迷宮,提防高閃避光學迷彩機械豹�
 stage.s10.summary,幻狐在迷霧迴廊後被劍豪機神俘獲！對決中層守護者『雙刀劍豪機神』，救援幻狐並擊破領主。,幻狐在迷雾回廊后被剑豪机神俘获！对决中层守护者『双刀剑豪机神』，救援幻狐并击破领主。,"The Phantom Fox was captured after the Mist Corridor! Face the Twin-Blade Swordmaster, rescue her, and defeat the guardian.",幻狐が霧の回廊の後に剣豪機神に捕らわれた！中層守護者『双刀剣豪機神』と対決し、幻狐を救出して領主を撃破せよ。,환호가 안개 회랑 이후 검호 기신에게 붙잡혔다! 중층 수호자 『쌍도 검호 기신』과 대결해 환호를 구출하고 수호자를 격파하라.
 stage.s6.goal,擊退空降機械軍團,击退空降机械军团,Repel the drop legion,空挺機械軍団を撃退せよ,공수 기계 군단을 격퇴하라
 stage.s7.goal,殲滅飛行機械鳥群並突破深淵,歼灭飞行机械鸟群并突破深渊,Destroy the mech-bird swarm and cross the abyss,機械鳥群を全滅させ深淵を突破せよ,기계새 무리를 전멸시키고 심연을 돌파하라
-stage.s8.goal,12回合內殲滅防線守軍,12回合内歼灭防线守军,Destroy the defense line within 12 turns,12ターン以内に防衛線守軍を全滅させよ,12턴 안에 방어선 수비군을 전멸시켜라
+stage.s8.goal,14回合內殲滅防線守軍,14回合内歼灭防线守军,Destroy the defense line within 14 turns,14ターン以内に防衛線守軍を全滅させよ,14턴 안에 방어선 수비군을 전멸시켜라
 stage.s9.goal,殲滅迷霧迴廊的暗殺者,歼灭迷雾回廊的暗杀者,Destroy the mist corridor assassins,霧の回廊の暗殺者を全滅させよ,안개 회랑의 암살자를 전멸시켜라
 stage.s10.goal,擊破雙刀劍豪機神，且被俘的幻狐必須存活,击破双刀剑豪机神，且被俘的幻狐必须存活,Defeat the Twin-Blade Swordmaster; the captured Phantom Fox must survive,双刀剣豪機神を撃破せよ。囚われた幻狐の生存が必須,쌍도 검호 기신을 격파하라. 붙잡힌 환호는 반드시 생존해야 한다
 stage.s6.tip.0,"空降槍騎與風暴機械鳥皆為飛行單位,先以遠程與合體技削減數量。","空降枪骑与风暴机械鸟皆为飞行单位,先以远程与合体技削减数量。",Lancers and raptors both fly—thin them with ranged fire and fusion skills first.,空挺槍騎も嵐機械鳥も飛行ユニット。遠距離と合体技で数を減らせ。,공수 창기병과 폭풍 기계새 모두 비행 유닛이다. 원거리와 합체기로 수를 줄여라.
@@ -1171,3 +1171,11 @@ ui.codex_enemy.stages,出現關卡：第 {stages} 關,出现关卡：第 {stages
 ui.codex_enemy.fusion_stages,可能合體出現：第 {stages} 關,可能合体出现：第 {stages} 关,"May fuse in stage(s): {stages}",合体出現可能ステージ：{stages},"합체 등장 가능 스테이지: {stages}"
 ui.codex_enemy.recorded,已收錄檔案,已收录档案,File recorded,記録済みファイル,기록된 파일
 ui.codex_detail.hint_enemy,點按看明細,点按看明细,Tap for details,タップで詳細,눌러서 상세 보기
+unit.supply_station,敵方補給站,敌方补给站,Enemy Supply Station,敵補給ステーション,적 보급소
+unit.supply_station.role,敵・補給設施,敌・补给设施,Enemy · Supply Facility,敵・補給施設,적 · 보급 시설
+unit.supply_station.desc,擊破可奪取核心：全隊 EN +3、加速與強化 3 回合，核心殉爆對全體敵軍造成最大耐久 18% 傷害。,击破可夺取核心：全队 EN +3、加速与强化 3 回合，核心殉爆对全体敌军造成最大耐久 18% 伤害。,"Destroy it to raid its core: squad EN +3, Haste and Empower for 3 turns, and the core blast deals 18% max HP to all enemies.",破壊でコアを奪取：全隊EN+3、加速と強化3ターン、コア爆発で敵全体に最大耐久18%のダメージ。,"파괴 시 코어 탈취: 전원 EN +3, 가속과 강화 3턴, 코어 폭발로 적 전체에 최대 내구 18% 피해."
+status.haste,加速,加速,Haste,加速,가속
+status.haste.short,速,速,HST,速,속
+ui.battle_speed,速度 {speed}x,速度 {speed}x,Speed {speed}x,速度 {speed}x,속도 {speed}x
+battle.supply_destroyed,補給站核心殉爆！全隊 EN +{en}，加速與強化 {turns} 回合，敵軍全體受創！,补给站核心殉爆！全队 EN +{en}，加速与强化 {turns} 回合，敌军全体受创！,"Supply core detonated! Squad EN +{en}, Haste and Empower for {turns} turns, all enemies blasted!",補給ステーションのコアが爆発！全隊EN+{en}、加速と強化{turns}ターン、敵全体にダメージ！,"보급소 코어 폭발! 전원 EN +{en}, 가속과 강화 {turns}턴, 적 전체 피해!"
+battle.supply_hint,警戒 Lv.4：戰場兩翼有敵方補給站，擊破可奪取核心、引爆敵軍電網！,警戒 Lv.4：战场两翼有敌方补给站，击破可夺取核心、引爆敌军电网！,Alert Lv.4: enemy supply stations guard both flanks. Destroy them to raid their cores and blast the enemy grid!,警戒Lv.4：戦場の両翼に敵補給ステーション。破壊してコアを奪い、敵の電力網を爆発させよ！,경계 Lv.4: 전장 양쪽에 적 보급소. 파괴해 코어를 탈취하고 적 전력망을 폭발시켜라!
