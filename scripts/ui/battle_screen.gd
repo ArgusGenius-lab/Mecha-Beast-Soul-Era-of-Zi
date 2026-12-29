@@ -45,6 +45,8 @@ var _turn_label: Label
 var _goal_label: Label
 var _res_label: Label
 var _end_button: Button
+var _speed_button: Button
+var _enemy_step_attacked := false
 var _panel_info: VBoxContainer
 var _panel_actions: VBoxContainer
 var _log_label: RichTextLabel
@@ -172,6 +174,17 @@ func _build() -> void:
 	UiKit.touch_button(menu_btn, 60.0)
 	menu_btn.pressed.connect(_open_pause)
 	row.add_child(menu_btn)
+	# 1x/2x presentation speed (Chen 2026-12-29), persisted in the
+	# save; locked during the tutorial strong guide.
+	_speed_button = UiKit.button("", "normal", Vector2(104, 52) if compact else Vector2(88, 44))
+	UiKit.touch_button(_speed_button, 60.0)
+	_speed_button.pressed.connect(func() -> void:
+		if _tutorial_on():
+			return
+		SaveStore.set_battle_speed(1.0 if SaveStore.get_battle_speed() >= 1.5 else 2.0)
+		_refresh_speed_button())
+	row.add_child(_speed_button)
+	_refresh_speed_button()
 	_end_button = UiKit.button(UiKit.T("結束回合"), "primary", Vector2(156, 60) if compact else Vector2(130, 44), 17)
 	UiKit.touch_button(_end_button, 60.0)
 	_end_button.pressed.connect(_on_end_pressed)
@@ -311,8 +324,14 @@ func _start() -> void:
 		_push_log(UiKit.T("battle.alert_lv3_warn"))
 	elif alert_lv >= 4:
 		_push_log(UiKit.T("battle.alert_lv4_warn"))
+	for su: BattleUnit in state.units:
+		if su.structure:
+			_push_log(UiKit.T("battle.supply_hint"))
+			break
 	state.event.connect(_on_event)
 	view.set_state(state)
+	view.speed_cap = 1.0 if state.tutorial_active else 0.0
+	view.call_deferred("warm_up")
 	state.begin_turn("player")
 	_refresh_all()
 	_play_start_story()
@@ -323,6 +342,8 @@ func _exit_tree() -> void:
 
 # ---- events -------------------------------------------------------------------
 func _on_event(kind: String, data: Dictionary) -> void:
+	if kind in ["attack", "skill", "combo", "fuse", "defeat", "supply_destroyed", "overdrive"]:
+		_enemy_step_attacked = true
 	if kind == "cas_detached" and str(data.get("side", "")) == "player":
 		campaign.return_detached_cas(str(data.get("unit_id", "")), str(data.get("item_id", "")))
 		campaign.save()
@@ -372,6 +393,9 @@ func _skip_tutorial() -> void:
 
 func _finish_tutorial() -> void:
 	_tutorial_step = ""
+	if view != null:
+		view.speed_cap = 0.0
+	_refresh_speed_button()
 	if state != null and state.tutorial_kind == "s2fusion":
 		SaveStore.set_fusion_tutorial_completed(true)
 	else:
@@ -456,7 +480,15 @@ func _refresh_all() -> void:
 	_refresh_panel()
 	_refresh_guide()
 
+func _refresh_speed_button() -> void:
+	if _speed_button == null:
+		return
+	var sp := int(SaveStore.get_battle_speed())
+	_speed_button.text = UiKit.T("ui.battle_speed", {"speed": sp})
+	_speed_button.disabled = _tutorial_on()
+
 func _refresh_top() -> void:
+	_refresh_speed_button()
 	var limit := int(GameData.stage(stage_index).get("turn_limit", 0))
 	var turn_text := UiKit.T("ui.turn", {"turn": state.turn})
 	if limit > 0:
@@ -1133,6 +1165,15 @@ func deselect() -> void:
 func cancel_action() -> void:
 	if busy or over:
 		return
+	# Right-click / Esc (Chen 2026-12-29): before attacking, one press
+	# undoes the move back to the origin tile. Skill aiming still
+	# cancels the aim first (below), and the tutorial only allows it
+	# on its own undo step.
+	if mode in ["action", "move"] and menu_page == "main" and selected != null \
+			and state != null and state.can_undo(selected) \
+			and (not _tutorial_on() or _tutorial_step == "undo"):
+		_do_undo()
+		return
 	if _tutorial_on() and mode != "attack":
 		return  # guided steps cannot be cancelled into a soft-lock
 	if mode in ["attack", "skill_target", "combo_target"]:
@@ -1213,6 +1254,17 @@ func click_tile(tile: Vector2i, point: Vector2 = Vector2(-999, -999)) -> void:
 	# untouched (Chen 2026-12-21). A reachable blue tile still moves,
 	# and a skill hit-range cell still confirms the cast.
 	if u == null and not (move_anchor.x >= 0 and move_anchor != selected.pos) and not skill_confirm_cell and skill_cell_aim == null:
+		# Touch equivalent of right-click undo (Chen 2026-12-29): the
+		# first tap on an empty tile inspects its terrain as before;
+		# tapping the SAME empty tile again while a move can still be
+		# undone returns the unit to its origin. Different tile =
+		# inspect that tile instead, so terrain reading never breaks.
+		if inspect_tile == tile and mode == "action" and selected != null \
+				and not busy and state.phase == "player" and state.can_undo(selected) \
+				and not _tutorial_on():
+			inspect_tile = Vector2i(-1, -1)
+			_do_undo()
+			return
 		inspect_tile = tile
 		hover_tile = tile
 		_refresh_info()
@@ -1444,12 +1496,22 @@ func _on_end_pressed() -> void:
 	await _banner(UiKit.T("敵方回合"), UiKit.BAD)
 	_refresh_all()
 	var guard := 0
+	# Enemy phase compression (Chen 2026-12-29): logic still runs one
+	# unit at a time in the original order (identical decisions, RNG
+	# and results), but consecutive move-only enemies are batched so
+	# their walks play simultaneously. Any attack/skill/fusion event
+	# flushes the batch and plays sequentially as before.
+	var batch := 0
 	while state.phase == "enemy" and state.outcome == "" and guard < 500:
 		guard += 1
+		_enemy_step_attacked = false
 		var more := state.enemy_step()
 		_refresh_top()
-		await _wait_anim()
-		await _sleep(0.3)
+		batch += 1
+		if _enemy_step_attacked or not more or batch >= 4 or state.outcome != "":
+			await _wait_anim()
+			await _sleep(0.3)
+			batch = 0
 		if not more:
 			break
 	if state.phase == "enemy" and state.outcome == "":

@@ -88,6 +88,12 @@ const UNITS := {
 	"boss_bear": {"name": "暴君熊皇", "element": "fire", "role": "首領", "hp": 520, "atk": 38, "def": 26, "mov": 3, "rng": 2, "en": 0,
 		"flying": false, "terrain_access": ["land"], "footprint": [2, 2], "tex": "e_bear", "skills": [], "boss": true, "aoe": 1, "scale": 1.45, "tint": Color("d9a0ff"),
 		"desc": ""},
+	# Destructible supply station (Chen 2026-12-29): only fielded on
+	# stage 8 alert Lv.4. A structure, not a combat unit: excluded from
+	# victory, enemy AI/fusion and the enemy codex; destroying it grants
+	# the player squad EN + haste (see BattleState).
+	"supply_station": {"name": "敵方補給站", "element": "earth", "role": "敵・補給設施", "hp": 100, "atk": 0, "def": 8, "mov": 0, "rng": 0, "en": 0,
+		"flying": false, "terrain_access": ["land"], "tex": "enemy_defense_turret", "fallback_tex": "e_scorpion", "skills": [], "structure": true, "desc": ""},
 	}
 
 # Fusion units are independent units; source units are retained only for restoration.
@@ -1078,13 +1084,13 @@ static func zone_name(id: String) -> String:
 
 const STATUS_SHORT := {
 "stun": "暈", "slow": "緩", "weak": "弱", "blind": "盲", "silence": "封", "burn": "燒",
-"power": "強", "resonance": "共", "awake": "醒", "armor_break": "破", "freeze": "凍", "shield": "盾",
+"power": "強", "resonance": "共", "awake": "醒", "haste": "速", "armor_break": "破", "freeze": "凍", "shield": "盾",
 }
-const STATUS_GOOD: Array[String] = ["power", "resonance", "awake"]
+const STATUS_GOOD: Array[String] = ["power", "resonance", "awake", "haste"]
 
 const STATUS_NAMES := {
 	"stun": "暈眩", "slow": "減速", "weak": "弱化", "blind": "視障", "silence": "封技", "burn": "灼燒",
-	"power": "強化", "overheat": "過熱", "resonance": "地形共鳴", "awake": "魂石解放", "armor_break": "破甲", "freeze": "凍結", "shield": "護盾",
+	"power": "強化", "haste": "加速", "overheat": "過熱", "resonance": "地形共鳴", "awake": "魂石解放", "armor_break": "破甲", "freeze": "凍結", "shield": "護盾",
 }
 
 # --------------------------------------------------------------------------
@@ -1244,6 +1250,7 @@ const STAGES: Array = [
 		"map": ["c....#.....#....c.","..f....m......f...","....##....c....#..",".m......f......m..","....c..B....c.....",".m......f......m..","....##....c....#..","..f....m......f...","c....#.....#....c."],
 		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
 		"enemies": [["defense_turret",11,1],["defense_turret",12,4],["defense_turret",11,7],["aegis_guard",10,3],["aegis_guard",10,5],["scorpion",14,2],["scorpion",14,6],["orbital_lancer",15,4]],
+		"alert4_supply": [[7,2],[7,6]],
 		"reward": {"alloy":5,"crystal":3,"cell":3,"shard":6},
 		"tips": ["砲塔射程長但無法移動;用盾衛擋線的空隙切入,或以合體必殺快速拆塔。"],
 	},

@@ -15,7 +15,9 @@ func _roster(ids: Array, stage_index: int = 0, mode: int = 0) -> Array:
 			equip = {"weapon": "claw", "armor": "plate", "module": "repair"}
 		if stage_index >= 4:
 			equip = {"weapon": "flame_fang", "armor": "lava_armor", "module": "blast_core"} if i % 2 == 0 else {"weapon": "thunder_cannon", "armor": "arrester", "module": "arc_core"}
-		if stage_index >= 7 or mode >= 2:
+		if mode >= 4:
+			equip = {"weapon": "dragon_fang", "armor": "dragon_scale", "module": "reactor"}
+		elif stage_index >= 7 or mode >= 2:
 			if i < 2:
 				equip = {"weapon": "dragon_fang", "armor": "dragon_scale", "module": "reactor"}
 		var soul := ""
@@ -35,7 +37,11 @@ func _available(stage_index: int, mode: int) -> Array:
 		ids.append("rhino")
 	if stage_index >= 8 and stage_index != 9:
 		ids.append("fox")
+	if mode >= 4 and stage_index != 9:
+		ids = ["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]
 	var deploy := int(GameData.stage(stage_index).get("deploy", 3))
+	if mode >= 2 and stage_index < 6:
+		deploy = maxi(deploy, 5)
 	# Prefer a balanced squad when choice exists.
 	var pref := ["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]
 	var squad: Array = []
@@ -45,7 +51,7 @@ func _available(stage_index: int, mode: int) -> Array:
 	return squad
 
 func _blueprints(stage_index: int, mode: int) -> Dictionary:
-	var cleared_before := stage_index if mode == 0 else stage_index + 1
+	var cleared_before := stage_index if mode == 0 else (10 if mode >= 4 else stage_index + 1)
 	var out := {}
 	for key: String in GameData.FUSIONS:
 		var need := GameData.blueprint_unlock_stage(key)
@@ -77,6 +83,8 @@ func _target_value(b: BattleState, u: BattleUnit, t: BattleUnit, dmg: int) -> fl
 		v += 90.0
 	if t.boss:
 		v += 35.0
+	if t.structure:
+		v += 80.0  # raid value: squad EN + haste breaks the Lv.4 timeout
 	# Protect the captive: kill things that can reach her.
 	for a: BattleUnit in b.side_units("player"):
 		if a.protected_ally and b.unit_dist(t, a) <= b.eff_rng(t) + b.eff_mov(t):
@@ -222,7 +230,7 @@ func _try_fusion(b: BattleState) -> void:
 					near = true
 			if not near:
 				continue
-			if (best_opt.is_empty() or int(opt.total) > int(best_opt.total)) and int(opt.total) == 2:
+			if (best_opt.is_empty() or int(opt.total) > int(best_opt.total)) and int(opt.total) <= 3:
 				best_opt = opt
 				best_leader = u
 	if best_leader != null and b.act_fuse(best_leader, best_opt.partners):
@@ -238,6 +246,7 @@ func _simulate(stage_index: int, mode: int, seed_value: int) -> Dictionary:
 		"alert_level": alert,
 		"boss_cas": "cas_falcon_wing" if alert > 0 else "",
 		"enemy_scale": scale,
+		"first_clear": mode == 0,
 	})
 	b.begin_turn("player")
 	var guard := 0
@@ -265,6 +274,11 @@ func _simulate(stage_index: int, mode: int, seed_value: int) -> Dictionary:
 				break
 		if steps >= 100:
 			return {"outcome": "enemy_loop", "turn": b.turn}
+	if OS.has_environment("AUDIT_DEBUG"):
+		var eh := []
+		for e2: BattleUnit in b.side_units("enemy"):
+			eh.append("%s@%s hp%d%s" % [e2.base_id, str(e2.pos), e2.hp, "S" if e2.structure else ""])
+		print("[debug] s%d mode%d outcome=%s turn=%d enemies=%s" % [stage_index+1, mode, b.outcome, b.turn, str(eh)])
 	var alive := 0
 	var hp := 0
 	var maxhp := 0
@@ -285,10 +299,10 @@ func _run() -> void:
 		seeds = int(args[0])
 	var only_mode := int(args[1]) if args.size() > 1 else -1
 	var only_stage := int(args[2]) if args.size() > 2 else -1
-	for mode in range(4):
+	for mode in range(6):
 		if only_mode >= 0 and mode != only_mode:
 			continue
-		var mode_name: String = ["first", "replay", "alert1", "alert2"][mode]
+		var mode_name: String = ["first", "replay", "alert1", "alert2", "alert3", "alert4"][mode]
 		for si in range(GameData.stage_count()):
 			if only_stage >= 0 and si != only_stage:
 				continue

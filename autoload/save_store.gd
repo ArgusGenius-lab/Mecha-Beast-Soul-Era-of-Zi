@@ -21,6 +21,7 @@ func _default_data() -> Dictionary:
 		"campaign": {},
 		"language_preference": "",
 		"audio_settings": {"music_enabled": true, "attack_sfx_enabled": true},
+		"battle_speed": 1.0,
 	}
 
 func _read_save_file(path: String) -> Dictionary:
@@ -90,6 +91,11 @@ func _load() -> void:
 			"music_enabled": bool(audio.get("music_enabled", true)) if audio.get("music_enabled", true) is bool else true,
 			"attack_sfx_enabled": bool(audio.get("attack_sfx_enabled", true)) if audio.get("attack_sfx_enabled", true) is bool else true,
 		}
+
+	# Battle presentation speed (Chen 2026-12-29): 1x / 2x toggle in the
+	# battle HUD, persisted outside the campaign; old saves default 1x.
+	var speed_v: Variant = candidate.get("battle_speed", 1.0)
+	_data.battle_speed = 2.0 if (speed_v is int or speed_v is float) and float(speed_v) >= 1.5 else 1.0
 
 func save() -> bool:
 	var file := FileAccess.open(TEMP_PATH, FileAccess.WRITE)
@@ -161,4 +167,11 @@ func set_audio_settings(music_enabled: bool, attack_sfx_enabled: bool) -> bool:
 		"music_enabled": music_enabled,
 		"attack_sfx_enabled": attack_sfx_enabled,
 	}
+	return save()
+
+func get_battle_speed() -> float:
+	return 2.0 if float(_data.get("battle_speed", 1.0)) >= 1.5 else 1.0
+
+func set_battle_speed(speed_value: float) -> bool:
+	_data.battle_speed = 2.0 if speed_value >= 1.5 else 1.0
 	return save()

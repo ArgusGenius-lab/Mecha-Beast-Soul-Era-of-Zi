@@ -44,6 +44,7 @@ func _run() -> void:
 	_test_balance_audit()
 	_test_rank()
 	_test_sacred_formation_cas()
+	_test_polish_batch()
 	_test_localization()
 	_test_audio()
 	_test_tuning()
@@ -3013,6 +3014,121 @@ func _test_sacred_formation_cas() -> void:
 	_check(loaded_old.from_dict(old_save) and loaded_old.cas_level("cas_falcon_wing") == 0, "old save without cas_levels loads")
 	for k: String in ["formation.wuxing.name", "formation.yinyang.desc", "formation.unipolar.name", "ui.formation_active", "ui.cas_enhance", "ui.bonus_move_hint", "battle.reflect", "battle.formation_resist"]:
 		_check(I18n.has_key(k), "formation/cas key " + k)
+
+
+func _test_polish_batch() -> void:
+	# Chen 2026-12-29 ten-item polish batch.
+	# 5) Battle speed persists, old saves default 1x.
+	_check(float(SaveStore.call("_default_data").battle_speed) == 1.0, "battle speed defaults 1x")
+	SaveStore.set_battle_speed(2.0)
+	_check(SaveStore.get_battle_speed() == 2.0, "battle speed 2x saved")
+	var spd_view := BattleView.new()
+	add_child(spd_view)
+	_check(spd_view.speed() >= 1.9, "view speed doubles at 2x")
+	spd_view.speed_cap = 1.0
+	_check(spd_view.speed() <= 1.05, "tutorial speed cap forces 1x")
+	spd_view.speed_cap = 0.0
+	SaveStore.set_battle_speed(1.0)
+	# 1) Ambience theme is data-driven by dominant terrain.
+	_check(BattleView.ambience_color(["ffff", "ffff"]) != BattleView.ambience_color(["LLLL", "LLLL"]), "ambience forest vs lava differ")
+	_check(BattleView.ambience_color(["...."]) == BattleView.ambience_color(["...."]), "ambience plain stable")
+	# 2) Idle breathing is tiny and reduced-motion stops it.
+	_check(BattleView.idle_breath(1.0, 3, true) == Vector2(0, 1), "breath reduced-motion still")
+	var br := BattleView.idle_breath(1.0, 3, false)
+	_check(br.y > 0.98 and br.y < 1.02 and absf(br.x) <= 1.5, "breath amplitude 1-2%")
+	# 3) HUD chamfer box keeps margins and cache sharing.
+	var hb := UiKit.box(UiKit.PANEL, UiKit.BORDER, 6, 1)
+	_check(hb == UiKit.box(UiKit.PANEL, UiKit.BORDER, 6, 1), "hud box cache shared")
+	_check(hb.content_margin_left == 10 and hb.content_margin_top == 6, "hud box margins unchanged")
+	_check(float(hb.get("cut")) > 0.0 and float(UiKit.box(UiKit.PANEL, UiKit.BORDER, 0).get("cut")) == 0.0, "hud chamfer cut, header square")
+	# 9) CAS procedural icons: six distinct, item_tex resolves.
+	var cas_ids := ["cas_falcon_wing", "cas_twin_cannon", "cas_shadow_cloak", "cas_particle_cannon", "cas_titan_launcher", "cas_nano_matrix"]
+	var seen_icons := {}
+	for cid: String in cas_ids:
+		var ic := UiKit.cas_icon_tex(cid)
+		_check(ic != null and UiKit.item_tex(cid) == ic, "cas icon " + cid)
+		seen_icons[ic.get_instance_id()] = true
+	_check(seen_icons.size() == 6, "cas icons distinct")
+	# 10) Supply stations: Lv.4 stage 8 only, raid bonus, no victory/codex weight.
+	var camp := Campaign.new()
+	camp.new_game()
+	var roster: Array = []
+	for rid: String in ["tiger", "wolf", "eagle", "turtle", "rhino", "fox"]:
+		roster.append({"id": rid, "equip": {}, "soul": "", "cas_levels": {}})
+	var b := BattleState.new()
+	b.setup(GameData.stage(7), roster, 11, {"alert_level": 4, "boss_cas_list": ["cas_falcon_wing", "cas_titan_launcher"], "enemy_scale": 1.0})
+	var stations: Array = []
+	for u: BattleUnit in b.units:
+		if u.structure:
+			stations.append(u)
+	_check(stations.size() == 2, "alert4 s8 fields two supply stations")
+	var b3 := BattleState.new()
+	b3.setup(GameData.stage(7), roster, 11, {"alert_level": 3, "enemy_scale": 1.0})
+	var any_station := false
+	for u3: BattleUnit in b3.units:
+		any_station = any_station or u3.structure
+	_check(not any_station, "alert3 s8 has no supply station")
+	_check(not GameData.ENEMY_ORDER.has("supply_station"), "supply station not in enemy codex")
+	b.begin_turn("player")
+	var tiger := _by_id(b, "tiger")
+	var station: BattleUnit = stations[0]
+	_check(b.enemy_range_preview(station).attack.is_empty(), "station has no attack preview")
+	var en_before := tiger.en
+	var enemy_hp_before := 0
+	for eu: BattleUnit in b.side_units("enemy"):
+		if not eu.structure:
+			enemy_hp_before += eu.hp
+	b.kill(station, tiger)
+	_check(tiger.en == mini(tiger.max_en, en_before + BattleState.SUPPLY_EN_GAIN), "raid grants squad EN")
+	_check(tiger.has_status("haste") and tiger.has_status("power"), "raid grants haste+power")
+	_check(b.eff_mov(tiger) == tiger.mov + 1, "haste adds movement")
+	var enemy_hp_after := 0
+	for eu2: BattleUnit in b.side_units("enemy"):
+		if not eu2.structure:
+			enemy_hp_after += eu2.hp
+	_check(enemy_hp_after < enemy_hp_before, "core blast damages all enemies")
+	_check(not b.discovered.enemy.has("supply_station"), "station kill not codex-recorded")
+	# Victory ignores a surviving station; enemy queue never contains it.
+	var b4 := BattleState.new()
+	b4.setup(GameData.stage(7), roster, 11, {"alert_level": 4, "enemy_scale": 1.0})
+	b4.begin_turn("player")
+	for eu3: BattleUnit in b4.side_units("enemy").duplicate():
+		if not eu3.structure:
+			b4.kill(eu3, _by_id(b4, "tiger"))
+	b4.check_outcome()
+	_check(b4.outcome == "victory", "surviving station does not block victory")
+	var b5 := BattleState.new()
+	b5.setup(GameData.stage(7), roster, 11, {"alert_level": 4, "enemy_scale": 1.0})
+	b5.begin_turn("player")
+	b5.end_player_phase()
+	var queue_has_station := false
+	for qid: int in b5.enemy_queue:
+		var qu := b5.get_unit(qid)
+		queue_has_station = queue_has_station or (qu != null and qu.structure)
+	_check(not queue_has_station, "station never takes an enemy turn")
+	# 8) Warm-up runs once and flags itself.
+	spd_view.set_state(b5)
+	spd_view.warm_up()
+	_check(spd_view.warmed_up, "warm-up executed")
+	spd_view.queue_free()
+	# 6) Enemy compression equivalence: batched logic order is the same
+	# enemy_step sequence, so two identical seeds end identical.
+	var results: Array = []
+	for run in range(2):
+		var bb := BattleState.new()
+		bb.setup(GameData.stage(5), roster, 42, {"enemy_scale": 1.0})
+		bb.begin_turn("player")
+		bb.end_player_phase()
+		var guard2 := 0
+		while bb.phase == "enemy" and guard2 < 100:
+			guard2 += 1
+			if not bb.enemy_step():
+				break
+		var sig := ""
+		for uu: BattleUnit in bb.units:
+			sig += "%s@%s:%d;" % [uu.base_id, str(uu.pos), uu.hp]
+		results.append(sig)
+	_check(results[0] == results[1], "enemy step sequence deterministic")
 
 func _test_localization() -> void:
 	var keys: Array = I18n.catalog_keys()

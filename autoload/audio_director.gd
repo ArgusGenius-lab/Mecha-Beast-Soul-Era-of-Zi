@@ -342,7 +342,10 @@ func speak_skill(skill_name: String) -> bool:
 	if not _unlocked and not _headless:
 		return false
 	var lang := voice_locale_for(I18n.current_locale())
-	_last_spoken = {"text": text, "lang": lang, "pitch": 0.45, "rate": 0.92}
+	# At 2x battle speed the callout speaks faster so it never lags
+	# behind the next strike (cancel() below already prevents overlap).
+	var rate := 0.92 * (1.4 if SaveStore.get_battle_speed() >= 1.5 else 1.0)
+	_last_spoken = {"text": text, "lang": lang, "pitch": 0.45, "rate": rate}
 	if _headless:
 		return true
 	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
@@ -351,7 +354,7 @@ func speak_skill(skill_name: String) -> bool:
 (() => {
   if (!('speechSynthesis' in window)) return false;
   const u = new SpeechSynthesisUtterance(%s);
-  u.lang = %s; u.pitch = 0.45; u.rate = 0.92; u.volume = 0.9;
+  u.lang = %s; u.pitch = 0.45; u.rate = %s; u.volume = 0.9;
   const voices = speechSynthesis.getVoices();
   const pick = voices.find(v => v.lang === u.lang) || voices.find(v => v.lang && v.lang.startsWith(u.lang.slice(0,2)));
   if (pick) u.voice = pick;
@@ -359,7 +362,7 @@ func speak_skill(skill_name: String) -> bool:
   speechSynthesis.speak(u);
   return true;
 })()
-""" % [JSON.stringify(text), JSON.stringify(lang)]
+""" % [JSON.stringify(text), JSON.stringify(lang), str(rate)]
 		return bool(js.eval(script))
 	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 		var voices := DisplayServer.tts_get_voices_for_language(lang)
@@ -367,7 +370,7 @@ func speak_skill(skill_name: String) -> bool:
 			voices = DisplayServer.tts_get_voices_for_language(lang.substr(0, 2))
 		var voice_id := str(voices[0]) if not voices.is_empty() else ""
 		DisplayServer.tts_stop()
-		DisplayServer.tts_speak(text, voice_id, 80, 0.45, 0.92)
+		DisplayServer.tts_speak(text, voice_id, 80, 0.45, rate)
 		return true
 	return false
 

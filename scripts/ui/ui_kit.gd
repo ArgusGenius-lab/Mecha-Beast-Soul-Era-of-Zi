@@ -2,6 +2,8 @@ class_name UiKit
 extends RefCounted
 ## Shared look for the whole game: palette, styled panels/buttons/labels, texture cache.
 
+const HudStyleBox := preload("res://scripts/ui/hud_style_box.gd")
+
 const BG := Color("0b1220")
 const PANEL := Color("121c30")
 const PANEL_HI := Color("1a2842")
@@ -107,6 +109,12 @@ static func item_tex(id: String) -> Texture2D:
 				t = tex("res://assets/icons/eq_%s.png" % id)
 			if t != null:
 				return t
+			# CAS sets have no portrait files yet: a procedural mech-part
+			# silhouette with a glowing core stands in (Chen 2026-12-29),
+			# so unlocked display sites never show an empty frame. Locked
+			# CAS stays hidden at the display sites themselves.
+			if GameData.is_cas_item(id):
+				return cas_icon_tex(id)
 			# New equipment without dedicated art falls back to a same-glyph icon.
 			var glyph := str((GameData.EQUIP.get(id, {}) as Dictionary).get("glyph", ""))
 			for other: String in GameData.EQUIP:
@@ -119,19 +127,129 @@ static func item_tex(id: String) -> Texture2D:
 			return tex("res://assets/icons/soul_%s.png" % id)
 	return null
 
+
+## Procedural CAS part icon: dark chamfered plate, per-set silhouette
+## in the set colour, glowing core, Argus ring at bottom-right.
+## Cached; zero uploaded art needed. Real portraits in
+## assets/ai/armor/ still win when Chen uploads them later.
+static func cas_icon_tex(id: String) -> Texture2D:
+	var key := "cas_icon:" + id
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var d: Dictionary = GameData.EQUIP.get(id, {})
+	var col: Color = d.get("color", CYAN)
+	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	_icon_poly(img, [Vector2(18, 6), Vector2(122, 6), Vector2(122, 110), Vector2(110, 122), Vector2(6, 122), Vector2(6, 18)], Color(0.05, 0.08, 0.14, 0.97))
+	_icon_poly(img, [Vector2(18, 6), Vector2(122, 6), Vector2(122, 110), Vector2(110, 122), Vector2(6, 122), Vector2(6, 18)], Color(0, 0, 0, 0), col, 3)
+	var dark := col.darkened(0.45)
+	match id:
+		"cas_falcon_wing":
+			_icon_poly(img, [Vector2(64, 34), Vector2(16, 14), Vector2(30, 52), Vector2(58, 58)], col)
+			_icon_poly(img, [Vector2(64, 34), Vector2(112, 14), Vector2(98, 52), Vector2(70, 58)], col)
+			_icon_poly(img, [Vector2(56, 44), Vector2(72, 44), Vector2(68, 96), Vector2(60, 96)], dark)
+		"cas_twin_cannon":
+			img.fill_rect(Rect2i(30, 16, 16, 74), col)
+			img.fill_rect(Rect2i(82, 16, 16, 74), col)
+			img.fill_rect(Rect2i(26, 10, 24, 14), dark)
+			img.fill_rect(Rect2i(78, 10, 24, 14), dark)
+			img.fill_rect(Rect2i(38, 84, 52, 26), dark)
+		"cas_shadow_cloak":
+			_icon_poly(img, [Vector2(64, 12), Vector2(96, 44), Vector2(104, 112), Vector2(80, 98), Vector2(64, 112), Vector2(48, 98), Vector2(24, 112), Vector2(32, 44)], col)
+			_icon_circle(img, Vector2(64, 46), 17, Color(0.03, 0.02, 0.08, 1))
+			_icon_circle(img, Vector2(57, 46), 3.5, Color(1, 0.3, 0.45, 1))
+			_icon_circle(img, Vector2(71, 46), 3.5, Color(1, 0.3, 0.45, 1))
+		"cas_particle_cannon":
+			img.fill_rect(Rect2i(54, 8, 20, 82), col)
+			for ry in [24, 44, 64]:
+				img.fill_rect(Rect2i(44, ry, 40, 8), dark)
+			_icon_poly(img, [Vector2(40, 90), Vector2(88, 90), Vector2(98, 114), Vector2(30, 114)], dark)
+		"cas_titan_launcher":
+			img.fill_rect(Rect2i(24, 24, 80, 80), dark)
+			for gx in range(3):
+				for gy in range(3):
+					_icon_circle(img, Vector2(40 + gx * 24, 40 + gy * 24), 9, col)
+					_icon_circle(img, Vector2(40 + gx * 24, 40 + gy * 24), 4, Color(0.05, 0.06, 0.1, 1))
+		"cas_nano_matrix":
+			var hex: Array = []
+			for i in range(6):
+				var a := TAU * float(i) / 6.0 + PI / 6.0
+				hex.append(Vector2(64, 64) + Vector2(cos(a), sin(a)) * 44.0)
+			_icon_poly(img, hex, dark, col, 4)
+			img.fill_rect(Rect2i(56, 34, 16, 60), col)
+			img.fill_rect(Rect2i(34, 56, 60, 16), col)
+		_:
+			_icon_poly(img, [Vector2(64, 18), Vector2(104, 64), Vector2(64, 110), Vector2(24, 64)], col)
+	# Glowing core + Argus ring (creator mark on generated art).
+	_icon_circle(img, Vector2(64, 64), 13, Color(col, 0.35))
+	_icon_circle(img, Vector2(64, 64), 8, Color(1, 1, 1, 0.95))
+	_icon_circle(img, Vector2(64, 64), 5, col)
+	_icon_circle(img, Vector2(104, 104), 11, Color(0.02, 0.03, 0.07, 0.9))
+	_icon_circle(img, Vector2(104, 104), 11, Color(0, 0, 0, 0), ORANGE_HI, 2)
+	_icon_circle(img, Vector2(104, 104), 4, ORANGE_HI)
+	var tex := ImageTexture.create_from_image(img)
+	_tex_cache[key] = tex
+	return tex
+
+static func _icon_circle(img: Image, c: Vector2, r: float, col: Color, ring: Color = Color(0, 0, 0, 0), ring_w: int = 0) -> void:
+	for y in range(maxi(0, int(c.y - r - 2)), mini(img.get_height(), int(c.y + r + 3))):
+		for x in range(maxi(0, int(c.x - r - 2)), mini(img.get_width(), int(c.x + r + 3))):
+			var dist := Vector2(x, y).distance_to(c)
+			if ring_w > 0 and dist <= r and dist >= r - float(ring_w):
+				img.set_pixel(x, y, ring)
+			elif col.a > 0.0 and dist <= r:
+				img.set_pixel(x, y, col)
+
+static func _icon_poly(img: Image, pts: Array, col: Color, ring: Color = Color(0, 0, 0, 0), ring_w: int = 0) -> void:
+	var min_y := 10000.0
+	var max_y := -10000.0
+	for p_v: Variant in pts:
+		min_y = minf(min_y, (p_v as Vector2).y)
+		max_y = maxf(max_y, (p_v as Vector2).y)
+	for y in range(maxi(0, int(min_y)), mini(img.get_height(), int(max_y) + 1)):
+		var xs: Array = []
+		for i in range(pts.size()):
+			var a: Vector2 = pts[i]
+			var b: Vector2 = pts[(i + 1) % pts.size()]
+			if (a.y <= y and b.y > y) or (b.y <= y and a.y > y):
+				xs.append(a.x + (float(y) - a.y) / (b.y - a.y) * (b.x - a.x))
+		xs.sort()
+		for k in range(0, xs.size() - 1, 2):
+			var x0 := maxi(0, int(xs[k]))
+			var x1 := mini(img.get_width() - 1, int(xs[k + 1]))
+			for x in range(x0, x1 + 1):
+				if col.a > 0.0:
+					img.set_pixel(x, y, col)
+	if ring_w > 0:
+		for i in range(pts.size()):
+			var a2: Vector2 = pts[i]
+			var b2: Vector2 = pts[(i + 1) % pts.size()]
+			var steps := int(a2.distance_to(b2)) + 1
+			for t in range(steps + 1):
+				var p := a2.lerp(b2, float(t) / float(steps))
+				for dy in range(-ring_w, ring_w + 1):
+					for dx in range(-ring_w, ring_w + 1):
+						var px := int(p.x) + dx
+						var py := int(p.y) + dy
+						if px >= 0 and py >= 0 and px < img.get_width() and py < img.get_height():
+							img.set_pixel(px, py, ring)
+
 static func element_tex(id: String) -> Texture2D:
 	return tex("res://assets/icons/el_%s.png" % id)
 
-static func box(bg: Color, border: Color = BORDER, radius: int = 6, bw: int = 1) -> StyleBoxFlat:
+static func box(bg: Color, border: Color = BORDER, radius: int = 6, bw: int = 1) -> StyleBox:
+	# Hard sci-fi HUD plate (chamfer + scanlines + sheen, Chen
+	# 2026-12-29). Same cache and content margins as the old flat box,
+	# so layouts, text centering and header safe zones do not move.
+	# radius 0 keeps a square plate (header bars).
 	var key := "%s|%s|%d|%d" % [bg.to_html(), border.to_html(), radius, bw]
 	if _box_cache.has(key):
 		return _box_cache[key]
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.border_color = border
-	s.set_border_width_all(bw)
-	s.set_corner_radius_all(radius)
-	s.anti_aliasing = true
+	var s := HudStyleBox.new()
+	s.bg = bg
+	s.border = border
+	s.cut = float(radius) * 1.5
+	s.bw = float(bw)
 	s.content_margin_left = 10
 	s.content_margin_right = 10
 	s.content_margin_top = 6
@@ -268,7 +386,7 @@ static func header_panel(bg: Color) -> PanelContainer:
 	# far-right language box sits 32px inside the canvas, matching
 	# header_slot_rect(); at the old 10px it read as clipped on desktop.
 	var p := PanelContainer.new()
-	var style := box(bg, BORDER, 0).duplicate() as StyleBoxFlat
+	var style := box(bg, BORDER, 0).duplicate() as StyleBox
 	style.content_margin_left = 32
 	style.content_margin_right = 32
 	style.content_margin_top = 6
