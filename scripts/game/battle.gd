@@ -82,6 +82,7 @@ var alert_elites_upgraded := 0   # ordinary enemies promoted at alert Lv.3+
 ## and the enemy phase of turn 1 advances without attacking so a
 ## zero-experience player is never hit before learning enemy ranges.
 var tutorial_active := false
+var tutorial_kind := ""  # "s1" beginner guide / "s2fusion" fusion guide
 var tutorial_guided_uid := 0
 var tutorial_target_uid := 0
 var tutorial_dest := Vector2i(-1, -1)
@@ -225,11 +226,14 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 			u.atk = maxi(1, int(round(float(u.atk) * escale)))
 	_apply_alert()
 	tutorial_active = false
+	tutorial_kind = ""
 	tutorial_guided_uid = 0
 	tutorial_target_uid = 0
 	tutorial_dest = Vector2i(-1, -1)
 	if bool(options.get("tutorial", false)) and str(stage_data.get("id", "")) == "s1" and alert_level == 0:
 		_setup_tutorial()
+	elif bool(options.get("fusion_tutorial", false)) and str(stage_data.get("id", "")) == "s2" and alert_level == 0:
+		_setup_fusion_tutorial()
 
 ## Place the guided kill: guided unit = tiger when deployed, else the
 ## hardest-hitting player unit; target = a hyena scout repositioned
@@ -281,11 +285,64 @@ func _setup_tutorial() -> void:
 				target.pos = target_from
 				continue
 			tutorial_active = true
+			tutorial_kind = "s1"
 			tutorial_guided_uid = guided.uid
 			tutorial_target_uid = target.uid
 			tutorial_dest = dest
 			target.hp = mini(target.hp, calc_damage(guided, target, 1.0, guided.element))
 			return
+
+## Stage-2 fusion guide (Chen 2026-12-29): place a basic-pair partner
+## orthogonally next to the guided unit BEFORE anyone moves, so the
+## lesson can fuse first and then move -- proving an unmoved pair's
+## fusion can still move. Only the first attempt with hints on sees
+## this arrangement; replays/alerts keep the normal layout. With fewer
+## than two deployed units the guide falls back to explanation only
+## (tutorial_active stays true, guided/target uid 0).
+func _setup_fusion_tutorial() -> void:
+	tutorial_active = true
+	tutorial_kind = "s2fusion"
+	var players: Array = []
+	for pu: BattleUnit in side_units("player"):
+		if not pu.protected_ally:
+			players.append(pu)
+	if players.size() < 2:
+		return
+	var guided: BattleUnit = null
+	for pu2: BattleUnit in players:
+		if pu2.base_id == "tiger":
+			guided = pu2
+			break
+	if guided == null:
+		guided = players[0]
+	var partner: BattleUnit = null
+	for pu3: BattleUnit in players:
+		if pu3 == guided:
+			continue
+		var key := GameData.fusion_key([guided.base_id, pu3.base_id])
+		if GameData.BLUEPRINT_BASIC_PAIRS.has(key) and (blueprints.is_empty() or blueprints.has(key)):
+			partner = pu3
+			break
+	if partner == null:
+		return
+	# Move the partner next to the guided unit (east first) on a free,
+	# legal tile; if already adjacent, keep the spawn layout.
+	if unit_dist(guided, partner) != 1:
+		var placed := false
+		for dir: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(-1, 0)]:
+			var spot: Vector2i = guided.pos + dir
+			if not in_bounds(spot) or bool(terrain(spot).block) or unit_at(spot) != null:
+				continue
+			var from := partner.pos
+			partner.pos = spot
+			if fusion_options(guided).any(func(o: Dictionary) -> bool: return (o.partners as Array).has(partner) and int(o.total) == 2):
+				placed = true
+				break
+			partner.pos = from
+		if not placed:
+			return
+	tutorial_guided_uid = guided.uid
+	tutorial_target_uid = partner.uid
 
 ## Alert Lv.3+: promote two ordinary enemies to elite types (one
 ## shadow panther, one aegis guard). Deterministic stage order, basic

@@ -59,7 +59,7 @@ var _battle_generation := 0
 # zero-experience player always experiences select -> move -> undo ->
 # move -> attack/kill -> inspect enemy range -> end turn, then turn 2
 # is free. Skip button and the pause toggle are always an exit.
-var _tutorial_step := ""  # select, move, undo, move_again, attack, inspect, end
+var _tutorial_step := ""  # s1: select..end; s2 fusion: fuse_select, fuse_menu, fuse_pick, fuse_move, fuse_note, fuse_explain
 var _guide_bar: Control
 var _guide_label: Label
 var _end_flash_tween: Tween = null
@@ -295,8 +295,14 @@ func _start() -> void:
 		and SaveStore.is_tutorial_hints_enabled() \
 		and not SaveStore.is_tutorial_completed() \
 		and not campaign.is_replay(stage_index)
-	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000, {"blueprints": campaign.unlocked_blueprints(), "alert_level": alert_lv, "boss_cas": boss_cas, "boss_cas_list": boss_cas_list, "enemy_scale": campaign.enemy_scale_for(stage_index), "first_clear": not campaign.is_replay(stage_index), "tutorial": want_tutorial})
-	_tutorial_step = "select" if state.tutorial_active else ""
+	# Stage-2 fusion guide (Chen 2026-12-29): first attempt only,
+	# hints on, not yet completed; replays/alerts never lock.
+	var want_fusion_tutorial := stage_index == 1 and alert_lv == 0 \
+		and SaveStore.is_tutorial_hints_enabled() \
+		and not SaveStore.is_fusion_tutorial_completed() \
+		and not campaign.is_replay(stage_index)
+	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000, {"blueprints": campaign.unlocked_blueprints(), "alert_level": alert_lv, "boss_cas": boss_cas, "boss_cas_list": boss_cas_list, "enemy_scale": campaign.enemy_scale_for(stage_index), "first_clear": not campaign.is_replay(stage_index), "tutorial": want_tutorial, "fusion_tutorial": want_fusion_tutorial})
+	_tutorial_step = ("fuse_select" if state.tutorial_guided_uid != 0 else "fuse_explain") if state.tutorial_active and state.tutorial_kind == "s2fusion" else ("select" if state.tutorial_active else "")
 	if alert_lv == 1:
 		_push_log(UiKit.T("battle.alert_lv1_warn", {"name": GameData.item_name(boss_cas)}))
 	elif alert_lv == 2:
@@ -361,13 +367,15 @@ func _tutorial_target() -> BattleUnit:
 	return state.get_unit(state.tutorial_target_uid) if state != null else null
 
 func _skip_tutorial() -> void:
-	_tutorial_step = ""
-	SaveStore.set_tutorial_completed(true)
+	_finish_tutorial()
 	_refresh_all()
 
 func _finish_tutorial() -> void:
 	_tutorial_step = ""
-	SaveStore.set_tutorial_completed(true)
+	if state != null and state.tutorial_kind == "s2fusion":
+		SaveStore.set_fusion_tutorial_completed(true)
+	else:
+		SaveStore.set_tutorial_completed(true)
 
 func _refresh_guide() -> void:
 	if _guide_bar == null:
@@ -392,6 +400,16 @@ func _refresh_guide() -> void:
 			_guide_label.text = UiKit.T("tutorial.step_inspect")
 		"end":
 			_guide_label.text = UiKit.T("tutorial.step_end")
+		"fuse_select":
+			_guide_label.text = UiKit.T("tutorial.fuse_intro") + "\n" + UiKit.T("tutorial.step_select", {"name": gname})
+		"fuse_menu":
+			_guide_label.text = UiKit.T("tutorial.fuse_duration", {"duration": BattleState.fusion_duration(2), "cooldown": BattleState.fusion_cooldown_for(2)}) + "\n" + UiKit.T("tutorial.fuse_menu")
+		"fuse_pick":
+			_guide_label.text = UiKit.T("tutorial.fuse_pick")
+		"fuse_move":
+			_guide_label.text = UiKit.T("tutorial.fuse_can_move")
+		"fuse_note", "fuse_explain":
+			_guide_label.text = UiKit.T("tutorial.fuse_moved_note")
 
 ## Every controllable player unit has acted (protected ally excluded).
 func _all_player_acted() -> bool:
@@ -636,6 +654,17 @@ func _refresh_marks() -> void:
 			"inspect":
 				for eu: BattleUnit in state.side_units("enemy"):
 					view.outlines[eu.pos] = Color(1.0, 0.82, 0.15, 0.95)
+			"fuse_select", "fuse_menu", "fuse_pick":
+				var g2 := _guided_unit()
+				var p2 := _tutorial_target()
+				if g2 != null:
+					view.fills[g2.pos] = glow
+					view.outlines[g2.pos] = Color.WHITE
+				if p2 != null:
+					view.outlines[p2.pos] = Color(1.0, 0.82, 0.15, 0.95)
+			"fuse_move":
+				view.fills[state.tutorial_dest] = glow
+				view.outlines[state.tutorial_dest] = Color.WHITE
 	view.queue_redraw()
 
 ## Currently aimed skill target (first tap), or null before aiming.
@@ -882,6 +911,29 @@ func _refresh_actions() -> void:
 				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.step_inspect"), 14, UiKit.GOLD))
 			"end":
 				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.step_end"), 14, UiKit.GOLD))
+			"fuse_menu":
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_duration", {"duration": BattleState.fusion_duration(2), "cooldown": BattleState.fusion_cooldown_for(2)}), 14, UiKit.GOLD))
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_unmoved"), 14, UiKit.GOLD))
+				_add_action(UiKit.T("合體"), "good", func() -> void:
+					_tutorial_step = "fuse_pick"
+					_refresh_all())
+			"fuse_pick":
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_pick"), 14, UiKit.GOLD))
+				var guided := _guided_unit()
+				var partner := _tutorial_target()
+				if guided != null and partner != null:
+					for opt: Dictionary in state.fusion_options(guided):
+						if int(opt.total) == 2 and (opt.partners as Array).has(partner):
+							var o := opt
+							_add_action("【%s】　%s" % [str(o.name), partner.display_name], "good", func() -> void: _tutorial_do_fuse(o))
+			"fuse_move":
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_can_move"), 14, UiKit.GOLD))
+			"fuse_note", "fuse_explain":
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_moved_note"), 14, UiKit.GOLD))
+				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.fuse_duration", {"duration": BattleState.fusion_duration(2), "cooldown": BattleState.fusion_cooldown_for(2)}), 14, UiKit.MUTED))
+				_add_action(UiKit.T("tutorial.fuse_done"), "primary", func() -> void:
+					_finish_tutorial()
+					_refresh_all())
 			_:
 				_panel_actions.add_child(UiKit.wrap_label(UiKit.T("tutorial.basics"), 14, UiKit.GOLD))
 		return
@@ -1126,6 +1178,15 @@ func click_tile(tile: Vector2i, point: Vector2 = Vector2(-999, -999)) -> void:
 					select_unit(u)
 					_tutorial_step = "end"
 					_refresh_all()
+			"fuse_select":
+				if u != null and u == _guided_unit():
+					select_unit(u)
+					_tutorial_step = "fuse_menu"
+					_refresh_all()
+			"fuse_move":
+				if tile == state.tutorial_dest and selected != null and selected.is_fused():
+					_tutorial_step = "fuse_note"
+					_do_move(tile)
 			_:
 				pass
 		return
@@ -1295,6 +1356,30 @@ func _do_skill(target: BattleUnit) -> void:
 func _do_combo(target: BattleUnit) -> void:
 	if state.act_combo(selected, pending.partner, target):
 		await _after_action()
+
+## Stage-2 guide fusion: fuse the guided pair, then mark a glowing
+## destination so the player moves the fusion and sees an unmoved
+## pair's fusion can still move. Falls back to the contrast note if
+## no destination is reachable (never soft-locks).
+func _tutorial_do_fuse(opt: Dictionary) -> void:
+	selected = _guided_unit()
+	await _do_fuse(opt)
+	if selected == null or not selected.is_fused():
+		_tutorial_step = "fuse_note"
+		_refresh_all()
+		return
+	var best := Vector2i(-1, -1)
+	for dest: Vector2i in state.reachable(selected).keys():
+		if dest == selected.pos:
+			continue
+		if best.x < 0 or dest.x > best.x or (dest.x == best.x and absi(dest.y - selected.pos.y) < absi(best.y - selected.pos.y)):
+			best = dest
+	if best.x < 0:
+		_tutorial_step = "fuse_note"
+	else:
+		state.tutorial_dest = best
+		_tutorial_step = "fuse_move"
+	_refresh_all()
 
 func _do_fuse(opt: Dictionary) -> void:
 	var u := selected

@@ -529,11 +529,29 @@ func _test_apex_ultimates() -> void:
 	var aihp := aitiger.hp
 	eai._ai_act(aif)
 	_check(aitiger.hp < aihp and aitiger.has_status("armor_break"), "enemy AI fires widened ult at second row")
-	# Enemy codex (Chen 2026-12-22): 12 base + 19 enemy fusions, recorded
-	# by defeating + clearing, silhouette until then, old-save backfill.
+	# Enemy codex (Chen 2026-12-22; three-way audit 2026-12-29):
+	# 9 general + 3 boss + 19 enemy fusions = 31, each entry in
+	# exactly one category, grouped general -> boss -> fusion.
 	var eentries := GameData.enemy_codex_entries()
 	_check(eentries.size() == 31, "enemy codex 31 entries")
 	_check(GameData.ENEMY_ORDER.size() == 12 and GameData.ENEMY_FUSIONS.size() == 19, "enemy codex 12+19")
+	var kind_counts := {"base": 0, "boss": 0, "fusion": 0}
+	var seen_keys: Dictionary = {}
+	var kind_rank := {"base": 0, "boss": 1, "fusion": 2}
+	var last_rank := 0
+	for ee0: Dictionary in eentries:
+		kind_counts[str(ee0.kind)] = int(kind_counts.get(str(ee0.kind), 0)) + 1
+		_check(not seen_keys.has(str(ee0.key)), "enemy codex unique key " + str(ee0.key))
+		seen_keys[str(ee0.key)] = true
+		_check(int(kind_rank[str(ee0.kind)]) >= last_rank, "enemy codex grouped " + str(ee0.key))
+		last_rank = int(kind_rank[str(ee0.kind)])
+		_check(bool(ee0.boss) == (str(ee0.kind) == "boss"), "enemy codex boss kind matches flag " + str(ee0.key))
+		_check(not (ee0.get("stages", []) as Array).is_empty(), "enemy codex stages " + str(ee0.key))
+	_check(int(kind_counts.base) == 9 and int(kind_counts.boss) == 3 and int(kind_counts.fusion) == 19, "enemy codex 9+3+19")
+	for boss_id: String in ["boss_croc", "boss_bear", "boss_swordsman"]:
+		_check(seen_keys.has(boss_id), "boss in codex " + boss_id)
+	for key2: String in ["ui.codex_enemy.boss_section", "ui.codex_enemy.stages", "ui.codex_enemy.fusion_stages", "ui.codex_enemy.recorded", "ui.codex_detail.hint_enemy"]:
+		_check(I18n.has_key(key2), "enemy codex key " + key2)
 	for ee: Dictionary in eentries:
 		_check(int(ee.hp) > 0 and int(ee.atk) > 0 and str(ee.art_path) != "", "enemy codex stats/art " + str(ee.key))
 		_check(ee.has("skills"), "enemy codex skills field " + str(ee.key))
@@ -2383,6 +2401,43 @@ func _test_tutorial() -> void:
 	_check(not b2.tutorial_active, "no tutorial without option")
 	var scout2 := _by_id(b2, "hyena")
 	_check(scout2.pos == Vector2i(8, 2) and scout2.hp == scout2.max_hp, "normal stage 1 layout untouched")
+	# Stage-2 fusion guide (Chen 2026-12-29): partner placed adjacent
+	# before anyone moves; fuse first, fusion can still move. The
+	# moved-first contrast: a moved source makes the fusion immobile
+	# but still able to attack (existing rule, locked here).
+	var camp2 := Campaign.new()
+	camp2.new_game()
+	camp2.cleared["s1"] = {"turns": 5, "rank": "A", "score": 70}
+	var fb := BattleState.new()
+	fb.setup(GameData.stage(1), camp2.battle_roster(1), 7, {"fusion_tutorial": true, "first_clear": true, "enemy_scale": 0.8, "blueprints": camp2.unlocked_blueprints()})
+	_check(fb.tutorial_active and fb.tutorial_kind == "s2fusion", "fusion tutorial active on stage 2")
+	var fguided := fb.get_unit(fb.tutorial_guided_uid)
+	var fpartner := fb.get_unit(fb.tutorial_target_uid)
+	_check(fguided != null and fpartner != null and fb.unit_dist(fguided, fpartner) == 1, "fusion tutorial partner adjacent")
+	_check(not fguided.moved and not fpartner.moved, "fusion tutorial nobody moved yet")
+	fb.begin_turn("player")
+	var fopt: Dictionary = {}
+	for o: Dictionary in fb.fusion_options(fguided):
+		if int(o.total) == 2 and (o.partners as Array).has(fpartner):
+			fopt = o
+	_check(not fopt.is_empty(), "fusion tutorial pair option offered")
+	_check(BattleState.fusion_duration(2) == 4 and BattleState.fusion_cooldown_for(2) == 1, "pair fusion 4 turns cooldown 1")
+	_check(fb.act_fuse(fguided, fopt.partners), "fusion tutorial fuse succeeds")
+	var fused: BattleUnit = null
+	for fu: BattleUnit in fb.side_units("player"):
+		if fu.is_fused():
+			fused = fu
+	_check(fused != null and not fused.moved and fb.can_move(fused), "unmoved pair fusion can still move")
+	_check(fb.reachable(fused).size() > 1, "unmoved pair fusion has move tiles")
+	# No arrangement without the option (replay / hints off).
+	var fb2 := BattleState.new()
+	fb2.setup(GameData.stage(1), camp2.battle_roster(1), 7, {"first_clear": true, "enemy_scale": 0.8, "blueprints": camp2.unlocked_blueprints()})
+	_check(not fb2.tutorial_active, "no fusion tutorial without option")
+	SaveStore.set_fusion_tutorial_completed(true)
+	_check(SaveStore.is_fusion_tutorial_completed(), "fusion tutorial completed persisted")
+	SaveStore.set_fusion_tutorial_completed(false)
+	for key3: String in ["tutorial.fuse_intro", "tutorial.fuse_duration", "tutorial.fuse_unmoved", "tutorial.fuse_menu", "tutorial.fuse_pick", "tutorial.fuse_can_move", "tutorial.fuse_moved_note", "tutorial.fuse_done"]:
+		_check(I18n.has_key(key3), "fusion tutorial key " + key3)
 	# Hints toggle persistence + veteran default derivation.
 	SaveStore.set_tutorial_hints_enabled(false)
 	_check(not SaveStore.is_tutorial_hints_enabled(), "tutorial hints off persisted")
