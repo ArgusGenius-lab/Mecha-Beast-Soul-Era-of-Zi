@@ -72,34 +72,64 @@ func _build_gate() -> void:
 	_gate_seam.size = Vector2(4, 720)
 	_gate.add_child(_gate_seam)
 
-## One metal door: dark plate, horizontal slats, glowing inner edge
-## and hazard ticks, all program-drawn (no new art, phone-cheap).
+func _gate_rect(parent: Control, pos: Vector2, size_: Vector2, color: Color) -> void:
+	var r := ColorRect.new()
+	r.color = color
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.position = pos
+	r.size = size_
+	parent.add_child(r)
+
+## One super-alloy door (Chen 2026-12-29: the whole leaf must read as
+## a solid alloy plate, not just the centre strip): full-height plate
+## with a 2x3 grid of bevelled armor panels, brushed-metal lines,
+## rivets and panel seams, all program-drawn (no new art). The
+## original centre strip is kept: orange inner edge, gold hazard
+## ticks and the cyan seam (added in _build_gate).
 func _gate_door(left: bool) -> ColorRect:
 	var door := ColorRect.new()
-	door.color = Color("101a2c")
+	door.color = Color("26344c")
 	door.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	door.position = Vector2(-648 if left else 1280, 0)
 	door.size = Vector2(648, 720)
-	for i in 6:
-		var slat := ColorRect.new()
-		slat.color = Color(1, 1, 1, 0.05) if i % 2 == 0 else Color(0, 0, 0, 0.22)
-		slat.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slat.position = Vector2(0, i * 120)
-		slat.size = Vector2(648, 60)
-		door.add_child(slat)
-	var edge := ColorRect.new()
-	edge.color = UiKit.ORANGE
-	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	edge.position = Vector2(640 if left else 0, 0)
-	edge.size = Vector2(8, 720)
-	door.add_child(edge)
+	# Brushed-metal grain: fine horizontal lines across the whole leaf.
+	for i in 36:
+		var tone := Color(1, 1, 1, 0.045) if i % 2 == 0 else Color(0, 0, 0, 0.10)
+		_gate_rect(door, Vector2(0, i * 20), Vector2(648, 2), tone)
+	# Armor panel grid: 2 columns x 3 rows, each panel bevelled
+	# (light top/left, dark bottom/right) so the plate has thickness.
+	for col in 2:
+		for row in 3:
+			var px := 18.0 + col * 312.0
+			var py := 18.0 + row * 232.0
+			var pw := 300.0
+			var ph := 220.0
+			_gate_rect(door, Vector2(px, py), Vector2(pw, ph), Color("31435f"))
+			_gate_rect(door, Vector2(px, py), Vector2(pw, 4), Color(1, 1, 1, 0.28))
+			_gate_rect(door, Vector2(px, py), Vector2(4, ph), Color(1, 1, 1, 0.18))
+			_gate_rect(door, Vector2(px, py + ph - 4), Vector2(pw, 4), Color(0, 0, 0, 0.45))
+			_gate_rect(door, Vector2(px + pw - 4, py), Vector2(4, ph), Color(0, 0, 0, 0.35))
+			# Inner recessed field + centre spine for cast-metal depth.
+			_gate_rect(door, Vector2(px + 16, py + 16), Vector2(pw - 32, ph - 32), Color("2a3a56"))
+			_gate_rect(door, Vector2(px + 16, py + ph * 0.5 - 3), Vector2(pw - 32, 6), Color(0, 0, 0, 0.28))
+			_gate_rect(door, Vector2(px + 16, py + ph * 0.5 + 3), Vector2(pw - 32, 2), Color(1, 1, 1, 0.12))
+			# Rivets at panel corners.
+			for rx in [px + 10, px + pw - 18]:
+				for ry in [py + 10, py + ph - 18]:
+					_gate_rect(door, Vector2(rx, ry), Vector2(8, 8), Color("8fa6c4"))
+					_gate_rect(door, Vector2(rx + 2, ry + 2), Vector2(3, 3), Color(1, 1, 1, 0.55))
+	# Panel seams between the grid cells.
+	_gate_rect(door, Vector2(324, 0), Vector2(4, 720), Color(0, 0, 0, 0.5))
+	_gate_rect(door, Vector2(0, 244), Vector2(648, 4), Color(0, 0, 0, 0.5))
+	_gate_rect(door, Vector2(0, 476), Vector2(648, 4), Color(0, 0, 0, 0.5))
+	# Outer frame shadow so the leaf edge reads against the screen.
+	_gate_rect(door, Vector2(0 if left else 640, 0), Vector2(8, 720), Color(0, 0, 0, 0.4))
+	# Original centre strip, kept as Chen asked: orange inner edge
+	# plus gold hazard ticks (cyan seam is added in _build_gate).
+	_gate_rect(door, Vector2(640 if left else 0, 0), Vector2(8, 720), UiKit.ORANGE)
 	for i in 9:
-		var tick := ColorRect.new()
-		tick.color = Color(UiKit.GOLD, 0.85)
-		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tick.position = Vector2(612 if left else 16, 36 + i * 80)
-		tick.size = Vector2(20, 8)
-		door.add_child(tick)
+		_gate_rect(door, Vector2(612 if left else 16, 36 + i * 80),
+			Vector2(20, 8), Color(UiKit.GOLD, 0.85))
 	return door
 
 ## Capture/test hook: pose the doors fully closed.
@@ -108,6 +138,14 @@ func debug_pose_gate_closed() -> void:
 	_gate_left.position.x = -8
 	_gate_right.position.x = 640
 	_gate_seam.color.a = 0.9
+	_gate.mouse_filter = Control.MOUSE_FILTER_STOP
+
+## Capture/test hook: pose the doors half open (alloy leaves sliding).
+func debug_pose_gate_half() -> void:
+	move_child(_gate, get_child_count() - 1)
+	_gate_left.position.x = -328
+	_gate_right.position.x = 960
+	_gate_seam.color.a = 0.45
 	_gate.mouse_filter = Control.MOUSE_FILTER_STOP
 
 

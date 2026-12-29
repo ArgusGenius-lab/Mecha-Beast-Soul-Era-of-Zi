@@ -3250,6 +3250,14 @@ func _test_scenes() -> void:
 	# swap happens behind closed doors, so poll for the screen name.
 	var gate_secs := float(main.call("gate_transition_seconds"))
 	_check(gate_secs >= 0.55 and gate_secs <= 0.75, "gate transition 0.55-0.75s")
+	# Super-alloy leaves (Chen 2026-12-29): each door is a full-height
+	# half-screen plate with panel/rivet detail, not just a centre strip.
+	var gate_left: Control = main.get("_gate_left")
+	var gate_right: Control = main.get("_gate_right")
+	_check(gate_left != null and gate_left.size == Vector2(648, 720)
+		and gate_left.get_child_count() > 50, "left alloy leaf full plate")
+	_check(gate_right != null and gate_right.size == Vector2(648, 720)
+		and gate_right.get_child_count() > 50, "right alloy leaf full plate")
 	main.call("start_new_campaign")
 	var gate_guard := 0
 	while main.get("screen_name") != "command_center" and gate_guard < 180:
