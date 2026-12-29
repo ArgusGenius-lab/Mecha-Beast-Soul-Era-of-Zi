@@ -76,6 +76,15 @@ var boss_cas := ""               # first CAS worn by the boss at alert Lv.1+
 var boss_cas_list: Array = []    # all boss CAS sets (2 at alert Lv.4)
 var dark_fusions_used := 0       # alert Lv.2+ dark pair fusions this battle
 var alert_elites_upgraded := 0   # ordinary enemies promoted at alert Lv.3+
+## Beginner strong guide (Chen 2026-12-29), stage 1 first attempt only:
+## a wounded scout is placed exactly one move + one attack away from
+## the guided unit so move -> attack -> kill always lands on turn 1,
+## and the enemy phase of turn 1 advances without attacking so a
+## zero-experience player is never hit before learning enemy ranges.
+var tutorial_active := false
+var tutorial_guided_uid := 0
+var tutorial_target_uid := 0
+var tutorial_dest := Vector2i(-1, -1)
 var protected_lost := false      # trapped ally fell (kill() removes it from units)
 var protected_focus_count := 0   # enemy attacks on protected ally this phase (focus cap)
 var formation := ""  # squad formation judged once at setup; fusion keeps it
@@ -215,6 +224,68 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 			u.hp = u.max_hp
 			u.atk = maxi(1, int(round(float(u.atk) * escale)))
 	_apply_alert()
+	tutorial_active = false
+	tutorial_guided_uid = 0
+	tutorial_target_uid = 0
+	tutorial_dest = Vector2i(-1, -1)
+	if bool(options.get("tutorial", false)) and str(stage_data.get("id", "")) == "s1" and alert_level == 0:
+		_setup_tutorial()
+
+## Place the guided kill: guided unit = tiger when deployed, else the
+## hardest-hitting player unit; target = a hyena scout repositioned
+## to guided.pos + (mov + rng) east (falling back to other offsets)
+## with HP trimmed to exactly one basic attack, so the scripted
+## move -> attack always destroys it. Only the first attempt with
+## hints on ever sees this arrangement; replays/alerts are untouched.
+func _setup_tutorial() -> void:
+	var guided: BattleUnit = null
+	for pu: BattleUnit in side_units("player"):
+		if pu.protected_ally:
+			continue
+		if pu.base_id == "tiger":
+			guided = pu
+			break
+		if guided == null or pu.atk > guided.atk:
+			guided = pu
+	var target: BattleUnit = null
+	for eu: BattleUnit in side_units("enemy"):
+		if eu.base_id == "hyena":
+			target = eu
+			break
+	if guided == null or target == null:
+		return
+	# Search reachable destinations (eastward first, so the lesson
+	# advances toward the enemy line) for one with a free adjacent
+	# tile at attack range for the scout. Terrain costs mean a
+	# straight mov+rng offset is not always reachable (stage 1 has a
+	# forest on the tiger's row).
+	var rng_value := eff_rng(guided)
+	var dests: Array = reachable(guided).keys()
+	dests.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if a.x != b.x:
+			return a.x > b.x
+		return absi(a.y - guided.pos.y) < absi(b.y - guided.pos.y))
+	for dest: Vector2i in dests:
+		if dest == guided.pos:
+			continue
+		for dir: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(-1, 0)]:
+			var spot: Vector2i = dest + dir * rng_value
+			if not in_bounds(spot) or bool(terrain(spot).block):
+				continue
+			var occ_spot := unit_at(spot)
+			if occ_spot != null and occ_spot != target:
+				continue
+			var target_from := target.pos
+			target.pos = spot
+			if not reachable(guided).has(dest):
+				target.pos = target_from
+				continue
+			tutorial_active = true
+			tutorial_guided_uid = guided.uid
+			tutorial_target_uid = target.uid
+			tutorial_dest = dest
+			target.hp = mini(target.hp, calc_damage(guided, target, 1.0, guided.element))
+			return
 
 ## Alert Lv.3+: promote two ordinary enemies to elite types (one
 ## shadow panther, one aegis guard). Deterministic stage order, basic
@@ -2952,6 +3023,36 @@ func _tile_danger(u: BattleUnit, p: Vector2i) -> float:
 	return danger
 
 func _ai_act(u: BattleUnit) -> void:
+	# Tutorial turn 1 (Chen 2026-12-29): enemies advance toward the
+	# player line but stop outside their own attack range and never
+	# attack, so the beginner's first enemy phase cannot hit anyone
+	# before they have learned to read the orange/red danger zone.
+	if tutorial_active and turn == 1:
+		var players0 := side_units("player")
+		var sources0: Array = []
+		for t0: BattleUnit in players0:
+			for cell0: Vector2i in occupied_cells(t0):
+				sources0.append(cell0)
+		var field0 := _cost_field(sources0, u)
+		var goal0 := u.pos
+		var goal_cost0 := 1.0e9
+		for p0: Vector2i in reachable(u):
+			var safe := true
+			for t1: BattleUnit in players0:
+				if footprint_dist(u.footprint, p0, t1.footprint, t1.pos) <= eff_rng(u):
+					safe = false
+					break
+			if not safe:
+				continue
+			var c0: float = float(field0.get(p0, 999))
+			if c0 < goal_cost0:
+				goal_cost0 = c0
+				goal0 = p0
+		if goal0 != u.pos:
+			_move_unit(u, goal0)
+		u.acted = true
+		u.moved = true
+		return
 	# Enemy fusions / CAS boss fire their skills when a target is in range
 	# (shaped or not); a failed cast falls through to move/attack.
 	for sid: Variant in skill_list(u):

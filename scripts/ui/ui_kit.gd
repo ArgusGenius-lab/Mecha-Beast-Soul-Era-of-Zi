@@ -528,5 +528,23 @@ static func audio_toggle_button(kind: String, min_size: Vector2 = Vector2(0, 46)
 			b.text = attack_sfx_toggle_label())
 	return b
 
+static func tutorial_toggle_label() -> String:
+	return T("tutorial.toggle_on" if SaveStore.is_tutorial_hints_enabled() else "tutorial.toggle_off")
+
+## Beginner-hints switch (Chen 2026-12-29): veterans turn the strong
+## guide and reminders off and play directly. Shared by the title
+## screen and the battle pause menu; persisted in SaveStore.
+static func tutorial_toggle_button(min_size: Vector2 = Vector2(0, 46), on_toggled: Callable = Callable()) -> Button:
+	var b := button(tutorial_toggle_label(), "ghost", min_size, 15)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.clip_text = true
+	touch_button(b)
+	b.pressed.connect(func() -> void:
+		SaveStore.set_tutorial_hints_enabled(not SaveStore.is_tutorial_hints_enabled())
+		b.text = tutorial_toggle_label()
+		if on_toggled.is_valid():
+			on_toggled.call())
+	return b
+
 static func stat_line(u: BattleUnit) -> String:
 	return T("攻 {a}  防 {d}  移 {m}  射 {r}", {"a": u.atk, "d": u.def, "m": u.mov, "r": u.rng})
