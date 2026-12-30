@@ -2456,6 +2456,31 @@ func _test_tutorial() -> void:
 	SaveStore._load()
 	_check(SaveStore.is_tutorial_hints_enabled(), "manual on survives reload")
 	SaveStore.set_tutorial_hints_enabled(hints_before)
+	# Two guides, dismissed separately (Chen 2026-12-30): fresh
+	# player gets both; finishing/skipping stage 1 leaves the
+	# stage-2 fusion guide on; toggle off silences both.
+	var s1_done_before: bool = SaveStore.is_tutorial_completed()
+	var s2_done_before: bool = SaveStore.is_fusion_tutorial_completed()
+	SaveStore.set_tutorial_hints_enabled(true)
+	SaveStore.set_tutorial_completed(false)
+	SaveStore.set_fusion_tutorial_completed(false)
+	_check(SaveStore.wants_tutorial_guide(0, 0, false), "fresh stage1 guide on")
+	_check(SaveStore.wants_tutorial_guide(1, 0, false), "fresh stage2 guide on")
+	SaveStore.set_tutorial_completed(true)
+	_check(not SaveStore.wants_tutorial_guide(0, 0, false), "stage1 guide done after finish/skip")
+	_check(SaveStore.wants_tutorial_guide(1, 0, false), "stage2 guide still on after stage1")
+	_check(SaveStore.is_tutorial_hints_enabled(), "hints stay on after stage1 guide")
+	SaveStore.set_tutorial_completed(false)
+	SaveStore.set_tutorial_hints_enabled(false)
+	_check(not SaveStore.wants_tutorial_guide(0, 0, false), "toggle off silences stage1 guide")
+	_check(not SaveStore.wants_tutorial_guide(1, 0, false), "toggle off silences stage2 guide")
+	SaveStore.set_tutorial_hints_enabled(true)
+	_check(not SaveStore.wants_tutorial_guide(0, 1, false), "alert never guides")
+	_check(not SaveStore.wants_tutorial_guide(1, 0, true), "replay never guides")
+	_check(not SaveStore.wants_tutorial_guide(2, 0, false), "stage3 has no guide")
+	SaveStore.set_tutorial_completed(s1_done_before)
+	SaveStore.set_fusion_tutorial_completed(s2_done_before)
+	SaveStore.set_tutorial_hints_enabled(hints_before)
 	for key: String in ["tutorial.basics", "tutorial.step_select", "tutorial.step_move", "tutorial.step_undo", "tutorial.step_attack", "tutorial.step_inspect", "tutorial.step_end", "tutorial.skip", "tutorial.toggle_on", "tutorial.toggle_off", "tutorial.all_acted"]:
 		_check(I18n.has_key(key), "tutorial key " + key)
 

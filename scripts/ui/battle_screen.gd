@@ -304,16 +304,14 @@ func _start() -> void:
 			if not boss_cas_list.has(cid2):
 				boss_cas_list.append(cid2)
 	var boss_cas := str(boss_cas_list[0]) if not boss_cas_list.is_empty() else ""
-	var want_tutorial := stage_index == 0 and alert_lv == 0 \
-		and SaveStore.is_tutorial_hints_enabled() \
-		and not SaveStore.is_tutorial_completed() \
-		and not campaign.is_replay(stage_index)
-	# Stage-2 fusion guide (Chen 2026-12-29): first attempt only,
-	# hints on, not yet completed; replays/alerts never lock.
-	var want_fusion_tutorial := stage_index == 1 and alert_lv == 0 \
-		and SaveStore.is_tutorial_hints_enabled() \
-		and not SaveStore.is_fusion_tutorial_completed() \
-		and not campaign.is_replay(stage_index)
+	# Stage 1 + stage 2 guides (Chen 2026-12-30): each runs on a
+	# first play until the player dismisses that stage's guide or
+	# turns the tutorial toggle off; skipping/finishing stage 1
+	# never disables the stage-2 fusion guide.
+	var want_tutorial := stage_index == 0 \
+		and SaveStore.wants_tutorial_guide(stage_index, alert_lv, campaign.is_replay(stage_index))
+	var want_fusion_tutorial := stage_index == 1 \
+		and SaveStore.wants_tutorial_guide(stage_index, alert_lv, campaign.is_replay(stage_index))
 	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000, {"blueprints": campaign.unlocked_blueprints(), "alert_level": alert_lv, "boss_cas": boss_cas, "boss_cas_list": boss_cas_list, "enemy_scale": campaign.enemy_scale_for(stage_index), "first_clear": not campaign.is_replay(stage_index), "tutorial": want_tutorial, "fusion_tutorial": want_fusion_tutorial})
 	_tutorial_step = ("fuse_select" if state.tutorial_guided_uid != 0 else "fuse_explain") if state.tutorial_active and state.tutorial_kind == "s2fusion" else ("select" if state.tutorial_active else "")
 	if alert_lv == 1:
