@@ -132,6 +132,21 @@ static func derive_tutorial_hints_enabled(candidate: Dictionary) -> bool:
 		return bool(candidate.tutorial_hints_enabled)
 	return true
 
+## Whether a stage's locked guide should run (Chen 2026-12-30):
+## stage 1 and stage 2 each guide on a first play until the player
+## dismisses that stage's guide (skip or finish) or turns the
+## tutorial toggle off. Finishing/skipping stage 1 never disables
+## the stage-2 fusion guide; the toggle off disables both.
+func wants_tutorial_guide(stage_index: int, alert_level: int, is_replay: bool) -> bool:
+	if not is_tutorial_hints_enabled() or alert_level > 0 or is_replay:
+		return false
+	match stage_index:
+		0:
+			return not is_tutorial_completed()
+		1:
+			return not is_fusion_tutorial_completed()
+	return false
+
 func is_tutorial_hints_enabled() -> bool:
 	return bool(_data.get("tutorial_hints_enabled", true))
 
