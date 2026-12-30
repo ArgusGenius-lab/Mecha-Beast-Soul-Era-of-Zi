@@ -66,15 +66,15 @@ func _load() -> void:
 	_data.tutorial_version = clampi(int(candidate.get("tutorial_version", 0)) if candidate.get("tutorial_version", 0) is int or candidate.get("tutorial_version", 0) is float else 0, 0, TUTORIAL_VERSION)
 	var camp: Variant = candidate.get("campaign", {})
 	_data.campaign = camp if camp is Dictionary else {}
-	# Beginner hints (Chen 2026-12-29): new players default on. An old
-	# save without the field defaults on only when nothing was ever
-	# cleared, so veterans are not suddenly locked into guidance or
-	# lose the auto end-turn they are used to.
-	if candidate.get("tutorial_hints_enabled", null) is bool:
-		_data.tutorial_hints_enabled = bool(candidate.tutorial_hints_enabled)
-	else:
-		var cleared: Variant = (_data.campaign as Dictionary).get("cleared", {})
-		_data.tutorial_hints_enabled = not (cleared is Dictionary and not (cleared as Dictionary).is_empty())
+	# Beginner hints (Chen 2026-12-30): a first-time player always
+	# starts with the guide on; veterans turn it off themselves on
+	# the title screen or in the battle pause menu. A save that
+	# never recorded a choice defaults on, even with cleared stages
+	# (cleared stages never re-trigger the locked guide, and the
+	# skip button stays visible). An explicitly saved choice is
+	# always respected, so a veteran who turned it off is never
+	# forced back on.
+	_data.tutorial_hints_enabled = derive_tutorial_hints_enabled(candidate)
 	# Stage-2 fusion guide (Chen 2026-12-29): old saves that already
 	# cleared stage 2 count as done, so veterans are never locked.
 	if candidate.get("fusion_tutorial_completed", null) is bool:
@@ -124,6 +124,13 @@ func is_fusion_tutorial_completed() -> bool:
 func set_fusion_tutorial_completed(completed: bool) -> void:
 	_data.fusion_tutorial_completed = completed
 	save()
+
+## Pure rule behind the load-time default, kept static so tests can
+## pin every save shape: explicit choice wins, no choice means on.
+static func derive_tutorial_hints_enabled(candidate: Dictionary) -> bool:
+	if candidate.get("tutorial_hints_enabled", null) is bool:
+		return bool(candidate.tutorial_hints_enabled)
+	return true
 
 func is_tutorial_hints_enabled() -> bool:
 	return bool(_data.get("tutorial_hints_enabled", true))

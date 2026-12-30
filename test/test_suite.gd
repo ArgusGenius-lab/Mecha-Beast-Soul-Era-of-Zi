@@ -2439,11 +2439,23 @@ func _test_tutorial() -> void:
 	SaveStore.set_fusion_tutorial_completed(false)
 	for key3: String in ["tutorial.fuse_intro", "tutorial.fuse_duration", "tutorial.fuse_unmoved", "tutorial.fuse_menu", "tutorial.fuse_pick", "tutorial.fuse_can_move", "tutorial.fuse_moved_note", "tutorial.fuse_done", "tutorial.fuse_time_limit", "tutorial.fuse_rules_ok"]:
 		_check(I18n.has_key(key3), "fusion tutorial key " + key3)
-	# Hints toggle persistence + veteran default derivation.
+	# Hints default rule (Chen 2026-12-30): first play always on,
+	# veterans turn it off themselves, explicit choice respected.
+	_check(SaveStore.derive_tutorial_hints_enabled({}), "fresh save tutorial hints on")
+	_check(SaveStore.derive_tutorial_hints_enabled({"campaign": {"cleared": {"s1": true, "s2": true}}}), "old save without choice defaults on")
+	_check(not SaveStore.derive_tutorial_hints_enabled({"tutorial_hints_enabled": false, "campaign": {"cleared": {"s1": true}}}), "manual off respected")
+	_check(SaveStore.derive_tutorial_hints_enabled({"tutorial_hints_enabled": true}), "manual on respected")
+	_check(SaveStore.derive_tutorial_hints_enabled({"tutorial_hints_enabled": "yes"}), "corrupt hints field defaults on")
+	var hints_before: bool = SaveStore.is_tutorial_hints_enabled()
 	SaveStore.set_tutorial_hints_enabled(false)
 	_check(not SaveStore.is_tutorial_hints_enabled(), "tutorial hints off persisted")
+	SaveStore._load()
+	_check(not SaveStore.is_tutorial_hints_enabled(), "manual off survives reload")
 	SaveStore.set_tutorial_hints_enabled(true)
 	_check(SaveStore.is_tutorial_hints_enabled(), "tutorial hints on persisted")
+	SaveStore._load()
+	_check(SaveStore.is_tutorial_hints_enabled(), "manual on survives reload")
+	SaveStore.set_tutorial_hints_enabled(hints_before)
 	for key: String in ["tutorial.basics", "tutorial.step_select", "tutorial.step_move", "tutorial.step_undo", "tutorial.step_attack", "tutorial.step_inspect", "tutorial.step_end", "tutorial.skip", "tutorial.toggle_on", "tutorial.toggle_off", "tutorial.all_acted"]:
 		_check(I18n.has_key(key), "tutorial key " + key)
 
