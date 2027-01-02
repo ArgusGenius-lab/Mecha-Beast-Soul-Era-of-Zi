@@ -500,7 +500,8 @@ func _update_bubble_text() -> void:
 	# with the typewriter + read rest, and the next line cancels any
 	# speech still running, so voice and page never wait on each other.
 	# No voice for the language -> mechanical blips as before.
-	_tts_active = AudioDirector.speak_story_text(_speaker_key, _speaker_alert, text)
+	_tts_active = AudioDirector.speak_story_text(_speaker_key, _speaker_alert, text,
+		type_seconds(text) + hold_seconds(text))
 	if _reduced:
 		_typing = false
 		_bubble_body.visible_characters = -1

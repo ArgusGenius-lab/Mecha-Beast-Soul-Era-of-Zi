@@ -606,21 +606,79 @@ static func story_tts_voice(profile: String) -> Dictionary:
 	return (STORY_TTS_VOICES.get(profile, STORY_TTS_VOICES["commander"]) as Dictionary).duplicate()
 
 
-## Strip placeholders / markup so the voice reads words, not syntax.
+## Strip placeholders / markup and stage directions so the voice reads
+## words, not syntax or actions: {趴下} / （突然回頭，九尾全張）style
+## action notes stay on the subtitle but are never read aloud
+## (Chen 2027-01-02). Quote marks go too; TTS pauses oddly on them.
 static func clean_spoken_text(text: String) -> String:
 	var out := text
-	for pattern: String in ["\\{[^}]*\\}", "\\[[^\\]]*\\]", "%[sdif]", "\\*+"]:
+	for pattern: String in ["\\{[^}]*\\}", "｛[^｝]*｝", "\\[[^\\]]*\\]",
+			"（[^）]*）", "\\([^)]*\\)", "%[sdif]", "\\*+", "[『』「」“”]"]:
 		var re := RegEx.new()
 		if re.compile(pattern) == OK:
 			out = re.sub(out, "", true)
-	return out.strip_edges()
+	out = out.replace("——", "，").replace("--", "，")
+	return out.strip_edges().lstrip("，、；：").strip_edges()
+
+
+## Baseline TTS reading speed at rate 1.0, spoken characters per
+## second per language (browser voices, measured feel).
+const STORY_TTS_CHARS_PER_SEC := {
+	"zh_TW": 5.0, "zh_CN": 5.0, "en": 14.0, "ja": 6.0, "ko": 5.5,
+}
+const STORY_TTS_RATE_MIN := 1.10 # always a touch faster than default
+const STORY_TTS_RATE_MAX := 2.10 # cap: faster stops being intelligible
+
+
+## Seconds the subtitle spends on screen for a line: typewriter time
+## (same pacing constants as MangaPage) plus the read rest. Used when
+## the caller does not pass the real on-screen duration.
+static func story_subtitle_seconds(text: String) -> float:
+	var type_time := 0.0
+	var weighted := 0.0
+	for i in range(text.length()):
+		var code := text.unicode_at(i)
+		var cjk := (code >= 0x2E80 and code <= 0x9FFF) or (code >= 0xAC00 and code <= 0xD7AF) \
+			or (code >= 0xF900 and code <= 0xFAFF) or (code >= 0xFF00 and code <= 0xFF65)
+		type_time += 0.038 if cjk else 0.013
+		weighted += 1.0 if cjk else 0.45
+		var ch := text[i]
+		if "。！？.!?…".contains(ch):
+			type_time += 0.18
+		elif "，、,;；：:\n".contains(ch):
+			type_time += 0.10
+	return type_time + clampf(0.65 + weighted * 0.022, 0.9, 2.2)
+
+
+## TTS rate so the voice finishes about when the subtitle does
+## (Chen 2027-01-02 "加快，跟字幕一樣速度"): needed speed from the
+## spoken length over the on-screen seconds, character flavour kept
+## as a relative factor, clamped so it never races past intelligible.
+static func story_tts_rate(locale: String, spoken: String,
+		target_seconds: float, profile: String) -> float:
+	var cps := float(STORY_TTS_CHARS_PER_SEC.get(locale, 6.0))
+	var target := maxf(target_seconds, 0.4)
+	var needed := float(maxi(spoken.length(), 1)) / (cps * target)
+	var flavour := float(story_tts_voice(profile).rate)
+	return clampf(needed * flavour, STORY_TTS_RATE_MIN, STORY_TTS_RATE_MAX)
 
 
 ## Read the full story line aloud in the current language. Returns
 ## false when TTS is unavailable for that language so the caller can
 ## fall back to mechanical blips. Advancing cancels the previous line
 ## (cancel before speak), so lines never stack.
-func speak_story_text(speaker: String, alert: bool, text: String) -> bool:
+func speak_story_text(speaker: String, alert: bool, text: String,
+		target_seconds: float = 0.0) -> bool:
+	var profile := story_voice_profile(speaker, alert)
+	# System / narration goes back to the electronic beep-beep typing
+	# sound, never read aloud (Chen 2027-01-02). Returning true keeps
+	# callers from layering a second fallback phrase on top; the manga
+	# typewriter tick already ticks under it.
+	if profile == "system":
+		_cancel_speech()
+		var played := play_story_line(speaker, alert, text.length())
+		_last_story_audio["kind"] = "system_beep"
+		return played
 	var spoken := clean_spoken_text(text)
 	if spoken.is_empty():
 		return false
@@ -629,12 +687,14 @@ func speak_story_text(speaker: String, alert: bool, text: String) -> bool:
 	if not _unlocked and not _headless:
 		return false
 	_story_phrase_generation += 1 # cancel any blip phrase in flight
-	var profile := story_voice_profile(speaker, alert)
 	var voice := story_tts_voice(profile)
-	var lang := voice_locale_for(I18n.current_locale())
-	_last_story_audio = {"profile": profile, "locale": I18n.current_locale(),
+	var locale := I18n.current_locale()
+	var lang := voice_locale_for(locale)
+	var target := target_seconds if target_seconds > 0.0 else story_subtitle_seconds(text)
+	var rate := story_tts_rate(locale, spoken, target, profile)
+	_last_story_audio = {"profile": profile, "locale": locale,
 		"kind": "tts", "text": spoken, "lang": lang,
-		"pitch": float(voice.pitch), "rate": float(voice.rate)}
+		"pitch": float(voice.pitch), "rate": rate, "target_seconds": target}
 	if _headless:
 		return true
 	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
@@ -657,7 +717,7 @@ func speak_story_text(speaker: String, alert: bool, text: String) -> bool:
   return true;
 })()
 """ % [JSON.stringify(lang), JSON.stringify(spoken),
-			str(float(voice.pitch)), str(float(voice.rate))]
+			str(float(voice.pitch)), str(rate)]
 		return bool(js.eval(script))
 	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 		var voices := DisplayServer.tts_get_voices_for_language(lang)
@@ -667,7 +727,7 @@ func speak_story_text(speaker: String, alert: bool, text: String) -> bool:
 			return false
 		DisplayServer.tts_stop()
 		DisplayServer.tts_speak(spoken, str(voices[0]), 100,
-			float(voice.pitch), float(voice.rate))
+			float(voice.pitch), rate)
 		return true
 	return false
 
