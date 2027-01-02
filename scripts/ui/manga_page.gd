@@ -11,6 +11,15 @@ const PAGE := Rect2(30, 22, 1220, 676)
 const PER_PAGE := 4
 const PAPER := Color("ece5d3")
 const INK := Color("14161c")
+# Typewriter pacing (Chen 2027-01-02 "像打字一樣，字一打完就換下一格"):
+# bubble text types out character by character, rests just long enough
+# to read, then the page advances on its own -- no repeated tapping.
+const TYPE_CJK_INTERVAL := 0.038 # zh / ja / ko, ~26 chars per second
+const TYPE_LATIN_INTERVAL := 0.013 # en, ~77 chars per second
+const TYPE_PAUSE_SENTENCE := 0.18 # 。！？.!? …
+const TYPE_PAUSE_CLAUSE := 0.10 # ，、,;；：:
+
+signal auto_advance
 
 var _lines: Array = []
 var _focus := 0
@@ -45,6 +54,13 @@ var _bubble_body: Label
 var _bubble_pop := 1.0
 var _hint: Label
 var _started := false
+# Typewriter state for the focused bubble.
+var _full_text := ""
+var _char_times: Array = [] # cumulative reveal time per character
+var _type_elapsed := 0.0
+var _typing := false
+var _hold_left := 0.0
+var _auto_sent := false
 
 static func is_comic_segment(sequence: Array) -> bool:
 	if sequence.size() < 3:
@@ -57,6 +73,35 @@ static func is_comic_segment(sequence: Array) -> bool:
 
 static func page_count(total: int) -> int:
 	return maxi(1, int(ceil(float(total) / float(PER_PAGE))))
+
+static func _is_cjk(code: int) -> bool:
+	return (code >= 0x2E80 and code <= 0x9FFF) or (code >= 0xAC00 and code <= 0xD7AF) \
+		or (code >= 0xF900 and code <= 0xFAFF) or (code >= 0xFF00 and code <= 0xFF65)
+
+## Seconds to type the whole line out, punctuation pauses included.
+static func type_seconds(text: String) -> float:
+	var total := 0.0
+	for i in range(text.length()):
+		total += _char_delay(text, i)
+	return total
+
+static func _char_delay(text: String, i: int) -> float:
+	var ch := text[i]
+	var delay := TYPE_CJK_INTERVAL if _is_cjk(text.unicode_at(i)) else TYPE_LATIN_INTERVAL
+	if "。！？.!?…".contains(ch):
+		delay += TYPE_PAUSE_SENTENCE
+	elif "，、,;；：:\n".contains(ch):
+		delay += TYPE_PAUSE_CLAUSE
+	return delay
+
+## Rest after typing finishes, scaled by reading load (a latin character
+## counts about half a CJK one), clamped so short lines do not flash by
+## and long lines do not stall the page.
+static func hold_seconds(text: String) -> float:
+	var weighted := 0.0
+	for i in range(text.length()):
+		weighted += 1.0 if _is_cjk(text.unicode_at(i)) else 0.45
+	return clampf(0.65 + weighted * 0.022, 0.9, 2.2)
 
 ## Slanted staggered panel rects (normalized to PAGE) per panel count and
 ## page variant, so consecutive pages do not share one grid.
@@ -172,7 +217,45 @@ func set_focus(i: int, instant: bool = false) -> void:
 	# while the camera is already moving (no delay, no waiting).
 	_bubble_pop = minf(_bubble_pop, 0.72)
 
+func is_typing() -> bool:
+	return _typing
+
+## Tap while typing: finish the line instantly, then the normal read
+## rest runs before auto-advancing (a second tap skips the rest).
+func complete_typing() -> void:
+	if not _typing:
+		return
+	_typing = false
+	_bubble_body.visible_characters = -1
+	_hold_left = hold_seconds(_full_text)
+
+## Segment skipped or finished: never auto-advance behind the next scene.
+func stop_auto() -> void:
+	_auto_sent = true
+	_typing = false
+	_hold_left = 0.0
+
+func _advance_typewriter(delta: float) -> void:
+	if _auto_sent or _lines.is_empty():
+		return
+	if _typing:
+		_type_elapsed += delta
+		var shown := 0
+		while shown < _char_times.size() and float(_char_times[shown]) <= _type_elapsed:
+			shown += 1
+		_bubble_body.visible_characters = shown
+		if shown >= _full_text.length():
+			_typing = false
+			_bubble_body.visible_characters = -1
+			_hold_left = hold_seconds(_full_text)
+	elif _hold_left > 0.0:
+		_hold_left -= delta
+		if _hold_left <= 0.0:
+			_auto_sent = true
+			auto_advance.emit()
+
 func _process(delta: float) -> void:
+	_advance_typewriter(delta)
 	if _reduced:
 		return
 	_time += delta
@@ -374,6 +457,24 @@ func _update_bubble_text() -> void:
 	_bubble_speaker.add_theme_color_override("font_color", accent.darkened(0.25))
 	var text := UiKit.T(str(line.get("text", "")))
 	_bubble_body.text = text
+	# Typewriter: reveal character by character, rest, auto-advance.
+	# Reduced motion shows the full line at once with the same rest.
+	_full_text = text
+	_auto_sent = false
+	_type_elapsed = 0.0
+	_char_times.clear()
+	if _reduced:
+		_typing = false
+		_bubble_body.visible_characters = -1
+		_hold_left = hold_seconds(text)
+	else:
+		var acc := 0.0
+		for i in range(text.length()):
+			acc += _char_delay(text, i)
+			_char_times.append(acc)
+		_typing = not text.is_empty()
+		_bubble_body.visible_characters = 0
+		_hold_left = hold_seconds(text) if text.is_empty() else 0.0
 	# Bubble flavour by speaker: resonance = thought bubble (soft, dashed
 	# feel via pale fill), system/narration = mechanical caption plate,
 	# everyone else = white speech bubble with ink border.
