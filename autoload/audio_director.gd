@@ -415,6 +415,53 @@ const STORY_LOCALE_TONE := {
 var _last_story_audio := {}
 var _story_blip_msec := -1000
 var _story_tick_msec := -1000
+var _story_phrase_generation := 0
+# Story BGM ducking (Chen 2027-01-02): while any story dialogue or comic
+# segment is on screen the music bus eases down to 35% of its normal
+# level so the mechanical voices sit on top, then eases back when the
+# segment ends. Reference-counted so overlapping segments never restore
+# early; the music switch still mutes outright when off.
+const STORY_DUCK_LINEAR := 0.35
+var _story_duck_refs := 0
+var _story_duck_factor := 1.0
+
+
+func _process(delta: float) -> void:
+	advance_story_duck(delta)
+
+
+## Ease the duck factor toward its target; split out of _process so the
+## headless suite can drive it deterministically.
+func advance_story_duck(delta: float) -> void:
+	var target := story_duck_target()
+	if is_equal_approx(_story_duck_factor, target):
+		return
+	# Frame-rate independent smoothing, roughly a 0.45s settle.
+	var weight := 1.0 - exp(-7.0 * maxf(delta, 0.0))
+	_story_duck_factor = lerpf(_story_duck_factor, target, weight)
+	if absf(_story_duck_factor - target) < 0.005:
+		_story_duck_factor = target
+	_apply_bus_settings()
+
+
+func story_duck_target() -> float:
+	return STORY_DUCK_LINEAR if _story_duck_refs > 0 else 1.0
+
+
+func story_duck_factor() -> float:
+	return _story_duck_factor
+
+
+func story_duck_active() -> bool:
+	return _story_duck_refs > 0
+
+
+func begin_story_duck() -> void:
+	_story_duck_refs += 1
+
+
+func end_story_duck() -> void:
+	_story_duck_refs = maxi(0, _story_duck_refs - 1)
 
 
 static func story_voice_profile(speaker: String, alert: bool = false) -> String:
@@ -443,20 +490,64 @@ func last_story_audio() -> Dictionary:
 
 ## One short mechanical voice blip for the current speaker, throttled to
 ## the language's pace so fast typing never stacks into noise.
-func play_story_blip(speaker: String, alert: bool = false) -> bool:
+func play_story_blip(speaker: String, alert: bool = false, force: bool = false, volume_db: float = -10.0) -> bool:
 	var profile := story_voice_profile(speaker, alert)
 	var locale := I18n.current_locale()
 	var tone := story_locale_tone(locale)
 	_last_story_audio = {"profile": profile, "locale": locale,
 		"pitch": float(tone.pitch), "pace_ms": int(tone.pace_ms),
-		"cue": "story.voice." + profile}
+		"cue": "story.voice." + profile, "kind": "blip"}
 	if bool(TuningStore.get_value("audio.master.muted", false)) or not is_attack_sfx_enabled():
 		return false
 	var now := Time.get_ticks_msec()
-	if now - _story_blip_msec < int(tone.pace_ms):
+	if not force and now - _story_blip_msec < int(tone.pace_ms):
 		return true # throttled, not an error
 	_story_blip_msec = now
-	return play_cue("story.voice." + profile, float(tone.pitch) * randf_range(0.98, 1.02), -10.0)
+	return play_cue("story.voice." + profile, float(tone.pitch) * randf_range(0.98, 1.02), volume_db)
+
+
+## Ordinary dialogue-box story line (Chen 2027-01-02): no typewriter, so
+## the speaker speaks one short mechanical phrase as the line appears —
+## 2-4 blips scaled by line length, quieter than the comic voices so it
+## never stacks over attack sounds. Advancing quickly cancels the rest
+## of the previous phrase; reduced motion keeps a single prompt blip.
+func play_story_line(speaker: String, alert: bool = false, text_length: int = 0) -> bool:
+	_story_phrase_generation += 1
+	var generation := _story_phrase_generation
+	var profile := story_voice_profile(speaker, alert)
+	var locale := I18n.current_locale()
+	var tone := story_locale_tone(locale)
+	var blips := clampi(2 + text_length / 28, 2, 4)
+	if bool(TuningStore.get_value("ui.reduced_motion", false)):
+		blips = 1
+	_last_story_audio = {"profile": profile, "locale": locale,
+		"pitch": float(tone.pitch), "pace_ms": int(tone.pace_ms),
+		"cue": "story.voice." + profile, "kind": "line", "blips": blips}
+	if bool(TuningStore.get_value("audio.master.muted", false)) or not is_attack_sfx_enabled():
+		return false
+	if not play_story_blip(speaker, alert, true, -12.0):
+		return false
+	_last_story_audio["kind"] = "line"
+	_last_story_audio["blips"] = blips
+	if _headless or blips <= 1:
+		return true
+	_speak_story_phrase(speaker, alert, blips - 1, generation)
+	return true
+
+
+func _speak_story_phrase(speaker: String, alert: bool, remaining: int, generation: int) -> void:
+	var pace := float(story_locale_tone(I18n.current_locale()).pace_ms) / 1000.0
+	await get_tree().create_timer(pace * 1.6).timeout
+	if generation != _story_phrase_generation or remaining <= 0:
+		return
+	play_story_blip(speaker, alert, true, -12.0)
+	if remaining > 1:
+		_speak_story_phrase(speaker, alert, remaining - 1, generation)
+
+
+## Stop any in-flight dialogue phrase (skip / segment end).
+func stop_story_voice() -> void:
+	_story_phrase_generation += 1
 
 
 ## Light mechanical typewriter tick under the voice blips.
@@ -1023,7 +1114,11 @@ func _apply_bus_settings() -> void:
 	for bus_name: String in mappings:
 		var index := AudioServer.get_bus_index(bus_name)
 		if index >= 0:
-			var duck := 8.0 if bus_name == "Music" and _paused else 0.0
+			var duck := 0.0
+			if bus_name == "Music":
+				# Pause duck and story duck overlap by taking the deeper
+				# one, never summing into near-silence.
+				duck = maxf(8.0 if _paused else 0.0, -linear_to_db(maxf(_story_duck_factor, 0.01)))
 			AudioServer.set_bus_volume_db(index, float(TuningStore.get_value(mappings[bus_name], 0.0)) - duck)
 	var music_bus := AudioServer.get_bus_index("Music")
 	if music_bus >= 0:
