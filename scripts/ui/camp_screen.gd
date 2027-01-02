@@ -228,6 +228,7 @@ func _refresh_resources() -> void:
 		res_label.clip_text = true
 		res_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		res_label.custom_minimum_size.x = 104 if UiKit.ui_scale() > 1.0 else 104
+		UiKit.fit_label_width(res_label, 10 if UiKit.ui_scale() > 1.0 else 13, 104)
 		row.add_child(res_label)
 		_res_box.add_child(row)
 
