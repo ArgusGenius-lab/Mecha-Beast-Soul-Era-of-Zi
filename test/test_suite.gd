@@ -4505,8 +4505,9 @@ func _test_audio() -> void:
 	var battle := AudioDirector.cue_stream("music.gameplay") as AudioStreamWAV
 	_check(title != null and title.loop_mode == AudioStreamWAV.LOOP_FORWARD, "title music synthesized loop")
 	_check(battle != null and battle.loop_mode == AudioStreamWAV.LOOP_FORWARD, "battle music synthesized loop")
-	_check(title != null and absf(title.get_length() - 16.0) < 0.05, "title music 8 bars at 120bpm")
-	_check(battle != null and battle.get_length() > 13.0 and battle.get_length() < 14.5, "battle music 8 bars at 144bpm")
+	_check(title != null and absf(title.get_length() - 32.0 * 60.0 / AudioDirector.TITLE_BPM) < 0.05, "title music 8 bars light tempo")
+	_check(battle != null and absf(battle.get_length() - 32.0 * 60.0 / AudioDirector.BATTLE_BPM) < 0.05, "battle music 8 bars light tempo")
+	_check(AudioDirector.TITLE_BPM >= 124.0 and AudioDirector.BATTLE_BPM >= 148.0, "bgm lighter faster tempos")
 	_check(AudioDirector.cue_volume_linear("music.title") >= 0.5 and AudioDirector.cue_volume_linear("music.title") <= 0.6, "title music volume 50-60 percent")
 	_check(AudioDirector.cue_volume_linear("music.gameplay") >= 0.5 and AudioDirector.cue_volume_linear("music.gameplay") <= 0.6, "battle music volume 50-60 percent")
 	for cue_id: String in ["fusion.transform", "fusion.transform.tier3", "fusion.transform.tier4", "ultimate.cast"]:
@@ -4555,6 +4556,19 @@ func _test_audio() -> void:
 	_check(AudioDirector.play_story_blip("烈虎"), "story blip plays")
 	_check(str(AudioDirector.last_story_audio().get("profile", "")) == "tiger", "story blip profile recorded")
 	_check(AudioDirector.play_story_tick(), "story tick plays")
+	# Chen 2027-01-02 playtest: voice must sit clearly above the tick.
+	_check(AudioDirector.STORY_VOICE_DB > AudioDirector.STORY_TICK_DB + 12.0, "story voice well above tick level")
+	_check(AudioDirector.STORY_LINE_DB > AudioDirector.STORY_TICK_DB + 12.0, "dialogue voice well above tick level")
+	_check(float(AudioDirector.last_story_audio().get("volume_db", -99.0)) > AudioDirector.STORY_TICK_DB + 12.0, "played blip records loud level")
+	var voice_peak := 0
+	var voice_data := (AudioDirector.cue_stream("story.voice.tiger") as AudioStreamWAV).data
+	for i in range(0, voice_data.size() - 1, 2):
+		voice_peak = maxi(voice_peak, absi(voice_data.decode_s16(i)))
+	var tick_peak := 0
+	var tick_data := (AudioDirector.cue_stream("story.tick") as AudioStreamWAV).data
+	for i in range(0, tick_data.size() - 1, 2):
+		tick_peak = maxi(tick_peak, absi(tick_data.decode_s16(i)))
+	_check(voice_peak > tick_peak * 2, "voice stream peak dominates tick stream")
 	I18n.set_locale("ja", false)
 	AudioDirector.play_story_blip("幻狐")
 	_check(str(AudioDirector.last_story_audio().get("locale", "")) == "ja" and float(AudioDirector.last_story_audio().get("pitch", 0.0)) > 1.0, "story blip follows language")
@@ -4574,7 +4588,7 @@ func _test_audio() -> void:
 	_check(str(AudioDirector.last_story_audio().get("profile", "")) == "resonance", "resonance dialogue voice")
 	_check(not AudioDirector.story_duck_active() and is_equal_approx(AudioDirector.story_duck_target(), 1.0), "story duck idle at full volume")
 	AudioDirector.begin_story_duck()
-	_check(AudioDirector.story_duck_active() and AudioDirector.story_duck_target() >= 0.30 and AudioDirector.story_duck_target() <= 0.40, "story duck target 30-40 percent")
+	_check(AudioDirector.story_duck_active() and AudioDirector.story_duck_target() >= 0.20 and AudioDirector.story_duck_target() <= 0.30, "story duck target 20-30 percent")
 	for _i in range(60):
 		AudioDirector.advance_story_duck(1.0 / 60.0)
 	_check(absf(AudioDirector.story_duck_factor() - AudioDirector.STORY_DUCK_LINEAR) < 0.01, "story duck eases down to target")
@@ -4712,6 +4726,7 @@ func _test_seal_story() -> void:
 	_check(mp._slide == 1.0 and mp._prev_page == -1, "manga page turn settles")
 	_check(absf(mp._focus_f - 4.0) < 0.05, "manga focus settles on panel")
 	_check(not mp._dots_cache.is_empty() and mp._tex_cache.size() == 7, "manga draw caches prewarmed")
+	_check(mp._dots_cache.values().all(func(m: Variant) -> bool: return m is ArrayMesh), "halftone baked to one mesh per panel")
 	mp.queue_free()
 	# Typewriter flow (Chen 2027-01-02): bubble types out, rests to be
 	# read, then auto-advances; tap completes, next tap hurries on.
