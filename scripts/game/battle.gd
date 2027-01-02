@@ -94,6 +94,8 @@ var tutorial_kind := ""  # "s1" beginner guide / "s2fusion" fusion guide
 var tutorial_guided_uid := 0
 var tutorial_target_uid := 0
 var tutorial_dest := Vector2i(-1, -1)
+var seal_phase := 0  # stage10 ch4: 1 = boss alive, 2 = anchors revealed
+var seal_reinforced := false
 var protected_lost := false      # trapped ally fell (kill() removes it from units)
 var protected_focus_count := 0   # enemy attacks on protected ally this phase (focus cap)
 var formation := ""  # squad formation judged once at setup; fusion keeps it
@@ -144,6 +146,8 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 			if not features.has(feat):
 				features.append(feat)
 	protected_lost = false
+	seal_phase = 1 if goal == "seal_anchors" else 0
+	seal_reinforced = false
 	protected_focus_count = 0
 	formation = ""
 	formation_element = ""
@@ -232,6 +236,20 @@ func setup(stage_data: Dictionary, roster: Array, seed_value: int = 7, options: 
 			u.max_hp = maxi(1, int(round(float(u.max_hp) * escale)))
 			u.hp = u.max_hp
 			u.atk = maxi(1, int(round(float(u.atk) * escale)))
+	var en_bonus := int(stage_data.get("player_en_bonus", 0))
+	if en_bonus > 0:
+		for pu3: BattleUnit in side_units("player"):
+			if not pu3.protected_ally:
+				pu3.en = mini(pu3.max_en, pu3.en + en_bonus)
+	var boss_hp_mult := float(stage_data.get("boss_hp_mult", 1.0))
+	var boss_atk_mult := float(stage_data.get("boss_atk_mult", 1.0))
+	if boss_hp_mult != 1.0 or boss_atk_mult != 1.0:
+		for bu: BattleUnit in side_units("enemy"):
+			if bu.boss:
+				bu.max_hp = maxi(1, int(round(float(bu.max_hp) * boss_hp_mult)))
+				bu.hp = bu.max_hp
+				bu.atk = maxi(1, int(round(float(bu.atk) * boss_atk_mult)))
+				bu.def = maxi(1, int(round(float(bu.def) * boss_atk_mult)))
 	_apply_alert()
 	# Supply stations spawn after scaling/alert buffs: fixed HP, never
 	# counted in enemy_total, never wear CAS, never act.
@@ -1217,10 +1235,68 @@ func end_turn(side: String) -> void:
 			else:
 				zones[p] = stack
 
+## Stage10 ch4 phase 2: distinct player units standing on anchor (B)
+## tiles; a fusion counts as one unit even if it covers two anchors.
+func seal_anchor_tiles() -> Array:
+	var anchors: Array = []
+	for y in range(rows.size()):
+		for x in range(cols):
+			if str(terrain(Vector2i(x, y)).id) == "base":
+				anchors.append(Vector2i(x, y))
+	return anchors
+
+func seal_anchors_held() -> int:
+	var anchors := seal_anchor_tiles()
+	var held := 0
+	var used: Dictionary = {}
+	for a: Vector2i in anchors:
+		for u: BattleUnit in side_units("player"):
+			if u.protected_ally or used.has(u.uid):
+				continue
+			if occupied_cells(u).has(a):
+				used[u.uid] = true
+				held += 1
+				break
+	return held
+
+## Stage10 ch4 turn-2 dark-fusion reinforcements (script mid-1): two
+## pre-fused enemy pairs arrive; effect applies before dialogue plays.
+func _seal_reinforce() -> void:
+	if seal_reinforced or not bool(stage.get("seal_reinforce", false)):
+		return
+	seal_reinforced = true
+	var pairs := [["aegis_guard", "defense_turret", Vector2i(12, 1)], ["orbital_lancer", "storm_raptor", Vector2i(12, 6)]]
+	for spec: Array in pairs:
+		var parts: Array = []
+		for i in range(2):
+			var part := BattleUnit.build(str(spec[i]), "enemy")
+			part.uid = next_uid
+			next_uid += 1
+			part.pos = (spec[2] as Vector2i) + Vector2i(0, i)
+			units.append(part)
+			parts.append(part)
+		var f := make_fused(parts, parts[0], true, parts)
+		f.pos = spec[2]
+		f.tint = Color("c44aff")
+		f.acted = false
+		f.moved = false
+		units.erase(parts[0])
+		units.erase(parts[1])
+		units.append(f)
+		var data := _fusion_event_data(f, parts, true)
+		data["dark"] = true
+		event.emit("fuse", data)
+		say(I18n.t("battle.dark_fusion", {"name": f.display_name}))
+	stats.enemy_total = int(stats.enemy_total) + 2
+
 func end_player_phase() -> void:
 	if phase != "player" or outcome != "":
 		return
-	if goal == "occupy":
+	if goal == "seal_anchors" and seal_phase >= 2:
+		if seal_anchors_held() >= 3:
+			_finish("victory")
+			return
+	if goal in ["occupy", "occupy_only"]:
 		# Same unit must hold the base two consecutive turns (five-language
 		# goal text); death or swapping holder resets the count.
 		var holder: BattleUnit = null
@@ -1286,6 +1362,8 @@ func _finish_enemy_phase() -> void:
 	phase = "player"
 	event.emit("phase", {"phase": "player", "turn": turn})
 	begin_turn("player")
+	if turn >= 2:
+		_seal_reinforce()
 	check_outcome()
 
 func check_outcome() -> bool:
@@ -1308,6 +1386,15 @@ func check_outcome() -> bool:
 	# ally is defeat even if every enemy died with it. Occupy only wins
 	# here via total annihilation (holding the base is end_player_phase);
 	# an unmet occupy goal plus a wipe falls through to defeat, no soft-lock.
+	if goal == "seal_anchors" and seal_phase == 1:
+		var boss_alive2 := false
+		for bu2: BattleUnit in side_units("enemy"):
+			if bu2.boss:
+				boss_alive2 = true
+		if not boss_alive2:
+			seal_phase = 2
+			say(I18n.t("battle.seal_anchors_revealed"))
+			event.emit("seal_phase", {"phase": 2})
 	match goal:
 		"occupy", "annihilate":
 			# Structures never block victory: a surviving supply
@@ -3216,6 +3303,11 @@ func _ai_act(u: BattleUnit) -> void:
 				score += 4.0
 			if t.is_fused():
 				score += 8.0
+			if goal == "occupy_only":
+				for cell2: Vector2i in occupied_cells(t):
+					if str(terrain(cell2).id) == "base":
+						score += 55.0
+						break
 			if score > best_score:
 				best_score = score
 				best_tile = p

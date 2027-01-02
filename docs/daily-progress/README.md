@@ -16,6 +16,7 @@
 | 2026-12-26 | — | [Muse](2026-12-26-claude.md) |
 | 2026-12-29 | — | [Muse](2026-12-29-claude.md) |
 | 2026-12-30 | — | [Muse](2026-12-30-claude.md) |
+| 2027-01-02 | — | [Muse](2027-01-02-claude.md) |
 
 ## 慣例
 - 每次工作後，依來源追加到當日檔案（`YYYY-MM-DD-manus.md` 或 `YYYY-MM-DD-claude.md`），並更新本索引。

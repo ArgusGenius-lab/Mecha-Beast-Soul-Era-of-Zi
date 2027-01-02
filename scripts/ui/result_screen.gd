@@ -116,6 +116,13 @@ func _ready() -> void:
 		var armor_unlocked := str(rw.get("armor_unlocked", ""))
 		if armor_unlocked != "":
 			v.add_child(UiKit.label(UiKit.T("result.armor_unlocked", {"name": GameData.item_name(armor_unlocked)}), 19, UiKit.GOLD))
+		var seal: Dictionary = rw.get("seal", {})
+		if not seal.is_empty():
+			v.add_child(UiKit.label(UiKit.T("中層封印 {n}/3", {"n": int(seal.get("progress", 0))}), 19, UiKit.GOLD))
+			if bool(seal.get("done", false)):
+				v.add_child(UiKit.wrap_label(UiKit.T("第 11 關與 AI 試煉塔已開啟"), 17, UiKit.CYAN))
+			elif int(seal.get("chapter_cleared", 0)) >= 1:
+				v.add_child(UiKit.wrap_label(UiKit.T("下一章：{name}", {"name": UiKit.T("第二章・封印錨點" if int(seal.chapter_cleared) == 1 else ("第三章・劍豪決鬥" if int(seal.chapter_cleared) == 2 else "第四章・三錨點共鳴"))}), 15, UiKit.CYAN))
 		if str(rw.get("codex_unlocked", "")) != "":
 			v.add_child(UiKit.label(UiKit.T("result.codex_unlocked"), 19, UiKit.GOLD))
 		if bool(rw.get("first", false)):

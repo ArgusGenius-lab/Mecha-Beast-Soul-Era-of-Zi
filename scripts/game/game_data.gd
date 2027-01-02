@@ -1268,7 +1268,7 @@ const STAGES: Array = [
 	{
 		"id": "s10", "enemy_scale": 0.85, "replay_enemy_scale": 0.92, "name": "雙劍流光與極限連擊", "goal": "boss", "deploy": 5, "par": 12, "captured": "fox",
 		"summary": "幻狐在迷霧迴廊後被劍豪機神俘獲!對決中層守護者『雙刀劍豪機神』,救援幻狐並擊破領主。",
-		"goal_text": "擊破雙刀劍豪機神,且被俘的幻狐必須存活", "replay_limit": 2,
+		"goal_text": "擊破雙刀劍豪機神,且被俘的幻狐必須存活", "replay_limit": 3,
 		"features": ["combo", "pair", "triple", "zones", "terrain", "awaken", "enemy_fusion"],
 		"map": ["c...#.....#...c","..m....c....m..","....f.....f....",".#.....B.....#.","......c.c......",".#.....B.....#.","....f.....f....","..m....c....m..","c...#.....#...c"],
 		"spawns": [[0,3],[0,5],[1,4],[0,4],[1,2],[1,6]],
@@ -1278,6 +1278,27 @@ const STAGES: Array = [
 		"tips": ["幻狐被俘無法出擊,其幻光護盾能撐住首波攻勢;劍豪機神攻擊後會連續追擊,先派機體護衛中央救援。"],
 	},
 ]
+
+## Stage 10 seal chapters (Chen 2027-01-02): each clear advances one
+## chapter with a different victory mode. Chapter 1 is the base stage
+## data above (rescue); 2-4 override goal/deploy/enemies here.
+const SEAL_CHAPTERS := {
+	2: {"goal": "occupy_only", "deploy": 6, "captured": "", "allies": [], "turn_limit": 12, "par": 10,
+		"goal_key": "stage.s10.ch2.goal", "summary_key": "stage.s10.ch2.summary",
+		"enemies": [["aegis_guard", 9, 2], ["aegis_guard", 9, 6], ["shadow_panther", 10, 3], ["shadow_panther", 10, 5], ["orbital_lancer", 11, 1], ["orbital_lancer", 11, 7], ["storm_raptor", 12, 2], ["storm_raptor", 12, 6]],
+		"reward": {"shard": 2, "alloy": 4}},
+	3: {"goal": "boss", "deploy": 6, "captured": "", "allies": [], "turn_limit": 10, "par": 9,
+		"goal_key": "stage.s10.ch3.goal", "summary_key": "stage.s10.ch3.summary",
+		"enemies": [["boss_swordsman", 11, 3], ["shadow_panther", 9, 1], ["shadow_panther", 9, 7], ["orbital_lancer", 10, 4]],
+		"reward": {"shard": 2, "crystal": 2, "cell": 2}},
+	4: {"goal": "seal_anchors", "deploy": 6, "captured": "", "allies": [], "turn_limit": 16, "par": 12,
+		"goal_key": "stage.s10.ch4.goal", "summary_key": "stage.s10.ch4.summary",
+		"seal_reinforce": true, "player_en_bonus": 2, "boss_hp_mult": 1.0, "boss_atk_mult": 1.05,
+		"map": ["c...#.....#...c", "..m....c....m..", "....f.....f....", ".#.....B.....#.", "......cBc......", ".#.....B.....#.", "....f.....f....", "..m....c....m..", "c...#.....#...c"],
+		"enemies": [["boss_swordsman", 11, 3], ["shadow_panther", 9, 1], ["shadow_panther", 9, 7]],
+		"reward": {}},
+}
+const SEAL_CAS_UNLOCKS: Array[String] = ["cas_falcon_wing", "cas_twin_cannon", "cas_shadow_cloak"]
 
 # Rank rewards (Chen 2026-12-21): NOT first-clear only -- reaching a
 # rank on a stage entitles its tier, improving the best rank later pays
@@ -1325,12 +1346,14 @@ static func stage_name(stage_data: Dictionary) -> String:
 static func stage_summary(stage_data: Dictionary) -> String:
 	var id := str(stage_data.get("id", ""))
 	var fallback := str(stage_data.get("summary", ""))
-	return I18n.t("stage." + id + ".summary") if I18n.has_key("stage." + id + ".summary") else fallback
+	var key := str(stage_data.get("summary_key", "stage." + id + ".summary"))
+	return I18n.t(key) if I18n.has_key(key) else fallback
 
 static func stage_goal(stage_data: Dictionary) -> String:
 	var id := str(stage_data.get("id", ""))
 	var fallback := str(stage_data.get("goal_text", ""))
-	return I18n.t("stage." + id + ".goal") if I18n.has_key("stage." + id + ".goal") else fallback
+	var key := str(stage_data.get("goal_key", "stage." + id + ".goal"))
+	return I18n.t(key) if I18n.has_key(key) else fallback
 
 static func stage_tip(stage_id: String, index: int, fallback: String) -> String:
 	var key := "stage." + stage_id + ".tip." + str(index)

@@ -17,17 +17,24 @@ var _alert := false
 var _intro_mode := false
 var _typewriter: Tween = null
 var _typewriter_active := false
+var _skip_mode := "story"  # story = skip whole segment / dialogue = skip dialogue only (tutorial stages)
+var _finished := false
+var _comic_art: TextureRect
+var _comic_frame: PanelContainer
 
-static func load_lines(stage_index: int, phase: String) -> Array:
+static func _root() -> Dictionary:
 	if not ResourceLoader.exists(STORY_PATH):
-		return []
+		return {}
 	var file := FileAccess.open(STORY_PATH, FileAccess.READ)
 	if file == null:
-		return []
+		return {}
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if not parsed is Dictionary:
+	return parsed if parsed is Dictionary else {}
+
+static func load_lines(stage_index: int, phase: String, chapter: int = 1) -> Array:
+	var root := _root()
+	if root.is_empty():
 		return []
-	var root: Dictionary = parsed
 	var out: Array = []
 	if stage_index == 0 and phase == "start":
 		var prologue: Variant = root.get("prologue", [])
@@ -37,21 +44,51 @@ static func load_lines(stage_index: int, phase: String) -> Array:
 	if stages is Dictionary:
 		var stage_data: Variant = (stages as Dictionary).get(str(stage_index), {})
 		if stage_data is Dictionary:
-			var chapter: Variant = (stage_data as Dictionary).get(phase, [])
-			if chapter is Array:
-				out.append_array(chapter)
+			var node: Dictionary = stage_data
+			if chapter > 1:
+				var chapters: Variant = node.get("chapters", {})
+				if chapters is Dictionary and (chapters as Dictionary).get(str(chapter), {}) is Dictionary:
+					node = (chapters as Dictionary)[str(chapter)]
+			var lines_v: Variant = node.get(phase, [])
+			if lines_v is Array:
+				out.append_array(lines_v)
 	return out
 
-func setup(sequence: Array, intro_mode: bool = false) -> void:
+## Mid-battle story events (Chen 2027-01-02): data-driven triggers in
+## story_dialogues.json; BattleScreen evaluates them once per battle.
+static func load_mid_events(stage_index: int, chapter: int = 1) -> Array:
+	var root := _root()
+	var stages: Variant = root.get("stages", {})
+	if not stages is Dictionary:
+		return []
+	var node: Variant = (stages as Dictionary).get(str(stage_index), {})
+	if not node is Dictionary:
+		return []
+	var data: Dictionary = node
+	if chapter > 1:
+		var chapters: Variant = data.get("chapters", {})
+		if chapters is Dictionary and (chapters as Dictionary).get(str(chapter), {}) is Dictionary:
+			data = (chapters as Dictionary)[str(chapter)]
+	var events: Variant = data.get("mid_events", [])
+	return (events as Array).duplicate(true) if events is Array else []
+
+func setup(sequence: Array, intro_mode: bool = false, skip_mode: String = "story") -> void:
 	lines = sequence.duplicate(true)
 	_intro_mode = intro_mode
+	_skip_mode = skip_mode
+
+func _emit_finished() -> void:
+	if _finished:
+		return
+	_finished = true
+	finished.emit()
 
 func _ready() -> void:
 	UiKit.full(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
 	if lines.is_empty():
-		finished.emit()
+		_emit_finished()
 		return
 	_show_line()
 
@@ -78,6 +115,26 @@ func _build() -> void:
 		particles.scale_amount_max = 1.8
 		particles.color = Color("35d0ff")
 		add_child(particles)
+	# Motion-comic panel (Chen 2027-01-02): existing unit/fusion art in a
+	# framed panel above the dialogue box for prologue/climax lines.
+	_comic_frame = UiKit.panel(Color(0.02, 0.04, 0.09, 0.96), UiKit.GOLD, 10)
+	UiKit.at(_comic_frame, 340, 36, 600, 430)
+	_comic_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_comic_frame)
+	_comic_art = TextureRect.new()
+	_comic_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_comic_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_comic_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_comic_frame.add_child(_comic_art)
+	_comic_frame.visible = false
+	# Skip button, always visible (Chen 2027-01-02): stages 1-2 during
+	# the tutorial only skip the dialogue segment, never the guide.
+	if _skip_mode != "none":
+		var skip := UiKit.button(UiKit.T("跳過對話" if _skip_mode == "dialogue" else "跳過劇情"), "ghost", Vector2(168, 52), 16)
+		UiKit.at(skip, 1080, 20, 168, 52)
+		UiKit.touch_button(skip, 56.0)
+		skip.pressed.connect(_emit_finished)
+		add_child(skip)
 	_panel = UiKit.panel(Color(0.035, 0.075, 0.14, 0.97), UiKit.BORDER, 10)
 	UiKit.at(_panel, 54, 500, 1172, 168)
 	add_child(_panel)
@@ -109,7 +166,7 @@ func _build() -> void:
 
 func _show_line() -> void:
 	if index >= lines.size():
-		finished.emit()
+		_emit_finished()
 		return
 	if _typewriter != null:
 		_typewriter.kill()
@@ -125,6 +182,14 @@ func _show_line() -> void:
 	_speaker.text = "%s 　[%d/%d]" % [speaker, index + 1, lines.size()]
 	_speaker.add_theme_color_override("font_color", accent)
 	_avatar.texture = UiKit.tex(_avatar_path(speaker_key, _alert))
+	var art_path := str(line.get("art", ""))
+	_comic_frame.visible = bool(line.get("comic", false)) and art_path != ""
+	if _comic_frame.visible:
+		_comic_art.texture = UiKit.tex(art_path)
+		if not bool(TuningStore.get_value("ui.reduced_motion", false)):
+			_comic_frame.scale = Vector2(1.04, 1.04)
+			_comic_frame.pivot_offset = _comic_frame.size * 0.5
+			create_tween().tween_property(_comic_frame, "scale", Vector2.ONE, 0.45)
 	var full_text := UiKit.T(str(line.get("text", "")))
 	_body.text = full_text
 	_body.add_theme_color_override("font_color", UiKit.TEXT if not _alert else Color("ffe8ed"))
@@ -142,6 +207,10 @@ func _show_line() -> void:
 		_body.visible_characters = -1
 
 func _avatar_path(speaker: String, alert: bool) -> String:
+	var base := speaker.split("（")[0]
+	var unit_art := {"烈虎": "u_tiger", "疾風狼": "u_wolf", "蒼雷鷹": "u_eagle", "玄龜": "u_turtle", "鐵犀": "u_rhino", "幻狐": "u_fox", "鋼牙鱷王": "e_croc", "暴君熊皇": "e_bear", "雙刀劍豪機神": "enemy_boss_swordsman", "守層領主": "enemy_boss_swordsman"}
+	if unit_art.has(base):
+		return "res://assets/units/%s.png" % str(unit_art[base])
 	if speaker == "指揮官":
 		return "res://assets/ai/avatar_commander.png"
 	if speaker == "副官":

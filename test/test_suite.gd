@@ -40,6 +40,7 @@ func _run() -> void:
 	_test_victory()
 	_test_campaign()
 	_test_season2()
+	_test_seal_story()
 	_test_pacing()
 	_test_balance_audit()
 	_test_rank()
@@ -2870,17 +2871,18 @@ func _test_rank() -> void:
 	var shard_l := mig_r.count("shard")
 	var out_l := mig_r.apply_victory(1, par2 + 5, {}, poor_stats)
 	_check((out_l.rank_gained as Array).has(["shard", 1]) and mig_r.count("shard") >= shard_l + 1, "legacy S claims full reward on next clear")
-	# Stage 10 replay cap: first clear + 2 replays, then paused.
+	# Stage 10 chapters: first clear + 3 chapter replays, then free mode.
 	var cap := Campaign.new()
 	cap.new_game()
 	cap.unlocked = 9
-	_check(cap.replay_limit(9) == 2 and cap.can_play_stage(9), "s10 playable before first clear")
+	_check(cap.replay_limit(9) == 3 and cap.can_play_stage(9), "s10 playable before first clear")
 	cap.apply_victory(9, 10, {}, good_stats)
-	_check(cap.replay_count(9) == 0 and cap.replays_remaining(9) == 2 and cap.can_play_stage(9), "s10 first clear does not consume replay cap")
+	_check(cap.replay_count(9) == 0 and cap.replays_remaining(9) == 3 and cap.can_play_stage(9), "s10 first clear does not consume replay cap")
 	cap.apply_victory(9, 10, {}, good_stats)
-	_check(cap.replays_remaining(9) == 1 and cap.can_play_stage(9), "s10 one replay left")
+	_check(cap.replays_remaining(9) == 2 and cap.can_play_stage(9), "s10 chapter replays left")
 	cap.apply_victory(9, 10, {}, good_stats)
-	_check(cap.replay_count(9) == 2 and cap.replay_capped(9) and not cap.can_play_stage(9), "s10 capped after 2 replays")
+	cap.apply_victory(9, 10, {}, good_stats)
+	_check(cap.seal_done() and not cap.replay_capped(9) and cap.can_play_stage(9), "s10 free mode after chapters")
 	_check(cap.replay_limit(0) == -1 and cap.can_play_stage(0), "other stages unlimited")
 	# Old save already past cap: counts/alert kept, stage paused.
 	var cap_old := Campaign.new()
@@ -2890,7 +2892,7 @@ func _test_rank() -> void:
 	cd["clear_counts"] = {"s10": 8}
 	cd["unlocked"] = 9
 	var mig_cap := Campaign.new()
-	_check(mig_cap.from_dict(cd) and mig_cap.clear_count(9) == 8 and mig_cap.replay_capped(9) and not mig_cap.can_play_stage(9), "old save past cap paused, counts kept")
+	_check(mig_cap.from_dict(cd) and mig_cap.clear_count(9) == 8 and mig_cap.seal_done() and mig_cap.can_play_stage(9), "old save past cap opens free mode, counts kept")
 	_check(mig_cap.alert_level(9) == 2, "alert counting unchanged by cap")
 	for k2: String in ["ui.rank_rewards", "result.rank_reward", "result.rank_reward_next", "ui.replay_capped", "ui.replay_remaining", "terrain.ruin.desc"]:
 		_check(I18n.has_key(k2), "rank/replay key " + k2)
@@ -3317,7 +3319,7 @@ func _test_scenes() -> void:
 	# The playable battle now starts behind the story transmission overlay.
 	# Simulate advancing every line, then wait for the opening banner to finish.
 	var story_guard := 0
-	while screen != null and screen.get("_story_dialogue") != null and story_guard < 12:
+	while screen != null and screen.get("_story_dialogue") != null and story_guard < 40:
 		var dialogue: Variant = screen.get("_story_dialogue")
 		if dialogue != null:
 			dialogue.call("_advance")
@@ -3742,7 +3744,7 @@ func _test_season2() -> void:
 	for line in StoryDialogue.load_lines(1, "start"):
 		s2_start += str(line.get("text", ""))
 	_check(not s2_start.contains("溶解") and s2_start.contains("淺灘沼澤"), "stage2 water rules match terrain")
-	_check(str(StoryDialogue.load_lines(9, "start")[0].get("text", "")).contains("殿後"), "stage10 start explains fox capture")
+	_check(str(StoryDialogue.load_lines(9, "start")[0].get("text", "")).contains("囚禁"), "stage10 start explains fox capture")
 	_check(I18n.t("result.arc2_complete") != "result.arc2_complete", "season2 arc complete key")
 	# Defeat story (Chen, 2026-12-22): every stage has its own retreat
 	# lines, never the victory "end" lines, plus a stage-specific tip.
@@ -4558,3 +4560,119 @@ func _test_audio() -> void:
 	# Battle-view strike vocabulary is fully covered by attack cues.
 	for style2: String in ["claw", "bite", "peck", "ram", "cannon", "pierce", "slash", "dive", "blast", "beam", "barrage", "holyblade", "ice", "storm", "howl", "flash", "mist", "heal", "buff"]:
 		_check(AudioDirector.ATTACK_STYLES.has(style2), "strike fx style has voice " + style2)
+
+
+## Season-1 script expansion (Chen 2027-01-02): resonance voices, mid
+## triggers, stage-10 seal chapters, skip routing data, CAS unlock.
+func _test_seal_story() -> void:
+	# Resonance: all six beasts speak in the resonance format.
+	var speakers := {}
+	var total_lines := 0
+	for i in range(10):
+		for phase: String in ["start", "end", "defeat"]:
+			for line: Dictionary in StoryDialogue.load_lines(i, phase):
+				speakers[str(line.get("speaker", ""))] = true
+				total_lines += 1
+		for ev: Dictionary in StoryDialogue.load_mid_events(i):
+			for line2: Dictionary in ev.get("lines", []):
+				speakers[str(line2.get("speaker", ""))] = true
+				total_lines += 1
+	for ch in range(2, 5):
+		for phase2: String in ["start", "end", "defeat"]:
+			for line3: Dictionary in StoryDialogue.load_lines(9, phase2, ch):
+				speakers[str(line3.get("speaker", ""))] = true
+				total_lines += 1
+		for ev2: Dictionary in StoryDialogue.load_mid_events(9, ch):
+			total_lines += (ev2.get("lines", []) as Array).size()
+	for beast: String in ["烈虎", "疾風狼", "蒼雷鷹", "玄龜", "鐵犀", "幻狐"]:
+		_check(speakers.has(beast + "（共鳴）"), "resonance voice " + beast)
+	_check(total_lines >= 255, "expanded script lines %d" % total_lines)
+	# Mid events exist for every stage and chapter with known triggers.
+	var known := ["turn_start", "first_fusion", "occupy_hold", "boss_hp_below", "boss_down", "dark_reinforce", "enemy_half", "turrets_destroyed"]
+	for i2 in range(10):
+		var evs := StoryDialogue.load_mid_events(i2)
+		_check(not evs.is_empty(), "mid events s%d" % (i2 + 1))
+		for ev3: Dictionary in evs:
+			_check(known.has(str((ev3.get("trigger", {}) as Dictionary).get("type", ""))), "mid trigger known " + str(ev3.get("id", "")))
+	for ch2 in range(2, 5):
+		_check(not StoryDialogue.load_mid_events(9, ch2).is_empty(), "mid events ch%d" % ch2)
+	# Seal chapter progression + rewards + CAS unlock.
+	var c := Campaign.new()
+	c.new_game()
+	for id: String in GameData.PLAYER_ORDER:
+		if not c.roster.has(id):
+			c.roster[id] = {"equip": {}, "soul": ""}
+	c.unlocked = 9
+	_check(c.seal_chapter_current() == 1 and c.captured_unit(9) == "fox" and c.deploy_limit(9) == 5, "seal ch1 rescue config")
+	c.apply_victory(9, 10, {})
+	_check(c.seal_chapter_current() == 2 and c.captured_unit(9) == "" and c.deploy_limit(9) == 6, "seal ch2 fox returns deploy 6")
+	_check(str(c.stage_for_battle(9).get("goal", "")) == "occupy_only", "seal ch2 occupy only")
+	var shard_before := c.count("shard")
+	c.apply_victory(9, 9, {})
+	_check(c.seal_chapter_current() == 3 and c.count("shard") >= shard_before + 2, "seal ch2 reward paid")
+	_check(int(c.stage_for_battle(9).get("turn_limit", 0)) == 10, "seal ch3 duel limit 10")
+	c.apply_victory(9, 8, {})
+	_check(c.seal_chapter_current() == 4 and str(c.stage_for_battle(9).get("goal", "")) == "seal_anchors", "seal ch4 anchors")
+	c.apply_victory(9, 11, {})
+	_check(c.seal_done() and c.trial_tower_open() and c.seal_progress() == 3, "seal done tower open")
+	for cid: String in GameData.SEAL_CAS_UNLOCKS:
+		_check(c.is_armor_unlocked(cid) and c.cas_owned(cid), "seal CAS unlocked " + cid)
+	_check(not c.is_armor_unlocked("cas_particle_cannon"), "seal CAS4 stays locked")
+	_check(not c.replay_capped(9), "seal free replay after done")
+	# Old save migration: replay 2 (old cap) -> chapter 4 + backfill once.
+	var old := Campaign.new()
+	old.new_game()
+	var d := old.to_dict()
+	d.erase("seal_chapter")
+	d.erase("seal_rewards_claimed")
+	d["cleared"] = {"s10": {"turns": 10, "rank": "A", "score": 70}}
+	d["clear_counts"] = {"s10": 3}
+	d["unlocked"] = 9
+	d["inventory"] = {}
+	var mig := Campaign.new()
+	_check(mig.from_dict(d), "seal old save loads")
+	_check(mig.seal_chapter_current() == 4, "seal old replay2 -> ch4")
+	_check(mig.count("shard") == 4 and mig.count("alloy") == 4, "seal backfill rewards")
+	var mig2 := Campaign.new()
+	mig2.from_dict(mig.to_dict())
+	_check(mig2.count("shard") == 4, "seal backfill only once")
+	# Chapter battle goals.
+	var roster6 := _roster(GameData.PLAYER_ORDER)
+	var c2 := Campaign.new()
+	c2.new_game()
+	for id2: String in GameData.PLAYER_ORDER:
+		if not c2.roster.has(id2):
+			c2.roster[id2] = {"equip": {}, "soul": ""}
+	c2.seal_chapter = 1
+	var b2 := BattleState.new()
+	b2.setup(c2.stage_for_battle(9), roster6)
+	for u: BattleUnit in b2.side_units("enemy"):
+		b2.kill(u)
+	b2.check_outcome()
+	_check(b2.outcome == "", "occupy_only annihilation is not victory")
+	c2.seal_chapter = 3
+	var b4 := BattleState.new()
+	b4.setup(c2.stage_for_battle(9), roster6)
+	_check(b4.seal_phase == 1, "seal ch4 phase1")
+	for u2: BattleUnit in b4.side_units("enemy"):
+		if u2.boss:
+			b4.kill(u2)
+	b4.check_outcome()
+	_check(b4.seal_phase == 2 and b4.outcome == "", "seal ch4 boss down reveals anchors")
+	var anchors := [Vector2i(7, 3), Vector2i(7, 4), Vector2i(7, 5)]
+	var players := b4.side_units("player")
+	for ai in range(3):
+		(players[ai] as BattleUnit).pos = anchors[ai]
+	_check(b4.seal_anchors_held() == 3, "seal three anchors held")
+	b4.end_player_phase()
+	_check(b4.outcome == "victory", "seal anchors victory")
+	# Reinforcement spawns two dark fusions at turn 2.
+	var b5 := BattleState.new()
+	b5.setup(c2.stage_for_battle(9), roster6)
+	b5.turn = 2
+	b5._seal_reinforce()
+	var fused_enemies := 0
+	for u3: BattleUnit in b5.side_units("enemy"):
+		if u3.is_fused():
+			fused_enemies += 1
+	_check(b5.seal_reinforced and fused_enemies == 2, "seal dark reinforcements")
