@@ -172,6 +172,13 @@ func _show_line() -> void:
 		_typewriter = null
 	_typewriter_active = false
 	var line: Dictionary = lines[index] if lines[index] is Dictionary else {"speaker": "系統", "text": str(lines[index])}
+	if _comic_mode and _manga != null:
+		# Comic mode runs exactly like the dialogue box (Chen 2027-01-02):
+		# one tap, next line, camera already gliding; the hidden box is
+		# not rebuilt per line, and the last tap hands straight to the
+		# next scene via finished with nothing in between.
+		_manga.set_focus(index)
+		return
 	var speaker_key := str(line.get("speaker", "系統"))
 	var speaker := UiKit.T(speaker_key)
 	_alert = bool(line.get("alert", false)) or speaker_key == "不明AI" or speaker_key == "神秘存在"
@@ -181,8 +188,6 @@ func _show_line() -> void:
 	_speaker.text = "%s 　[%d/%d]" % [speaker, index + 1, lines.size()]
 	_speaker.add_theme_color_override("font_color", accent)
 	_avatar.texture = UiKit.tex(avatar_path(speaker_key, _alert))
-	if _comic_mode and _manga != null:
-		_manga.set_focus(index)
 	var full_text := UiKit.T(str(line.get("text", "")))
 	_body.text = full_text
 	_body.add_theme_color_override("font_color", UiKit.TEXT if not _alert else Color("ffe8ed"))

@@ -4632,6 +4632,25 @@ func _test_seal_story() -> void:
 	for cnt in range(1, 5):
 		_check(manga_script.panel_rects(cnt, 0).size() == cnt, "manga panel layout %d" % cnt)
 		_check(manga_script.panel_rects(cnt, 1).size() == cnt, "manga panel layout mirror %d" % cnt)
+	# Smooth flow (Chen 2027-01-02): rapid advancing only retargets the
+	# continuous camera -- focus/bubble never reset, page turn flows.
+	var mp: Control = manga_script.new()
+	mp.setup(StoryDialogue.load_lines(0, "start").slice(0, 7), false)
+	add_child(mp)
+	mp.set_focus(1)
+	mp._process(0.016)
+	var cam_mid: Vector2 = mp._cam_center
+	mp.set_focus(2)
+	_check(mp._cam_center == cam_mid and mp._focus_t == 2.0, "manga rapid advance retargets without reset")
+	_check(mp._bubble_pop >= 0.55, "manga bubble never vanishes on advance")
+	mp.set_focus(4)
+	_check(mp._prev_page == 0 and mp._slide < 1.0, "manga page turn slides")
+	for step in range(90):
+		mp._process(0.016)
+	_check(mp._slide == 1.0 and mp._prev_page == -1, "manga page turn settles")
+	_check(absf(mp._focus_f - 4.0) < 0.05, "manga focus settles on panel")
+	_check(not mp._dots_cache.is_empty() and mp._tex_cache.size() == 7, "manga draw caches prewarmed")
+	mp.queue_free()
 	# Mid events exist for every stage and chapter with known triggers.
 	var known := ["turn_start", "first_fusion", "occupy_hold", "boss_hp_below", "boss_down", "dark_reinforce", "enemy_half", "turrets_destroyed"]
 	for i2 in range(10):
