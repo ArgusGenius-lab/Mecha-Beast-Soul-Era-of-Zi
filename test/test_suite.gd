@@ -4629,6 +4629,12 @@ func _test_audio() -> void:
 	_check(AudioDirector.speak_story_text("旁白（系統）", false, "塔的深處傳來轟鳴。"), "narration beeps")
 	_check(str(AudioDirector.last_story_audio().get("kind", "")) == "system_beep", "narration not read aloud")
 	AudioDirector.stop_story_voice()
+	# Action notes type fast so they never drag the rhythm.
+	var with_action := "（突然回頭，九尾全張）——『指揮官，趴下！』"
+	var plain_line := "指揮官，趴下！"
+	_check(preload("res://scripts/ui/manga_page.gd").type_seconds(with_action) < preload("res://scripts/ui/manga_page.gd").type_seconds(plain_line) + 0.25, "action note types fast, barely adds time")
+	_check(preload("res://scripts/ui/manga_page.gd").type_seconds("{趴下}快躲開！") < preload("res://scripts/ui/manga_page.gd").type_seconds("趴下快躲開！"), "brace action faster than speech")
+	_check(AudioDirector.story_subtitle_seconds(with_action) < AudioDirector.story_subtitle_seconds(plain_line) + 0.35, "subtitle target ignores action drag")
 	_check(not AudioDirector.story_duck_active() and is_equal_approx(AudioDirector.story_duck_target(), 1.0), "story duck idle at full volume")
 	AudioDirector.begin_story_duck()
 	_check(AudioDirector.story_duck_active() and AudioDirector.story_duck_target() >= 0.20 and AudioDirector.story_duck_target() <= 0.30, "story duck target 20-30 percent")

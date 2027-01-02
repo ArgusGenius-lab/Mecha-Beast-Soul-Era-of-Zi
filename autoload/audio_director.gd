@@ -636,17 +636,26 @@ const STORY_TTS_RATE_MAX := 2.10 # cap: faster stops being intelligible
 static func story_subtitle_seconds(text: String) -> float:
 	var type_time := 0.0
 	var weighted := 0.0
+	var action_depth := 0
 	for i in range(text.length()):
 		var code := text.unicode_at(i)
 		var cjk := (code >= 0x2E80 and code <= 0x9FFF) or (code >= 0xAC00 and code <= 0xD7AF) \
 			or (code >= 0xF900 and code <= 0xFAFF) or (code >= 0xFF00 and code <= 0xFF65)
-		type_time += 0.038 if cjk else 0.013
-		weighted += 1.0 if cjk else 0.45
 		var ch := text[i]
+		if "{｛（(［[".contains(ch):
+			action_depth += 1
+		var in_action := action_depth > 0
+		if "}｝）)］]".contains(ch):
+			action_depth = maxi(action_depth - 1, 0)
+		# Action notes flash in fast on the subtitle (Chen 2027-01-02),
+		# so they barely count toward the voice sync target either.
+		var factor := 0.12 if in_action else 1.0
+		type_time += (0.038 if cjk else 0.013) * factor
+		weighted += (1.0 if cjk else 0.45) * factor
 		if "。！？.!?…".contains(ch):
-			type_time += 0.18
+			type_time += 0.18 * factor
 		elif "，、,;；：:\n".contains(ch):
-			type_time += 0.10
+			type_time += 0.10 * factor
 	return type_time + clampf(0.65 + weighted * 0.022, 0.9, 2.2)
 
 
