@@ -4535,6 +4535,34 @@ func _test_audio() -> void:
 	_check(str(AudioDirector.last_spoken().get("lang", "")) == "ja-JP", "skill voice follows current language")
 	_check(float(AudioDirector.last_spoken().get("pitch", 1.0)) < 0.6, "skill voice robotic low pitch")
 	I18n.set_locale("zh_TW", false)
+	# Story comic voices (Chen 2027-01-02): per-speaker mechanical blips,
+	# five-language timbre, typewriter tick, attack-SFX switch silences.
+	_check(AudioDirector.story_voice_profile("烈虎") == "tiger", "story voice tiger")
+	_check(AudioDirector.story_voice_profile("幻狐") == "fox", "story voice fox")
+	_check(AudioDirector.story_voice_profile("烈虎（共鳴）") == "resonance", "story voice resonance")
+	_check(AudioDirector.story_voice_profile("系統") == "system", "story voice system")
+	_check(AudioDirector.story_voice_profile("旁白（系統）") == "system", "story voice narration")
+	_check(AudioDirector.story_voice_profile("鋼牙鱷王") == "boss", "story voice boss")
+	_check(AudioDirector.story_voice_profile("不明AI") == "alert", "story voice unknown ai")
+	_check(AudioDirector.story_voice_profile("指揮官") == "commander", "story voice commander")
+	var story_pitches := {}
+	for loc: String in ["zh_TW", "zh_CN", "en", "ja", "ko"]:
+		story_pitches[loc] = float(AudioDirector.story_locale_tone(loc).pitch)
+	_check(story_pitches.values().size() == 5 and float(story_pitches["ja"]) > float(story_pitches["en"]), "story voice five language timbres differ")
+	for profile: String in AudioDirector.STORY_VOICES:
+		_check(AudioDirector.cue_stream("story.voice." + profile) != null, "story voice cue exists " + profile)
+	_check(AudioDirector.cue_stream("story.tick") != null, "story tick cue exists")
+	_check(AudioDirector.play_story_blip("烈虎"), "story blip plays")
+	_check(str(AudioDirector.last_story_audio().get("profile", "")) == "tiger", "story blip profile recorded")
+	_check(AudioDirector.play_story_tick(), "story tick plays")
+	I18n.set_locale("ja", false)
+	AudioDirector.play_story_blip("幻狐")
+	_check(str(AudioDirector.last_story_audio().get("locale", "")) == "ja" and float(AudioDirector.last_story_audio().get("pitch", 0.0)) > 1.0, "story blip follows language")
+	I18n.set_locale("zh_TW", false)
+	AudioDirector.set_attack_sfx_enabled(false)
+	_check(not AudioDirector.play_story_blip("烈虎"), "attack sfx off silences story voice")
+	_check(not AudioDirector.play_story_tick(), "attack sfx off silences story tick")
+	AudioDirector.set_attack_sfx_enabled(true)
 	# Attack voices (Chen 2026-12-22): every strike style the battle view
 	# can emit, every element layer, and every result feedback has a
 	# synthesized cue; play_attack pairs style + element.
