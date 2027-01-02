@@ -142,6 +142,7 @@ func _on_locale_changed(_locale: String) -> void:
 		_back_button.text = UiKit.T("返回標題")
 	if is_instance_valid(_fullscreen_button):
 		_fullscreen_button.text = UiKit.fullscreen_label()
+	_fit_header()
 	_locale_dirty = true
 	if not is_inside_tree():
 		return
@@ -161,6 +162,18 @@ func _resource_line() -> String:
 		parts.append("%s %d" % [GameData.item_name(id), campaign.count(id)])
 	return UiKit.T("ui.resources", {"items": "　".join(PackedStringArray(parts))})
 
+## Long localizations (English title/subtitle/resource line, Japanese
+## resource line) overflowed their fixed header slots and clipped.
+## Shrink each header label to fit its slot instead of cutting text off.
+func _fit_header() -> void:
+	var compact := UiKit.ui_scale() > 1.0
+	if is_instance_valid(_title):
+		UiKit.fit_label_width(_title, 18 if compact else 25, _title.custom_minimum_size.x)
+	if is_instance_valid(_sub_label):
+		UiKit.fit_label_width(_sub_label, 13, _sub_label.custom_minimum_size.x)
+	if is_instance_valid(_resource_label):
+		UiKit.fit_label_width(_resource_label, 11 if compact else 14, _resource_label.custom_minimum_size.x)
+
 func _refresh() -> void:
 	_locale_dirty = false
 	UiKit.clear(_content)
@@ -176,6 +189,7 @@ func _refresh() -> void:
 	else:
 		_title.text = UiKit.T("指揮中心 - 線上 PVP")
 		_build_reserved(UiKit.T("線上 PVP 對戰"), UiKit.T("房間、配對與賽季系統預留入口"), UiKit.T("線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。"), UiKit.ORANGE_HI)
+	_fit_header()
 
 func _card(title: String, desc: String, style: String, icon_text: String, callback: Callable) -> Control:
 	var b := Button.new()

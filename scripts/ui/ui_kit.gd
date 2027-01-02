@@ -274,6 +274,15 @@ static func label(text: String, size: int = 16, color: Color = TEXT) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
+## Shrink a single-line label's font until its text fits max_w, so long
+## localizations (English/Japanese header lines) never clip at the slot edge.
+static func fit_label_width(l: Label, base_size: int, max_w: float) -> void:
+	var size := scaled_size(base_size)
+	var font := l.get_theme_font("font")
+	while size > 9 and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > max_w:
+		size -= 1
+	l.add_theme_font_size_override("font_size", size)
+
 static func wrap_label(text: String, size: int = 14, color: Color = MUTED) -> Label:
 	var l := label(text, size, color)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

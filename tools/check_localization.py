@@ -19,19 +19,28 @@ SKIP_DIRS={".git",".godot","dist","site","localization","tools","test"}
 errors=[]
 with (ROOT/"data/translations.csv").open(encoding="utf-8-sig",newline="") as f: rows=list(csv.DictReader(f))
 keys={r["keys"] for r in rows}
+seen_keys={}
 for n,r in enumerate(rows,2):
  if not r["keys"].strip(): errors.append(f"CSV line {n}: empty key")
+ if r["keys"] in seen_keys: errors.append(f"CSV line {n}: duplicate key {r['keys'][:60]} (first at line {seen_keys[r['keys']]})")
+ seen_keys[r["keys"]]=n
  for lang in LANGS:
   if not r[lang].strip(): errors.append(f"CSV line {n}: {r['keys']} missing {lang}")
  def ph(s): return sorted(re.findall(r"\{[^}]+\}",s))
  for lang in LANGS[1:]:
   if ph(r[lang])!=ph(r["zh_TW"]): errors.append(f"CSV line {n}: {r['keys']} placeholder mismatch in {lang}")
+ # Legacy %-style rows are formatted with GDScript's % operator; the count
+ # and order of %d/%s must match across languages or formatting breaks.
+ def pct(s): return re.findall(r"%[ds]",s)
+ for lang in LANGS[1:]:
+  if pct(r[lang])!=pct(r["zh_TW"]): errors.append(f"CSV line {n}: {r['keys']} percent-placeholder mismatch in {lang}")
  if not r["keys"].startswith("lang."):
   bad="".join(sorted(set(r["zh_TW"])&SIMPLIFIED_ONLY))
   if bad: errors.append(f"CSV line {n}: {r['keys'][:60]} zh_TW contains Simplified-only chars: {bad}")
   bad="".join(sorted(set(r["zh_CN"])&TRADITIONAL_ONLY))
   if bad: errors.append(f"CSV line {n}: {r['keys'][:60]} zh_CN contains Traditional-only chars: {bad}")
   if KANA.search(r["en"]) or HANGUL.search(r["en"]): errors.append(f"CSV line {n}: {r['keys'][:60]} en contains kana/hangul (column shift?)")
+  if CJK.search(r["en"]): errors.append(f"CSV line {n}: {r['keys'][:60]} en contains CJK (untranslated/column shift?)")
   if HANGUL.search(r["ja"]): errors.append(f"CSV line {n}: {r['keys'][:60]} ja contains hangul (column shift?)")
   if KANA.search(r["ko"]): errors.append(f"CSV line {n}: {r['keys'][:60]} ko contains kana (column shift?)")
 # Story JSON is runtime content: every text field must be an exact catalog key.
