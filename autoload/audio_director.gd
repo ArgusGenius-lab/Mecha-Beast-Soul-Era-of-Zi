@@ -9,8 +9,8 @@ const MAX_UI_VOICES := 2
 const CUES := {
 	# Chen 2026-12-22: title/command BGM sits at 50-60% volume. The
 	# synthesized loops are normalized first, then this linear gain applies.
-	"music.title": {"path": "", "kind": "music", "volume_linear": 0.55},
-	"music.gameplay": {"path": "", "kind": "music", "volume_linear": 0.58},
+	"music.title": {"path": "", "kind": "music", "volume_linear": 0.50},
+	"music.gameplay": {"path": "", "kind": "music", "volume_linear": 0.52},
 	"ui.confirm": {"path": "", "bus": "UI"},
 	"ui.cancel": {"path": "", "bus": "UI"},
 	"player.action": {"path": "", "bus": "SFX"},
@@ -417,11 +417,20 @@ var _story_blip_msec := -1000
 var _story_tick_msec := -1000
 var _story_phrase_generation := 0
 # Story BGM ducking (Chen 2027-01-02): while any story dialogue or comic
-# segment is on screen the music bus eases down to 35% of its normal
+# segment is on screen the music bus eases down to 25% of its normal
 # level so the mechanical voices sit on top, then eases back when the
 # segment ends. Reference-counted so overlapping segments never restore
 # early; the music switch still mutes outright when off.
-const STORY_DUCK_LINEAR := 0.35
+const STORY_DUCK_LINEAR := 0.25
+# Chen 2027-01-02 playtest: only the typewriter tick was audible. The
+# voice blips sat at -10/-12 dB with low fundamentals a phone speaker
+# barely reproduces, while the bright tick cut through. Voice now sits
+# well above the tick and the ducked BGM; tick drops under the voice.
+const STORY_VOICE_DB := -4.0
+const STORY_LINE_DB := -5.0
+const STORY_TICK_DB := -23.0
+const TITLE_BPM := 126.0
+const BATTLE_BPM := 150.0
 var _story_duck_refs := 0
 var _story_duck_factor := 1.0
 
@@ -490,13 +499,13 @@ func last_story_audio() -> Dictionary:
 
 ## One short mechanical voice blip for the current speaker, throttled to
 ## the language's pace so fast typing never stacks into noise.
-func play_story_blip(speaker: String, alert: bool = false, force: bool = false, volume_db: float = -10.0) -> bool:
+func play_story_blip(speaker: String, alert: bool = false, force: bool = false, volume_db: float = STORY_VOICE_DB) -> bool:
 	var profile := story_voice_profile(speaker, alert)
 	var locale := I18n.current_locale()
 	var tone := story_locale_tone(locale)
 	_last_story_audio = {"profile": profile, "locale": locale,
 		"pitch": float(tone.pitch), "pace_ms": int(tone.pace_ms),
-		"cue": "story.voice." + profile, "kind": "blip"}
+		"cue": "story.voice." + profile, "kind": "blip", "volume_db": volume_db}
 	if bool(TuningStore.get_value("audio.master.muted", false)) or not is_attack_sfx_enabled():
 		return false
 	var now := Time.get_ticks_msec()
@@ -525,7 +534,7 @@ func play_story_line(speaker: String, alert: bool = false, text_length: int = 0)
 		"cue": "story.voice." + profile, "kind": "line", "blips": blips}
 	if bool(TuningStore.get_value("audio.master.muted", false)) or not is_attack_sfx_enabled():
 		return false
-	if not play_story_blip(speaker, alert, true, -12.0):
+	if not play_story_blip(speaker, alert, true, STORY_LINE_DB):
 		return false
 	_last_story_audio["kind"] = "line"
 	_last_story_audio["blips"] = blips
@@ -540,7 +549,7 @@ func _speak_story_phrase(speaker: String, alert: bool, remaining: int, generatio
 	await get_tree().create_timer(pace * 1.6).timeout
 	if generation != _story_phrase_generation or remaining <= 0:
 		return
-	play_story_blip(speaker, alert, true, -12.0)
+	play_story_blip(speaker, alert, true, STORY_LINE_DB)
 	if remaining > 1:
 		_speak_story_phrase(speaker, alert, remaining - 1, generation)
 
@@ -558,36 +567,65 @@ func play_story_tick() -> bool:
 	if now - _story_tick_msec < 70:
 		return true
 	_story_tick_msec = now
-	return play_cue("story.tick", randf_range(0.97, 1.03), -19.0)
+	return play_cue("story.tick", randf_range(0.97, 1.03), STORY_TICK_DB)
 
 
 func _make_story_voice_stream(profile: String) -> AudioStreamWAV:
 	var spec: Dictionary = STORY_VOICES.get(profile, STORY_VOICES["commander"])
 	var freq := _midi_freq(float(spec.midi))
-	var dur := 0.16 if profile in ["resonance", "system"] else 0.11
+	var dur := 0.22 if profile in ["resonance", "system"] else 0.18
 	var mix := PackedFloat32Array()
-	mix.resize(int((dur + 0.05) * SYNTH_RATE))
-	_add_tone(mix, 0.0, dur, freq, float(spec.gain), int(spec.wave), 0.006, 1.4)
-	# Mechanical body: sub octave for heavy voices, shimmer fifth for
-	# resonance / system so each type reads instantly.
+	mix.resize(int((dur + 0.06) * SYNTH_RATE))
+	# Formant voice body (Chen 2027-01-02): a harmonic stack weighted
+	# toward the 500-1200 Hz vowel band a phone speaker reproduces
+	# well, with a gentle pitch fall per syllable, so low beasts still
+	# read as speaking instead of a sub-bass thump under the tick.
+	_add_voice_tone(mix, 0.0, dur, freq, float(spec.gain))
 	if profile in ["tiger", "rhino", "boss", "alert", "turtle"]:
-		_add_tone(mix, 0.0, dur, freq * 0.5, float(spec.gain) * 0.7, 2, 0.008, 1.2)
+		_add_tone(mix, 0.0, dur, freq * 0.5, float(spec.gain) * 0.35, 2, 0.008, 1.0)
 	if profile in ["resonance", "system", "fox"]:
-		_add_tone(mix, 0.01, dur, freq * 1.5, float(spec.gain) * 0.45, 3, 0.02, 1.0)
+		_add_tone(mix, 0.01, dur, freq * 1.5, float(spec.gain) * 0.4, 3, 0.02, 0.8)
 	if profile == "system":
-		_add_tone(mix, dur * 0.55, dur * 0.5, freq * 1.335, float(spec.gain) * 0.8, 0, 0.004, 1.4)
+		_add_tone(mix, dur * 0.55, dur * 0.5, freq * 1.335, float(spec.gain) * 0.8, 0, 0.004, 1.0)
 	if profile == "alert":
-		_add_tone(mix, 0.0, dur, freq * 1.06, float(spec.gain) * 0.5, 2, 0.006, 1.4)
-	_add_noise(mix, 0.0, 0.025, 0.05, 0.6, 700 + int(freq))
-	return _finish_stream(mix, 0.55, false)
+		_add_tone(mix, 0.0, dur, freq * 1.06, float(spec.gain) * 0.45, 2, 0.006, 1.0)
+	_add_noise(mix, 0.0, 0.02, 0.03, 0.6, 700 + int(freq))
+	return _finish_stream(mix, 0.85, false)
+
+
+## One spoken syllable: harmonics 1-8, formant-weighted, slight pitch
+## fall and a soft sustain so it carries like a voice, not a beep.
+func _add_voice_tone(mix: PackedFloat32Array, start: float, dur: float,
+		freq: float, gain: float) -> void:
+	var first := int(start * SYNTH_RATE)
+	var count := int(dur * SYNTH_RATE)
+	var phase := 0.0
+	for n in range(count):
+		var idx := first + n
+		if idx < 0 or idx >= mix.size():
+			continue
+		var t := float(n) / SYNTH_RATE
+		var k := t / dur
+		var f0 := freq * lerpf(1.06, 0.94, k)
+		phase += f0 / SYNTH_RATE
+		var env := clampf(t / 0.014, 0.0, 1.0) * pow(clampf(1.0 - k, 0.0, 1.0), 0.65)
+		var v := 0.0
+		for harmonic in range(1, 9):
+			var hf := f0 * float(harmonic)
+			if hf > 4200.0:
+				break
+			var formant := exp(-pow((hf - 750.0) / 520.0, 2.0)) \
+				+ 0.55 * exp(-pow((hf - 1150.0) / 420.0, 2.0))
+			v += _sine(phase * float(harmonic)) * (0.35 + formant) / float(harmonic)
+		mix[idx] += v * gain * env
 
 
 func _make_story_tick_stream() -> AudioStreamWAV:
 	var mix := PackedFloat32Array()
 	mix.resize(int(0.06 * SYNTH_RATE))
-	_add_noise(mix, 0.0, 0.03, 0.35, 0.85, 4242)
-	_add_tone(mix, 0.0, 0.035, 1900.0, 0.16, 0, 0.002, 2.0)
-	return _finish_stream(mix, 0.4, false)
+	_add_noise(mix, 0.0, 0.03, 0.22, 0.8, 4242)
+	_add_tone(mix, 0.0, 0.035, 1500.0, 0.08, 0, 0.002, 2.0)
+	return _finish_stream(mix, 0.3, false)
 
 
 func register_button(button: Button, cancel_cue: bool = false) -> void:
@@ -687,10 +725,11 @@ func _load_streams() -> void:
 
 
 # --- procedural music -------------------------------------------------------
-# One shared heroic motif, two arrangements: title/command is lighter with
-# Japanese hot-blooded colour (taiko pulse, shamisen-like plucks, pentatonic
-# lead over D-Bm-G-A); battle keeps the motif but drives it with electronic
-# rock (saw bass, kick/snare/hats, power-chord stabs, synth arpeggio).
+# One shared heroic motif, two light arrangements (Chen 2027-01-02:
+# brighter and lighter, less heavy electronic sound): title/command is
+# piano-like plucks and soft strings over D-Bm-G-A; battle keeps the
+# drive with a plucked bass, soft kick/snare and a bright lead, no saw
+# bass or distorted power chords.
 
 const SYNTH_RATE := 22050
 
@@ -805,7 +844,7 @@ func _finish_stream(mix: PackedFloat32Array, peak: float, loop: bool) -> AudioSt
 
 
 func _make_title_music() -> AudioStreamWAV:
-	var bpm := 120.0
+	var bpm := TITLE_BPM
 	var beat := 60.0 / bpm
 	var bars := 8
 	var mix := PackedFloat32Array()
@@ -818,13 +857,15 @@ func _make_title_music() -> AudioStreamWAV:
 		var t0 := bar * 4.0 * beat
 		for midi: int in [roots[bar], thirds[bar], fifths[bar]]:
 			_add_tone(mix, t0, beat * 4.0, _midi_freq(midi + 12), 0.055, 3, beat * 0.8, 0.35)
-		_add_tone(mix, t0, beat * 1.8, _midi_freq(roots[bar] - 12), 0.16, 0, 0.01, 0.7)
-		_add_tone(mix, t0 + beat * 2.0, beat * 1.8, _midi_freq(roots[bar] - 5), 0.12, 0, 0.01, 0.7)
-		# Taiko pulse: downbeat + answering hit, kept light for menus.
-		_add_kick(mix, t0, 0.34, true)
-		_add_kick(mix, t0 + beat * 2.5, 0.2, true)
+		_add_tone(mix, t0, beat * 1.8, _midi_freq(roots[bar] - 12), 0.11, 0, 0.01, 0.7)
+		_add_tone(mix, t0 + beat * 2.0, beat * 1.8, _midi_freq(roots[bar] - 5), 0.08, 0, 0.01, 0.7)
+		# Soft pulse only; piano-like chord arpeggio carries the bounce.
+		_add_kick(mix, t0, 0.13)
+		_add_kick(mix, t0 + beat * 2.5, 0.07)
 		for eighth in range(8):
-			_add_noise(mix, t0 + eighth * beat * 0.5, 0.05, 0.035 if eighth % 2 == 0 else 0.055, 0.9, 500 + bar * 31 + eighth)
+			_add_noise(mix, t0 + eighth * beat * 0.5, 0.04, 0.018 if eighth % 2 == 0 else 0.03, 0.9, 500 + bar * 31 + eighth)
+			var chord := [roots[bar] + 12, thirds[bar] + 12, fifths[bar] + 12, thirds[bar] + 24]
+			_add_tone(mix, t0 + eighth * beat * 0.5, beat * 0.48, _midi_freq(chord[eighth % 4]), 0.05, 1, 0.003, 1.8)
 	# Shamisen-like plucked motif (D major pentatonic), one note per eighth;
 	# -1 rests. Second half answers higher, like a hot-blooded opening hook.
 	var motif := [74, -1, 78, 81, -1, 78, 74, 71, 74, -1, 78, 81, 83, -1, 81, 78,
@@ -835,11 +876,11 @@ func _make_title_music() -> AudioStreamWAV:
 		var t := step * beat * 0.5
 		_add_tone(mix, t, beat * 0.95, _midi_freq(motif[step]), 0.16, 1, 0.004, 2.2)
 		_add_tone(mix, t, beat * 0.9, _midi_freq(motif[step] - 12), 0.045, 3, 0.02, 1.4)
-	return _finish_stream(mix, 0.9, true)
+	return _finish_stream(mix, 0.85, true)
 
 
 func _make_battle_music() -> AudioStreamWAV:
-	var bpm := 144.0
+	var bpm := BATTLE_BPM
 	var beat := 60.0 / bpm
 	var bars := 8
 	var mix := PackedFloat32Array()
@@ -852,33 +893,32 @@ func _make_battle_music() -> AudioStreamWAV:
 		for eighth in range(8):
 			var t := t0 + eighth * beat * 0.5
 			var bass_midi: int = roots[bar] - 12 + (12 if eighth == 6 else 0)
-			_add_tone(mix, t, beat * 0.46, _midi_freq(bass_midi), 0.2, 2, 0.004, 0.8)
-			_add_noise(mix, t, 0.04, 0.05 if eighth % 2 == 0 else 0.09, 0.95, 900 + bar * 47 + eighth)
+			_add_tone(mix, t, beat * 0.46, _midi_freq(bass_midi), 0.14, 1, 0.004, 0.9)
+			_add_noise(mix, t, 0.04, 0.028 if eighth % 2 == 0 else 0.05, 0.95, 900 + bar * 47 + eighth)
 		for quarter in range(4):
-			_add_kick(mix, t0 + quarter * beat, 0.42)
+			_add_kick(mix, t0 + quarter * beat, 0.23)
 		for snare_beat: float in [1.0, 3.0]:
-			_add_noise(mix, t0 + snare_beat * beat, 0.16, 0.24, 0.65, 700 + bar * 13 + int(snare_beat))
-			_add_tone(mix, t0 + snare_beat * beat, 0.09, 190.0, 0.1, 0, 0.003, 2.0)
-		# Power-chord stabs on the off-beats (electronic rock guitar).
+			_add_noise(mix, t0 + snare_beat * beat, 0.13, 0.13, 0.65, 700 + bar * 13 + int(snare_beat))
+			_add_tone(mix, t0 + snare_beat * beat, 0.09, 190.0, 0.06, 0, 0.003, 2.0)
+		# Bright plucked chord stabs on the off-beats, no distortion.
 		for stab: float in [0.5, 1.5, 2.5, 3.5]:
 			var t := t0 + stab * beat
-			_add_tone(mix, t, beat * 0.42, _midi_freq(roots[bar]), 0.11, 2, 0.004, 1.1)
-			_add_tone(mix, t, beat * 0.42, _midi_freq(fifths[bar]), 0.09, 2, 0.004, 1.1)
-			_add_tone(mix, t, beat * 0.42, _midi_freq(roots[bar] + 12), 0.06, 2, 0.004, 1.1)
+			_add_tone(mix, t, beat * 0.42, _midi_freq(roots[bar] + 12), 0.07, 1, 0.004, 1.2)
+			_add_tone(mix, t, beat * 0.42, _midi_freq(fifths[bar] + 12), 0.06, 1, 0.004, 1.2)
 	# Synth arpeggio + lead hook from the title motif, minor-key version.
 	var arp := [62, 65, 69, 74, 69, 65, 62, 65, 62, 65, 69, 74, 77, 74, 69, 65,
 		58, 62, 65, 70, 65, 62, 60, 64, 67, 72, 67, 64, 62, 65, 69, 73,
 		62, 65, 69, 74, 69, 65, 62, 65, 62, 65, 69, 74, 77, 74, 69, 65,
 		55, 58, 62, 67, 62, 58, 57, 61, 64, 69, 73, 69, 64, 61, 57, 61]
 	for step in range(arp.size()):
-		_add_tone(mix, step * beat * 0.5, beat * 0.42, _midi_freq(arp[step] + 12), 0.045, 2, 0.003, 1.6)
+		_add_tone(mix, step * beat * 0.5, beat * 0.42, _midi_freq(arp[step] + 12), 0.04, 1, 0.003, 1.6)
 	var lead := [74, -1, 77, 81, -1, 77, 74, 69, 74, -1, 77, 81, 82, -1, 81, 77,
 		74, -1, 77, 81, -1, 86, 82, 81, 77, 81, 82, 86, 81, -1, 77, -1]
 	for step in range(lead.size()):
 		if lead[step] < 0:
 			continue
-		_add_tone(mix, step * beat * 0.5, beat * 0.9, _midi_freq(lead[step]), 0.1, 2, 0.006, 1.5)
-	return _finish_stream(mix, 0.92, true)
+		_add_tone(mix, step * beat * 0.5, beat * 0.9, _midi_freq(lead[step]), 0.11, 1, 0.006, 1.5)
+	return _finish_stream(mix, 0.88, true)
 
 
 # Mechanical rotation / lock-on for fusions and ultimates: accelerating gear

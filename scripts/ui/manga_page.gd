@@ -354,8 +354,12 @@ func _draw_page(page: int, slide_off: float) -> void:
 			draw_circle(c, r, Color("fff4e0"))
 			draw_arc(c, r, 0, TAU, 18, INK, 2.0)
 
-## Halftone dot field in page coordinates, computed once at setup.
-func _compute_dots(page: int, slot: int) -> PackedVector2Array:
+## Halftone dot field in page coordinates, baked once at setup into a
+## single triangle mesh (one quad per dot) so each frame draws the
+## whole field in ONE draw call instead of ~500 draw_circle calls per
+## panel -- that per-dot loop was the manga frame-time spike on phones
+## (Chen 2027-01-02 "畫面有一點點卡").
+func _compute_dots(page: int, slot: int) -> ArrayMesh:
 	var rect := _compute_panel_rect(page, slot).grow(-7)
 	var skew := 26.0 if slot % 2 == 0 else -20.0
 	var poly := PackedVector2Array([
@@ -364,17 +368,26 @@ func _compute_dots(page: int, slot: int) -> PackedVector2Array:
 		rect.position + rect.size + Vector2(-skew * 0.4, 0),
 		rect.position + Vector2(0, rect.size.y - skew * 0.25),
 	])
-	var dots := PackedVector2Array()
+	var verts := PackedVector2Array()
 	var gx := rect.position.x + 12.0
 	while gx < rect.position.x + rect.size.x - 8.0:
 		var gy := rect.position.y + 12.0
 		while gy < rect.position.y + rect.size.y - 8.0:
 			var pt := Vector2(gx, gy)
 			if Geometry2D.is_point_in_polygon(pt, poly):
-				dots.append(pt)
+				var r := 1.6
+				verts.append_array(PackedVector2Array([
+					pt + Vector2(-r, -r), pt + Vector2(r, -r), pt + Vector2(r, r),
+					pt + Vector2(-r, -r), pt + Vector2(r, r), pt + Vector2(-r, r)]))
 			gy += 17.0
 		gx += 17.0
-	return dots
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var mesh := ArrayMesh.new()
+	if not verts.is_empty():
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 func _panel_poly(rect: Rect2, slot: int, slide_off: float) -> PackedVector2Array:
 	var skew := 26.0 if slot % 2 == 0 else -20.0
@@ -400,16 +413,20 @@ func _draw_panel(i: int, page: int, slot: int, slide_off: float, breakout: bool)
 		# Panel ground: tinted paper, halftone dots, speed lines.
 		draw_colored_polygon(poly, PAPER.lerp(accent, 0.10 + 0.10 * lit))
 		var center := _to_screen(rect.get_center(), slide_off)
+		var speed_pts := PackedVector2Array()
 		for k in range(14):
 			var a := TAU * float(k) / 14.0 + float(slot) * 0.35
 			var dir := Vector2(cos(a), sin(a))
-			var p0 := center + dir * rect.size.x * 0.16 * _cam_scale
-			var p1 := center + dir * rect.size.x * 0.46 * _cam_scale
-			draw_line(p0, p1, Color(accent, 0.10 + 0.16 * lit), 2.0)
-		var dots: PackedVector2Array = _dots_cache.get(page * 10 + slot, PackedVector2Array())
-		var dot_col := Color(0, 0, 0, 0.10)
-		for pt: Vector2 in dots:
-			draw_circle(_to_screen(pt, slide_off), 1.7, dot_col)
+			speed_pts.append(center + dir * rect.size.x * 0.16 * _cam_scale)
+			speed_pts.append(center + dir * rect.size.x * 0.46 * _cam_scale)
+		draw_multiline(speed_pts, Color(accent, 0.10 + 0.16 * lit), 2.0)
+		var dots: ArrayMesh = _dots_cache.get(page * 10 + slot, null)
+		if dots != null:
+			# Page-space mesh under the camera transform: one draw call.
+			var drift := Vector2(sin(_time * 0.55), cos(_time * 0.42)) * 4.0 if not _reduced else Vector2.ZERO
+			var xform := Transform2D(0.0, Vector2.ONE * _cam_scale, 0.0,
+				Vector2(640, 360) + drift + Vector2(slide_off, 0) - _cam_center * _cam_scale)
+			RenderingServer.canvas_item_add_mesh(get_canvas_item(), dots.get_rid(), xform, Color(0, 0, 0, 0.10))
 	# Art, bottom-anchored; focused art grows past the frame (breakout).
 	var tex: Texture2D = _tex_cache.get(i, null)
 	if tex != null and (breakout or i != _focus):
