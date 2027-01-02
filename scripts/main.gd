@@ -241,9 +241,14 @@ func _perform_swap(name_: String, node: Node, first: bool, same: bool, reduced: 
 		_fade_tween.tween_property(_fade, "color:a", 0.0, dur)
 		_fade_tween.parallel().tween_property(_fade_line, "color:a", 0.0, dur)
 		_fade_tween.tween_callback(func() -> void: _fade.mouse_filter = Control.MOUSE_FILTER_IGNORE)
-	# Title / command center / camp / result share the lighter hot-blooded
-	# theme; battle switches to the electronic-rock arrangement.
-	AudioDirector.play_music("music.gameplay" if name_ == "battle" else "music.title", 0.8)
+	# Chen BGM picks: epic-light choir general, orchestral march battle,
+	# mecha OP on the camp sortie (stage select) tab.
+	var cue := "music.title"
+	if name_ == "battle":
+		cue = "music.gameplay"
+	elif name_ == "camp" and current_screen != null and str(current_screen.get("tab")) == "出擊":
+		cue = "music.stage_select"
+	AudioDirector.play_music(cue, 0.8)
 
 func show_title() -> void:
 	var s := TitleScreen.new()
