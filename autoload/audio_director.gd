@@ -37,6 +37,15 @@ const CUES := {
 	"result.hit": {"path": "", "bus": "SFX"}, "result.evade": {"path": "", "bus": "SFX"},
 	"result.crit": {"path": "", "bus": "SFX"}, "result.shield": {"path": "", "bus": "SFX"},
 	"result.defeat": {"path": "", "bus": "SFX"}, "result.reaction": {"path": "", "bus": "SFX"},
+	# Story comic voices (Chen 2027-01-02): typewriter tick + per-speaker
+	# mechanical blips, synthesized below; no audio assets.
+	"story.tick": {"path": "", "bus": "SFX"},
+	"story.voice.tiger": {"path": "", "bus": "SFX"}, "story.voice.wolf": {"path": "", "bus": "SFX"},
+	"story.voice.eagle": {"path": "", "bus": "SFX"}, "story.voice.turtle": {"path": "", "bus": "SFX"},
+	"story.voice.rhino": {"path": "", "bus": "SFX"}, "story.voice.fox": {"path": "", "bus": "SFX"},
+	"story.voice.commander": {"path": "", "bus": "SFX"}, "story.voice.adjutant": {"path": "", "bus": "SFX"},
+	"story.voice.boss": {"path": "", "bus": "SFX"}, "story.voice.system": {"path": "", "bus": "SFX"},
+	"story.voice.resonance": {"path": "", "bus": "SFX"}, "story.voice.alert": {"path": "", "bus": "SFX"},
 	"score.reward": {"path": "", "bus": "SFX"},
 	"game.pause": {"path": "", "bus": "UI"},
 	"game.victory": {"path": "", "bus": "SFX"},
@@ -247,6 +256,7 @@ static func is_attack_sfx_cue(cue_id: String) -> bool:
 	# Menu UI cues stay audible so navigation still gives feedback.
 	return cue_id.begins_with("attack.") or cue_id.begins_with("element.") \
 		or cue_id.begins_with("result.") or cue_id.begins_with("fusion.") \
+		or cue_id.begins_with("story.") \
 		or cue_id == "ultimate.cast" or cue_id == "enemy.impact"
 
 
@@ -374,6 +384,121 @@ func speak_skill(skill_name: String) -> bool:
 		return true
 	return false
 
+# --- story comic mechanical voices (Chen 2027-01-02) ------------------------
+# Special story segments type out with a light mechanical tick and a
+# per-speaker voice blip: each beast / role has its own pitch and wave,
+# and each of the five languages shifts the timbre (pitch + blip pace),
+# matching the localized feel of the robotic skill-name voice above.
+# All synthesized; the attack-SFX switch silences them like skill voice.
+const STORY_VOICES := {
+	"tiger": {"midi": 45, "wave": 2, "gain": 0.50}, # 烈虎 low, saw growl
+	"wolf": {"midi": 52, "wave": 1, "gain": 0.42}, # 疾風狼 keen pluck
+	"eagle": {"midi": 64, "wave": 1, "gain": 0.36}, # 蒼雷鷹 bright
+	"turtle": {"midi": 41, "wave": 3, "gain": 0.52}, # 玄龜 deep soft pad
+	"rhino": {"midi": 38, "wave": 2, "gain": 0.55}, # 鐵犀 heaviest
+	"fox": {"midi": 69, "wave": 3, "gain": 0.34}, # 幻狐 light, gentle
+	"commander": {"midi": 55, "wave": 1, "gain": 0.42},
+	"adjutant": {"midi": 62, "wave": 3, "gain": 0.36},
+	"boss": {"midi": 36, "wave": 2, "gain": 0.58}, # 首領威壓
+	"system": {"midi": 72, "wave": 0, "gain": 0.30}, # 系統播報電子音
+	"resonance": {"midi": 76, "wave": 3, "gain": 0.30}, # 共鳴心聲空靈
+	"alert": {"midi": 33, "wave": 2, "gain": 0.55}, # 不明AI
+}
+const STORY_LOCALE_TONE := {
+	"zh_TW": {"pitch": 1.00, "pace_ms": 95},
+	"zh_CN": {"pitch": 0.96, "pace_ms": 100},
+	"en": {"pitch": 0.90, "pace_ms": 85}, # deeper announcer
+	"ja": {"pitch": 1.08, "pace_ms": 80}, # brighter, hotter
+	"ko": {"pitch": 1.03, "pace_ms": 90},
+}
+
+var _last_story_audio := {}
+var _story_blip_msec := -1000
+var _story_tick_msec := -1000
+
+
+static func story_voice_profile(speaker: String, alert: bool = false) -> String:
+	if speaker.contains("共鳴"):
+		return "resonance"
+	if alert or speaker == "不明AI" or speaker == "神秘存在":
+		return "alert"
+	var base := speaker.split("（")[0]
+	var by_name := {"烈虎": "tiger", "疾風狼": "wolf", "蒼雷鷹": "eagle", "玄龜": "turtle",
+		"鐵犀": "rhino", "幻狐": "fox", "指揮官": "commander", "副官": "adjutant",
+		"鋼牙鱷王": "boss", "暴君熊皇": "boss", "雙刀劍豪機神": "boss", "守層領主": "boss"}
+	if by_name.has(base):
+		return str(by_name[base])
+	if speaker.begins_with("系統") or speaker.begins_with("旁白"):
+		return "system"
+	return "commander"
+
+
+static func story_locale_tone(locale: String) -> Dictionary:
+	return (STORY_LOCALE_TONE.get(locale, STORY_LOCALE_TONE["en"]) as Dictionary).duplicate()
+
+
+func last_story_audio() -> Dictionary:
+	return _last_story_audio.duplicate()
+
+
+## One short mechanical voice blip for the current speaker, throttled to
+## the language's pace so fast typing never stacks into noise.
+func play_story_blip(speaker: String, alert: bool = false) -> bool:
+	var profile := story_voice_profile(speaker, alert)
+	var locale := I18n.current_locale()
+	var tone := story_locale_tone(locale)
+	_last_story_audio = {"profile": profile, "locale": locale,
+		"pitch": float(tone.pitch), "pace_ms": int(tone.pace_ms),
+		"cue": "story.voice." + profile}
+	if bool(TuningStore.get_value("audio.master.muted", false)) or not is_attack_sfx_enabled():
+		return false
+	var now := Time.get_ticks_msec()
+	if now - _story_blip_msec < int(tone.pace_ms):
+		return true # throttled, not an error
+	_story_blip_msec = now
+	return play_cue("story.voice." + profile, float(tone.pitch) * randf_range(0.98, 1.02), -10.0)
+
+
+## Light mechanical typewriter tick under the voice blips.
+func play_story_tick() -> bool:
+	if bool(TuningStore.get_value("audio.master.muted", false)) or not is_attack_sfx_enabled():
+		return false
+	var now := Time.get_ticks_msec()
+	if now - _story_tick_msec < 70:
+		return true
+	_story_tick_msec = now
+	return play_cue("story.tick", randf_range(0.97, 1.03), -19.0)
+
+
+func _make_story_voice_stream(profile: String) -> AudioStreamWAV:
+	var spec: Dictionary = STORY_VOICES.get(profile, STORY_VOICES["commander"])
+	var freq := _midi_freq(float(spec.midi))
+	var dur := 0.16 if profile in ["resonance", "system"] else 0.11
+	var mix := PackedFloat32Array()
+	mix.resize(int((dur + 0.05) * SYNTH_RATE))
+	_add_tone(mix, 0.0, dur, freq, float(spec.gain), int(spec.wave), 0.006, 1.4)
+	# Mechanical body: sub octave for heavy voices, shimmer fifth for
+	# resonance / system so each type reads instantly.
+	if profile in ["tiger", "rhino", "boss", "alert", "turtle"]:
+		_add_tone(mix, 0.0, dur, freq * 0.5, float(spec.gain) * 0.7, 2, 0.008, 1.2)
+	if profile in ["resonance", "system", "fox"]:
+		_add_tone(mix, 0.01, dur, freq * 1.5, float(spec.gain) * 0.45, 3, 0.02, 1.0)
+	if profile == "system":
+		_add_tone(mix, dur * 0.55, dur * 0.5, freq * 1.335, float(spec.gain) * 0.8, 0, 0.004, 1.4)
+	if profile == "alert":
+		_add_tone(mix, 0.0, dur, freq * 1.06, float(spec.gain) * 0.5, 2, 0.006, 1.4)
+	_add_noise(mix, 0.0, 0.025, 0.05, 0.6, 700 + int(freq))
+	return _finish_stream(mix, 0.55, false)
+
+
+func _make_story_tick_stream() -> AudioStreamWAV:
+	var mix := PackedFloat32Array()
+	mix.resize(int(0.06 * SYNTH_RATE))
+	_add_noise(mix, 0.0, 0.03, 0.35, 0.85, 4242)
+	_add_tone(mix, 0.0, 0.035, 1900.0, 0.16, 0, 0.002, 2.0)
+	return _finish_stream(mix, 0.4, false)
+
+
 func register_button(button: Button, cancel_cue: bool = false) -> void:
 	if button == null or button.has_meta("audio_registered"):
 		return
@@ -463,6 +588,11 @@ func _load_streams() -> void:
 	for result: String in ["hit", "evade", "crit", "shield", "defeat", "reaction"]:
 		if not _streams.has("result." + result):
 			register_stream("result." + result, _make_result_stream(result))
+	if not _streams.has("story.tick"):
+		register_stream("story.tick", _make_story_tick_stream())
+	for profile: String in STORY_VOICES:
+		if not _streams.has("story.voice." + profile):
+			register_stream("story.voice." + profile, _make_story_voice_stream(profile))
 
 
 # --- procedural music -------------------------------------------------------
