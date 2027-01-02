@@ -18,10 +18,26 @@ var _focus_f := 0.0
 var _cam_center := Vector2(640, 360)
 var _cam_scale := 0.97
 var _time := 0.0
-var _redraw_acc := 0.0
 var _reduced := false
-var _tween: Tween = null
+# Continuous motion (Chen 2027-01-02 "順一點"): every animated value
+# eases toward its target with frame-rate-independent exponential
+# smoothing in _process. A tap mid-glide only retargets -- velocity
+# never resets, so rapid dialogue-style advancing stays one flowing
+# camera move instead of stop-start tween restarts.
+var _focus_t := 0.0
+var _cam_t := Vector2(640, 360)
+var _scale_t := 1.05
 var _slide := 1.0 # page-turn slide progress; <1 while turning
+var _slide_t := 1.0
+var _pop_t := 1.0
+var _bubble_pos := Vector2.ZERO
+var _bubble_init := false
+# Precomputed at setup so _draw never loads textures or runs polygon
+# tests per frame (the old halftone loop was the frame-time spike).
+var _tex_cache: Dictionary = {}
+var _accent_cache: Dictionary = {}
+var _dots_cache: Dictionary = {}
+var _rect_cache: Dictionary = {}
 var _prev_page := -1
 var _bubble: PanelContainer
 var _bubble_speaker: Label
@@ -64,6 +80,16 @@ static func panel_rects(count: int, variant: int) -> Array:
 func setup(sequence: Array, reduced: bool) -> void:
 	_lines = sequence.duplicate(true)
 	_reduced = reduced
+	# Warm every cache up front: texture decode, accents, panel rects
+	# and halftone dot fields, so no frame during playback pays for it.
+	for i in range(_lines.size()):
+		_tex_cache[i] = UiKit.tex(_art_path(_line(i)))
+		_accent_cache[i] = _accent(_line(i))
+	for page in range(page_count(_lines.size())):
+		var count := mini(PER_PAGE, _lines.size() - page * PER_PAGE)
+		for slot in range(count):
+			_rect_cache[page * 10 + slot] = _compute_panel_rect(page, slot)
+			_dots_cache[page * 10 + slot] = _compute_dots(page, slot)
 
 func _ready() -> void:
 	UiKit.full(self)
@@ -89,6 +115,12 @@ func page_of(i: int) -> int:
 	return i / PER_PAGE
 
 func _panel_rect(page: int, slot: int) -> Rect2:
+	var key := page * 10 + slot
+	if _rect_cache.has(key):
+		return _rect_cache[key]
+	return _compute_panel_rect(page, slot)
+
+func _compute_panel_rect(page: int, slot: int) -> Rect2:
 	var start := page * PER_PAGE
 	var count := mini(PER_PAGE, _lines.size() - start)
 	var rects := panel_rects(count, page)
@@ -102,46 +134,64 @@ func _cam_target(i: int) -> Vector2:
 func set_focus(i: int, instant: bool = false) -> void:
 	if _started and i == _focus and not instant:
 		return
+	var first := not _started
 	_started = true
 	var old_page := page_of(_focus)
 	_focus = clampi(i, 0, maxi(0, _lines.size() - 1))
 	var new_page := page_of(_focus)
-	if _tween != null:
-		_tween.kill()
-		_tween = null
 	_update_bubble_text()
+	_focus_t = float(_focus)
+	_cam_t = _cam_target(_focus)
+	_scale_t = 1.05
+	_pop_t = 1.0
 	if _reduced or instant:
-		_focus_f = float(_focus)
-		_cam_center = _cam_target(_focus)
-		_cam_scale = 1.05
+		_focus_f = _focus_t
+		_cam_center = _cam_t
+		_cam_scale = _scale_t
 		_slide = 1.0
+		_slide_t = 1.0
+		_prev_page = -1
 		_bubble_pop = 1.0
+		_bubble_init = false
 		queue_redraw()
 		_place_bubble()
 		return
-	# Page turn: slide the old page out left, new page in from right,
-	# camera pulls back then pushes into the focused panel. Same page:
-	# one smooth glide (pan + slight push-in), never a hard cut.
-	var turning := new_page != old_page and not instant
-	_prev_page = old_page if turning else -1
-	_slide = 0.0 if turning else 1.0
-	_bubble_pop = 0.0
-	_tween = create_tween().set_parallel(true)
-	_tween.tween_property(self, "_focus_f", float(_focus), 0.62).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	_tween.tween_property(self, "_cam_center", _cam_target(_focus), 0.68).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	_tween.tween_property(self, "_cam_scale", 1.05, 0.68).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	if turning:
-		_tween.tween_property(self, "_slide", 1.0, 0.58).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	_tween.tween_property(self, "_bubble_pop", 1.0, 0.42).set_delay(0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if first:
+		# Open slightly wide and glide in, like the page settling.
+		_focus_f = _focus_t
+		_cam_center = Vector2(640, 360)
+		_cam_scale = 0.94
+		_bubble_pop = 0.55
+		_bubble_init = false
+		return
+	if new_page != old_page:
+		_prev_page = old_page
+		_slide = 0.0
+		_slide_t = 1.0
+	# Bubble never vanishes on advance: it dips a little and re-pops
+	# while the camera is already moving (no delay, no waiting).
+	_bubble_pop = minf(_bubble_pop, 0.72)
 
 func _process(delta: float) -> void:
 	if _reduced:
 		return
 	_time += delta
-	_redraw_acc += delta
-	if _redraw_acc >= 1.0 / 30.0:
-		_redraw_acc = 0.0
-		queue_redraw()
+	# Frame-rate-independent smoothing; redraw every frame so the page
+	# and the bubble move in lockstep at display rate (the old 30fps
+	# redraw throttle against a 60fps bubble read as judder).
+	var k_cam := 1.0 - exp(-7.0 * delta)
+	var k_focus := 1.0 - exp(-8.5 * delta)
+	var k_slide := 1.0 - exp(-6.0 * delta)
+	var k_pop := 1.0 - exp(-13.0 * delta)
+	_cam_center = _cam_center.lerp(_cam_t, k_cam)
+	_cam_scale = lerpf(_cam_scale, _scale_t, k_cam)
+	_focus_f = lerpf(_focus_f, _focus_t, k_focus)
+	_slide = lerpf(_slide, _slide_t, k_slide)
+	if _slide > 0.995:
+		_slide = 1.0
+		_prev_page = -1
+	_bubble_pop = lerpf(_bubble_pop, _pop_t, k_pop)
+	queue_redraw()
 	_place_bubble()
 
 func _to_screen(p: Vector2, slide_off: float = 0.0) -> Vector2:
@@ -209,6 +259,28 @@ func _draw_page(page: int, slide_off: float) -> void:
 			draw_circle(c, r, Color("fff4e0"))
 			draw_arc(c, r, 0, TAU, 18, INK, 2.0)
 
+## Halftone dot field in page coordinates, computed once at setup.
+func _compute_dots(page: int, slot: int) -> PackedVector2Array:
+	var rect := _compute_panel_rect(page, slot).grow(-7)
+	var skew := 26.0 if slot % 2 == 0 else -20.0
+	var poly := PackedVector2Array([
+		rect.position + Vector2(skew * 0.4, 0),
+		rect.position + Vector2(rect.size.x, skew * 0.25),
+		rect.position + rect.size + Vector2(-skew * 0.4, 0),
+		rect.position + Vector2(0, rect.size.y - skew * 0.25),
+	])
+	var dots := PackedVector2Array()
+	var gx := rect.position.x + 12.0
+	while gx < rect.position.x + rect.size.x - 8.0:
+		var gy := rect.position.y + 12.0
+		while gy < rect.position.y + rect.size.y - 8.0:
+			var pt := Vector2(gx, gy)
+			if Geometry2D.is_point_in_polygon(pt, poly):
+				dots.append(pt)
+			gy += 17.0
+		gx += 17.0
+	return dots
+
 func _panel_poly(rect: Rect2, slot: int, slide_off: float) -> PackedVector2Array:
 	var skew := 26.0 if slot % 2 == 0 else -20.0
 	var pts := [
@@ -228,7 +300,7 @@ func _draw_panel(i: int, page: int, slot: int, slide_off: float, breakout: bool)
 	var poly := _panel_poly(rect, slot, slide_off)
 	var dist := absf(_focus_f - float(i))
 	var lit := clampf(1.0 - dist, 0.0, 1.0)
-	var accent := _accent(line)
+	var accent: Color = _accent_cache.get(i, _accent(line))
 	if not breakout:
 		# Panel ground: tinted paper, halftone dots, speed lines.
 		draw_colored_polygon(poly, PAPER.lerp(accent, 0.10 + 0.10 * lit))
@@ -239,18 +311,12 @@ func _draw_panel(i: int, page: int, slot: int, slide_off: float, breakout: bool)
 			var p0 := center + dir * rect.size.x * 0.16 * _cam_scale
 			var p1 := center + dir * rect.size.x * 0.46 * _cam_scale
 			draw_line(p0, p1, Color(accent, 0.10 + 0.16 * lit), 2.0)
-		var step := 17.0
-		var gx := rect.position.x + 12.0
-		while gx < rect.position.x + rect.size.x - 8.0:
-			var gy := rect.position.y + 12.0
-			while gy < rect.position.y + rect.size.y - 8.0:
-				var sp := _to_screen(Vector2(gx, gy), slide_off)
-				if Geometry2D.is_point_in_polygon(sp, poly):
-					draw_circle(sp, 1.7, Color(0, 0, 0, 0.10))
-				gy += step
-			gx += step
+		var dots: PackedVector2Array = _dots_cache.get(page * 10 + slot, PackedVector2Array())
+		var dot_col := Color(0, 0, 0, 0.10)
+		for pt: Vector2 in dots:
+			draw_circle(_to_screen(pt, slide_off), 1.7, dot_col)
 	# Art, bottom-anchored; focused art grows past the frame (breakout).
-	var tex := UiKit.tex(_art_path(line))
+	var tex: Texture2D = _tex_cache.get(i, null)
 	if tex != null and (breakout or i != _focus):
 		var grow := 1.0 + 0.16 * lit if breakout else 0.94
 		var bob := sin(_time * 2.1 + float(i) * 1.7) * 4.0 * lit if not _reduced else 0.0
@@ -357,7 +423,14 @@ func _place_bubble() -> void:
 	if y < 96.0 and x + w > 1050.0:
 		x = 1050.0 - w
 	var pop := clampf(_bubble_pop, 0.0, 1.0)
-	_bubble.position = Vector2(x, y + (1.0 - pop) * 18.0)
+	# The bubble glides to its panel instead of teleporting on advance.
+	var target := Vector2(x, y + (1.0 - pop) * 18.0)
+	if not _bubble_init or _reduced:
+		_bubble_pos = target
+		_bubble_init = true
+	else:
+		_bubble_pos = _bubble_pos.lerp(target, 1.0 - exp(-11.0 * get_process_delta_time()))
+	_bubble.position = _bubble_pos
 	_bubble.size = Vector2(w, h)
 	_bubble.modulate = Color(1, 1, 1, pop)
 	_bubble.pivot_offset = Vector2(w, h) * 0.5
