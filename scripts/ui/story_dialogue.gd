@@ -211,9 +211,10 @@ func _show_line() -> void:
 	_speaker.add_theme_color_override("font_color", accent)
 	_avatar.texture = UiKit.tex(avatar_path(speaker_key, _alert))
 	var full_text := UiKit.T(str(line.get("text", "")))
-	# Dialogue-box story speaks too (Chen 2027-01-02): one short
-	# mechanical phrase in the speaker's voice as the line appears.
-	AudioDirector.play_story_line(speaker_key, _alert, full_text.length())
+	# The line is read aloud in the current language (Chen 2027-01-02);
+	# no voice for that language falls back to the mechanical phrase.
+	if not AudioDirector.speak_story_text(speaker_key, _alert, full_text):
+		AudioDirector.play_story_line(speaker_key, _alert, full_text.length())
 	_body.text = full_text
 	_body.add_theme_color_override("font_color", UiKit.TEXT if not _alert else Color("ffe8ed"))
 	_hint.text = UiKit.T("story.hint_reveal") if _intro_mode else (UiKit.T("點擊或按空白鍵繼續") if index + 1 < lines.size() else UiKit.T("點擊或按空白鍵開始"))
