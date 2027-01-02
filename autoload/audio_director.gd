@@ -153,6 +153,12 @@ func unlock_audio() -> void:
 	# at boot is remembered and starts on the player's first tap/click.
 	var was_locked := not _unlocked
 	_unlocked = true
+	if was_locked and OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		# Prime speechSynthesis inside the gesture (Chen 2027-01-02):
+		# iPhone Safari loads voices asynchronously and only speaks after
+		# user interaction, so warm the voice list up on first tap.
+		Engine.get_singleton("JavaScriptBridge").eval(
+			"if ('speechSynthesis' in window) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }")
 	if was_locked and not _pending_music_cue.is_empty():
 		var cue_id := _pending_music_cue
 		_pending_music_cue = ""
@@ -557,6 +563,109 @@ func _speak_story_phrase(speaker: String, alert: bool, remaining: int, generatio
 ## Stop any in-flight dialogue phrase (skip / segment end).
 func stop_story_voice() -> void:
 	_story_phrase_generation += 1
+	_cancel_speech()
+
+
+func _cancel_speech() -> void:
+	if _headless:
+		return
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		Engine.get_singleton("JavaScriptBridge").eval(
+			"if ('speechSynthesis' in window) speechSynthesis.cancel();")
+	elif DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		DisplayServer.tts_stop()
+
+
+# --- story TTS: the line is actually read aloud (Chen 2027-01-02) ---------
+# Chen asked why the voice does not just read the words. Web speaks the
+# full localized line via speechSynthesis in the current language (all
+# five), character flavored by pitch/rate; when no voice for that
+# language exists (or off-web without TTS) it returns false and the
+# caller falls back to the mechanical blips, never silence.
+const STORY_TTS_VOICES := {
+	"tiger": {"pitch": 0.65, "rate": 0.92}, # 烈虎 low, deliberate
+	"wolf": {"pitch": 0.85, "rate": 1.05}, # 疾風狼 keen, quick
+	"eagle": {"pitch": 1.10, "rate": 1.05}, # 蒼雷鷹 bright
+	"turtle": {"pitch": 0.55, "rate": 0.85}, # 玄龜 deep, slow
+	"rhino": {"pitch": 0.45, "rate": 0.82}, # 鐵犀 heaviest
+	"fox": {"pitch": 1.35, "rate": 0.95}, # 幻狐 high, gentle
+	"commander": {"pitch": 0.80, "rate": 1.00},
+	"adjutant": {"pitch": 1.15, "rate": 1.00},
+	"boss": {"pitch": 0.40, "rate": 0.85}, # 首領威壓
+	"system": {"pitch": 0.90, "rate": 1.00}, # 系統播報平穩
+	"resonance": {"pitch": 1.20, "rate": 0.88}, # 共鳴心聲稍慢空靈
+	"alert": {"pitch": 0.35, "rate": 0.90}, # 不明AI
+}
+
+
+static func story_tts_voice(profile: String) -> Dictionary:
+	return (STORY_TTS_VOICES.get(profile, STORY_TTS_VOICES["commander"]) as Dictionary).duplicate()
+
+
+## Strip placeholders / markup so the voice reads words, not syntax.
+static func clean_spoken_text(text: String) -> String:
+	var out := text
+	for pattern: String in ["\\{[^}]*\\}", "\\[[^\\]]*\\]", "%[sdif]", "\\*+"]:
+		var re := RegEx.new()
+		if re.compile(pattern) == OK:
+			out = re.sub(out, "", true)
+	return out.strip_edges()
+
+
+## Read the full story line aloud in the current language. Returns
+## false when TTS is unavailable for that language so the caller can
+## fall back to mechanical blips. Advancing cancels the previous line
+## (cancel before speak), so lines never stack.
+func speak_story_text(speaker: String, alert: bool, text: String) -> bool:
+	var spoken := clean_spoken_text(text)
+	if spoken.is_empty():
+		return false
+	if bool(TuningStore.get_value("audio.master.muted", false)) or not is_attack_sfx_enabled():
+		return false
+	if not _unlocked and not _headless:
+		return false
+	_story_phrase_generation += 1 # cancel any blip phrase in flight
+	var profile := story_voice_profile(speaker, alert)
+	var voice := story_tts_voice(profile)
+	var lang := voice_locale_for(I18n.current_locale())
+	_last_story_audio = {"profile": profile, "locale": I18n.current_locale(),
+		"kind": "tts", "text": spoken, "lang": lang,
+		"pitch": float(voice.pitch), "rate": float(voice.rate)}
+	if _headless:
+		return true
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		var js: Object = Engine.get_singleton("JavaScriptBridge")
+		var script := """
+(() => {
+  if (!('speechSynthesis' in window)) return false;
+  const lang = %s;
+  const norm = s => (s || '').replace('_', '-').toLowerCase();
+  const voices = speechSynthesis.getVoices();
+  const pick = voices.find(v => norm(v.lang) === norm(lang))
+    || voices.find(v => norm(v.lang).startsWith(norm(lang).slice(0, 2)));
+  if (!pick) return false;
+  const u = new SpeechSynthesisUtterance(%s);
+  u.lang = lang; u.voice = pick;
+  u.pitch = %s; u.rate = %s; u.volume = 1.0;
+  speechSynthesis.cancel();
+  if (speechSynthesis.paused) speechSynthesis.resume();
+  speechSynthesis.speak(u);
+  return true;
+})()
+""" % [JSON.stringify(lang), JSON.stringify(spoken),
+			str(float(voice.pitch)), str(float(voice.rate))]
+		return bool(js.eval(script))
+	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		var voices := DisplayServer.tts_get_voices_for_language(lang)
+		if voices.is_empty():
+			voices = DisplayServer.tts_get_voices_for_language(lang.substr(0, 2))
+		if voices.is_empty():
+			return false
+		DisplayServer.tts_stop()
+		DisplayServer.tts_speak(spoken, str(voices[0]), 100,
+			float(voice.pitch), float(voice.rate))
+		return true
+	return false
 
 
 ## Light mechanical typewriter tick under the voice blips.

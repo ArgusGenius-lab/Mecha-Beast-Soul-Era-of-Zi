@@ -64,6 +64,7 @@ var _auto_sent := false
 var _speaker_key := ""
 var _speaker_alert := false
 var _shown_count := 0
+var _tts_active := false # line is being read aloud; blips stand down
 
 static func is_comic_segment(sequence: Array) -> bool:
 	if sequence.size() < 3:
@@ -253,7 +254,7 @@ func _advance_typewriter(delta: float) -> void:
 		if shown > _shown_count:
 			if shown % 2 == 0:
 				AudioDirector.play_story_tick()
-			if shown % 3 == 0:
+			if shown % 3 == 0 and not _tts_active:
 				AudioDirector.play_story_blip(_speaker_key, _speaker_alert)
 			_shown_count = shown
 		if shown >= _full_text.length():
@@ -495,12 +496,18 @@ func _update_bubble_text() -> void:
 	_speaker_key = speaker_key
 	_speaker_alert = bool(line.get("alert", false))
 	_char_times.clear()
+	# The line is read aloud as it types (Chen 2027-01-02); pacing stays
+	# with the typewriter + read rest, and the next line cancels any
+	# speech still running, so voice and page never wait on each other.
+	# No voice for the language -> mechanical blips as before.
+	_tts_active = AudioDirector.speak_story_text(_speaker_key, _speaker_alert, text)
 	if _reduced:
 		_typing = false
 		_bubble_body.visible_characters = -1
 		_hold_left = hold_seconds(text)
 		# Full text at once: one voice prompt instead of typing sounds.
-		AudioDirector.play_story_blip(_speaker_key, _speaker_alert)
+		if not _tts_active:
+			AudioDirector.play_story_blip(_speaker_key, _speaker_alert)
 	else:
 		var acc := 0.0
 		for i in range(text.length()):

@@ -4586,6 +4586,26 @@ func _test_audio() -> void:
 	_check(int(AudioDirector.last_story_audio().get("blips", 0)) >= 2, "dialogue line speaks a phrase")
 	_check(AudioDirector.play_story_line("幻狐（共鳴）", false, 10), "resonance dialogue line plays")
 	_check(str(AudioDirector.last_story_audio().get("profile", "")) == "resonance", "resonance dialogue voice")
+	# Story TTS reads the actual line (Chen 2027-01-02): five-language
+	# voice mapping, per-character pitch/rate, markup stripped, switch
+	# silences, stop cancels.
+	_check(AudioDirector.clean_spoken_text("烈虎{name}出擊[color=red]！%s") == "烈虎出擊！", "spoken text strips placeholders and markup")
+	_check(float(AudioDirector.story_tts_voice("tiger").pitch) < float(AudioDirector.story_tts_voice("fox").pitch), "tts tiger lower than fox")
+	_check(float(AudioDirector.story_tts_voice("boss").pitch) < float(AudioDirector.story_tts_voice("tiger").pitch), "tts boss lowest menace")
+	_check(float(AudioDirector.story_tts_voice("resonance").rate) < float(AudioDirector.story_tts_voice("system").rate), "tts resonance slower than system")
+	for loc_tts: String in ["zh_TW", "zh_CN", "en", "ja", "ko"]:
+		I18n.set_locale(loc_tts, false)
+		_check(AudioDirector.speak_story_text("烈虎", false, "出擊！"), "story tts speaks " + loc_tts)
+		_check(str(AudioDirector.last_story_audio().get("lang", "")) == AudioDirector.voice_locale_for(loc_tts), "story tts lang " + loc_tts)
+		_check(str(AudioDirector.last_story_audio().get("kind", "")) == "tts", "story tts kind recorded " + loc_tts)
+	I18n.set_locale("zh_TW", false)
+	_check(AudioDirector.speak_story_text("幻狐", false, "我回來了。"), "story tts fox line")
+	_check(str(AudioDirector.last_story_audio().get("text", "")) == "我回來了。", "story tts reads full line")
+	AudioDirector.stop_story_voice()
+	AudioDirector.set_attack_sfx_enabled(false)
+	_check(not AudioDirector.speak_story_text("烈虎", false, "出擊！"), "attack sfx off silences story tts")
+	AudioDirector.set_attack_sfx_enabled(true)
+	_check(not AudioDirector.speak_story_text("烈虎", false, "{name}"), "empty spoken text does not speak")
 	_check(not AudioDirector.story_duck_active() and is_equal_approx(AudioDirector.story_duck_target(), 1.0), "story duck idle at full volume")
 	AudioDirector.begin_story_duck()
 	_check(AudioDirector.story_duck_active() and AudioDirector.story_duck_target() >= 0.20 and AudioDirector.story_duck_target() <= 0.30, "story duck target 20-30 percent")
