@@ -86,6 +86,8 @@ func _emit_finished() -> void:
 	if _finished:
 		return
 	_finished = true
+	if _manga != null:
+		_manga.stop_auto()
 	finished.emit()
 
 func _ready() -> void:
@@ -124,6 +126,10 @@ func _build() -> void:
 		_manga = MangaPageScript.new()
 		_manga.setup(lines, bool(TuningStore.get_value("ui.reduced_motion", false)))
 		add_child(_manga)
+		# Typewriter flow (Chen 2027-01-02): the bubble types out, rests
+		# to be read, then the page turns itself; the last line hands
+		# straight to battle / settlement via finished.
+		_manga.auto_advance.connect(_on_manga_auto)
 	# Skip button, always visible (Chen 2027-01-02): stages 1-2 during
 	# the tutorial only skip the dialogue segment, never the guide.
 	if _skip_mode != "none":
@@ -173,10 +179,10 @@ func _show_line() -> void:
 	_typewriter_active = false
 	var line: Dictionary = lines[index] if lines[index] is Dictionary else {"speaker": "系統", "text": str(lines[index])}
 	if _comic_mode and _manga != null:
-		# Comic mode runs exactly like the dialogue box (Chen 2027-01-02):
-		# one tap, next line, camera already gliding; the hidden box is
-		# not rebuilt per line, and the last tap hands straight to the
-		# next scene via finished with nothing in between.
+		# Comic mode types each bubble out and auto-advances after a
+		# read rest (Chen 2027-01-02); taps only hurry it along. The
+		# hidden box is not rebuilt per line, and the last line hands
+		# straight to the next scene via finished, nothing in between.
 		_manga.set_focus(index)
 		return
 	var speaker_key := str(line.get("speaker", "系統"))
@@ -217,7 +223,18 @@ static func avatar_path(speaker: String, alert: bool) -> String:
 		return "res://assets/ai/avatar_unknown_ai.png"
 	return "res://assets/ai/avatar_adjutant.png"
 
+func _on_manga_auto() -> void:
+	if _finished:
+		return
+	index += 1
+	_show_line()
+
 func _advance() -> void:
+	if _comic_mode and _manga != null and _manga.is_typing():
+		# Tap while typing finishes the line; tap during the read rest
+		# (below) moves to the next panel immediately.
+		_manga.complete_typing()
+		return
 	if _typewriter_active:
 		if _typewriter != null:
 			_typewriter.kill()

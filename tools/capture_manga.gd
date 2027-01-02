@@ -1,6 +1,7 @@
 extends Node
-## Manga-page captures (Chen 2027-01-02): prologue page mid-glide and
-## settled, page turn, stage-10 climax. Arg: locale.
+## Manga-page captures (Chen 2027-01-02): typewriter mid-typing, auto
+## advance after the read rest (no tap), tap-to-complete, page turn,
+## stage-10 climax. Arg: locale.
 ## Saves /tmp/cap_manga_<scene>_<locale>.png.
 
 func _shot(name: String, locale: String) -> void:
@@ -21,17 +22,22 @@ func _ready() -> void:
 	var dlg := StoryDialogue.new()
 	dlg.setup(StoryDialogue.load_lines(0, "start").slice(0, 7), true, "story")
 	add_child(dlg)
-	await _wait(0.35)
-	await _shot("prologue_glide", locale)
-	await _wait(0.8)
-	await _shot("prologue_p1", locale)
-	dlg._advance()
-	await _wait(0.35)
-	await _shot("prologue_focus2", locale)
-	await _wait(0.6)
-	dlg._advance()
-	dlg._advance()
-	await _wait(0.9)
+	await _wait(0.55)
+	print("IDX typing ", dlg.index, " visible ", dlg._manga._bubble_body.visible_characters, "/", dlg._manga._full_text.length())
+	await _shot("prologue_typing", locale)
+	# No taps: typing finishes, read rest expires, page auto-advances.
+	await _wait(3.2)
+	print("IDX after auto ", dlg.index)
+	await _shot("prologue_auto_next", locale)
+	dlg._advance() # tap while typing: complete the line
+	await _wait(0.25)
+	print("IDX tap complete ", dlg.index, " typing ", dlg._manga.is_typing())
+	await _shot("prologue_tap_complete", locale)
+	dlg._advance() # tap during rest: next panel now
+	dlg._advance() # complete that line
+	dlg._advance() # next panel (last of page 1)
+	dlg._advance() # complete
+	await _wait(0.7)
 	await _shot("prologue_p1_last", locale)
 	dlg._advance() # page turn to panels 5-7
 	await _wait(0.3)

@@ -4651,6 +4651,35 @@ func _test_seal_story() -> void:
 	_check(absf(mp._focus_f - 4.0) < 0.05, "manga focus settles on panel")
 	_check(not mp._dots_cache.is_empty() and mp._tex_cache.size() == 7, "manga draw caches prewarmed")
 	mp.queue_free()
+	# Typewriter flow (Chen 2027-01-02): bubble types out, rests to be
+	# read, then auto-advances; tap completes, next tap hurries on.
+	_check(manga_script.type_seconds("鋼鐵獸魂") > manga_script.type_seconds("abcd"), "manga typewriter cjk slower per char")
+	_check(manga_script.type_seconds("結束。下一句") > manga_script.type_seconds("結束下一句") + 0.1, "manga typewriter punctuation pause")
+	_check(manga_script.hold_seconds("好") >= 0.9 and manga_script.hold_seconds("長".repeat(200)) <= 2.2, "manga hold clamped")
+	_check(manga_script.hold_seconds("這是一句比較長的台詞需要多一點時間讀完它") > manga_script.hold_seconds("好"), "manga hold scales with length")
+	var mp2: Control = manga_script.new()
+	mp2.setup(StoryDialogue.load_lines(0, "start").slice(0, 7), false)
+	add_child(mp2)
+	_check(mp2.is_typing() and mp2._bubble_body.visible_characters == 0, "manga typing starts hidden")
+	mp2._process(0.4)
+	_check(mp2.is_typing() and mp2._bubble_body.visible_characters > 0 and mp2._bubble_body.visible_characters < mp2._full_text.length(), "manga typing reveals gradually")
+	mp2.complete_typing()
+	_check(not mp2.is_typing() and mp2._bubble_body.visible_characters == -1 and mp2._hold_left > 0.0, "manga tap completes line then rests")
+	var auto_count := [0]
+	mp2.auto_advance.connect(func() -> void: auto_count[0] += 1)
+	mp2._process(mp2._hold_left + 0.05)
+	_check(auto_count[0] == 1, "manga auto advances after rest")
+	mp2._process(1.0)
+	_check(auto_count[0] == 1, "manga auto advance fires once")
+	mp2.queue_free()
+	var mp3: Control = manga_script.new()
+	mp3.setup(StoryDialogue.load_lines(0, "start").slice(0, 7), true)
+	add_child(mp3)
+	_check(not mp3.is_typing() and mp3._bubble_body.visible_characters == -1 and mp3._hold_left > 0.0, "manga reduced motion full text with rest")
+	mp3.stop_auto()
+	mp3._process(5.0)
+	_check(mp3._auto_sent, "manga stop_auto blocks advance")
+	mp3.queue_free()
 	# Mid events exist for every stage and chapter with known triggers.
 	var known := ["turn_start", "first_fusion", "occupy_hold", "boss_hp_below", "boss_down", "dark_reinforce", "enemy_half", "turrets_destroyed"]
 	for i2 in range(10):
