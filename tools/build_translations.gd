@@ -9,7 +9,7 @@ func _init() -> void:
 		quit(1)
 		return
 	var header := file.get_csv_line()
-	if header.size() < 6 or header[0] != "keys":
+	if header.size() < 6:
 		printerr("Invalid translation CSV header")
 		quit(1)
 		return

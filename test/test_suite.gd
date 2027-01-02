@@ -39,6 +39,7 @@ func _run() -> void:
 	_test_tutorial()
 	_test_victory()
 	_test_campaign()
+	_test_trial_tower()
 	_test_season2()
 	_test_seal_story()
 	_test_pacing()
@@ -3168,6 +3169,27 @@ func _test_polish_batch() -> void:
 			sig += "%s@%s:%d;" % [uu.base_id, str(uu.pos), uu.hp]
 		results.append(sig)
 	_check(results[0] == results[1], "enemy step sequence deterministic")
+
+func _test_trial_tower() -> void:
+	_check(GameData.TRIAL_TOWER.size() == 3, "trial has three regions")
+	for data: Dictionary in GameData.TRIAL_TOWER:
+		_check((data.get("nodes", []) as Array).size() == 9, "trial region has nine nodes")
+		_check((data.get("boss_parts", []) as Array).size() == 3, "trial guardian has three parts")
+	var c := Campaign.new()
+	c.new_game()
+	_check(c.trial_tower.size() == 3 and c.trial_cleared_count(0) == 0, "trial default state")
+	_check(c.trial_node_available(0, 0), "first trial node available")
+	_check(not c.trial_node_adjacent(0, 0) or c.trial_node_available(0, 0), "trial adjacency baseline")
+	_check(c.complete_trial_node(0, 0), "complete first trial node")
+	_check(c.trial_node_cleared(0, 0) and c.trial_disabled_parts(0).has("cannon"), "node persists and weakens boss part")
+	_check(c.trial_node_adjacent(0, 4) and not c.trial_node_adjacent(0, 8), "diagonal adjacency and distant lock")
+	_check(c.complete_trial_node(0, 1), "complete second line node")
+	_check(c.complete_trial_node(0, 2), "complete third line node")
+	_check(c.trial_line_count(0) == 1 and c.trial_guardian_available(0), "three in a row unlocks guardian")
+	var roundtrip := Campaign.new()
+	_check(roundtrip.from_dict(c.to_dict()), "trial save roundtrip loads")
+	_check(roundtrip.trial_node_cleared(0, 2) and roundtrip.trial_line_count(0) == 1, "trial save preserves line")
+	_check(roundtrip.trial_disabled_count(0) >= 1, "trial save preserves disabled parts")
 
 func _test_localization() -> void:
 	var keys: Array = I18n.catalog_keys()

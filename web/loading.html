@@ -5,21 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <link rel="manifest" href="./index.manifest.json">
   <script>
-    // Default to the manifest Godot's PWA export always generates
-    // (display fullscreen, orientation landscape, relative icon paths):
-    // it exists in every build, so there is never a window where the
-    // page points at a missing manifest. ZIP packages also ship the
-    // richer ./manifest.json (short_name/scope/theme, copied by
-    // tools/package_web.sh); upgrade to it when present. GitHub Pages
-    // builds cannot copy it (workflow is not writable by the GitHub
-    // App), so Pages simply keeps the Godot manifest. The old order
-    // (manifest.json first, HEAD-fetch fallback) raced: on Pages the
-    // first link 404'd until the fetch resolved. Godot also injects
-    // its own manifest link in the head include; browsers use the
-    // first manifest link in tree order, which is this one.
-    fetch('./manifest.json', { method: 'HEAD' }).then((r) => {
-      if (r.ok) document.querySelector('link[rel="manifest"]').href = './manifest.json';
-    }).catch(() => { /* keep the Godot manifest */ });
+    // Godot's generated index.manifest.json is present in every Preview
+    // and release build, so the loader never requests an optional file.
     // PWA cache refresh: the Godot service worker serves index.pck
     // cache-first, and iOS standalone can keep an old worker (and old game
     // build) long after a new deploy. Check for an update on every launch;

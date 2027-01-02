@@ -274,12 +274,45 @@ func show_command_center(mode: String = "home") -> void:
 		s.open_campaign.connect(func() -> void: show_camp("出擊"))
 		s.open_loadout.connect(func() -> void: show_camp("編成"))
 		s.open_forge.connect(func() -> void: show_camp("合成爐"))
-		s.open_ai_challenge.connect(func() -> void: show_command_center("ai"))
+		s.open_ai_challenge.connect(show_trial_tower)
 		s.open_pvp.connect(func() -> void: show_command_center("pvp"))
 		s.to_title.connect(show_title)
 	_swap("command_center", s)
 	if cached:
 		s._on_locale_changed("") # refresh header + content in place
+
+func show_trial_tower(region_index: int = 0) -> void:
+	if campaign == null:
+		campaign = Campaign.load_saved()
+	if not campaign.trial_tower_open():
+		show_command_center("ai")
+		return
+	var cached: bool = _screen_cache.has("trial_tower")
+	var s: TrialTowerScreen = _screen_cache.get("trial_tower", TrialTowerScreen.new())
+	_screen_cache["trial_tower"] = s
+	s.setup(campaign, region_index)
+	if not cached:
+		s.sortie.connect(start_trial_battle)
+		s.to_command_center.connect(show_command_center)
+	_swap("trial_tower", s)
+	if cached and s.has_method("_refresh_locale_content"):
+		s._on_locale_changed("")
+
+func start_trial_battle(region_index: int, node_index: int) -> void:
+	if _transitioning or _gate_busy or campaign == null:
+		return
+	var stage_for_trial := 9 if node_index >= 9 else clampi(region_index * 3 + (node_index % 3), 0, GameData.stage_count() - 1)
+	if not campaign.can_sortie(stage_for_trial):
+		return
+	_transitioning = true
+	stage_index = stage_for_trial
+	var s := BattleScreen.new()
+	s.setup_trial(campaign, stage_index, {"region": region_index, "node": node_index, "guardian": node_index >= 9, "disabled_parts": campaign.trial_disabled_parts(region_index), "supports": campaign.trial_supports(region_index), "terminal": campaign.trial_terminal_ready(region_index)})
+	s.finished.connect(_on_battle_finished)
+	s.quit_to_camp.connect(func(_tab: String = "") -> void: show_trial_tower(region_index))
+	s.quit_to_title.connect(show_title)
+	_swap("battle", s)
+	_transitioning = false
 
 func show_camp(initial_tab: String = "編成") -> void:
 	if campaign == null:
@@ -316,10 +349,17 @@ func start_battle(index: int) -> void:
 	_transitioning = false
 
 func _on_battle_finished(result: String, data: Dictionary) -> void:
+	var trial_context: Dictionary = data.get("trial_context", {})
+	if result == "victory" and not trial_context.is_empty() and not bool(trial_context.get("guardian", false)):
+		campaign.complete_trial_node(int(trial_context.get("region", 0)), int(trial_context.get("node", -1)))
+		campaign.save()
 	var finished_stage := stage_index
 	var s := ResultScreen.new()
 	s.setup(campaign, finished_stage, result, data)
-	s.to_camp.connect(show_command_center)
+	if trial_context.is_empty():
+		s.to_camp.connect(show_command_center)
+	else:
+		s.to_camp.connect(func(_tab: String = "") -> void: show_trial_tower(int(trial_context.get("region", 0))))
 	s.retry.connect(func() -> void: start_battle(finished_stage))
 	s.next_stage.connect(func() -> void: start_battle(finished_stage + 1))
 	s.language_changed.connect(func() -> void: _on_battle_finished(result, data))

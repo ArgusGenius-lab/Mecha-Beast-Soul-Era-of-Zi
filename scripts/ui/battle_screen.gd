@@ -70,10 +70,17 @@ var _mid_playing := false
 var _initial_enemies := 0
 var _initial_turrets := 0
 var _end_flash_tween: Tween = null
+var trial_context: Dictionary = {}
 
 func setup(c: Campaign, index: int) -> void:
 	campaign = c
 	stage_index = index
+	trial_context = {}
+
+func setup_trial(c: Campaign, index: int, context: Dictionary) -> void:
+	campaign = c
+	stage_index = index
+	trial_context = context.duplicate(true)
 
 func _map_tile_size(stage: Dictionary) -> float:
 	var width := maxi(1, GameData.stage_width(stage))
@@ -294,7 +301,7 @@ func _start() -> void:
 	var stage := campaign.stage_for_battle(stage_index)
 	# Story plays on each stage's first clear attempt; stage 10 plays
 	# each seal chapter's story until that chapter is cleared.
-	_story_enabled = not campaign.cleared.has(str(stage.id)) or (stage_index == 9 and not campaign.seal_done())
+	_story_enabled = trial_context.is_empty() and (not campaign.cleared.has(str(stage.id)) or (stage_index == 9 and not campaign.seal_done()))
 	state = BattleState.new()
 	var alert_lv := campaign.alert_level(stage_index)
 	var boss_cas_list: Array = []
@@ -319,7 +326,14 @@ func _start() -> void:
 		and SaveStore.wants_tutorial_guide(stage_index, alert_lv, campaign.is_replay(stage_index))
 	var want_fusion_tutorial := stage_index == 1 \
 		and SaveStore.wants_tutorial_guide(stage_index, alert_lv, campaign.is_replay(stage_index))
-	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000, {"blueprints": campaign.unlocked_blueprints(), "alert_level": alert_lv, "boss_cas": boss_cas, "boss_cas_list": boss_cas_list, "enemy_scale": campaign.enemy_scale_for(stage_index), "first_clear": not campaign.is_replay(stage_index), "tutorial": want_tutorial, "fusion_tutorial": want_fusion_tutorial})
+	var battle_options := {"blueprints": campaign.unlocked_blueprints(), "alert_level": alert_lv, "boss_cas": boss_cas, "boss_cas_list": boss_cas_list, "enemy_scale": campaign.enemy_scale_for(stage_index), "first_clear": not campaign.is_replay(stage_index), "tutorial": want_tutorial, "fusion_tutorial": want_fusion_tutorial, "trial_context": trial_context.duplicate(true)}
+	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000, battle_options)
+	if not trial_context.is_empty():
+		var protocol_key := str(GameData.TRIAL_TOWER[int(trial_context.get("region", 0))].protocol_key)
+		_push_log(UiKit.T("trial.battle_context", {"protocol": UiKit.T(protocol_key), "node": int(trial_context.get("node", 0)) + 1}))
+		var disabled: Array = trial_context.get("disabled_parts", [])
+		if not disabled.is_empty():
+			_push_log(UiKit.T("trial.boss_weakened", {"count": disabled.size()}))
 	_mid_events = StoryDialogue.load_mid_events(stage_index, _story_chapter()) if _story_enabled else []
 	_mid_fired = {}
 	_initial_enemies = state.side_units("enemy").size()
@@ -1882,6 +1896,8 @@ func _on_outcome() -> void:
 	var result := state.outcome
 	campaign.note_discoveries(state.discovered)
 	var data: Dictionary = {"stats": state.stats, "turns": state.turn}
+	if not trial_context.is_empty():
+		data["trial_context"] = trial_context.duplicate(true)
 	if result == "victory":
 		data["reward"] = campaign.apply_victory(stage_index, state.turn, state.discovered, state.stats)
 	campaign.save()

@@ -29,6 +29,10 @@ var cas_levels: Dictionary = {}  # CAS item id -> enhancement level 0..5
 var seal_chapter := 0
 var seal_rewards_claimed: Dictionary = {}  # chapter -> true (paid once)
 var s10_free_mode := 4  # after all chapters: freely chosen replay mode
+## AI Firewall Breach strategic state. Keys are region indices as strings.
+## Each region stores cleared node ids, the last node, disabled boss parts,
+## support discoveries and an AI response counter.
+var trial_tower: Dictionary = {}
 
 func new_game() -> void:
 	roster.clear()
@@ -51,6 +55,9 @@ func new_game() -> void:
 	seal_chapter = 0
 	seal_rewards_claimed.clear()
 	s10_free_mode = 4
+	trial_tower.clear()
+	for region in range(GameData.TRIAL_TOWER.size()):
+		trial_tower[str(region)] = {"cleared": {}, "last": -1, "disabled": {}, "supports": [], "ai_alert": 0, "terminal": false}
 	unlocked = 0
 	for id: String in ["tiger", "wolf", "eagle"]:
 		roster[id] = {"equip": {}, "soul": ""}
@@ -304,6 +311,82 @@ func seal_done() -> bool:
 
 func trial_tower_open() -> bool:
 	return seal_done()
+
+func _trial_region(region: int) -> Dictionary:
+	var key := str(clampi(region, 0, GameData.TRIAL_TOWER.size() - 1))
+	if not trial_tower.has(key) or not trial_tower[key] is Dictionary:
+		trial_tower[key] = {"cleared": {}, "last": -1, "disabled": {}, "supports": [], "ai_alert": 0, "terminal": false}
+	return trial_tower[key] as Dictionary
+
+func trial_node_cleared(region: int, node: int) -> bool:
+	return bool((_trial_region(region).get("cleared", {}) as Dictionary).get(str(node), false))
+
+func trial_node_adjacent(region: int, node: int) -> bool:
+	var last := int(_trial_region(region).get("last", -1))
+	if last < 0:
+		return true
+	return absi((last % 3) - (node % 3)) <= 1 and absi((last / 3) - (node / 3)) <= 1 and last != node
+
+func trial_node_available(region: int, node: int) -> bool:
+	return node >= 0 and node < 9 and (trial_node_cleared(region, node) or trial_node_adjacent(region, node))
+
+func trial_cleared_count(region: int) -> int:
+	return (_trial_region(region).get("cleared", {}) as Dictionary).size()
+
+func trial_disabled_parts(region: int) -> Array:
+	var out: Array = []
+	for id: Variant in (_trial_region(region).get("disabled", {}) as Dictionary):
+		if bool((_trial_region(region).get("disabled", {}) as Dictionary)[id]):
+			out.append(str(id))
+	return out
+
+func trial_disabled_count(region: int) -> int:
+	return trial_disabled_parts(region).size()
+
+func trial_supports(region: int) -> Array:
+	return (_trial_region(region).get("supports", []) as Array).duplicate()
+
+func trial_terminal_ready(region: int) -> bool:
+	return bool(_trial_region(region).get("terminal", false))
+
+func trial_line_count(region: int) -> int:
+	var cleared := _trial_region(region).get("cleared", {}) as Dictionary
+	var lines := 0
+	for y in range(3):
+		if cleared.has(str(y * 3)) and cleared.has(str(y * 3 + 1)) and cleared.has(str(y * 3 + 2)):
+			lines += 1
+	for x in range(3):
+		if cleared.has(str(x)) and cleared.has(str(x + 3)) and cleared.has(str(x + 6)):
+			lines += 1
+	if cleared.has("0") and cleared.has("4") and cleared.has("8"):
+		lines += 1
+	if cleared.has("2") and cleared.has("4") and cleared.has("6"):
+		lines += 1
+	return lines
+
+func trial_guardian_available(region: int) -> bool:
+	return trial_line_count(region) > 0
+
+func complete_trial_node(region: int, node: int) -> bool:
+	if not trial_node_available(region, node) or trial_node_cleared(region, node):
+		return false
+	var state := _trial_region(region)
+	var data: Dictionary = GameData.TRIAL_TOWER[clampi(region, 0, GameData.TRIAL_TOWER.size() - 1)]
+	var node_data: Dictionary = data.nodes[node]
+	(state.cleared as Dictionary)[str(node)] = true
+	state.last = node
+	(state.disabled as Dictionary)[str(node_data.get("part", "core"))] = true
+	var type_key := str(node_data.get("type_key", ""))
+	if type_key in ["trial.node.relay", "trial.node.supply", "trial.node.signal"]:
+		if not (state.supports as Array).has(type_key):
+			(state.supports as Array).append(type_key)
+	if type_key == "trial.node.terminal":
+		state.terminal = true
+	# AI firewall response is persistent but never invalidates the player's
+	# chosen path: adjacent nodes become alerted instead of silently locked.
+	state.ai_alert = int(state.get("ai_alert", 0)) + 1
+	trial_tower[str(region)] = state
+	return true
 
 ## Stage data with the seal-chapter override applied (stage 10 only).
 func stage_for_battle(stage_index: int) -> Dictionary:
@@ -684,7 +767,8 @@ func to_dict() -> Dictionary:
 		"codex_fusions": codex_fusions.duplicate(true), "codex_reactions": codex_reactions.duplicate(true), "codex_enemies": codex_enemies.duplicate(true),
 		"seen_tips": seen_tips.duplicate(true), "unlocked_armors": unlocked_armors.duplicate(true), "codex_triple_advanced": codex_triple_advanced,
 		"clear_counts": clear_counts.duplicate(true), "conqueror_badges": conqueror_badges.duplicate(true), "zi_overlord_badges": zi_overlord_badges.duplicate(true), "legacy_quad": legacy_quad, "legacy_triples": legacy_triples.duplicate(true), "rank_rewards_claimed": rank_rewards_claimed.duplicate(true), "cas_levels": cas_levels.duplicate(true),
-		"seal_chapter": seal_chapter, "seal_rewards_claimed": seal_rewards_claimed.duplicate(true), "s10_free_mode": s10_free_mode,
+			"seal_chapter": seal_chapter, "seal_rewards_claimed": seal_rewards_claimed.duplicate(true), "s10_free_mode": s10_free_mode,
+			"trial_tower": trial_tower.duplicate(true),
 	}
 
 func from_dict(d: Dictionary) -> bool:
@@ -822,6 +906,29 @@ func from_dict(d: Dictionary) -> bool:
 	var seal_stored := clampi(int(d.seal_chapter), 0, 4) if d.has("seal_chapter") and (d.seal_chapter is int or d.seal_chapter is float) else 0
 	seal_chapter = clampi(maxi(seal_stored, mini(clear_count(9), 4)), 0, 4)
 	s10_free_mode = clampi(int(d.get("s10_free_mode", 4)) if d.get("s10_free_mode", 4) is int or d.get("s10_free_mode", 4) is float else 4, 1, 4)
+	trial_tower.clear()
+	var trial_in: Variant = d.get("trial_tower", {})
+	if trial_in is Dictionary:
+		for region_key: Variant in trial_in:
+			if not str(region_key).is_valid_int():
+				continue
+			var region_value: Variant = (trial_in as Dictionary)[region_key]
+			if region_value is Dictionary:
+				var clean_state := {"cleared": {}, "last": int((region_value as Dictionary).get("last", -1)), "disabled": {}, "supports": [], "ai_alert": maxi(0, int((region_value as Dictionary).get("ai_alert", 0))), "terminal": bool((region_value as Dictionary).get("terminal", false))}
+				for field: String in ["cleared", "disabled"]:
+					var field_value: Variant = (region_value as Dictionary).get(field, {})
+					if field_value is Dictionary:
+						for entry_key: Variant in field_value:
+							if bool(field_value[entry_key]):
+								(clean_state[field] as Dictionary)[str(entry_key)] = true
+				var support_value: Variant = (region_value as Dictionary).get("supports", [])
+				if support_value is Array:
+					for support: Variant in support_value:
+						if str(support) != "" and not (clean_state.supports as Array).has(str(support)):
+							(clean_state.supports as Array).append(str(support))
+				trial_tower[str(region_key)] = clean_state
+	for region in range(GameData.TRIAL_TOWER.size()):
+		_trial_region(region)
 	for ch_done in range(2, seal_chapter + 1):
 		_pay_seal_reward(ch_done)
 	var cb: Variant = d.get("conqueror_badges", {})

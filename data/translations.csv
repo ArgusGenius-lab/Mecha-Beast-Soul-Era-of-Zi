@@ -1474,3 +1474,52 @@ stage.s10.ch3.summary,第三章・劍豪決鬥：限回合決鬥，幻狐讀刀�
 stage.s10.ch4.goal,擊倒劍豪真身後，三台機體同時站滿三錨點,击倒剑豪真身后，三台机体同时站满三锚点,"Down the true Swordmaster, then hold all three anchors at once",剣豪真身を倒し、三機で三アンカーを同時に占めよ,검호 진신을 쓰러뜨린 뒤 세 기체가 세 앵커를 동시에 점령하라
 stage.s10.ch4.summary,第四章・三錨點共鳴：最終封印突破，解封三件 CAS，開啟第 11 關與 AI 試煉塔。,第四章・三锚点共鸣：最终封印突破，解封三件 CAS，开启第 11 关与 AI 试炼塔。,"Ch.4 Triple Resonance: break the final seal, unseal three CAS sets, open Stage 11 and the AI Trial Tower.",第四章・三錨共鳴：最終封印を突破し、CAS三件を解封。第11関とAI試練塔を開け。,제4장・삼중 공명: 최종 봉인을 돌파해 CAS 3종을 해봉하고 11스테이지와 AI 시련탑을 열어라.
 battle.seal_anchors_revealed,三錨點顯現！三台機體同一回合各站一處共鳴！,三锚点显现！三台机体同一回合各站一处共鸣！,The three anchors appear! Hold all three in the same turn!,三アンカー出現！三機で同じターンに各所を占めよ！,세 앵커 출현! 같은 턴에 세 기체가 각각 점령하라!
+trial.title,試煉塔：AI 防火牆破解戰,试炼塔：AI 防火墙破解战,Trial Tower: AI Firewall Breach,試練塔：AIファイアウォール突破戦,시련탑: AI 방화벽 돌파전
+trial.region,第 %d 區,第 %d 区,Region %d,第%d区域,제%d 구역
+trial.region_title.1,火控矩陣,火控矩阵,Fire Control Matrix,火器管制マトリクス,화력 제어 매트릭스
+trial.region_title.2,重力矩陣,重力矩阵,Gravity Lock Matrix,重力ロック・マトリクス,중력 잠금 매트릭스
+trial.region_title.3,元素矩陣,元素矩阵,Element Surge Matrix,エレメント暴走マトリクス,원소 폭주 매트릭스
+trial.protocol,敵方協議：%s｜逆轉：%s,敌方协议：%s｜逆转：%s,Enemy Protocol: %s | Reverse: %s,敵性プロトコル：%s｜反転：%s,적 프로토콜: %s | 역전: %s
+trial.protocol.fire,火控超載,火控超载,Fire Control Overload,火器管制オーバーロード,화력 제어 과부하
+trial.protocol.gravity,重力鎖定,重力锁定,Gravity Lock,重力ロック,중력 잠금
+trial.protocol.element,元素暴走,元素暴走,Element Surge,元素暴走,원소 폭주
+trial.node,節點 %d,节点 %d,Node %d,ノード %d,노드 %d
+trial.node_cleared,已破解,已破解,BREACHED,突破済み,돌파 완료
+trial.node_ready,可出擊,可出击,READY,出撃可能,출격 가능
+trial.node_locked,被鎖定,被锁定,LOCKED,ロック中,잠김
+trial.node.fire_control,火控節點,火控节点,Fire Control,火器管制,화력 제어
+trial.node.gravity,重力節點,重力节点,Gravity Node,重力ノード,중력 노드
+trial.node.element,元素節點,元素节点,Element Node,元素ノード,원소 노드
+trial.node.armor,裝甲節點,装甲节点,Armor Node,装甲ノード,장갑 노드
+trial.node.terminal,邏輯終端機,逻辑终端机,Logic Terminal,論理ターミナル,논리 터미널
+trial.node.relay,通訊中繼站,通信中继站,Comms Relay,通信中継,통신 중계
+trial.node.supply,空投補給倉,空投补给仓,Airdrop Supply,空中補給,공중 보급
+trial.node.hunt,游擊暗殺,游击暗杀,Guerilla Assassins,遊撃暗殺部隊,게릴라 암살대
+trial.node.repair,緊急修復,紧急修复,Emergency Repair,緊急修復,긴급 수리
+trial.node.signal,支援訊號,支援信号,Support Signal,支援シグナル,지원 신호
+trial.node.assault,突擊協議,突击协议,Assault Protocol,強襲プロトコル,강습 프로토콜
+trial.matrix_help,每區 3×3 動態戰術盤；相鄰推進，連成直線即可挑戰區域守衛。,每区 3×3 动态战术盘；相邻推进，连成直线即可挑战区域守卫。,A dynamic 3×3 tactical grid. Move through adjacent nodes; complete a line to challenge the guardian.,各区3×3の動的戦術盤。隣接ノードを進み、一直線を完成させて守護者に挑め。,3×3 동적 전술판. 인접 노드를 돌파해 한 줄을 완성하면 수호자에 도전합니다.
+trial.status,第 %d 區｜已破解 %d｜Boss 協議移除 %d,第 %d 区｜已破解 %d｜Boss 协议移除 %d,Region %d | Breached %d | Boss protocols removed %d,第%d区域｜突破 %d｜ボス無効化 %d,제%d 구역｜돌파 %d｜보스 프로토콜 제거 %d
+trial.line_progress,連線完成：%d,连线完成：%d,Lines completed: %d,ライン完成：%d,완성된 줄: %d
+trial.support_none,尚未取得支援節點,尚未取得支援节点,No support nodes secured,支援ノード未確保,지원 노드 없음
+trial.supports,後續支援：%s,后续支援：%s,Follow-up support: %s,後続支援：%s,후속 지원: %s
+trial.guardian_title,第 %d 層區域守衛,第 %d 层区域守卫,Layer %d Guardian,第%d層エリアガーディアン,제%d층 지역 수호자
+trial.guardian_status,%s｜尚存部位：%s,%s｜尚存部位：%s,%s | Remaining parts: %s,%s｜残存部位：%s,%s | 남은 부위: %s
+trial.challenge_guardian,挑戰區域守衛,挑战区域守卫,Challenge Guardian,ガーディアンに挑戦,수호자 도전
+trial.ai_counter_hint,AI 反制警戒：每次破解都會改變鄰接戰場。,AI 反制警戒：每次破解都会改变相邻战场。,AI counter-alert: every breach changes the adjacent battlefield.,AI反制警戒：突破するたび隣接戦場が変化。,AI 반격 경계: 돌파할 때마다 인접 전장이 변합니다.
+trial.reverse_ready,終端機可逆轉,终端机可逆转,Terminal ready to reverse,端末反転可能,터미널 역전 가능
+trial.reverse_pending,等待終端機佔領,等待终端机占领,Awaiting terminal capture,端末占領待ち,터미널 점령 대기
+trial.boss.1,熾焰防火牆巨砲,炽焰防火墙巨炮,Pyro Firewall Colossus,熾炎ファイアウォール巨砲,홍염 방화벽 거포
+trial.boss.2,重力鎖定巨神,重力锁定巨神,Gravity Lock Titan,重力ロック巨神,중력 잠금 거신
+trial.boss.3,元素暴走巨獸,元素暴走巨兽,Element Surge Behemoth,エレメント暴走巨獣,원소 폭주 거수
+trial.part.cannon,左臂重砲,左臂重炮,Left Arm Cannon,左腕重砲,왼팔 중포
+trial.part.armor,重裝力場,重装力场,Heavy Armor Field,重装フィールド,중장 필드
+trial.part.core,核心主體,核心主体,Core Body,コア本体,코어 본체
+trial.part.blade,右臂光劍,右臂光剑,Right Arm Lightblade,右腕光刃,오른팔 광검
+trial.part.field,重力力場,重力力场,Gravity Field,重力フィールド,중력 필드
+trial.part.reactor,元素反應爐,元素反应炉,Element Reactor,元素リアクター,원소 반응로
+trial.part.shell,外殼干擾器,外壳干扰器,Shell Jammer,外殻ジャマー,외장 재머
+trial.battle_context,試煉協議：%s｜節點 %d,试炼协议：%s｜节点 %d,Trial protocol: %s | Node %d,試練プロトコル：%s｜ノード %d,시련 프로토콜: %s | 노드 %d
+trial.boss_weakened,Boss 已削弱 %d 個部位,Boss 已削弱 %d 个部位,Boss parts weakened: %d,ボス弱体化部位：%d,보스 약화 부위: %d
+ui.back_command_center,返回指揮中心,返回指挥中心,Return to Command Center,司令部へ戻る,지휘 본부로
+ui.trial_tower_locked,完成主線封印章節後解鎖試煉塔,完成主线封印章节后解锁试炼塔,Clear the seal chapters to unlock the Trial Tower,封印章をクリアすると試練塔が解放,봉인 장을 완료하면 시련탑 해금

@@ -58,3 +58,28 @@ Chen 定案形態分類：二機＝獸型進化、三機＝史前巨獸、四機
 ## 2026-12-18 晚間：版權防護加強
 - 追加來源追蹤標記與版本標記，配合 LICENSE 與標題署名；不影響遊玩。
 - 檢查：五語 857 列零漏翻、Godot test PASS 2041、Web 匯出驗證通過。
+
+## 2027-01-02｜試煉塔「AI 防火牆破解戰」與艾恩中樞：雙層維度矩陣
+
+本日從 GitHub `main` 最新基準繼續開發，新增三大區試煉塔戰略層：每區 3×3 九宮格節點加 1 個區域守衛，首節點可自由選擇，後續只能從相鄰節點推進；支援三列、三欄與兩條對角線的三連線判定。每個區域維護獨立的節點永久清除、最後節點、Boss 部位削弱、支援節點、AI 警戒與邏輯終端狀態。
+
+已完成的程式整合：
+
+- `Campaign` 新增 `trial_tower` 持久化狀態、`to_dict()`／`from_dict()` 與舊存檔 migration；新增節點可用性、相鄰合法性、三連線、Boss disabled parts、支援、終端與守衛查詢／結算 API。
+- 新增 `TrialTowerScreen` 三區 UI、九宮格節點選擇、區域守衛狀態、Boss 削弱摘要、支援節點摘要與語系刷新；戰鬥勝利後才永久清除一般節點，敗戰不會提前消耗。
+- `Main` 新增試煉塔路由、節點出擊、守衛節點映射、BattleScreen 啟動與勝利結算返回；修復 `show_command_center()` 第 277 行多餘縮排解析錯誤。
+- `BattleScreen`／既有 `BattleState` 完成最小可玩 trial context 接入：HUD log 顯示試煉協議、節點與 Boss 削弱部位，結算資料保留 `trial_context`。
+- `CommandCenter` 的 AI 入口改為試煉塔資訊／鎖定提示；`GameData.TRIAL_TOWER` 提供三區協議、九宮格節點與 Boss 部位資料。
+- 追加試煉塔五語 CSV 翻譯列，修正 `trial.protocol.element` 的日文欄位錯位，重建五份 `.translation` binary；Web loading shell 改為只使用每次匯出皆存在的 `index.manifest.json`，避免 Preview build 請求不存在的可選 manifest。
+
+驗證結果：
+
+- Godot headless：`[game-generic-tests] PASS: 4091 checks`。
+- `git diff --check`：通過。
+- localization checker：通過，`rows=1506`、`hardcodedCjk=0`、`missingKeys=0`。
+- 完整 `npm run check`：目前未標記為通過；遊戲測試本體已輸出 PASS，但 runtime verifier 仍被 Godot 結束時的既有資源洩漏診斷攔截（58 Canvas texture RIDs、97 shaped text resources、4 font resources、10 resources in use）。未將此結果誤報為完整 check PASS。
+- Preview：`npm run preview:build` 成功；generation `94fd1f56464afa4936d9d64b9a5b3a318dbd6f83617b8e7b401514b134304356`、buildId `21ecd56c0458c19c05e5af6aadc8aa1f`，狀態 `ready`。
+
+本輪尚未完整實作的戰鬥層 hooks（刻意保留既有 BattleScreen／BattleState 流程，避免虛報完成）：兩座邏輯終端機實際佔領一回合與協議逆轉、二度超頻及 15% 耐久消耗／逆轉效果翻倍、完整火控／重力／元素協議數值效果、超巨型 Boss 多部位獨立血條與行動順序、每兩回合裝甲頻率切換、三／四機合體與分離強制機制、CAS 反制，以及中繼站／空投補給對後續戰鬥的完整數值掛鉤。戰略層資料與 HUD context 已接入，但上述完整戰鬥 hooks 仍待後續迭代。
+
+Git 狀態：本輪 commit `326af70`（完整 SHA 待 push 後以 `git rev-parse HEAD` 補記）；已新增至本地 `main`，GitHub `main` push 待確認。
