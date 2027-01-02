@@ -4621,6 +4621,17 @@ func _test_seal_story() -> void:
 	for beast: String in ["烈虎", "疾風狼", "蒼雷鷹", "玄龜", "鐵犀", "幻狐"]:
 		_check(speakers.has(beast + "（共鳴）"), "resonance voice " + beast)
 	_check(total_lines >= 255, "expanded script lines %d" % total_lines)
+	# Manga page (Chen 2027-01-02): climax segments are comic pages with
+	# the bubble inside the panels; ordinary dialogue is not.
+	var manga_script: GDScript = load("res://scripts/ui/manga_page.gd")
+	_check(manga_script.is_comic_segment(StoryDialogue.load_lines(0, "start").slice(0, 7)), "manga prologue segment")
+	_check(manga_script.is_comic_segment(StoryDialogue.load_lines(9, "start")), "manga stage10 climax segment")
+	_check(manga_script.is_comic_segment(StoryDialogue.load_lines(4, "end")), "manga stage5 throne segment")
+	_check(not manga_script.is_comic_segment(StoryDialogue.load_lines(0, "end")), "manga ordinary dialogue stays box")
+	_check(manga_script.page_count(7) == 2 and manga_script.page_count(4) == 1 and manga_script.page_count(13) == 4, "manga page count")
+	for cnt in range(1, 5):
+		_check(manga_script.panel_rects(cnt, 0).size() == cnt, "manga panel layout %d" % cnt)
+		_check(manga_script.panel_rects(cnt, 1).size() == cnt, "manga panel layout mirror %d" % cnt)
 	# Mid events exist for every stage and chapter with known triggers.
 	var known := ["turn_start", "first_fusion", "occupy_hold", "boss_hp_below", "boss_down", "dark_reinforce", "enemy_half", "turrets_destroyed"]
 	for i2 in range(10):

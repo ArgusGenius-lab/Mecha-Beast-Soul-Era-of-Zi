@@ -5,6 +5,7 @@ extends Control
 signal finished
 
 const STORY_PATH := "res://data/story_dialogues.json"
+const MangaPageScript := preload("res://scripts/ui/manga_page.gd")
 
 var lines: Array = []
 var index := 0
@@ -19,8 +20,8 @@ var _typewriter: Tween = null
 var _typewriter_active := false
 var _skip_mode := "story"  # story = skip whole segment / dialogue = skip dialogue only (tutorial stages)
 var _finished := false
-var _comic_art: TextureRect
-var _comic_frame: PanelContainer
+var _manga: Control
+var _comic_mode := false
 
 static func _root() -> Dictionary:
 	if not ResourceLoader.exists(STORY_PATH):
@@ -76,6 +77,10 @@ func setup(sequence: Array, intro_mode: bool = false, skip_mode: String = "story
 	lines = sequence.duplicate(true)
 	_intro_mode = intro_mode
 	_skip_mode = skip_mode
+	# Climax segments (prologue / stage 5 / 9 / 10, flagged comic in data)
+	# play as a manga page with the dialogue bubble inside the panels;
+	# ordinary dialogue keeps the battlefield dialogue box.
+	_comic_mode = MangaPageScript.is_comic_segment(lines)
 
 func _emit_finished() -> void:
 	if _finished:
@@ -115,18 +120,10 @@ func _build() -> void:
 		particles.scale_amount_max = 1.8
 		particles.color = Color("35d0ff")
 		add_child(particles)
-	# Motion-comic panel (Chen 2027-01-02): existing unit/fusion art in a
-	# framed panel above the dialogue box for prologue/climax lines.
-	_comic_frame = UiKit.panel(Color(0.02, 0.04, 0.09, 0.96), UiKit.GOLD, 10)
-	UiKit.at(_comic_frame, 340, 36, 600, 430)
-	_comic_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_comic_frame)
-	_comic_art = TextureRect.new()
-	_comic_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_comic_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_comic_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_comic_frame.add_child(_comic_art)
-	_comic_frame.visible = false
+	if _comic_mode:
+		_manga = MangaPageScript.new()
+		_manga.setup(lines, bool(TuningStore.get_value("ui.reduced_motion", false)))
+		add_child(_manga)
 	# Skip button, always visible (Chen 2027-01-02): stages 1-2 during
 	# the tutorial only skip the dialogue segment, never the guide.
 	if _skip_mode != "none":
@@ -163,6 +160,8 @@ func _build() -> void:
 	_body.custom_minimum_size = Vector2(0, 86)
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(_body)
+	if _comic_mode:
+		_panel.visible = false
 
 func _show_line() -> void:
 	if index >= lines.size():
@@ -181,21 +180,15 @@ func _show_line() -> void:
 	_panel.add_theme_stylebox_override("panel", UiKit.box(Color(0.035, 0.075, 0.14, 0.97), border, 10, 2 if _alert else 1))
 	_speaker.text = "%s 　[%d/%d]" % [speaker, index + 1, lines.size()]
 	_speaker.add_theme_color_override("font_color", accent)
-	_avatar.texture = UiKit.tex(_avatar_path(speaker_key, _alert))
-	var art_path := str(line.get("art", ""))
-	_comic_frame.visible = bool(line.get("comic", false)) and art_path != ""
-	if _comic_frame.visible:
-		_comic_art.texture = UiKit.tex(art_path)
-		if not bool(TuningStore.get_value("ui.reduced_motion", false)):
-			_comic_frame.scale = Vector2(1.04, 1.04)
-			_comic_frame.pivot_offset = _comic_frame.size * 0.5
-			create_tween().tween_property(_comic_frame, "scale", Vector2.ONE, 0.45)
+	_avatar.texture = UiKit.tex(avatar_path(speaker_key, _alert))
+	if _comic_mode and _manga != null:
+		_manga.set_focus(index)
 	var full_text := UiKit.T(str(line.get("text", "")))
 	_body.text = full_text
 	_body.add_theme_color_override("font_color", UiKit.TEXT if not _alert else Color("ffe8ed"))
 	_hint.text = UiKit.T("story.hint_reveal") if _intro_mode else (UiKit.T("點擊或按空白鍵繼續") if index + 1 < lines.size() else UiKit.T("點擊或按空白鍵開始"))
 	_hint.add_theme_color_override("font_color", UiKit.BAD if _alert else UiKit.MUTED)
-	if _intro_mode:
+	if _intro_mode and not _comic_mode:
 		_body.visible_characters = 0
 		_typewriter_active = true
 		_typewriter = create_tween()
@@ -206,7 +199,7 @@ func _show_line() -> void:
 	else:
 		_body.visible_characters = -1
 
-func _avatar_path(speaker: String, alert: bool) -> String:
+static func avatar_path(speaker: String, alert: bool) -> String:
 	var base := speaker.split("（")[0]
 	var unit_art := {"烈虎": "u_tiger", "疾風狼": "u_wolf", "蒼雷鷹": "u_eagle", "玄龜": "u_turtle", "鐵犀": "u_rhino", "幻狐": "u_fox", "鋼牙鱷王": "e_croc", "暴君熊皇": "e_bear", "雙刀劍豪機神": "enemy_boss_swordsman", "守層領主": "enemy_boss_swordsman"}
 	if unit_art.has(base):
