@@ -185,6 +185,9 @@ func _refresh_locale_content() -> void:
 
 func _switch(t: String) -> void:
 	tab = t
+	# Stage-select tab plays the mecha OP pick; other camp tabs return
+	# to the general choir theme (Chen 2027-01-02).
+	AudioDirector.play_music("music.stage_select" if t == "出擊" else "music.title", 0.8)
 	_sync_header_locale()
 	for k: String in _tab_buttons:
 		UiKit.set_selected(_tab_buttons[k], k == t, "tab")

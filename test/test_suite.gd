@@ -4507,7 +4507,9 @@ func _test_audio() -> void:
 	_check(battle != null and battle.loop_mode == AudioStreamWAV.LOOP_FORWARD, "battle music synthesized loop")
 	_check(title != null and absf(title.get_length() - 32.0 * 60.0 / AudioDirector.TITLE_BPM) < 0.05, "title music 8 bars light tempo")
 	_check(battle != null and absf(battle.get_length() - 32.0 * 60.0 / AudioDirector.BATTLE_BPM) < 0.05, "battle music 8 bars light tempo")
-	_check(AudioDirector.TITLE_BPM >= 124.0 and AudioDirector.BATTLE_BPM >= 148.0, "bgm lighter faster tempos")
+	_check(AudioDirector.TITLE_BPM == 112.0 and AudioDirector.BATTLE_BPM == 132.0 and AudioDirector.STAGE_BPM == 152.0, "bgm picks tempos choir march op")
+	var stage_music := AudioDirector.cue_stream("music.stage_select") as AudioStreamWAV
+	_check(stage_music != null and stage_music.loop_mode == AudioStreamWAV.LOOP_FORWARD and absf(stage_music.get_length() - 32.0 * 60.0 / AudioDirector.STAGE_BPM) < 0.05, "stage select music synthesized loop")
 	_check(AudioDirector.cue_volume_linear("music.title") >= 0.5 and AudioDirector.cue_volume_linear("music.title") <= 0.6, "title music volume 50-60 percent")
 	_check(AudioDirector.cue_volume_linear("music.gameplay") >= 0.5 and AudioDirector.cue_volume_linear("music.gameplay") <= 0.6, "battle music volume 50-60 percent")
 	for cue_id: String in ["fusion.transform", "fusion.transform.tier3", "fusion.transform.tier4", "ultimate.cast"]:

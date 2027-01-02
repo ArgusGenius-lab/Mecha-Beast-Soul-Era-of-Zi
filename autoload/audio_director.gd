@@ -11,6 +11,7 @@ const CUES := {
 	# synthesized loops are normalized first, then this linear gain applies.
 	"music.title": {"path": "", "kind": "music", "volume_linear": 0.50},
 	"music.gameplay": {"path": "", "kind": "music", "volume_linear": 0.52},
+	"music.stage_select": {"path": "", "kind": "music", "volume_linear": 0.52},
 	"ui.confirm": {"path": "", "bus": "UI"},
 	"ui.cancel": {"path": "", "bus": "UI"},
 	"player.action": {"path": "", "bus": "SFX"},
@@ -435,8 +436,11 @@ const STORY_DUCK_LINEAR := 0.25
 const STORY_VOICE_DB := -4.0
 const STORY_LINE_DB := -5.0
 const STORY_TICK_DB := -23.0
-const TITLE_BPM := 126.0
-const BATTLE_BPM := 150.0
+# Chen 2027-01-02 BGM picks: 5 epic-light choir/strings = general,
+# 3 orchestral march = battle, 1 hot-blooded mecha OP = stage select.
+const TITLE_BPM := 112.0
+const BATTLE_BPM := 132.0
+const STAGE_BPM := 152.0
 var _story_duck_refs := 0
 var _story_duck_factor := 1.0
 
@@ -809,6 +813,8 @@ func _load_streams() -> void:
 		register_stream("music.title", _make_title_music())
 	if not _streams.has("music.gameplay"):
 		register_stream("music.gameplay", _make_battle_music())
+	if not _streams.has("music.stage_select"):
+		register_stream("music.stage_select", _make_stage_music())
 	if not _streams.has("fusion.transform"):
 		register_stream("fusion.transform", _make_mechanical_stream(1.35, 2))
 	if not _streams.has("fusion.transform.tier3"):
@@ -953,80 +959,106 @@ func _finish_stream(mix: PackedFloat32Array, peak: float, loop: bool) -> AudioSt
 
 
 func _make_title_music() -> AudioStreamWAV:
+	# BGM5 epic-light choir + strings (Chen pick for general background):
+	# slow choir pads with detuned layers, string arpeggio, soft pulse.
 	var bpm := TITLE_BPM
 	var beat := 60.0 / bpm
 	var bars := 8
 	var mix := PackedFloat32Array()
 	mix.resize(int(beat * 4.0 * bars * SYNTH_RATE))
-	# D - Bm - G - A, twice: bright heroic lift, easy to loop under menus.
 	var roots := [50, 47, 43, 45, 50, 47, 43, 45]
 	var thirds := [54, 50, 47, 49, 54, 50, 47, 49]
 	var fifths := [57, 54, 50, 52, 57, 54, 50, 52]
 	for bar in range(bars):
 		var t0 := bar * 4.0 * beat
 		for midi: int in [roots[bar], thirds[bar], fifths[bar]]:
-			_add_tone(mix, t0, beat * 4.0, _midi_freq(midi + 12), 0.055, 3, beat * 0.8, 0.35)
-		_add_tone(mix, t0, beat * 1.8, _midi_freq(roots[bar] - 12), 0.11, 0, 0.01, 0.7)
-		_add_tone(mix, t0 + beat * 2.0, beat * 1.8, _midi_freq(roots[bar] - 5), 0.08, 0, 0.01, 0.7)
-		# Soft pulse only; piano-like chord arpeggio carries the bounce.
-		_add_kick(mix, t0, 0.13)
-		_add_kick(mix, t0 + beat * 2.5, 0.07)
+			var f := _midi_freq(midi + 12)
+			_add_tone(mix, t0, beat * 4.0, f, 0.05, 3, beat * 1.2, 0.25)
+			_add_tone(mix, t0, beat * 4.0, f * 1.004, 0.032, 3, beat * 1.4, 0.25)
+			_add_tone(mix, t0, beat * 4.0, f * 0.996, 0.032, 0, beat * 1.4, 0.25)
+		_add_tone(mix, t0, beat * 3.6, _midi_freq(roots[bar] - 12), 0.1, 3, beat * 0.5, 0.4)
+		_add_kick(mix, t0, 0.08)
+		_add_kick(mix, t0 + beat * 2.0, 0.05)
 		for eighth in range(8):
-			_add_noise(mix, t0 + eighth * beat * 0.5, 0.04, 0.018 if eighth % 2 == 0 else 0.03, 0.9, 500 + bar * 31 + eighth)
-			var chord := [roots[bar] + 12, thirds[bar] + 12, fifths[bar] + 12, thirds[bar] + 24]
-			_add_tone(mix, t0 + eighth * beat * 0.5, beat * 0.48, _midi_freq(chord[eighth % 4]), 0.05, 1, 0.003, 1.8)
-	# Shamisen-like plucked motif (D major pentatonic), one note per eighth;
-	# -1 rests. Second half answers higher, like a hot-blooded opening hook.
-	var motif := [74, -1, 78, 81, -1, 78, 74, 71, 74, -1, 78, 81, 83, -1, 81, 78,
-		74, -1, 78, 81, -1, 86, 83, 81, 78, 81, 83, 86, 81, -1, 78, -1]
+			var chord := [roots[bar] + 24, thirds[bar] + 24, fifths[bar] + 24, thirds[bar] + 36]
+			_add_tone(mix, t0 + eighth * beat * 0.5, beat * 0.55, _midi_freq(chord[eighth % 4]), 0.035, 1, 0.01, 1.4)
+	var motif := [74, -1, -1, 78, -1, -1, 81, -1, 78, -1, -1, 74, -1, -1, 71, -1,
+		74, -1, -1, 78, -1, -1, 83, -1, 81, -1, 78, -1, 74, -1, -1, -1]
 	for step in range(motif.size()):
 		if motif[step] < 0:
 			continue
 		var t := step * beat * 0.5
-		_add_tone(mix, t, beat * 0.95, _midi_freq(motif[step]), 0.16, 1, 0.004, 2.2)
-		_add_tone(mix, t, beat * 0.9, _midi_freq(motif[step] - 12), 0.045, 3, 0.02, 1.4)
+		_add_tone(mix, t, beat * 1.6, _midi_freq(motif[step]), 0.09, 3, beat * 0.3, 0.8)
+		_add_tone(mix, t, beat * 1.6, _midi_freq(motif[step]) * 1.003, 0.05, 0, beat * 0.35, 0.8)
 	return _finish_stream(mix, 0.85, true)
 
 
 func _make_battle_music() -> AudioStreamWAV:
+	# BGM3 Japanese tactics orchestral march (Chen pick for battle):
+	# brass stabs, string ostinato, march snare, timpani-like beats.
 	var bpm := BATTLE_BPM
 	var beat := 60.0 / bpm
 	var bars := 8
 	var mix := PackedFloat32Array()
 	mix.resize(int(beat * 4.0 * bars * SYNTH_RATE))
-	# Dm - Dm - Bb - C - Dm - Dm - Gm - A: same heroic roots, minor drive.
 	var roots := [50, 50, 46, 48, 50, 50, 43, 45]
+	var thirds := [53, 53, 50, 52, 53, 53, 47, 49]
 	var fifths := [57, 57, 53, 55, 57, 57, 50, 52]
 	for bar in range(bars):
 		var t0 := bar * 4.0 * beat
 		for eighth in range(8):
 			var t := t0 + eighth * beat * 0.5
-			var bass_midi: int = roots[bar] - 12 + (12 if eighth == 6 else 0)
-			_add_tone(mix, t, beat * 0.46, _midi_freq(bass_midi), 0.14, 1, 0.004, 0.9)
-			_add_noise(mix, t, 0.04, 0.028 if eighth % 2 == 0 else 0.05, 0.95, 900 + bar * 47 + eighth)
+			var ost := [roots[bar] + 12, fifths[bar] + 12, roots[bar] + 24, fifths[bar] + 12]
+			_add_tone(mix, t, beat * 0.4, _midi_freq(ost[eighth % 4]), 0.045, 1, 0.005, 1.3)
+			_add_noise(mix, t, 0.03, 0.02 if eighth % 2 == 0 else 0.035, 0.95, 900 + bar * 47 + eighth)
 		for quarter in range(4):
-			_add_kick(mix, t0 + quarter * beat, 0.23)
-		for snare_beat: float in [1.0, 3.0]:
-			_add_noise(mix, t0 + snare_beat * beat, 0.13, 0.13, 0.65, 700 + bar * 13 + int(snare_beat))
-			_add_tone(mix, t0 + snare_beat * beat, 0.09, 190.0, 0.06, 0, 0.003, 2.0)
-		# Bright plucked chord stabs on the off-beats, no distortion.
-		for stab: float in [0.5, 1.5, 2.5, 3.5]:
+			_add_kick(mix, t0 + quarter * beat, 0.2, quarter == 0)
+			_add_tone(mix, t0 + quarter * beat, beat * 0.5, _midi_freq(roots[bar] - 12), 0.12, 3, 0.01, 1.0)
+		for snare_beat: float in [1.0, 3.0, 3.5]:
+			_add_noise(mix, t0 + snare_beat * beat, 0.11, 0.11, 0.6, 700 + bar * 13 + int(snare_beat * 2.0))
+		for stab: float in [0.0, 1.5, 2.0, 3.5]:
 			var t := t0 + stab * beat
-			_add_tone(mix, t, beat * 0.42, _midi_freq(roots[bar] + 12), 0.07, 1, 0.004, 1.2)
-			_add_tone(mix, t, beat * 0.42, _midi_freq(fifths[bar] + 12), 0.06, 1, 0.004, 1.2)
-	# Synth arpeggio + lead hook from the title motif, minor-key version.
-	var arp := [62, 65, 69, 74, 69, 65, 62, 65, 62, 65, 69, 74, 77, 74, 69, 65,
-		58, 62, 65, 70, 65, 62, 60, 64, 67, 72, 67, 64, 62, 65, 69, 73,
-		62, 65, 69, 74, 69, 65, 62, 65, 62, 65, 69, 74, 77, 74, 69, 65,
-		55, 58, 62, 67, 62, 58, 57, 61, 64, 69, 73, 69, 64, 61, 57, 61]
-	for step in range(arp.size()):
-		_add_tone(mix, step * beat * 0.5, beat * 0.42, _midi_freq(arp[step] + 12), 0.04, 1, 0.003, 1.6)
+			for midi: int in [roots[bar] + 12, thirds[bar] + 12, fifths[bar] + 12]:
+				_add_tone(mix, t, beat * 0.45, _midi_freq(midi), 0.055, 2, 0.02, 0.9)
 	var lead := [74, -1, 77, 81, -1, 77, 74, 69, 74, -1, 77, 81, 82, -1, 81, 77,
 		74, -1, 77, 81, -1, 86, 82, 81, 77, 81, 82, 86, 81, -1, 77, -1]
 	for step in range(lead.size()):
 		if lead[step] < 0:
 			continue
-		_add_tone(mix, step * beat * 0.5, beat * 0.9, _midi_freq(lead[step]), 0.11, 1, 0.006, 1.5)
+		_add_tone(mix, step * beat * 0.5, beat * 0.85, _midi_freq(lead[step]), 0.1, 2, 0.03, 0.9)
+		_add_tone(mix, step * beat * 0.5, beat * 0.85, _midi_freq(lead[step] - 12), 0.05, 3, 0.03, 0.9)
+	return _finish_stream(mix, 0.88, true)
+
+
+func _make_stage_music() -> AudioStreamWAV:
+	# BGM1 hot-blooded mecha OP (Chen pick for stage select): guitar-like
+	# power chords, driving drums, bright lead hook.
+	var bpm := STAGE_BPM
+	var beat := 60.0 / bpm
+	var bars := 8
+	var mix := PackedFloat32Array()
+	mix.resize(int(beat * 4.0 * bars * SYNTH_RATE))
+	var roots := [50, 46, 43, 45, 50, 46, 48, 45]
+	var fifths := [57, 53, 50, 52, 57, 53, 55, 52]
+	for bar in range(bars):
+		var t0 := bar * 4.0 * beat
+		for eighth in range(8):
+			var t := t0 + eighth * beat * 0.5
+			_add_tone(mix, t, beat * 0.42, _midi_freq(roots[bar]), 0.11, 2, 0.003, 1.1)
+			_add_tone(mix, t, beat * 0.42, _midi_freq(fifths[bar]), 0.08, 2, 0.003, 1.1)
+			_add_tone(mix, t, beat * 0.42, _midi_freq(roots[bar] - 12), 0.13, 1, 0.003, 0.9)
+			_add_noise(mix, t, 0.035, 0.03 if eighth % 2 == 0 else 0.055, 0.95, 300 + bar * 41 + eighth)
+		for quarter in range(4):
+			_add_kick(mix, t0 + quarter * beat, 0.24)
+		for snare_beat: float in [1.0, 3.0]:
+			_add_noise(mix, t0 + snare_beat * beat, 0.13, 0.14, 0.65, 400 + bar * 17 + int(snare_beat))
+	var lead := [74, -1, 78, 81, -1, 78, 74, 71, 74, -1, 78, 81, 83, -1, 81, 78,
+		74, -1, 78, 81, -1, 86, 83, 81, 78, 81, 83, 86, 81, -1, 78, -1]
+	for step in range(lead.size()):
+		if lead[step] < 0:
+			continue
+		_add_tone(mix, step * beat * 0.5, beat * 0.9, _midi_freq(lead[step]), 0.13, 2, 0.005, 1.2)
+		_add_tone(mix, step * beat * 0.5, beat * 0.9, _midi_freq(lead[step] + 12), 0.04, 1, 0.005, 1.4)
 	return _finish_stream(mix, 0.88, true)
 
 
