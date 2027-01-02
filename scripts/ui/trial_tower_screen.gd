@@ -109,7 +109,9 @@ func _refresh() -> void:
 	UiKit.at(region_row, 0, 104, 1216, 48)
 	_content.add_child(region_row)
 	for r in range(GameData.TRIAL_TOWER.size()):
-		var rb := UiKit.button(UiKit.T("trial.region", {"n": r + 1}), "primary" if r == region else "tab", Vector2(260, 44), 16)
+		var region_open := campaign.trial_region_unlocked(r)
+		var rb := UiKit.button(UiKit.T("trial.region", {"n": r + 1}) if region_open else UiKit.T("trial.region", {"n": r + 1}) + " " + UiKit.T("trial.node_locked"), "primary" if r == region else "tab", Vector2(260, 44), 16)
+		rb.disabled = not region_open
 		rb.pressed.connect(func() -> void:
 			region = r
 			_refresh())

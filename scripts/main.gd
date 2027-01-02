@@ -302,7 +302,11 @@ func start_trial_battle(region_index: int, node_index: int) -> void:
 	if _transitioning or _gate_busy or campaign == null:
 		return
 	var stage_for_trial := 9 if node_index >= 9 else clampi(region_index * 3 + (node_index % 3), 0, GameData.stage_count() - 1)
-	if not campaign.can_sortie(stage_for_trial):
+	if campaign.deployment_for(stage_for_trial).is_empty():
+		# Tower entry has no deployment screen: field the full roster
+		# instead of silently refusing to start on an empty squad.
+		campaign.squad = campaign.roster.keys()
+	if campaign.deployment_for(stage_for_trial).is_empty():
 		return
 	_transitioning = true
 	stage_index = stage_for_trial
@@ -350,9 +354,6 @@ func start_battle(index: int) -> void:
 
 func _on_battle_finished(result: String, data: Dictionary) -> void:
 	var trial_context: Dictionary = data.get("trial_context", {})
-	if result == "victory" and not trial_context.is_empty() and not bool(trial_context.get("guardian", false)):
-		campaign.complete_trial_node(int(trial_context.get("region", 0)), int(trial_context.get("node", -1)))
-		campaign.save()
 	var finished_stage := stage_index
 	var s := ResultScreen.new()
 	s.setup(campaign, finished_stage, result, data)
@@ -360,7 +361,10 @@ func _on_battle_finished(result: String, data: Dictionary) -> void:
 		s.to_camp.connect(show_command_center)
 	else:
 		s.to_camp.connect(func(_tab: String = "") -> void: show_trial_tower(int(trial_context.get("region", 0))))
-	s.retry.connect(func() -> void: start_battle(finished_stage))
+	if trial_context.is_empty():
+		s.retry.connect(func() -> void: start_battle(finished_stage))
+	else:
+		s.retry.connect(func() -> void: start_trial_battle(int(trial_context.get("region", 0)), int(trial_context.get("node", 0))))
 	s.next_stage.connect(func() -> void: start_battle(finished_stage + 1))
 	s.language_changed.connect(func() -> void: _on_battle_finished(result, data))
 	_swap("result", s)

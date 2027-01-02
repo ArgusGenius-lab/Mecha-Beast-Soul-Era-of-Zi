@@ -1304,17 +1304,17 @@ const SEAL_CAS_UNLOCKS: Array[String] = ["cas_falcon_wing", "cas_twin_cannon", "
 ## intentionally data-driven: node clears weaken a guardian part, while the
 ## existing BattleScreen remains the single tactical battle implementation.
 const TRIAL_TOWER: Array = [
-	{"id": "matrix_1", "title_key": "trial.region_title.1", "protocol_key": "trial.protocol.fire", "boss_name_key": "trial.boss.1", "boss_parts": [
+	{"id": "matrix_1", "cas_reward": "cas_particle_cannon", "title_key": "trial.region_title.1", "protocol_key": "trial.protocol.fire", "boss_name_key": "trial.boss.1", "boss_parts": [
 		{"id": "cannon", "name_key": "trial.part.cannon"}, {"id": "armor", "name_key": "trial.part.armor"}, {"id": "core", "name_key": "trial.part.core"}], "nodes": [
 		{"type_key": "trial.node.fire_control", "part": "cannon"}, {"type_key": "trial.node.relay", "part": "armor"}, {"type_key": "trial.node.assault", "part": "core"},
 		{"type_key": "trial.node.armor", "part": "armor"}, {"type_key": "trial.node.terminal", "part": "cannon"}, {"type_key": "trial.node.supply", "part": "core"},
 		{"type_key": "trial.node.hunt", "part": "cannon"}, {"type_key": "trial.node.repair", "part": "armor"}, {"type_key": "trial.node.signal", "part": "core"}]},
-	{"id": "matrix_2", "title_key": "trial.region_title.2", "protocol_key": "trial.protocol.gravity", "boss_name_key": "trial.boss.2", "boss_parts": [
+	{"id": "matrix_2", "cas_reward": "cas_titan_launcher", "title_key": "trial.region_title.2", "protocol_key": "trial.protocol.gravity", "boss_name_key": "trial.boss.2", "boss_parts": [
 		{"id": "blade", "name_key": "trial.part.blade"}, {"id": "field", "name_key": "trial.part.field"}, {"id": "core", "name_key": "trial.part.core"}], "nodes": [
 		{"type_key": "trial.node.gravity", "part": "field"}, {"type_key": "trial.node.relay", "part": "blade"}, {"type_key": "trial.node.assault", "part": "core"},
 		{"type_key": "trial.node.armor", "part": "field"}, {"type_key": "trial.node.terminal", "part": "blade"}, {"type_key": "trial.node.supply", "part": "core"},
 		{"type_key": "trial.node.hunt", "part": "blade"}, {"type_key": "trial.node.repair", "part": "field"}, {"type_key": "trial.node.signal", "part": "core"}]},
-	{"id": "matrix_3", "title_key": "trial.region_title.3", "protocol_key": "trial.protocol.element", "boss_name_key": "trial.boss.3", "boss_parts": [
+	{"id": "matrix_3", "cas_reward": "cas_nano_matrix", "title_key": "trial.region_title.3", "protocol_key": "trial.protocol.element", "boss_name_key": "trial.boss.3", "boss_parts": [
 		{"id": "reactor", "name_key": "trial.part.reactor"}, {"id": "shell", "name_key": "trial.part.shell"}, {"id": "core", "name_key": "trial.part.core"}], "nodes": [
 		{"type_key": "trial.node.element", "part": "reactor"}, {"type_key": "trial.node.relay", "part": "shell"}, {"type_key": "trial.node.assault", "part": "core"},
 		{"type_key": "trial.node.armor", "part": "shell"}, {"type_key": "trial.node.terminal", "part": "reactor"}, {"type_key": "trial.node.supply", "part": "core"},

@@ -51,7 +51,11 @@ func _ready() -> void:
 	var head := UiKit.label(UiKit.T("作戰成功") if win else UiKit.T("作戰失敗"), 52, UiKit.GOLD if win else UiKit.BAD)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(head)
-	var sub := UiKit.label(UiKit.T("ui.stage_title", {"i": stage_index + 1, "n": GameData.stage_name(st)}), 20, UiKit.TEXT)
+	var trial_ctx: Dictionary = data.get("trial_context", {})
+	var sub_text := UiKit.T("ui.stage_title", {"i": stage_index + 1, "n": GameData.stage_name(st)})
+	if not trial_ctx.is_empty():
+		sub_text = UiKit.T("trial.result_guardian", {"region": int(trial_ctx.get("region", 0)) + 1}) if bool(trial_ctx.get("guardian", false)) else UiKit.T("trial.result_title", {"region": int(trial_ctx.get("region", 0)) + 1, "node": int(trial_ctx.get("node", 0)) + 1})
+	var sub := UiKit.label(sub_text, 20, UiKit.TEXT)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 	var stats: Dictionary = data.get("stats", {})
@@ -66,9 +70,10 @@ func _ready() -> void:
 		var rw: Dictionary = data.get("reward", {})
 		var rank := str(rw.get("rank", "B"))
 		var ev: Dictionary = rw.get("eval", {})
-		var rl := UiKit.label(UiKit.T("result.rank_score", {"r": rank, "s": int(ev.get("score", 0))}), 40, UiKit.GOLD if rank == "S" else (UiKit.CYAN if rank == "A" else UiKit.ORANGE_HI))
-		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(rl)
+		if trial_ctx.is_empty():
+			var rl := UiKit.label(UiKit.T("result.rank_score", {"r": rank, "s": int(ev.get("score", 0))}), 40, UiKit.GOLD if rank == "S" else (UiKit.CYAN if rank == "A" else UiKit.ORANGE_HI))
+			rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(rl)
 		if not ev.is_empty():
 			var bd := UiKit.wrap_label(UiKit.T("result.rank_breakdown", {
 				"speed": int(ev.get("speed", 0)), "survival": int(ev.get("survival", 0)),
@@ -169,7 +174,7 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)
-	var camp := UiKit.button(UiKit.T("回到指揮中心"), "normal", Vector2(0, 50), 20)
+	var camp := UiKit.button(UiKit.T("回到指揮中心") if trial_ctx.is_empty() else UiKit.T("trial.back_tower"), "normal", Vector2(0, 50), 20)
 	camp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	camp.pressed.connect(func() -> void: to_camp.emit())
 	row.add_child(camp)

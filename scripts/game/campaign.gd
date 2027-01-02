@@ -57,7 +57,7 @@ func new_game() -> void:
 	s10_free_mode = 4
 	trial_tower.clear()
 	for region in range(GameData.TRIAL_TOWER.size()):
-		trial_tower[str(region)] = {"cleared": {}, "last": -1, "disabled": {}, "supports": [], "ai_alert": 0, "terminal": false}
+		trial_tower[str(region)] = {"cleared": {}, "last": -1, "disabled": {}, "supports": [], "ai_alert": 0, "terminal": false, "guardian": false}
 	unlocked = 0
 	for id: String in ["tiger", "wolf", "eagle"]:
 		roster[id] = {"equip": {}, "soul": ""}
@@ -315,7 +315,7 @@ func trial_tower_open() -> bool:
 func _trial_region(region: int) -> Dictionary:
 	var key := str(clampi(region, 0, GameData.TRIAL_TOWER.size() - 1))
 	if not trial_tower.has(key) or not trial_tower[key] is Dictionary:
-		trial_tower[key] = {"cleared": {}, "last": -1, "disabled": {}, "supports": [], "ai_alert": 0, "terminal": false}
+		trial_tower[key] = {"cleared": {}, "last": -1, "disabled": {}, "supports": [], "ai_alert": 0, "terminal": false, "guardian": false}
 	return trial_tower[key] as Dictionary
 
 func trial_node_cleared(region: int, node: int) -> bool:
@@ -366,6 +366,57 @@ func trial_line_count(region: int) -> int:
 
 func trial_guardian_available(region: int) -> bool:
 	return trial_line_count(region) > 0
+
+func trial_guardian_cleared(region: int) -> bool:
+	return bool(_trial_region(region).get("guardian", false))
+
+## Regions unlock in order: region 2/3 open only after the previous
+## guardian falls, so CAS rewards land in sequence.
+func trial_region_unlocked(region: int) -> bool:
+	return region <= 0 or trial_guardian_cleared(region - 1)
+
+## Trial victories settle here, never through apply_victory: node and
+## guardian clears must not touch campaign clear counts, ranks, alert
+## levels or seal chapters of the mapped stage.
+func apply_trial_victory(context: Dictionary, discovered: Dictionary) -> Dictionary:
+	var region := clampi(int(context.get("region", 0)), 0, GameData.TRIAL_TOWER.size() - 1)
+	var node := int(context.get("node", -1))
+	var guardian := bool(context.get("guardian", false))
+	var gained: Array = []
+	var first := false
+	var armor_unlocked := ""
+	if guardian:
+		first = not trial_guardian_cleared(region)
+		if first:
+			var state := _trial_region(region)
+			state.guardian = true
+			trial_tower[str(region)] = state
+			var cas_id := str(GameData.TRIAL_TOWER[region].get("cas_reward", ""))
+			if cas_id != "" and unlock_armor(cas_id):
+				armor_unlocked = cas_id
+			add_item("shard", 3)
+			gained.append(["shard", 3])
+		else:
+			add_item("alloy", 2)
+			gained.append(["alloy", 2])
+	else:
+		first = not trial_node_cleared(region, node)
+		complete_trial_node(region, node)
+		if first:
+			add_item("alloy", 2)
+			gained.append(["alloy", 2])
+			add_item("shard", 1)
+			gained.append(["shard", 1])
+		else:
+			add_item("alloy", 1)
+			gained.append(["alloy", 1])
+	for k: String in (discovered.get("fusion", {}) as Dictionary):
+		codex_fusions[k] = true
+	for k2: String in (discovered.get("reaction", {}) as Dictionary):
+		codex_reactions[k2] = true
+	for k3: String in (discovered.get("enemy", {}) as Dictionary):
+		codex_enemies[k3] = true
+	return {"gained": gained, "rank_gained": [], "best_rank": "", "recruited": "", "rank": "S", "eval": {}, "first": first, "armor_unlocked": armor_unlocked, "codex_unlocked": "", "alert_level": 0, "alert_shards": 0, "badge_new": false, "overlord_badge_new": false, "seal": {}, "trial": true}
 
 func complete_trial_node(region: int, node: int) -> bool:
 	if not trial_node_available(region, node) or trial_node_cleared(region, node):
@@ -914,7 +965,7 @@ func from_dict(d: Dictionary) -> bool:
 				continue
 			var region_value: Variant = (trial_in as Dictionary)[region_key]
 			if region_value is Dictionary:
-				var clean_state := {"cleared": {}, "last": int((region_value as Dictionary).get("last", -1)), "disabled": {}, "supports": [], "ai_alert": maxi(0, int((region_value as Dictionary).get("ai_alert", 0))), "terminal": bool((region_value as Dictionary).get("terminal", false))}
+				var clean_state := {"cleared": {}, "last": int((region_value as Dictionary).get("last", -1)), "disabled": {}, "supports": [], "ai_alert": maxi(0, int((region_value as Dictionary).get("ai_alert", 0))), "terminal": bool((region_value as Dictionary).get("terminal", false)), "guardian": bool((region_value as Dictionary).get("guardian", false))}
 				for field: String in ["cleared", "disabled"]:
 					var field_value: Variant = (region_value as Dictionary).get(field, {})
 					if field_value is Dictionary:
