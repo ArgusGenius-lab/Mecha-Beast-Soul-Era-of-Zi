@@ -82,4 +82,4 @@ Chen 定案形態分類：二機＝獸型進化、三機＝史前巨獸、四機
 
 本輪尚未完整實作的戰鬥層 hooks（刻意保留既有 BattleScreen／BattleState 流程，避免虛報完成）：兩座邏輯終端機實際佔領一回合與協議逆轉、二度超頻及 15% 耐久消耗／逆轉效果翻倍、完整火控／重力／元素協議數值效果、超巨型 Boss 多部位獨立血條與行動順序、每兩回合裝甲頻率切換、三／四機合體與分離強制機制、CAS 反制，以及中繼站／空投補給對後續戰鬥的完整數值掛鉤。戰略層資料與 HUD context 已接入，但上述完整戰鬥 hooks 仍待後續迭代。
 
-Git 狀態：本輪 commit `326af70`（完整 SHA 待 push 後以 `git rev-parse HEAD` 補記）；已新增至本地 `main`，GitHub `main` push 待確認。
+Git 狀態：功能 commit `f7fca7a33f5c8decaa4cad6d49aabcd2071c03b8` 已成功推送至私人 GitHub repository 的 `main`；本行紀錄更新將另以追加 commit 同步推送。
