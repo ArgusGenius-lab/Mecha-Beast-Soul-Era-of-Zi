@@ -4512,6 +4512,21 @@ func _test_audio() -> void:
 	_check(stage_music != null and stage_music.loop_mode == AudioStreamWAV.LOOP_FORWARD and absf(stage_music.get_length() - 32.0 * 60.0 / AudioDirector.STAGE_BPM) < 0.05, "stage select music synthesized loop")
 	_check(AudioDirector.cue_volume_linear("music.title") >= 0.5 and AudioDirector.cue_volume_linear("music.title") <= 0.6, "title music volume 50-60 percent")
 	_check(AudioDirector.cue_volume_linear("music.gameplay") >= 0.5 and AudioDirector.cue_volume_linear("music.gameplay") <= 0.6, "battle music volume 50-60 percent")
+	# Scene picks (Chen 2027-01-02 audition): boss/trial/climax loops,
+	# victory/defeat one-shots, fusion rock sting.
+	for scene_cue: String in ["music.boss", "music.trial", "music.story_climax"]:
+		var scene_stream := AudioDirector.cue_stream(scene_cue) as AudioStreamWAV
+		_check(scene_stream != null and scene_stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "scene music loop " + scene_cue)
+	var victory_music := AudioDirector.cue_stream("music.victory") as AudioStreamWAV
+	var defeat_music := AudioDirector.cue_stream("music.defeat") as AudioStreamWAV
+	_check(victory_music != null and victory_music.loop_mode == AudioStreamWAV.LOOP_DISABLED and victory_music.get_length() > 2.8 and victory_music.get_length() < 3.6, "victory choir one-shot short")
+	_check(defeat_music != null and defeat_music.loop_mode == AudioStreamWAV.LOOP_DISABLED and defeat_music.get_length() > 2.8 and defeat_music.get_length() < 3.8, "defeat oboe one-shot short")
+	_check(AudioDirector.cue_stream("fusion.sting") != null, "fusion rock sting exists")
+	_check(AudioDirector.BOSS_BPM == 150.0 and AudioDirector.TRIAL_BPM == 96.0, "boss flamenco and trial ambience tempos")
+	_check(AudioDirector.result_shout_text("zh_TW", true) == "勝利" and AudioDirector.result_shout_text("zh_TW", false) == "敗北", "result shout zh_TW")
+	_check(AudioDirector.result_shout_text("zh_CN", true) == "胜利" and AudioDirector.result_shout_text("en", true) == "VICTORY" and AudioDirector.result_shout_text("en", false) == "DEFEAT", "result shout zh_CN en")
+	_check(AudioDirector.result_shout_text("ja", false) == "敗北" and AudioDirector.result_shout_text("ko", true) == "승리" and AudioDirector.result_shout_text("ko", false) == "패배", "result shout ja ko")
+	_check(AudioDirector.speak_result(true) and str(AudioDirector.last_story_audio().get("kind", "")) == "result_shout", "result shout speaks")
 	for cue_id: String in ["fusion.transform", "fusion.transform.tier3", "fusion.transform.tier4", "ultimate.cast"]:
 		_check(AudioDirector.cue_stream(cue_id) != null, "mechanical cue exists " + cue_id)
 	var tier3 := AudioDirector.cue_stream("fusion.transform.tier3") as AudioStreamWAV

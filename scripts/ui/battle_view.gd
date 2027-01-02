@@ -1394,6 +1394,7 @@ func on_event(kind: String, data: Dictionary) -> void:
 				_spawn_converging(reveal_pos, tier)
 				_spawn_pillar(reveal_pos, tier)
 			AudioDirector.play_cue("fusion.transform.tier4" if tier >= 4 else "fusion.transform.tier3" if tier == 3 else "fusion.transform")
+			AudioDirector.play_cue("fusion.sting", 1.0, -7.0)
 			if fu != null:
 				var vf := _vis(fu)
 				vf.pop = 0.4
