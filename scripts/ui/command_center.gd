@@ -219,7 +219,7 @@ func _card(title: String, desc: String, style: String, icon_text: String, callba
 
 func _build_home() -> void:
 	var intro := UiKit.panel(Color(0.05, 0.09, 0.16, 0.94), UiKit.GOLD, 10)
-	UiKit.at(intro, 0, 0, 840, 96)
+	UiKit.at(intro, 0, 0, 840, 124)
 	_content.add_child(intro)
 	var iv := VBoxContainer.new()
 	iv.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -241,7 +241,7 @@ func _build_home() -> void:
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
-	UiKit.at(grid, 0, 108, 1216, 386)
+	UiKit.at(grid, 0, 132, 1216, 362)
 	_content.add_child(grid)
 	grid.add_child(_card(UiKit.T("戰役出擊"), UiKit.T("進入既有的關卡選擇、編成與戰鬥流程。"), "primary", UiKit.T("ui.card_icon.campaign"), func() -> void: open_campaign.emit()))
 	grid.add_child(_card(UiKit.T("編制 / 倉庫"), UiKit.T("調整出擊機體、裝備與魂石，查看目前資源。"), "normal", UiKit.T("ui.card_icon.loadout"), func() -> void: open_loadout.emit()))

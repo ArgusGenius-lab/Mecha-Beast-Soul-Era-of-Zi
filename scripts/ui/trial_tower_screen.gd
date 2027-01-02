@@ -198,4 +198,6 @@ func _boss_text() -> String:
 	for part: Dictionary in data.boss_parts:
 		if not campaign.trial_disabled_parts(region).has(str(part.id)):
 			remaining.append(UiKit.T(str(part.name_key)))
+	if remaining.is_empty():
+		return UiKit.T(str(data.boss_name_key))
 	return UiKit.T("trial.guardian_status", {"name": UiKit.T(str(data.boss_name_key)), "parts": ", ".join(PackedStringArray(remaining))})
