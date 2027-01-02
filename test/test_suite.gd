@@ -4562,7 +4562,41 @@ func _test_audio() -> void:
 	AudioDirector.set_attack_sfx_enabled(false)
 	_check(not AudioDirector.play_story_blip("烈虎"), "attack sfx off silences story voice")
 	_check(not AudioDirector.play_story_tick(), "attack sfx off silences story tick")
+	_check(not AudioDirector.play_story_line("烈虎", false, 40), "attack sfx off silences dialogue line voice")
 	AudioDirector.set_attack_sfx_enabled(true)
+	# All-story voices + BGM ducking (Chen 2027-01-02): ordinary dialogue
+	# lines speak a short phrase, music eases to 35% during story and
+	# back afterwards, switches stay global.
+	_check(AudioDirector.play_story_line("鋼牙鱷王", false, 60), "dialogue line voice plays")
+	_check(str(AudioDirector.last_story_audio().get("kind", "")) == "line" and str(AudioDirector.last_story_audio().get("profile", "")) == "boss", "dialogue line voice profile recorded")
+	_check(int(AudioDirector.last_story_audio().get("blips", 0)) >= 2, "dialogue line speaks a phrase")
+	_check(AudioDirector.play_story_line("幻狐（共鳴）", false, 10), "resonance dialogue line plays")
+	_check(str(AudioDirector.last_story_audio().get("profile", "")) == "resonance", "resonance dialogue voice")
+	_check(not AudioDirector.story_duck_active() and is_equal_approx(AudioDirector.story_duck_target(), 1.0), "story duck idle at full volume")
+	AudioDirector.begin_story_duck()
+	_check(AudioDirector.story_duck_active() and AudioDirector.story_duck_target() >= 0.30 and AudioDirector.story_duck_target() <= 0.40, "story duck target 30-40 percent")
+	for _i in range(60):
+		AudioDirector.advance_story_duck(1.0 / 60.0)
+	_check(absf(AudioDirector.story_duck_factor() - AudioDirector.STORY_DUCK_LINEAR) < 0.01, "story duck eases down to target")
+	var music_bus := AudioServer.get_bus_index("Music")
+	var music_base_db := float(TuningStore.get_value("audio.music.volume_db", 0.0))
+	_check(music_bus >= 0 and AudioServer.get_bus_volume_db(music_bus) < music_base_db - 8.0, "music bus ducked during story")
+	AudioDirector.begin_story_duck()
+	AudioDirector.end_story_duck()
+	_check(AudioDirector.story_duck_active(), "nested story keeps ducking")
+	AudioDirector.end_story_duck()
+	_check(not AudioDirector.story_duck_active() and is_equal_approx(AudioDirector.story_duck_target(), 1.0), "story end restores duck target")
+	for _j in range(60):
+		AudioDirector.advance_story_duck(1.0 / 60.0)
+	_check(absf(AudioDirector.story_duck_factor() - 1.0) < 0.01, "story duck eases back to full")
+	_check(music_bus >= 0 and absf(AudioServer.get_bus_volume_db(music_bus) - music_base_db) < 0.5, "music bus restored after story")
+	AudioDirector.begin_story_duck()
+	AudioDirector.set_music_enabled(false)
+	_check(music_bus >= 0 and AudioServer.is_bus_mute(music_bus), "music off stays silent during story duck")
+	AudioDirector.set_music_enabled(true)
+	AudioDirector.end_story_duck()
+	for _k in range(60):
+		AudioDirector.advance_story_duck(1.0 / 60.0)
 	# Attack voices (Chen 2026-12-22): every strike style the battle view
 	# can emit, every element layer, and every result feedback has a
 	# synthesized cue; play_attack pairs style + element.

@@ -22,6 +22,7 @@ var _skip_mode := "story"  # story = skip whole segment / dialogue = skip dialog
 var _finished := false
 var _manga: Control
 var _comic_mode := false
+var _ducking := false
 
 static func _root() -> Dictionary:
 	if not ResourceLoader.exists(STORY_PATH):
@@ -88,7 +89,18 @@ func _emit_finished() -> void:
 	_finished = true
 	if _manga != null:
 		_manga.stop_auto()
+	# Story over: stop the voice phrase and let the BGM ease back up.
+	AudioDirector.stop_story_voice()
+	if _ducking:
+		_ducking = false
+		AudioDirector.end_story_duck()
 	finished.emit()
+
+
+func _exit_tree() -> void:
+	if _ducking:
+		_ducking = false
+		AudioDirector.end_story_duck()
 
 func _ready() -> void:
 	UiKit.full(self)
@@ -97,6 +109,10 @@ func _ready() -> void:
 	if lines.is_empty():
 		_emit_finished()
 		return
+	# All story (comic and dialogue box alike) ducks the BGM while it
+	# plays (Chen 2027-01-02).
+	_ducking = true
+	AudioDirector.begin_story_duck()
 	_show_line()
 
 func _build() -> void:
@@ -195,6 +211,9 @@ func _show_line() -> void:
 	_speaker.add_theme_color_override("font_color", accent)
 	_avatar.texture = UiKit.tex(avatar_path(speaker_key, _alert))
 	var full_text := UiKit.T(str(line.get("text", "")))
+	# Dialogue-box story speaks too (Chen 2027-01-02): one short
+	# mechanical phrase in the speaker's voice as the line appears.
+	AudioDirector.play_story_line(speaker_key, _alert, full_text.length())
 	_body.text = full_text
 	_body.add_theme_color_override("font_color", UiKit.TEXT if not _alert else Color("ffe8ed"))
 	_hint.text = UiKit.T("story.hint_reveal") if _intro_mode else (UiKit.T("點擊或按空白鍵繼續") if index + 1 < lines.size() else UiKit.T("點擊或按空白鍵開始"))

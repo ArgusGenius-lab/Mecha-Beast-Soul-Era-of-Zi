@@ -64,6 +64,7 @@ var _battle_generation := 0
 var _tutorial_step := ""  # s1: select..end; s2 fusion: fuse_select, fuse_rules, fuse_menu, fuse_pick, fuse_move, fuse_note, fuse_explain
 var _guide_bar: Control
 var _guide_label: Label
+var _guide_voice_step := ""
 var _mid_events: Array = []
 var _mid_fired: Dictionary = {}
 var _mid_playing := false
@@ -428,6 +429,7 @@ func _skip_tutorial() -> void:
 
 func _finish_tutorial() -> void:
 	_tutorial_step = ""
+	_guide_voice_step = ""
 	if view != null:
 		view.speed_cap = 0.0
 	_refresh_speed_button()
@@ -472,6 +474,12 @@ func _refresh_guide() -> void:
 			_guide_label.text = UiKit.T("tutorial.fuse_can_move") + ("\n" + UiKit.T("ui.fusion_turns", {"turns": fused.fuse_turns}) if fused != null and fused.is_fused() else "")
 		"fuse_note", "fuse_explain":
 			_guide_label.text = UiKit.T("tutorial.fuse_moved_note")
+	# Guide lines speak in the system mechanical voice when the step
+	# changes (Chen 2027-01-02); refreshes of the same step stay silent.
+	# No sustained BGM duck here: the guide rides along with gameplay.
+	if _tutorial_step != _guide_voice_step:
+		_guide_voice_step = _tutorial_step
+		AudioDirector.play_story_line("系統", false, _guide_label.text.length())
 
 ## Every controllable player unit has acted (protected ally excluded).
 func _all_player_acted() -> bool:
