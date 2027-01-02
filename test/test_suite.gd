@@ -4608,6 +4608,33 @@ func _test_audio() -> void:
 	_check(not AudioDirector.speak_story_text("烈虎", false, "出擊！"), "attack sfx off silences story tts")
 	AudioDirector.set_attack_sfx_enabled(true)
 	_check(not AudioDirector.speak_story_text("烈虎", false, "{name}"), "empty spoken text does not speak")
+	# Chen 2027-01-02: faster TTS synced to the subtitle, action notes
+	# in braces/parentheses never read, system back to electronic beeps.
+	_check(AudioDirector.clean_spoken_text("（突然回頭，九尾全張）——『不對……指揮官，趴下！』") == "不對……指揮官，趴下！", "action note in parentheses not read")
+	_check(AudioDirector.clean_spoken_text("{趴下}快躲開！") == "快躲開！", "action note in braces not read")
+	_check(AudioDirector.clean_spoken_text("｛低吼｝來吧。") == "來吧。", "fullwidth brace action not read")
+	var long_line := "烈虎，左翼交給你，蒼雷鷹掩護天空，我們一起突破這道防線！"
+	var subtitle_secs := AudioDirector.story_subtitle_seconds(long_line)
+	_check(subtitle_secs > 1.5 and subtitle_secs < 4.0, "subtitle seconds from typewriter plus rest")
+	var synced_rate := AudioDirector.story_tts_rate("zh_TW", long_line, subtitle_secs, "tiger")
+	_check(synced_rate > 1.2, "tts rate sped up to subtitle pace")
+	_check(synced_rate <= AudioDirector.STORY_TTS_RATE_MAX, "tts rate capped intelligible")
+	_check(AudioDirector.story_tts_rate("zh_TW", long_line, 0.4, "tiger") == AudioDirector.STORY_TTS_RATE_MAX, "tts rate hits cap on tiny target")
+	_check(AudioDirector.story_tts_rate("en", "Short.", 30.0, "fox") == AudioDirector.STORY_TTS_RATE_MIN, "tts rate floor on roomy target")
+	_check(AudioDirector.story_tts_rate("zh_TW", long_line, subtitle_secs, "rhino") < AudioDirector.story_tts_rate("zh_TW", long_line, subtitle_secs, "wolf"), "character rate flavour kept")
+	_check(AudioDirector.speak_story_text("烈虎", false, long_line, subtitle_secs), "synced tts speaks")
+	_check(float(AudioDirector.last_story_audio().get("rate", 0.0)) > 1.2, "synced rate recorded")
+	_check(AudioDirector.speak_story_text("系統", false, "警告：敵方合體接近。"), "system line beeps")
+	_check(str(AudioDirector.last_story_audio().get("kind", "")) == "system_beep", "system not read aloud, electronic beeps")
+	_check(AudioDirector.speak_story_text("旁白（系統）", false, "塔的深處傳來轟鳴。"), "narration beeps")
+	_check(str(AudioDirector.last_story_audio().get("kind", "")) == "system_beep", "narration not read aloud")
+	AudioDirector.stop_story_voice()
+	# Action notes type fast so they never drag the rhythm.
+	var with_action := "（突然回頭，九尾全張）——『指揮官，趴下！』"
+	var plain_line := "指揮官，趴下！"
+	_check(preload("res://scripts/ui/manga_page.gd").type_seconds(with_action) < preload("res://scripts/ui/manga_page.gd").type_seconds(plain_line) + 0.25, "action note types fast, barely adds time")
+	_check(preload("res://scripts/ui/manga_page.gd").type_seconds("{趴下}快躲開！") < preload("res://scripts/ui/manga_page.gd").type_seconds("趴下快躲開！"), "brace action faster than speech")
+	_check(AudioDirector.story_subtitle_seconds(with_action) < AudioDirector.story_subtitle_seconds(plain_line) + 0.35, "subtitle target ignores action drag")
 	_check(not AudioDirector.story_duck_active() and is_equal_approx(AudioDirector.story_duck_target(), 1.0), "story duck idle at full volume")
 	AudioDirector.begin_story_duck()
 	_check(AudioDirector.story_duck_active() and AudioDirector.story_duck_target() >= 0.20 and AudioDirector.story_duck_target() <= 0.30, "story duck target 20-30 percent")

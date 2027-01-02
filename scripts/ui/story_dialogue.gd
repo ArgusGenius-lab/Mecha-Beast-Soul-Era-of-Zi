@@ -213,7 +213,8 @@ func _show_line() -> void:
 	var full_text := UiKit.T(str(line.get("text", "")))
 	# The line is read aloud in the current language (Chen 2027-01-02);
 	# no voice for that language falls back to the mechanical phrase.
-	if not AudioDirector.speak_story_text(speaker_key, _alert, full_text):
+	var subtitle_secs := maxf(0.7, full_text.length() * 0.035) + 0.9 if _intro_mode else 0.0
+	if not AudioDirector.speak_story_text(speaker_key, _alert, full_text, subtitle_secs):
 		AudioDirector.play_story_line(speaker_key, _alert, full_text.length())
 	_body.text = full_text
 	_body.add_theme_color_override("font_color", UiKit.TEXT if not _alert else Color("ffe8ed"))

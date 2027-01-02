@@ -82,11 +82,44 @@ static func _is_cjk(code: int) -> bool:
 	return (code >= 0x2E80 and code <= 0x9FFF) or (code >= 0xAC00 and code <= 0xD7AF) \
 		or (code >= 0xF900 and code <= 0xFAFF) or (code >= 0xFF00 and code <= 0xFF65)
 
+## Action-note spans ({趴下} / （突然回頭…）) type at a multiple of
+## the normal pace (Chen 2027-01-02): they are stage directions, not
+## speech, so they flash in fast and never drag the rhythm.
+const ACTION_TYPE_FACTOR := 0.12
+
+static func _action_depths(text: String) -> Array:
+	var depths: Array = []
+	var depth := 0
+	for i in range(text.length()):
+		var ch := text[i]
+		if "{｛（(［[".contains(ch):
+			depth += 1
+			depths.append(depth)
+		elif "}｝）)］]".contains(ch):
+			depths.append(maxi(depth, 1))
+			depth = maxi(depth - 1, 0)
+		else:
+			depths.append(depth)
+	return depths
+
+
+## Per-character reveal delays; action-note characters run fast.
+static func char_delays(text: String) -> Array:
+	var depths := _action_depths(text)
+	var out: Array = []
+	for i in range(text.length()):
+		var delay := _char_delay(text, i)
+		if int(depths[i]) > 0:
+			delay *= ACTION_TYPE_FACTOR
+		out.append(delay)
+	return out
+
+
 ## Seconds to type the whole line out, punctuation pauses included.
 static func type_seconds(text: String) -> float:
 	var total := 0.0
-	for i in range(text.length()):
-		total += _char_delay(text, i)
+	for delay_v: Variant in char_delays(text):
+		total += float(delay_v)
 	return total
 
 static func _char_delay(text: String, i: int) -> float:
@@ -500,7 +533,8 @@ func _update_bubble_text() -> void:
 	# with the typewriter + read rest, and the next line cancels any
 	# speech still running, so voice and page never wait on each other.
 	# No voice for the language -> mechanical blips as before.
-	_tts_active = AudioDirector.speak_story_text(_speaker_key, _speaker_alert, text)
+	_tts_active = AudioDirector.speak_story_text(_speaker_key, _speaker_alert, text,
+		type_seconds(text) + hold_seconds(text))
 	if _reduced:
 		_typing = false
 		_bubble_body.visible_characters = -1
@@ -510,8 +544,8 @@ func _update_bubble_text() -> void:
 			AudioDirector.play_story_blip(_speaker_key, _speaker_alert)
 	else:
 		var acc := 0.0
-		for i in range(text.length()):
-			acc += _char_delay(text, i)
+		for delay_v: Variant in char_delays(text):
+			acc += float(delay_v)
 			_char_times.append(acc)
 		_typing = not text.is_empty()
 		_bubble_body.visible_characters = 0
