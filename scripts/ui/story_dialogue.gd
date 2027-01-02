@@ -91,6 +91,8 @@ func _emit_finished() -> void:
 		_manga.stop_auto()
 	# Story over: stop the voice phrase and let the BGM ease back up.
 	AudioDirector.stop_story_voice()
+	if _comic_mode:
+		AudioDirector.end_story_climax_music()
 	if _ducking:
 		_ducking = false
 		AudioDirector.end_story_duck()
@@ -113,6 +115,10 @@ func _ready() -> void:
 	# plays (Chen 2027-01-02).
 	_ducking = true
 	AudioDirector.begin_story_duck()
+	if _comic_mode:
+		# Climax comic segments ride their own prog-rock track
+		# (ducked under the voices like every story segment).
+		AudioDirector.begin_story_climax_music()
 	_show_line()
 
 func _build() -> void:

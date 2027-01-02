@@ -242,13 +242,35 @@ func _perform_swap(name_: String, node: Node, first: bool, same: bool, reduced: 
 		_fade_tween.parallel().tween_property(_fade_line, "color:a", 0.0, dur)
 		_fade_tween.tween_callback(func() -> void: _fade.mouse_filter = Control.MOUSE_FILTER_IGNORE)
 	# Chen BGM picks: epic-light choir general, orchestral march battle,
-	# mecha OP on the camp sortie (stage select) tab.
+	# mecha OP on the camp sortie (stage select) tab, flamenco duel for
+	# boss stages, mystery ambience in the trial tower, choir/oboe
+	# one-shots on the result screen.
 	var cue := "music.title"
 	if name_ == "battle":
-		cue = "music.gameplay"
+		cue = _battle_music_cue()
+	elif name_ == "trial_tower":
+		cue = "music.trial"
+	elif name_ == "result":
+		cue = "music.victory" if str(current_screen.get("result")) == "victory" else "music.defeat"
 	elif name_ == "camp" and current_screen != null and str(current_screen.get("tab")) == "出擊":
 		cue = "music.stage_select"
 	AudioDirector.play_music(cue, 0.8)
+	if name_ == "result":
+		AudioDirector.speak_result(str(current_screen.get("result")) == "victory")
+
+
+## Battle track by context: trial battles keep the tower ambience
+## (guardians get the boss duel), boss stages get the flamenco duel,
+## everything else the orchestral march.
+func _battle_music_cue() -> String:
+	var trial: Dictionary = current_screen.get("trial_context") if current_screen != null else {}
+	if not trial.is_empty():
+		return "music.boss" if bool(trial.get("guardian", false)) else "music.trial"
+	var stage: Dictionary = campaign.stage_for_battle(stage_index) if campaign != null else GameData.stage(stage_index)
+	for enemy: Array in stage.get("enemies", []):
+		if not enemy.is_empty() and bool(GameData.unit_def(str(enemy[0])).get("boss", false)):
+			return "music.boss"
+	return "music.gameplay"
 
 func show_title() -> void:
 	var s := TitleScreen.new()

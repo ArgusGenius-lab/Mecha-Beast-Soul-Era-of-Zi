@@ -12,12 +12,20 @@ const CUES := {
 	"music.title": {"path": "", "kind": "music", "volume_linear": 0.50},
 	"music.gameplay": {"path": "", "kind": "music", "volume_linear": 0.52},
 	"music.stage_select": {"path": "", "kind": "music", "volume_linear": 0.52},
+	# Scene picks (Chen 2027-01-02 audition): boss flamenco duel, trial
+	# tower mystery ambience, story-climax prog rock, result stingers.
+	"music.boss": {"path": "", "kind": "music", "volume_linear": 0.52},
+	"music.trial": {"path": "", "kind": "music", "volume_linear": 0.50},
+	"music.story_climax": {"path": "", "kind": "music", "volume_linear": 0.50},
+	"music.victory": {"path": "", "kind": "music", "volume_linear": 0.55, "loop": false},
+	"music.defeat": {"path": "", "kind": "music", "volume_linear": 0.50, "loop": false},
 	"ui.confirm": {"path": "", "bus": "UI"},
 	"ui.cancel": {"path": "", "bus": "UI"},
 	"player.action": {"path": "", "bus": "SFX"},
 	"fusion.transform": {"path": "", "bus": "SFX"},
 	"fusion.transform.tier3": {"path": "", "bus": "SFX"},
 	"fusion.transform.tier4": {"path": "", "bus": "SFX"},
+	"fusion.sting": {"path": "", "bus": "SFX"},
 	"ultimate.cast": {"path": "", "bus": "SFX"},
 	"enemy.impact": {"path": "", "bus": "SFX"},
 	# Attack voice: strike style + element layer + result feedback
@@ -196,6 +204,7 @@ func play_music(cue_id: String, crossfade_seconds: float = 0.35) -> bool:
 	_music_index = 1 - _music_index
 	var next_player: BrowserBgmPlayer = _music_players[_music_index]
 	next_player.stop()
+	next_player.force_loop = bool(CUES.get(cue_id, {}).get("loop", true))
 	next_player.stream = stream
 	next_player.volume_db = -40.0 if old_player.playing else target_db
 	_music_cue = cue_id
@@ -441,6 +450,9 @@ const STORY_TICK_DB := -23.0
 const TITLE_BPM := 112.0
 const BATTLE_BPM := 132.0
 const STAGE_BPM := 152.0
+const BOSS_BPM := 150.0
+const TRIAL_BPM := 96.0
+const CLIMAX_BPM := 132.0
 var _story_duck_refs := 0
 var _story_duck_factor := 1.0
 
@@ -481,6 +493,23 @@ func begin_story_duck() -> void:
 
 func end_story_duck() -> void:
 	_story_duck_refs = maxi(0, _story_duck_refs - 1)
+
+
+# Comic climax segments get their own track (Chen pick: prog-rock 7/8);
+# the scene track underneath is remembered and restored afterwards.
+var _pre_story_music_cue := ""
+
+
+func begin_story_climax_music() -> void:
+	if _requested_music_cue != "music.story_climax" and not _requested_music_cue.is_empty():
+		_pre_story_music_cue = _requested_music_cue
+	play_music("music.story_climax", 0.8)
+
+
+func end_story_climax_music() -> void:
+	if _requested_music_cue == "music.story_climax" and not _pre_story_music_cue.is_empty():
+		play_music(_pre_story_music_cue, 0.8)
+	_pre_story_music_cue = ""
 
 
 static func story_voice_profile(speaker: String, alert: bool = false) -> String:
@@ -741,6 +770,70 @@ func speak_story_text(speaker: String, alert: bool, text: String,
 	return false
 
 
+# Result shout (Chen 2027-01-02): victory/defeat called out in the
+# player's language over the ~3s result sting, majestic low pitch.
+# Attack-SFX switch silences it; no voice for the language = music only.
+const RESULT_SHOUTS := {
+	"zh_TW": {"victory": "勝利", "defeat": "敗北"},
+	"zh_CN": {"victory": "胜利", "defeat": "败北"},
+	"en": {"victory": "VICTORY", "defeat": "DEFEAT"},
+	"ja": {"victory": "勝利", "defeat": "敗北"},
+	"ko": {"victory": "승리", "defeat": "패배"},
+}
+
+
+static func result_shout_text(locale: String, victory: bool) -> String:
+	var words: Dictionary = RESULT_SHOUTS.get(locale, RESULT_SHOUTS["en"])
+	return str(words.get("victory" if victory else "defeat", ""))
+
+
+func speak_result(victory: bool) -> bool:
+	var locale := I18n.current_locale()
+	var text := result_shout_text(locale, victory)
+	var lang := voice_locale_for(locale)
+	var pitch := 0.45 if victory else 0.40
+	var rate := 0.9 if victory else 0.8
+	_last_story_audio = {"kind": "result_shout", "text": text, "lang": lang,
+		"locale": locale, "pitch": pitch, "rate": rate, "victory": victory}
+	if bool(TuningStore.get_value("audio.master.muted", false)) or not is_attack_sfx_enabled():
+		return false
+	if not _unlocked and not _headless:
+		return false
+	if _headless:
+		return true
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		var js: Object = Engine.get_singleton("JavaScriptBridge")
+		var script := """
+(() => {
+  if (!('speechSynthesis' in window)) return false;
+  const lang = %s;
+  const norm = s => (s || '').replace('_', '-').toLowerCase();
+  const voices = speechSynthesis.getVoices();
+  const pick = voices.find(v => norm(v.lang) === norm(lang))
+    || voices.find(v => norm(v.lang).startsWith(norm(lang).slice(0, 2)));
+  if (!pick) return false;
+  const u = new SpeechSynthesisUtterance(%s);
+  u.lang = lang; u.voice = pick;
+  u.pitch = %s; u.rate = %s; u.volume = 1.0;
+  speechSynthesis.cancel();
+  if (speechSynthesis.paused) speechSynthesis.resume();
+  speechSynthesis.speak(u);
+  return true;
+})()
+""" % [JSON.stringify(lang), JSON.stringify(text), str(pitch), str(rate)]
+		return bool(js.eval(script))
+	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		var voices := DisplayServer.tts_get_voices_for_language(lang)
+		if voices.is_empty():
+			voices = DisplayServer.tts_get_voices_for_language(lang.substr(0, 2))
+		if voices.is_empty():
+			return false
+		DisplayServer.tts_stop()
+		DisplayServer.tts_speak(text, str(voices[0]), 100, pitch, rate)
+		return true
+	return false
+
+
 ## Light mechanical typewriter tick under the voice blips.
 func play_story_tick() -> bool:
 	if bool(TuningStore.get_value("audio.master.muted", false)) or not is_attack_sfx_enabled():
@@ -884,6 +977,18 @@ func _load_streams() -> void:
 		register_stream("music.gameplay", _make_battle_music())
 	if not _streams.has("music.stage_select"):
 		register_stream("music.stage_select", _make_stage_music())
+	if not _streams.has("music.boss"):
+		register_stream("music.boss", _make_boss_music())
+	if not _streams.has("music.trial"):
+		register_stream("music.trial", _make_trial_music())
+	if not _streams.has("music.story_climax"):
+		register_stream("music.story_climax", _make_story_climax_music())
+	if not _streams.has("music.victory"):
+		register_stream("music.victory", _make_victory_music())
+	if not _streams.has("music.defeat"):
+		register_stream("music.defeat", _make_defeat_music())
+	if not _streams.has("fusion.sting"):
+		register_stream("fusion.sting", _make_fusion_sting())
 	if not _streams.has("fusion.transform"):
 		register_stream("fusion.transform", _make_mechanical_stream(1.35, 2))
 	if not _streams.has("fusion.transform.tier3"):
@@ -1129,6 +1234,174 @@ func _make_stage_music() -> AudioStreamWAV:
 		_add_tone(mix, step * beat * 0.5, beat * 0.9, _midi_freq(lead[step]), 0.13, 2, 0.005, 1.2)
 		_add_tone(mix, step * beat * 0.5, beat * 0.9, _midi_freq(lead[step] + 12), 0.04, 1, 0.005, 1.4)
 	return _finish_stream(mix, 0.88, true)
+
+
+
+func _make_boss_music() -> AudioStreamWAV:
+	# Boss pick: flamenco duel (150 BPM) — Phrygian nylon-guitar strums,
+	# hand claps, cajon pulse, tense lead over E-F-G-F.
+	var beat := 60.0 / BOSS_BPM
+	var bars := 8
+	var mix := PackedFloat32Array()
+	mix.resize(int(beat * 4.0 * bars * SYNTH_RATE))
+	var roots := [40, 41, 43, 41, 40, 41, 45, 43]
+	var thirds := [44, 45, 47, 45, 44, 45, 48, 47]
+	var fifths := [47, 48, 50, 48, 47, 48, 52, 50]
+	for bar in range(bars):
+		var t0 := bar * 4.0 * beat
+		for eighth in range(8):
+			var t := t0 + eighth * beat * 0.5
+			# Rasgueado strum: chord tones staggered a few ms apart.
+			for j in range(3):
+				var midi: int = [roots[bar] + 12, thirds[bar] + 12, fifths[bar] + 12][j]
+				_add_tone(mix, t + j * 0.012, beat * 0.42, _midi_freq(midi), 0.075, 1, 0.002, 1.5)
+			_add_tone(mix, t, beat * 0.4, _midi_freq(roots[bar] - 12), 0.12, 1, 0.003, 1.0)
+			if eighth % 2 == 1:
+				_add_noise(mix, t, 0.05, 0.09, 0.9, 5100 + bar * 31 + eighth) # clap
+		for quarter in range(4):
+			_add_kick(mix, t0 + quarter * beat, 0.16 if quarter == 0 else 0.09)
+		_add_noise(mix, t0 + beat * 3.5, 0.09, 0.1, 0.55, 5200 + bar) # cajon slap
+	var lead := [76, -1, 77, 79, -1, 77, 76, 74, 76, -1, 77, 79, 81, -1, 79, 77,
+		76, -1, 77, 79, -1, 83, 81, 79, 77, 79, 81, 79, 77, -1, 76, -1]
+	for step in range(lead.size()):
+		if lead[step] < 0:
+			continue
+		_add_tone(mix, step * beat * 0.5, beat * 0.8, _midi_freq(lead[step]), 0.11, 1, 0.004, 1.3)
+		_add_tone(mix, step * beat * 0.5, beat * 0.8, _midi_freq(lead[step] - 12), 0.05, 1, 0.004, 1.3)
+	return _finish_stream(mix, 0.88, true)
+
+
+func _make_trial_music() -> AudioStreamWAV:
+	# Trial tower pick: mystery ambience (96 BPM) — sparse bells over a
+	# slow minor pad, soft pulse, lots of air.
+	var beat := 60.0 / TRIAL_BPM
+	var bars := 8
+	var mix := PackedFloat32Array()
+	mix.resize(int(beat * 4.0 * bars * SYNTH_RATE))
+	var roots := [45, 43, 41, 43, 45, 43, 40, 41]
+	var thirds := [48, 47, 45, 47, 48, 47, 44, 45]
+	var fifths := [52, 50, 48, 50, 52, 50, 47, 48]
+	for bar in range(bars):
+		var t0 := bar * 4.0 * beat
+		for midi: int in [roots[bar], thirds[bar], fifths[bar]]:
+			var f := _midi_freq(midi + 12)
+			_add_tone(mix, t0, beat * 4.0, f, 0.045, 3, beat * 1.4, 0.2)
+			_add_tone(mix, t0, beat * 4.0, f * 1.003, 0.028, 0, beat * 1.6, 0.2)
+		_add_tone(mix, t0, beat * 3.8, _midi_freq(roots[bar] - 12), 0.09, 3, beat * 0.6, 0.35)
+		_add_kick(mix, t0, 0.05)
+	var bells := [69, -1, -1, -1, 72, -1, -1, 76, -1, -1, 74, -1, -1, -1, 72, -1,
+		69, -1, -1, -1, 67, -1, -1, 72, -1, -1, 76, -1, 74, -1, -1, -1]
+	for step in range(bells.size()):
+		if bells[step] < 0:
+			continue
+		var t := step * beat * 0.5
+		var f := _midi_freq(bells[step] + 12)
+		_add_tone(mix, t, beat * 2.4, f, 0.07, 0, 0.003, 1.1)
+		_add_tone(mix, t, beat * 1.6, f * 2.76, 0.025, 0, 0.002, 1.6)
+		_add_tone(mix, t, beat * 1.2, f * 5.4, 0.01, 0, 0.001, 2.0)
+	return _finish_stream(mix, 0.85, true)
+
+
+func _make_story_climax_music() -> AudioStreamWAV:
+	# Story climax pick: prog rock in 7/8 — driving guitar riff grouped
+	# 2+2+3, tom-heavy drums, angular lead. Ducked under the voices.
+	var eighth := 60.0 / CLIMAX_BPM * 0.5
+	var bars := 16
+	var mix := PackedFloat32Array()
+	mix.resize(int(eighth * 7.0 * bars * SYNTH_RATE))
+	var roots := [38, 38, 41, 43, 38, 38, 46, 43, 38, 38, 41, 43, 36, 38, 41, 43]
+	for bar in range(bars):
+		var t0 := bar * 7.0 * eighth
+		for step in range(7):
+			var t := t0 + step * eighth
+			var accent := step == 0 or step == 2 or step == 4
+			_add_tone(mix, t, eighth * 0.9, _midi_freq(roots[bar]), 0.13 if accent else 0.09, 2, 0.003, 1.1)
+			_add_tone(mix, t, eighth * 0.9, _midi_freq(roots[bar] + 7), 0.09 if accent else 0.06, 2, 0.003, 1.1)
+			_add_tone(mix, t, eighth * 0.9, _midi_freq(roots[bar] - 12), 0.12, 1, 0.003, 0.9)
+			_add_noise(mix, t, 0.03, 0.05 if accent else 0.03, 0.95, 6100 + bar * 7 + step)
+			if accent:
+				_add_kick(mix, t, 0.22)
+		_add_noise(mix, t0 + eighth * 4.0, 0.12, 0.13, 0.6, 6200 + bar)
+	var lead := [74, -1, 77, -1, 81, 79, 77, 74, -1, 77, -1, 82, 81, 79,
+		74, -1, 77, -1, 81, 79, 77, 86, -1, 82, -1, 81, 79, 77]
+	for i in range(lead.size()):
+		if lead[i] < 0:
+			continue
+		# Lead rides the first four bars, then the riff carries alone.
+		var t := i * eighth
+		_add_tone(mix, t, eighth * 1.7, _midi_freq(lead[i]), 0.1, 2, 0.01, 1.0)
+		_add_tone(mix, t + eighth * 7.0 * 8.0, eighth * 1.7, _midi_freq(lead[i]), 0.1, 2, 0.01, 1.0)
+	return _finish_stream(mix, 0.88, true)
+
+
+func _make_victory_music() -> AudioStreamWAV:
+	# Victory pick: choir shout triumph, ~3s excerpt (Chen 2027-01-02:
+	# shorten to about 3 seconds, five-language shout rides on top) —
+	# two choir shouts into a held final chord. One-shot, no loop.
+	var mix := PackedFloat32Array()
+	mix.resize(int(3.2 * SYNTH_RATE))
+	var chords := [[57, 61, 64], [62, 66, 69]]
+	for i in range(2):
+		var t := i * 0.42
+		for midi: int in chords[i]:
+			var f := _midi_freq(midi + 12)
+			_add_voice_tone(mix, t, 0.4, f * 0.5, 0.16)
+			_add_tone(mix, t, 0.4, f, 0.05, 3, 0.03, 0.7)
+		_add_kick(mix, t, 0.26, true)
+		_add_noise(mix, t, 0.1, 0.1, 0.6, 7100 + i)
+	var final_t := 0.9
+	for midi: int in [57, 61, 64, 69]:
+		var f := _midi_freq(midi + 12)
+		_add_voice_tone(mix, final_t, 1.9, f * 0.5, 0.15)
+		_add_tone(mix, final_t, 2.1, f, 0.06, 2, 0.04, 0.55)
+		_add_tone(mix, final_t, 2.1, f * 1.004, 0.04, 3, 0.05, 0.55)
+	_add_tone(mix, final_t, 2.2, _midi_freq(45), 0.14, 3, 0.03, 0.5)
+	_add_kick(mix, final_t, 0.3, true)
+	_add_noise(mix, final_t, 0.3, 0.12, 0.85, 7200)
+	for i in range(4):
+		var t := final_t + 0.12 + i * 0.12
+		_add_tone(mix, t, 0.45, _midi_freq([69, 73, 76, 81][i]), 0.07, 1, 0.005, 1.4)
+	return _finish_stream(mix, 0.9, false)
+
+
+func _make_defeat_music() -> AudioStreamWAV:
+	# Defeat pick: oboe elegy + harp, ~3s excerpt (Chen 2027-01-02) —
+	# a falling oboe phrase over harp arpeggio, settling low. No loop.
+	var mix := PackedFloat32Array()
+	mix.resize(int(3.4 * SYNTH_RATE))
+	var melody := [[69, 0.0, 0.65], [67, 0.68, 0.55], [64, 1.26, 0.7],
+		[60, 2.0, 0.6], [57, 2.62, 0.75]]
+	for note: Array in melody:
+		_add_voice_tone(mix, float(note[1]), float(note[2]), _midi_freq(float(note[0])), 0.3)
+	var arp := [45, 52, 57, 60, 57, 52, 48, 52]
+	for i in range(arp.size()):
+		_add_tone(mix, i * 0.36, 0.9, _midi_freq(arp[i] + 12), 0.045, 1, 0.004, 1.2)
+	_add_tone(mix, 2.62, 0.78, _midi_freq(33), 0.12, 3, 0.08, 0.5)
+	_add_tone(mix, 2.62, 0.78, _midi_freq(45), 0.07, 3, 0.08, 0.5)
+	return _finish_stream(mix, 0.85, false)
+
+
+func _make_fusion_sting() -> AudioStreamWAV:
+	# Fusion pick: rock guitar riff sting under the mechanical transform
+	# sound (played quieter so the two never fight), ~2.6s.
+	var mix := PackedFloat32Array()
+	mix.resize(int(2.6 * SYNTH_RATE))
+	var riff := [50, 50, 53, 50, 55, 50, 53, 57, 50, 50, 53, 50, 60, 57, 55, 53]
+	for i in range(riff.size()):
+		var t := i * 0.13
+		_add_tone(mix, t, 0.16, _midi_freq(riff[i]), 0.16, 2, 0.003, 1.2)
+		_add_tone(mix, t, 0.16, _midi_freq(riff[i] + 7), 0.11, 2, 0.003, 1.2)
+		_add_tone(mix, t, 0.16, _midi_freq(riff[i] - 12), 0.13, 1, 0.003, 1.0)
+		_add_noise(mix, t, 0.03, 0.04, 0.95, 8100 + i)
+		if i % 4 == 0:
+			_add_kick(mix, t, 0.24)
+		if i % 8 == 4:
+			_add_noise(mix, t, 0.12, 0.13, 0.6, 8200 + i)
+	_add_sweep(mix, 2.08, 0.4, 660.0, 1320.0, 0.12, 2)
+	_add_kick(mix, 2.08, 0.3, true)
+	for midi: int in [62, 69, 74]:
+		_add_tone(mix, 2.08, 0.48, _midi_freq(midi), 0.1, 2, 0.004, 1.4)
+	return _finish_stream(mix, 0.9, false)
 
 
 # Mechanical rotation / lock-on for fusions and ultimates: accelerating gear
@@ -1402,5 +1675,10 @@ func _on_tuning_changed(id: String, _requested: Variant, _active: Variant) -> vo
 
 
 func _on_music_finished(player: BrowserBgmPlayer) -> void:
-	if player == _music_players[_music_index] and not _music_cue.is_empty() and player.stream != null:
+	if player != _music_players[_music_index] or _music_cue.is_empty() or player.stream == null:
+		return
+	if bool(CUES.get(_music_cue, {}).get("loop", true)):
 		player.play()
+	else:
+		# Result sting finished: ease back to the general background.
+		play_music("music.title", 0.8)
