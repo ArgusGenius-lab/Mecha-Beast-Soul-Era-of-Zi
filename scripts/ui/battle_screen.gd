@@ -64,6 +64,11 @@ var _battle_generation := 0
 var _tutorial_step := ""  # s1: select..end; s2 fusion: fuse_select, fuse_rules, fuse_menu, fuse_pick, fuse_move, fuse_note, fuse_explain
 var _guide_bar: Control
 var _guide_label: Label
+var _mid_events: Array = []
+var _mid_fired: Dictionary = {}
+var _mid_playing := false
+var _initial_enemies := 0
+var _initial_turrets := 0
 var _end_flash_tween: Tween = null
 
 func setup(c: Campaign, index: int) -> void:
@@ -143,7 +148,7 @@ func _build() -> void:
 	title_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	title_box.add_theme_constant_override("separation", 0)
 	row.add_child(title_box)
-	var stage := GameData.stage(stage_index)
+	var stage := campaign.stage_for_battle(stage_index) if campaign != null else GameData.stage(stage_index)
 	title_box.custom_minimum_size.x = 280
 	var stage_label := UiKit.label(UiKit.T("ui.stage_title", {"i": stage_index + 1, "n": GameData.stage_name(stage)}), 20, UiKit.ORANGE_HI)
 	stage_label.clip_text = true
@@ -286,8 +291,10 @@ func _start() -> void:
 	_battle_generation += 1
 	TuningStore.begin_run(false)
 	TuningStore.apply_boundary("NEXT_STAGE")
-	var stage := GameData.stage(stage_index)
-	_story_enabled = not campaign.cleared.has(str(stage.id))
+	var stage := campaign.stage_for_battle(stage_index)
+	# Story plays on each stage's first clear attempt; stage 10 plays
+	# each seal chapter's story until that chapter is cleared.
+	_story_enabled = not campaign.cleared.has(str(stage.id)) or (stage_index == 9 and not campaign.seal_done())
 	state = BattleState.new()
 	var alert_lv := campaign.alert_level(stage_index)
 	var boss_cas_list: Array = []
@@ -313,6 +320,13 @@ func _start() -> void:
 	var want_fusion_tutorial := stage_index == 1 \
 		and SaveStore.wants_tutorial_guide(stage_index, alert_lv, campaign.is_replay(stage_index))
 	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000, {"blueprints": campaign.unlocked_blueprints(), "alert_level": alert_lv, "boss_cas": boss_cas, "boss_cas_list": boss_cas_list, "enemy_scale": campaign.enemy_scale_for(stage_index), "first_clear": not campaign.is_replay(stage_index), "tutorial": want_tutorial, "fusion_tutorial": want_fusion_tutorial})
+	_mid_events = StoryDialogue.load_mid_events(stage_index, _story_chapter()) if _story_enabled else []
+	_mid_fired = {}
+	_initial_enemies = state.side_units("enemy").size()
+	_initial_turrets = 0
+	for eu: BattleUnit in state.side_units("enemy"):
+		if eu.base_id == "defense_turret":
+			_initial_turrets += 1
 	_tutorial_step = ("fuse_select" if state.tutorial_guided_uid != 0 else "fuse_explain") if state.tutorial_active and state.tutorial_kind == "s2fusion" else ("select" if state.tutorial_active else "")
 	if alert_lv == 1:
 		_push_log(UiKit.T("battle.alert_lv1_warn", {"name": GameData.item_name(boss_cas)}))
@@ -1380,6 +1394,7 @@ func _after_action(next_mode: String = "idle") -> void:
 	pending = {}
 	menu_page = "main"
 	_refresh_all()
+	await _check_mid_events()
 	_check_auto_end()
 
 func _check_auto_end() -> void:
@@ -1504,6 +1519,9 @@ func _on_end_pressed() -> void:
 		busy = false
 		_on_outcome()
 		return
+	busy = false
+	await _check_mid_events()
+	busy = true
 	await _banner(UiKit.T("敵方回合"), UiKit.BAD)
 	_refresh_all()
 	var guard := 0
@@ -1539,6 +1557,7 @@ func _on_end_pressed() -> void:
 	_refresh_all()
 	await _banner(UiKit.T("第 {n} 回合・我方行動", {"n": state.turn}), UiKit.CYAN)
 	busy = false
+	await _check_mid_events()
 	_refresh_all()
 	_check_auto_end()
 
@@ -1625,6 +1644,82 @@ func _show_briefing(first: bool) -> void:
 func _banner_start() -> void:
 	await _banner(UiKit.T("第 {n} 回合・我方行動", {"n": 1}), UiKit.CYAN)
 
+func _story_chapter() -> int:
+	return campaign.seal_chapter_current() if stage_index == 9 else 1
+
+## Skip routing (Chen 2027-01-02): stages 1-2 with the tutorial guide
+## still pending only skip the dialogue segment; the guide steps must
+## be walked or the toggle turned off. Everywhere else one tap skips
+## the whole story segment.
+func _skip_mode() -> String:
+	if stage_index in [0, 1] and SaveStore.wants_tutorial_guide(stage_index, state.alert_level if state != null else 0, campaign.is_replay(stage_index)):
+		return "dialogue"
+	return "story"
+
+## Mid-battle story events: evaluated at action/phase boundaries, each
+## fires once per battle, dialogue pauses input and resumes cleanly.
+## Skipping only skips lines; event effects already applied in logic.
+func _mid_trigger_met(trigger: Dictionary) -> bool:
+	match str(trigger.get("type", "")):
+		"turn_start":
+			return state.turn >= int(trigger.get("turn", 99)) and state.phase == "player"
+		"first_fusion":
+			for u: BattleUnit in state.side_units("player"):
+				if u.is_fused():
+					return true
+			return int(state.stats.get("fusions", 0)) > 0
+		"occupy_hold":
+			return state.hold_turns >= int(trigger.get("count", 1))
+		"boss_hp_below":
+			for u2: BattleUnit in state.side_units("enemy"):
+				if u2.boss and u2.alive and u2.hp_ratio() < float(trigger.get("ratio", 0.5)):
+					return true
+			return false
+		"boss_down":
+			return state.seal_phase >= 2
+		"dark_reinforce":
+			return state.seal_reinforced
+		"enemy_half":
+			var alive := 0
+			for u3: BattleUnit in state.side_units("enemy"):
+				if not u3.structure:
+					alive += 1
+			return _initial_enemies > 0 and alive * 2 <= _initial_enemies and alive > 0
+		"turrets_destroyed":
+			var left := 0
+			for u4: BattleUnit in state.side_units("enemy"):
+				if u4.base_id == "defense_turret" and u4.alive:
+					left += 1
+			return _initial_turrets - left >= int(trigger.get("count", 2))
+	return false
+
+func _check_mid_events() -> void:
+	if _mid_playing or over or state == null or state.outcome != "" or _tutorial_on():
+		return
+	for ev: Dictionary in _mid_events:
+		var eid := str(ev.get("id", ""))
+		if _mid_fired.has(eid):
+			continue
+		if not _mid_trigger_met(ev.get("trigger", {})):
+			continue
+		_mid_fired[eid] = true
+		_mid_playing = true
+		var was_busy := busy
+		busy = true
+		_refresh_all()
+		_story_dialogue = StoryDialogue.new()
+		_story_dialogue.setup(ev.get("lines", []), false, _skip_mode())
+		add_child(_story_dialogue)
+		await _story_dialogue.finished
+		if _story_dialogue != null:
+			_story_dialogue.queue_free()
+			_story_dialogue = null
+		busy = was_busy
+		_mid_playing = false
+		_refresh_all()
+		await _check_mid_events()
+		return
+
 func _play_start_story() -> void:
 	var sequence: Array = []
 	if state.alert_level == 1:
@@ -1639,7 +1734,7 @@ func _play_start_story() -> void:
 		_show_briefing(true)
 		return
 	if _story_enabled:
-		sequence.append_array(StoryDialogue.load_lines(stage_index, "start"))
+		sequence.append_array(StoryDialogue.load_lines(stage_index, "start", _story_chapter()))
 	if sequence.is_empty():
 		_show_briefing(true)
 		return
@@ -1648,7 +1743,7 @@ func _play_start_story() -> void:
 	busy = true
 	_refresh_all()
 	_story_dialogue = StoryDialogue.new()
-	_story_dialogue.setup(sequence, stage_index == 0)
+	_story_dialogue.setup(sequence, stage_index == 0, _skip_mode())
 	_story_dialogue.finished.connect(_on_start_story_finished)
 	add_child(_story_dialogue)
 
@@ -1683,7 +1778,7 @@ func _on_start_story_finished() -> void:
 
 func _play_end_story(result: String, data: Dictionary) -> void:
 	if not _story_enabled:
-		if result == "victory" and stage_index == 9:
+		if result == "victory" and stage_index == 9 and campaign.seal_done():
 			_show_thanks_dialog(result, data)
 		else:
 			finished.emit(result, data)
@@ -1693,7 +1788,7 @@ func _play_end_story(result: String, data: Dictionary) -> void:
 	# _story_enabled is only true before the first clear, so replay
 	# defeats go straight to results with no story and no advice,
 	# matching the first-failure advice rule.
-	var sequence := StoryDialogue.load_lines(stage_index, "end" if result == "victory" else "defeat")
+	var sequence := StoryDialogue.load_lines(stage_index, "end" if result == "victory" else "defeat", _story_chapter())
 	if result != "victory" and campaign.is_first_attempt(stage_index):
 		for tip_key: String in Campaign.defeat_story_tips(stage_index, state.stats):
 			sequence.append({"speaker": "副官", "text": tip_key})
@@ -1703,7 +1798,7 @@ func _play_end_story(result: String, data: Dictionary) -> void:
 	busy = true
 	_refresh_all()
 	_story_dialogue = StoryDialogue.new()
-	_story_dialogue.setup(sequence)
+	_story_dialogue.setup(sequence, false, _skip_mode())
 	_story_dialogue.finished.connect(func() -> void: _on_end_story_finished(result, data))
 	add_child(_story_dialogue)
 
@@ -1711,7 +1806,7 @@ func _on_end_story_finished(result: String, data: Dictionary) -> void:
 	if _story_dialogue != null:
 		_story_dialogue.queue_free()
 		_story_dialogue = null
-	if result == "victory" and stage_index in [4, 9]:
+	if result == "victory" and (stage_index == 4 or (stage_index == 9 and campaign.seal_done())):
 		_show_thanks_dialog(result, data)
 		return
 	busy = false

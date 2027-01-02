@@ -24,6 +24,11 @@ var legacy_quad := false             # pre-pacing saves keep quad blueprints
 var legacy_triples: Dictionary = {}  # triples unlocked before the 8-by-stage-10 trim; never confiscated
 var rank_rewards_claimed: Dictionary = {}  # stage id -> best rank tier already paid ("B"/"A"/"S")
 var cas_levels: Dictionary = {}  # CAS item id -> enhancement level 0..5
+## Stage-10 seal chapters (Chen 2027-01-02): 0=ch1 rescue pending,
+## 1=ch2 anchor, 2=ch3 duel, 3=ch4 triple resonance, 4=all open.
+var seal_chapter := 0
+var seal_rewards_claimed: Dictionary = {}  # chapter -> true (paid once)
+var s10_free_mode := 4  # after all chapters: freely chosen replay mode
 
 func new_game() -> void:
 	roster.clear()
@@ -43,6 +48,9 @@ func new_game() -> void:
 	legacy_triples.clear()
 	rank_rewards_claimed.clear()
 	cas_levels.clear()
+	seal_chapter = 0
+	seal_rewards_claimed.clear()
+	s10_free_mode = 4
 	unlocked = 0
 	for id: String in ["tiger", "wolf", "eagle"]:
 		roster[id] = {"equip": {}, "soul": ""}
@@ -281,6 +289,50 @@ func replay_count(stage_index: int) -> int:
 func alert_level(stage_index: int) -> int:
 	return GameData.alert_level_for_replays(replay_count(stage_index), stage_index)
 
+## Current stage-10 chapter to play (1..4). After all chapters the
+## player freely replays any mode without story or chapter rewards.
+func seal_chapter_current() -> int:
+	if seal_chapter >= 4:
+		return clampi(s10_free_mode, 1, 4)
+	return seal_chapter + 1
+
+func seal_progress() -> int:
+	return clampi(seal_chapter - 1, 0, 3) if seal_chapter >= 1 else 0
+
+func seal_done() -> bool:
+	return seal_chapter >= 4
+
+func trial_tower_open() -> bool:
+	return seal_done()
+
+## Stage data with the seal-chapter override applied (stage 10 only).
+func stage_for_battle(stage_index: int) -> Dictionary:
+	var stage := GameData.stage(stage_index).duplicate(true)
+	if stage_index == 9:
+		var chapter := seal_chapter_current()
+		if chapter > 1 and GameData.SEAL_CHAPTERS.has(chapter):
+			for k: String in (GameData.SEAL_CHAPTERS[chapter] as Dictionary):
+				if k != "reward":
+					stage[k] = (GameData.SEAL_CHAPTERS[chapter] as Dictionary)[k]
+	return stage
+
+## Pay a chapter's guaranteed reward once; returns gained pairs.
+func _pay_seal_reward(chapter: int) -> Array:
+	var gained: Array = []
+	if seal_rewards_claimed.has(str(chapter)):
+		return gained
+	seal_rewards_claimed[str(chapter)] = true
+	var cfg: Dictionary = GameData.SEAL_CHAPTERS.get(chapter, {})
+	for id: String in (cfg.get("reward", {}) as Dictionary):
+		var n := int((cfg.reward as Dictionary)[id])
+		add_item(id, n)
+		gained.append([id, n])
+	if chapter >= 4:
+		for cid: String in GameData.SEAL_CAS_UNLOCKS:
+			if unlock_armor(cid):
+				gained.append([cid, 1])
+	return gained
+
 ## Replay cap after first clear (Chen 2026-12-21: stage 10 may be
 ## replayed only twice for now, more opens later). Data-driven via the
 ## stage's "replay_limit" (-1/absent = unlimited). Old saves already
@@ -294,6 +346,8 @@ func replays_remaining(stage_index: int) -> int:
 	return -1 if limit < 0 else maxi(0, limit - replay_count(stage_index))
 
 func replay_capped(stage_index: int) -> bool:
+	if stage_index == 9 and seal_done():
+		return false  # all chapters open: free mode replay
 	return is_replay(stage_index) and replay_limit(stage_index) >= 0 \
 		and replay_count(stage_index) >= replay_limit(stage_index)
 
@@ -332,10 +386,10 @@ func has_overlord_badge(stage_index: int) -> bool:
 ## Same rule for old saves that already own the fox: no duplicate recruit,
 ## rescue reward is core shards (see apply_victory).
 func captured_unit(stage_index: int) -> String:
-	return str(GameData.stage(stage_index).get("captured", ""))
+	return str(stage_for_battle(stage_index).get("captured", ""))
 
 func deploy_limit(stage_index: int) -> int:
-	var limit := int(GameData.stage(stage_index).get("deploy", 3))
+	var limit := int(stage_for_battle(stage_index).get("deploy", 3))
 	# Alert Lv.1+ on stages 1-6 unlocks a 5-unit deployment so farming
 	# can test formations and triple fusion (Chen 2026-12-21).
 	if stage_index < 6 and alert_level(stage_index) >= 1:
@@ -391,7 +445,7 @@ func can_sortie(stage_index: int) -> bool:
 ## them (deployment order -> stage spawns), for the sortie preview.
 func deployment_positions(stage_index: int) -> Dictionary:
 	var out: Dictionary = {}
-	var spawns: Array = GameData.stage(stage_index).get("spawns", [])
+	var spawns: Array = stage_for_battle(stage_index).get("spawns", [])
 	var deployed := deployment_for(stage_index)
 	for i in range(mini(deployed.size(), spawns.size())):
 		var sp: Array = spawns[i]
@@ -567,6 +621,16 @@ func apply_victory(stage_index: int, turns: int, discovered: Dictionary, stats: 
 		if alert >= 4 and not has_overlord_badge(stage_index):
 			zi_overlord_badges[str(stage.id)] = true
 			overlord_badge_new = true
+	# Seal chapter advance (stage 10): each clear moves one chapter,
+	# defeat never rolls back, chapter rewards pay exactly once.
+	var seal_info := {}
+	if stage_index == 9 and seal_chapter < 4:
+		var played := seal_chapter + 1
+		seal_chapter = mini(4, seal_chapter + 1)
+		var seal_gained := _pay_seal_reward(played) if played > 1 else []
+		for g3: Array in seal_gained:
+			gained.append(g3)
+		seal_info = {"chapter_cleared": played, "progress": seal_progress(), "done": seal_done(), "cas_unlocked": GameData.SEAL_CAS_UNLOCKS.duplicate() if played >= 4 else []}
 	clear_counts[str(stage.id)] = clear_count(stage_index) + 1
 	var eval := evaluate_rank(stage_index, turns, stats)
 	var rank := str(eval.rank)
@@ -601,7 +665,7 @@ func apply_victory(stage_index: int, turns: int, discovered: Dictionary, stats: 
 				add_item(id2, diff)
 				rank_gained.append([id2, diff])
 			rank_rewards_claimed[str(stage.id)] = best
-	return {"gained": gained, "rank_gained": rank_gained, "best_rank": best, "recruited": recruited, "rank": rank, "eval": eval, "first": first, "armor_unlocked": armor_unlocked, "codex_unlocked": codex_unlocked, "alert_level": alert, "alert_shards": alert_shards, "badge_new": badge_new, "overlord_badge_new": overlord_badge_new, "clear_count": clear_count(stage_index)}
+	return {"gained": gained, "rank_gained": rank_gained, "best_rank": best, "recruited": recruited, "rank": rank, "eval": eval, "first": first, "armor_unlocked": armor_unlocked, "codex_unlocked": codex_unlocked, "alert_level": alert, "alert_shards": alert_shards, "badge_new": badge_new, "overlord_badge_new": overlord_badge_new, "clear_count": clear_count(stage_index), "seal": seal_info}
 
 func note_discoveries(discovered: Dictionary) -> void:
 	for k: String in (discovered.get("fusion", {}) as Dictionary):
@@ -620,6 +684,7 @@ func to_dict() -> Dictionary:
 		"codex_fusions": codex_fusions.duplicate(true), "codex_reactions": codex_reactions.duplicate(true), "codex_enemies": codex_enemies.duplicate(true),
 		"seen_tips": seen_tips.duplicate(true), "unlocked_armors": unlocked_armors.duplicate(true), "codex_triple_advanced": codex_triple_advanced,
 		"clear_counts": clear_counts.duplicate(true), "conqueror_badges": conqueror_badges.duplicate(true), "zi_overlord_badges": zi_overlord_badges.duplicate(true), "legacy_quad": legacy_quad, "legacy_triples": legacy_triples.duplicate(true), "rank_rewards_claimed": rank_rewards_claimed.duplicate(true), "cas_levels": cas_levels.duplicate(true),
+		"seal_chapter": seal_chapter, "seal_rewards_claimed": seal_rewards_claimed.duplicate(true), "s10_free_mode": s10_free_mode,
 	}
 
 func from_dict(d: Dictionary) -> bool:
@@ -745,6 +810,20 @@ func from_dict(d: Dictionary) -> bool:
 				clear_counts[str(id5)] = maxi(0, int((cc as Dictionary)[id5]))
 	for sid2: String in cleared:
 		clear_counts[sid2] = maxi(1, int(clear_counts.get(sid2, 0)))
+	# Seal chapters migration: old saves derive the chapter from s10
+	# clear count (replay 1 = chapter 2 done, replay 2 = chapter 3
+	# done) and receive skipped chapter rewards exactly once.
+	seal_rewards_claimed.clear()
+	var src_in: Variant = d.get("seal_rewards_claimed", {})
+	if src_in is Dictionary:
+		for k9: Variant in src_in:
+			if bool(src_in[k9]):
+				seal_rewards_claimed[str(k9)] = true
+	var seal_stored := clampi(int(d.seal_chapter), 0, 4) if d.has("seal_chapter") and (d.seal_chapter is int or d.seal_chapter is float) else 0
+	seal_chapter = clampi(maxi(seal_stored, mini(clear_count(9), 4)), 0, 4)
+	s10_free_mode = clampi(int(d.get("s10_free_mode", 4)) if d.get("s10_free_mode", 4) is int or d.get("s10_free_mode", 4) is float else 4, 1, 4)
+	for ch_done in range(2, seal_chapter + 1):
+		_pay_seal_reward(ch_done)
 	var cb: Variant = d.get("conqueror_badges", {})
 	if cb is Dictionary:
 		conqueror_badges = (cb as Dictionary).duplicate(true)

@@ -139,7 +139,7 @@ func _best_action_from(b: BattleState, u: BattleUnit, from: Vector2i) -> Diction
 	return best
 
 func _objective_tile(b: BattleState) -> Vector2i:
-	if b.goal == "occupy":
+	if b.goal in ["occupy", "occupy_only"]:
 		for y in range(b.rows.size()):
 			for x in range(b.cols):
 				if str(b.terrain(Vector2i(x, y)).id) == "base":
@@ -171,10 +171,17 @@ func _act_unit(b: BattleState, u: BattleUnit) -> void:
 		var nearest := 999
 		for e: BattleUnit in b.side_units("enemy"):
 			nearest = mini(nearest, BattleState.footprint_dist(u.footprint, p, e.footprint, e.pos))
-		if b.goal == "occupy":
+		if b.goal in ["occupy", "occupy_only"]:
 			nearest = BattleState.dist(p, obj)
 			if p == obj:
 				s += 160.0
+		if b.goal == "seal_anchors" and b.seal_phase == 2:
+			var ad := 999
+			for ap: Vector2i in b.seal_anchor_tiles():
+				ad = mini(ad, BattleState.dist(p, ap))
+				if p == ap:
+					s += 500.0
+			nearest = ad
 		s -= float(nearest) * 7.0
 		s -= _danger(b, u, p) * (1.4 if u.hp_ratio() < 0.45 else 0.8)
 		# Stay near protected ally.
@@ -214,6 +221,8 @@ func _act_unit(b: BattleState, u: BattleUnit) -> void:
 	b.act_wait(u)
 
 func _try_fusion(b: BattleState) -> void:
+	if b.goal == "seal_anchors" and b.seal_phase == 2:
+		return  # three separate units must hold the anchors
 	if b.fusion_cooldown > 0 or not b.has_feature("pair"):
 		return
 	# Fuse when enemies are close enough that the fused form can engage,
@@ -238,15 +247,27 @@ func _try_fusion(b: BattleState) -> void:
 
 func _simulate(stage_index: int, mode: int, seed_value: int) -> Dictionary:
 	var stage := GameData.stage(stage_index)
+	var seal_chapter := 0
+	if mode >= 10:  # seal chapters 1..4 as modes 10..13
+		seal_chapter = mode - 9
+		var camp := Campaign.new()
+		camp.new_game()
+		camp.seal_chapter = seal_chapter - 1
+		stage = camp.stage_for_battle(9)
 	var b := BattleState.new()
 	var alert := 0 if mode < 2 else mode - 1
-	var scale := float(stage.enemy_scale) if mode == 0 else float(stage.replay_enemy_scale)
-	b.setup(stage, _roster(_available(stage_index, mode), stage_index, mode), seed_value, {
-		"blueprints": _blueprints(stage_index, mode),
+	var scale := float(stage.enemy_scale) if mode == 0 or mode >= 10 else float(stage.replay_enemy_scale)
+	var squad_ids: Array = _available(stage_index, mode)
+	if seal_chapter >= 2:
+		squad_ids = ["tiger", "wolf", "eagle", "rhino", "turtle", "fox"]
+	elif seal_chapter == 1:
+		squad_ids = ["tiger", "wolf", "eagle", "rhino", "turtle"]
+	b.setup(stage, _roster(squad_ids, stage_index, 4 if seal_chapter > 0 else mode), seed_value, {
+		"blueprints": _blueprints(stage_index, 4 if seal_chapter > 0 else mode),
 		"alert_level": alert,
 		"boss_cas": "cas_falcon_wing" if alert > 0 else "",
 		"enemy_scale": scale,
-		"first_clear": mode == 0,
+		"first_clear": mode == 0 or seal_chapter > 0,
 	})
 	b.begin_turn("player")
 	var guard := 0
@@ -278,7 +299,10 @@ func _simulate(stage_index: int, mode: int, seed_value: int) -> Dictionary:
 		var eh := []
 		for e2: BattleUnit in b.side_units("enemy"):
 			eh.append("%s@%s hp%d%s" % [e2.base_id, str(e2.pos), e2.hp, "S" if e2.structure else ""])
-		print("[debug] s%d mode%d outcome=%s turn=%d enemies=%s" % [stage_index+1, mode, b.outcome, b.turn, str(eh)])
+		var ph := []
+		for p2: BattleUnit in b.side_units("player"):
+			ph.append("%s@%s hp%d" % [p2.base_id, str(p2.pos), p2.hp])
+		print("[debug] s%d mode%d outcome=%s turn=%d phase=%d held=%d players=%s enemies=%s" % [stage_index+1, mode, b.outcome, b.turn, b.seal_phase, b.seal_anchors_held(), str(ph), str(eh)])
 	var alive := 0
 	var hp := 0
 	var maxhp := 0
@@ -299,10 +323,10 @@ func _run() -> void:
 		seeds = int(args[0])
 	var only_mode := int(args[1]) if args.size() > 1 else -1
 	var only_stage := int(args[2]) if args.size() > 2 else -1
-	for mode in range(6):
+	for mode in range(14):
 		if only_mode >= 0 and mode != only_mode:
 			continue
-		var mode_name: String = ["first", "replay", "alert1", "alert2", "alert3", "alert4"][mode]
+		var mode_name: String = ["first", "replay", "alert1", "alert2", "alert3", "alert4", "x", "x", "x", "x", "seal_ch1", "seal_ch2", "seal_ch3", "seal_ch4"][mode]
 		for si in range(GameData.stage_count()):
 			if only_stage >= 0 and si != only_stage:
 				continue

@@ -1269,7 +1269,7 @@ func _build_sortie() -> void:
 		legend_grid.add_child(lb)
 	var right := _frame(370, 0, 878, 594)
 	right.add_theme_constant_override("separation", 3)
-	var st := GameData.stage(sel_stage)
+	var st := campaign.stage_for_battle(sel_stage)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.custom_minimum_size = Vector2(0, 0)
@@ -1293,7 +1293,26 @@ func _build_sortie() -> void:
 		var mark := "✓" if GameData.RANK_ORDER.find(campaign.rank_reward_claimed(sel_stage)) >= GameData.RANK_ORDER.find(rnk) else ""
 		rr_parts.append("%s%s %s" % [mark, rnk, "+".join(PackedStringArray(items))])
 	info.add_child(UiKit.wrap_label(UiKit.T("ui.rank_rewards", {"items": "　".join(PackedStringArray(rr_parts))}), 11, UiKit.GOLD))
-	if campaign.replay_limit(sel_stage) >= 0 and campaign.is_replay(sel_stage):
+	if sel_stage == 9:
+		var chapter_names := ["第一章・救援幻狐", "第二章・封印錨點", "第三章・劍豪決鬥", "第四章・三錨點共鳴"]
+		var dots := ""
+		for di in range(3):
+			dots += "●" if di < campaign.seal_progress() else "○"
+		info.add_child(UiKit.wrap_label(UiKit.T("中層封印 {n}/3", {"n": campaign.seal_progress()}) + " " + dots + "　" + UiKit.T(chapter_names[campaign.seal_chapter_current() - 1]), 13, UiKit.GOLD))
+		if campaign.seal_done():
+			var mode_row := HBoxContainer.new()
+			mode_row.add_theme_constant_override("separation", 6)
+			info.add_child(mode_row)
+			mode_row.add_child(UiKit.label(UiKit.T("自由重刷：自選模式"), 11, UiKit.CYAN))
+			for mi in range(1, 5):
+				var mb := UiKit.button(UiKit.T(["救援模式", "錨點佔領模式", "劍豪決鬥模式", "三錨點共鳴模式"][mi - 1]), "normal", Vector2(0, 30), 11)
+				UiKit.set_selected(mb, campaign.s10_free_mode == mi, "normal")
+				mb.pressed.connect(func() -> void:
+					campaign.s10_free_mode = mi
+					campaign.save()
+					_refresh())
+				mode_row.add_child(mb)
+	if campaign.replay_limit(sel_stage) >= 0 and campaign.is_replay(sel_stage) and not (sel_stage == 9 and campaign.seal_done()):
 		if campaign.replay_capped(sel_stage):
 			info.add_child(UiKit.wrap_label(UiKit.T("ui.replay_capped", {"n": campaign.replay_limit(sel_stage)}), 12, UiKit.ORANGE_HI))
 		else:

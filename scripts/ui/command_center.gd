@@ -172,7 +172,10 @@ func _refresh() -> void:
 		# AI 試煉塔 is the single reserved entry for the future infinite tower:
 		# CAS armor unlocks bind to this mode (stages 7-9 already grant CAS 1-3;
 		# the remaining three stay locked until this mode ships).
-		_build_reserved(UiKit.T("AI 試煉塔"), UiKit.T("百層浮空巨塔無限挑戰的預留入口"), UiKit.T("未來可在此挑戰百層浮空巨塔的無限試煉與獨立 AI 編隊，CAS 外掛武裝的解鎖也統一綁定本模式。現階段先保留模式邊界，尚未加入爬塔關卡資料。") + "\n" + UiKit.T("ui.trial_tower_locked"), UiKit.CYAN)
+		if campaign.trial_tower_open():
+			_build_reserved(UiKit.T("AI 試煉塔"), UiKit.T("AI 試煉塔傳送陣已啟動，爬塔挑戰即將開放"), UiKit.T("第 11 關與 AI 試煉塔已開啟") + "\n" + UiKit.T("AI 試煉塔傳送陣已啟動，爬塔挑戰即將開放"), UiKit.GOLD)
+		else:
+			_build_reserved(UiKit.T("AI 試煉塔"), UiKit.T("百層浮空巨塔無限挑戰的預留入口"), UiKit.T("未來可在此挑戰百層浮空巨塔的無限試煉與獨立 AI 編隊，CAS 外掛武裝的解鎖也統一綁定本模式。現階段先保留模式邊界，尚未加入爬塔關卡資料。") + "\n" + UiKit.T("ui.trial_tower_locked"), UiKit.CYAN)
 	else:
 		_title.text = UiKit.T("指揮中心 - 線上 PVP")
 		_build_reserved(UiKit.T("線上 PVP 對戰"), UiKit.T("房間、配對與賽季系統預留入口"), UiKit.T("線上連線功能尚未開放。目前遊戲仍是單機本地存檔，不會在此假裝建立連線或配對。未來可接入房間、配對、重播與賽季服務。"), UiKit.ORANGE_HI)
@@ -232,7 +235,7 @@ func _build_home() -> void:
 	grid.add_child(_card(UiKit.T("戰役出擊"), UiKit.T("進入既有的關卡選擇、編成與戰鬥流程。"), "primary", UiKit.T("ui.card_icon.campaign"), func() -> void: open_campaign.emit()))
 	grid.add_child(_card(UiKit.T("編制 / 倉庫"), UiKit.T("調整出擊機體、裝備與魂石，查看目前資源。"), "normal", UiKit.T("ui.card_icon.loadout"), func() -> void: open_loadout.emit()))
 	grid.add_child(_card(UiKit.T("合成爐"), UiKit.T("把素材、裝備與魂石合成更高階的戰力。"), "normal", UiKit.T("ui.card_icon.forge"), func() -> void: open_forge.emit()))
-	grid.add_child(_card(UiKit.T("AI 試煉塔 (預留)"), UiKit.T("百層浮空巨塔的無限挑戰與 CAS 外掛獎勵的預留入口。"), "normal", "AI", func() -> void: open_ai_challenge.emit()))
+	grid.add_child(_card(UiKit.T("AI 試煉塔") if campaign.trial_tower_open() else UiKit.T("AI 試煉塔 (預留)"), UiKit.T("AI 試煉塔傳送陣已啟動，爬塔挑戰即將開放") if campaign.trial_tower_open() else UiKit.T("百層浮空巨塔的無限挑戰與 CAS 外掛獎勵的預留入口。"), "primary" if campaign.trial_tower_open() else "normal", "AI", func() -> void: open_ai_challenge.emit()))
 	grid.add_child(_card(UiKit.T("線上 PVP (尚未開放)"), UiKit.T("房間、配對與賽季功能尚未開放。"), "ghost", "PVP", func() -> void: open_pvp.emit()))
 	grid.add_child(_card(UiKit.T("圖鑑與合體研究"), UiKit.T("在戰役準備中查看合體、反應與地形知識。"), "normal", UiKit.T("ui.card_icon.research"), func() -> void: open_campaign.emit()))
 
