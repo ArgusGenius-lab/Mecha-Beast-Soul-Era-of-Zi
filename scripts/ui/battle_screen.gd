@@ -303,7 +303,9 @@ func _start() -> void:
 	# each seal chapter's story until that chapter is cleared.
 	_story_enabled = trial_context.is_empty() and (not campaign.cleared.has(str(stage.id)) or (stage_index == 9 and not campaign.seal_done()))
 	state = BattleState.new()
-	var alert_lv := campaign.alert_level(stage_index)
+	# Trial battles use fixed strength: no campaign alert stacking, no
+	# tutorial guides, full enemy probabilities (not first-clear eased).
+	var alert_lv := 0 if not trial_context.is_empty() else campaign.alert_level(stage_index)
 	var boss_cas_list: Array = []
 	if alert_lv > 0:
 		var cas_pool := ["cas_falcon_wing", "cas_twin_cannon", "cas_shadow_cloak", "cas_particle_cannon", "cas_titan_launcher", "cas_nano_matrix"]
@@ -322,11 +324,18 @@ func _start() -> void:
 	# first play until the player dismisses that stage's guide or
 	# turns the tutorial toggle off; skipping/finishing stage 1
 	# never disables the stage-2 fusion guide.
-	var want_tutorial := stage_index == 0 \
+	var want_tutorial := trial_context.is_empty() and stage_index == 0 \
 		and SaveStore.wants_tutorial_guide(stage_index, alert_lv, campaign.is_replay(stage_index))
-	var want_fusion_tutorial := stage_index == 1 \
+	var want_fusion_tutorial := trial_context.is_empty() and stage_index == 1 \
 		and SaveStore.wants_tutorial_guide(stage_index, alert_lv, campaign.is_replay(stage_index))
-	var battle_options := {"blueprints": campaign.unlocked_blueprints(), "alert_level": alert_lv, "boss_cas": boss_cas, "boss_cas_list": boss_cas_list, "enemy_scale": campaign.enemy_scale_for(stage_index), "first_clear": not campaign.is_replay(stage_index), "tutorial": want_tutorial, "fusion_tutorial": want_fusion_tutorial, "trial_context": trial_context.duplicate(true)}
+	var enemy_scale := campaign.enemy_scale_for(stage_index)
+	if not trial_context.is_empty():
+		# Replay-strength base, +10% per region; each disabled guardian
+		# part really weakens the guardian battle by 8%.
+		enemy_scale = float(stage.get("replay_enemy_scale", stage.get("enemy_scale", 1.0))) * (1.0 + 0.1 * int(trial_context.get("region", 0)))
+		if bool(trial_context.get("guardian", false)):
+			enemy_scale *= 1.0 - 0.08 * (trial_context.get("disabled_parts", []) as Array).size()
+	var battle_options := {"blueprints": campaign.unlocked_blueprints(), "alert_level": alert_lv, "boss_cas": boss_cas, "boss_cas_list": boss_cas_list, "enemy_scale": enemy_scale, "first_clear": trial_context.is_empty() and not campaign.is_replay(stage_index), "tutorial": want_tutorial, "fusion_tutorial": want_fusion_tutorial, "trial_context": trial_context.duplicate(true)}
 	state.setup(stage, campaign.battle_roster(stage_index), int(Time.get_ticks_msec()) % 100000, battle_options)
 	if not trial_context.is_empty():
 		var protocol_key := str(GameData.TRIAL_TOWER[int(trial_context.get("region", 0))].protocol_key)
@@ -1899,7 +1908,7 @@ func _on_outcome() -> void:
 	if not trial_context.is_empty():
 		data["trial_context"] = trial_context.duplicate(true)
 	if result == "victory":
-		data["reward"] = campaign.apply_victory(stage_index, state.turn, state.discovered, state.stats)
+		data["reward"] = campaign.apply_trial_victory(trial_context, state.discovered) if not trial_context.is_empty() else campaign.apply_victory(stage_index, state.turn, state.discovered, state.stats)
 	campaign.save()
 	_refresh_all()
 	await _banner(UiKit.T("作戰成功!") if result == "victory" else UiKit.T("作戰失敗…"), UiKit.GOLD if result == "victory" else UiKit.BAD)

@@ -3190,6 +3190,18 @@ func _test_trial_tower() -> void:
 	_check(roundtrip.from_dict(c.to_dict()), "trial save roundtrip loads")
 	_check(roundtrip.trial_node_cleared(0, 2) and roundtrip.trial_line_count(0) == 1, "trial save preserves line")
 	_check(roundtrip.trial_disabled_count(0) >= 1, "trial save preserves disabled parts")
+	# Guardian settlement: CAS reward once, next region opens, and trial
+	# victories never touch campaign clear counts / seal chapters.
+	var counts_before := c.clear_counts.duplicate()
+	var seal_before := c.seal_chapter
+	_check(not c.trial_region_unlocked(1), "region 2 locked before guardian")
+	var gw := c.apply_trial_victory({"region": 0, "node": 9, "guardian": true}, {})
+	_check(c.trial_guardian_cleared(0) and c.trial_region_unlocked(1), "guardian clear opens region 2")
+	_check(str(gw.get("armor_unlocked", "")) == "cas_particle_cannon" and c.is_armor_unlocked("cas_particle_cannon"), "guardian grants particle cannon CAS")
+	var gw2 := c.apply_trial_victory({"region": 0, "node": 9, "guardian": true}, {})
+	_check(str(gw2.get("armor_unlocked", "")) == "", "guardian CAS paid once")
+	c.apply_trial_victory({"region": 1, "node": 0, "guardian": false}, {})
+	_check(c.clear_counts == counts_before and c.seal_chapter == seal_before, "trial victory leaves campaign progress untouched")
 
 func _test_localization() -> void:
 	var keys: Array = I18n.catalog_keys()
